@@ -25,7 +25,9 @@ async function voiceLook(page){return page.evaluate(selectors=>selectors.map(sel
    }
    for(const theme of ['glow','aqua','sky','lavender','neutral','classic','glow']){
     await p.evaluate(theme=>FrommThemes.set(theme),theme);
-    const lines=await p.evaluate(()=>({outer:getComputedStyle(document.querySelector('#sidebar')).borderRightWidth,divider:getComputedStyle(document.querySelector('.rail-artists')).borderTopWidth,seam:getComputedStyle(document.querySelector('#sidebar'),'::after').display}));
+    const lines=await p.evaluate(()=>({outer:getComputedStyle(document.querySelector('#sidebar')).borderRightWidth,divider:getComputedStyle(document.querySelector('.rail-artists')).borderTopWidth,seam:(()=>{const after=getComputedStyle(document.querySelector('#sidebar'),'::after');
+     // With glass on, ::after is the rim light (inset highlights only): it must not draw a seam line or band.
+     return document.documentElement.classList.contains('glass-light')?(after.borderRightWidth==='0px'&&after.backgroundImage==='none'&&after.boxShadow.split(/,(?![^(]*\))/).every(layer=>/\binset\b/.test(layer))?'none':'line'):after.display;})()}));
     assert.deepEqual(lines,{outer:'0px',divider:'0px',seam:'none'},theme+' preserves a seam-free sidebar');
    }
    await p.evaluate(()=>{FrommGlowME.setRailOpen(false);state.messages=[{messageId:'voice-cover',userType:'star',type:'sound',content:new URL('assets/glowme/mellow-glass.mp3',location.href).href,createdAt:1791534600000},{messageId:'photo-cover',userType:'star',type:'image',content:'https://fixture.test/photo.svg',createdAt:1791534599000}];state.chatMessages=state.messages;setFilter('media');scrollTo(0,0);});

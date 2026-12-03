@@ -6665,6 +6665,9 @@ function saveAuthLocally(token,uuid,extra={}){
     }
     if(extra.expiry){
       localStorage.setItem(AUTH_EXPIRY_KEY, String(extra.expiry));
+    }else{
+      // Never let a previous login's expiry apply to this token.
+      localStorage.removeItem(AUTH_EXPIRY_KEY);
     }
 
     // These tokens are not used by the Viewer. Do not leave older copies behind.
@@ -7038,8 +7041,11 @@ async function checkLoginEmail(){
         "ok"
       );
 
+      // The saved email names the account that owns the saved token. While a
+      // token is stored, a different typed email must not take over that
+      // account's scope before its own login succeeds.
       try{
-        localStorage.setItem(AUTH_EMAIL_KEY,email);
+        if(!readSavedAuth().token) localStorage.setItem(AUTH_EMAIL_KEY,email);
       }catch{}
     }else{
       setLoginStatus(

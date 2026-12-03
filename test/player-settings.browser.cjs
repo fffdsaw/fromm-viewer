@@ -39,6 +39,8 @@ const media=fs.readFileSync(path.join(temp,'fixture.mp4'));
     await page.evaluate(t=>FrommThemes.set(t),theme);
     const range=page.locator(volumeSelector);await range.evaluate(el=>{el.value='0.4';el.dispatchEvent(new Event('input',{bubbles:true}));});
     assert.ok(Math.abs(await video.evaluate(v=>v.volume)-.4)<.01,'volume input controls decoded video');
+    // The fill follows the asynchronous media volumechange task, not the input event itself.
+    await range.evaluate(el=>new Promise(resolve=>{const end=Date.now()+2000,done=()=>el.style.getPropertyValue('--volume')==='40%'||Date.now()>end?resolve():requestAnimationFrame(done);done();}));
     assert.equal(await range.evaluate(el=>el.style.getPropertyValue('--volume')),'40%');
     await range.focus();await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.modern-video-controls')).opacity)>=.999);
     const rect=await range.boundingBox(),png=(await page.screenshot()).toString('base64'),expected=({glow:[22,123,101],sky:[34,107,158],classic:[255,91,115],lavender:[117,81,152]})[theme];

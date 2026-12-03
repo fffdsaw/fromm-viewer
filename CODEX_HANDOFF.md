@@ -1,3 +1,24 @@
+## Unambiguous artist-room mapping for save folders — 2026-12-03 Korea
+
+Branch `claude/tender-johnson-89i0r7` from main `2dde9e4` (after PR #166). Problem: `subscribedSaveArtists()` and the settings list called `FrommArtists.find`/`group` without a group, so another group's room whose nick equalled a short roster name (`지원`, `채영`, `미미`, `유빈`, …) was renamed to the fromis_9/OH MY GIRL member, sorted by that member's birthday and grouped under that roster, and `saveArtistForPost` could match two rooms and fall back to the default folder.
+
+Change: `web-artists.js` now separates each member's identifying names (Korean full names, romanized full names, personal nicknames such as `헌이`, `쩡이 💙`, `친절한 곰돌씨`) from given/stage names shared with other idols (`하영`, `지원`, `채영`, `나경`, `지헌`, `효정`, `미미`, `유아`, `승희`, `유빈`, `비니`, `아린` and their romanizations). The new `FrommArtists.identify(names,hints)` returns a member only when exactly one roster is named in the room text or its channel (then any alias of that roster counts), or, with no roster named, when the names match exactly one member's identifying name. Conflicting rosters or names return nothing. `subscribedSaveArtists()` passes the room's names plus the `channelName` of a subscribed channel whose id equals `room.channelId` (used only if present), and stores the resolved `key`, `group` and `birthday` per room. The settings list (`web-glass-settings.js`) uses those fields instead of re-resolving the name. `saveArtistForPost` compares the room's resolved key, and the name-only fallback only matches rooms that did not resolve to a roster member. `find`, `roster`, `compare` and `group` keep their old behaviour for channel-scoped callers.
+
+Known limitation: chat rooms carry no group ID in the data the Viewer reads, so an OH MY GIRL room whose only name is a bare stage name (`유빈`, `아린`, `미미`, …) with no group text or channel link now appears under `기타 아티스트` with its own nick instead of OH MY GIRL. Its own folder assignment still works for chat saves, but an OH MY GIRL channel post by that member no longer routes to that unresolved room and uses the default folder (routing it would also send another group's same-named room's posts there). Real room names were not inspected. A different group's artist whose nick is a full roster name (for example `박지원`) is still treated as the fromis_9 member. The channel member menu (`channelArtistMembers`, `web-morph-menu.js`) still resolves display names globally and was not changed.
+
+Tests: `test/artist-folder-settings.browser.cjs` now gives the OH MY GIRL `유빈` room group text and the `아린` room a synthetic OH MY GIRL channel link, and adds synthetic other-group rooms `지원` (no evidence), `미미` (other-group channel) and `채영` (other-group room title). It asserts the fromis_9/OH MY GIRL lists are unchanged, `기타 아티스트` shows `미미, 지원, 채영` with `0/3 지정`, and `saveArtistForPost` routes fromis_9/OH MY GIRL/other-group posts to the single correct room. Against the previous implementation the new assertion fails (`박지원` appears in place of `지원`).
+
+Local runtime: Node 22.23.5, Playwright 1.63.0 (CI pins 1.62.1), Chromium 158.0.8127.36, axe-core 4.14.0 installed outside the repo for `glass-settings`. `node --test test/*.test.cjs`: 286 passed, 0 failed. Browser suites passed: `artist-folder-settings`, `artist-save-folders`, `media-bulk-save`, `media-bulk-save-folder`, `selection-save-ui`, `glass-settings`, `glass-settings-startup`, `desktop-member-latest`, `startup-parallel`, `channel-videos`. `channel-photos.browser.cjs` fails at the album filename assertion (`download` instead of `260908_앨범 p1_001.svg`), identically on unmodified `2dde9e4`, so it is pre-existing in this runtime and unrelated to this change. `git -c core.whitespace=cr-at-eol diff --check` is clean.
+
+Resume:
+
+```
+git fetch origin claude/tender-johnson-89i0r7 && git checkout claude/tender-johnson-89i0r7
+node --test test/*.test.cjs
+node test/artist-folder-settings.browser.cjs
+node test/artist-save-folders.browser.cjs
+```
+
 ## Desktop LIVE bottom controls and Android comment comparison — 2026-11-28 Korea
 
 Continues PR #166 and its instantaneous own-comment and cross-tab PiP work. Desktop settings, PiP and fullscreen controls stay at the lower right in normal and fullscreen modes. The desktop comment overlay reserves the measured panel width and an 8px gap, leaving the composer at the lower left. A resize observer tracks the control panel as its contents or size change. The prior touch layout remains active on touch. The updated controls script has a new cache key.

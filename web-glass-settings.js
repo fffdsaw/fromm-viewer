@@ -165,11 +165,11 @@ function mountSaveFolderSettings(panel){
  artists.addEventListener('keydown',event=>{if(event.key==='Escape'){const open=artists.querySelector('[role="menu"]:not([hidden])');if(open){event.preventDefault();event.stopPropagation();open.previousElementSibling.focus();closeMenus();}}});
  function refreshArtists(){
   const account=currentAccountScope(),rows=subscribedSaveArtists();
-  const next=JSON.stringify([account,rows.map(artist=>[artist.id,artist.name])]);
+  const next=JSON.stringify([account,rows.map(artist=>[artist.id,artist.name,artist.group])]);
   if(signature!==next){
    signature=next;list.replaceChildren();
    const groups=new Map();
-   for(const artist of rows){const group=window.FrommArtists?.group(artist.name)||'기타 아티스트';if(!groups.has(group))groups.set(group,[]);groups.get(group).push(artist);}
+   for(const artist of rows){const group=artist.group||'기타 아티스트';if(!groups.has(group))groups.set(group,[]);groups.get(group).push(artist);}
    for(const [group,members] of groups){
     const details=document.createElement('details'),summary=document.createElement('summary'),label=document.createElement('span'),count=document.createElement('span'),body=document.createElement('div');
     details.className='artist-folder-group';details.dataset.folderGroup=group;details.open=groupState(account)[group]!==false;
@@ -177,7 +177,7 @@ function mountSaveFolderSettings(panel){
     details.addEventListener('toggle',()=>{if(account!==currentAccountScope()||!details.isConnected)return;const value=groupState(account);value[group]=details.open;try{localStorage.setItem('fromm.artistFolderGroups.v1:'+account,JSON.stringify(value));}catch{}});
     for(const artist of members){
      const row=document.createElement('div'),copy=document.createElement('div'),name=document.createElement('h4'),path=document.createElement('p'),value=document.createElement('span'),choose=document.createElement('button'),menuWrap=document.createElement('div'),more=document.createElement('button'),menu=document.createElement('div'),reset=document.createElement('button');
-     row.className='artist-folder-row';row.dataset.artistFolder=artist.id;copy.className='artist-folder-copy';name.textContent=window.FrommArtists?.find(artist.name)?.name||artist.name;
+     row.className='artist-folder-row';row.dataset.artistFolder=artist.id;copy.className='artist-folder-copy';name.textContent=artist.name;
      path.className='artist-folder-path';path.tabIndex=0;path.setAttribute('role','status');path.innerHTML=folderIcon;value.dataset.folderValue='';path.append(value);copy.append(name,path);
      choose.type=more.type=reset.type='button';choose.className='btn artist-folder-choose';choose.setAttribute('aria-label',artist.name+' 저장 폴더 지정');
      more.className='artist-folder-more';more.innerHTML='<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg>';more.setAttribute('aria-label',artist.name+' 저장 폴더 메뉴');more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');

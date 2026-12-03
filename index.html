@@ -11469,23 +11469,26 @@ async function retryFailedSaves(){
   }
 }
 
+// A room maps to a roster member only on unambiguous evidence (see FrommArtists.identify);
+// otherwise it keeps its own nick and stays under 기타 아티스트.
 function subscribedSaveArtists(){
   const artists=new Map();
   for(const room of state.rooms){
     const id=String(room.hostChatRoomId||room.id||"");
     const candidates=[room.host?.defaultNameOverseas?.ko,room.host?.nick,room.chatRoomName];
-    const known=candidates.map(name=>window.FrommArtists?.find(name)).find(Boolean);
+    const channel=room.channelId!=null?state.live.channels.find(c=>c.id===String(room.channelId))?.channelName:"";
+    const known=window.FrommArtists?.identify(candidates,[channel]);
     const name=known?.name||String(room.host?.nick||room.host?.defaultNameOverseas?.ko||room.chatRoomName||"").trim();
-    if(id&&name&&!artists.has(id))artists.set(id,{id,name});
+    if(id&&name&&!artists.has(id))artists.set(id,{id,name,key:known?.key||"",group:known?.group||"",birthday:known?.birthday||""});
   }
-  return [...artists.values()].sort((a,b)=>window.FrommArtists?.compare(a.name,b.name)||a.name.localeCompare(b.name,"ko"));
+  return [...artists.values()].sort((a,b)=>(a.birthday||"9999").localeCompare(b.birthday||"9999")||a.name.localeCompare(b.name,"ko"));
 }
 function saveArtistForPost(post){
   const directory=window.FrommArtists;
   if(!post?._artistAuthor||!directory)return "";
   const group=post._channelName||state.live.channels.find(channel=>channel.id===post._channelId)?.channelName;
-  const canonical=directory.find(post._artistAuthor,group)?.key;
-  const matches=subscribedSaveArtists().filter(artist=>canonical ? directory.find(artist.name,group)?.key===canonical : directory.normalize(artist.name)===directory.normalize(post._artistAuthor));
+  const canonical=(group?directory.find(post._artistAuthor,group):directory.identify([post._artistAuthor]))?.key;
+  const matches=subscribedSaveArtists().filter(artist=>canonical ? artist.key===canonical : !artist.key&&directory.normalize(artist.name)===directory.normalize(post._artistAuthor));
   return matches.length===1?matches[0].id:"";
 }
 function openViewerSaveFolder(options,artist=state.filter!=="live"?String(state.room?.hostChatRoomId||state.room?.id||""):""){

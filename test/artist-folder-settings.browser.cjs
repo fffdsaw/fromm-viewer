@@ -33,8 +33,11 @@ try{
   FileSystemHandle.prototype.requestPermission=async()=>denyFolder?'denied':'granted';
  });return c;}};
  const {page,context,errors}=await open(wrapper,server.url,{width:1440});
- const rooms=[['j','박지원'],['c','이채영'],['h','송하영'],['n','이나경'],['b','헌이'],['oh','쩡이 💙'],['y','😗️'],['s','승희클라미'],['m','친절한 곰돌씨'],['u','유빈'],['a','아린']].map(([id,nick])=>({id:'fixture-'+id,hostChatRoomId:'host-'+id,host:{nick}}));
- const roster=()=>page.evaluate(rooms=>{state.rooms=rooms;state.room=rooms.find(r=>r.hostChatRoomId==='host-h');},rooms);
+ const rooms=[['j','박지원'],['c','이채영'],['h','송하영'],['n','이나경'],['b','헌이'],['oh','쩡이 💙'],['y','😗️'],['s','승희클라미'],['m','친절한 곰돌씨'],['u','유빈',{chatRoomName:'OH MY GIRL 유빈'}],['a','아린',{channelId:'synthetic-omg'}],
+  // Other-group artists whose nicks equal fromis_9/OH MY GIRL short names stay as themselves.
+  ['xj','지원'],['xm','미미',{channelId:'synthetic-other'}],['xc','채영',{chatRoomName:'합성 그룹 채영'}]].map(([id,nick,extra])=>({id:'fixture-'+id,hostChatRoomId:'host-'+id,host:{nick},...extra}));
+ const channels=[{id:'synthetic-omg',channelName:'OH MY GIRL',isSubscribed:true},{id:'synthetic-other',channelName:'합성 그룹',isSubscribed:true}];
+ const roster=()=>page.evaluate(([rooms,channels])=>{state.rooms=rooms;state.room=rooms.find(r=>r.hostChatRoomId==='host-h');state.live.channels=[...state.live.channels.filter(c=>!channels.some(s=>s.id===c.id)),...channels];},[rooms,channels]);
  const show=async()=>{await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="general"]').click();};
  const close=()=>page.locator('#glassSettingsDialog .glass-settings-done').click();
  await roster();await show();await page.getByRole('button',{name:'폴더 선택',exact:true}).click();
@@ -42,10 +45,13 @@ try{
  assert.deepEqual(await fromis.locator('h4').allTextContents(),['송하영','박지원','이채영','이나경','백지헌']);
  assert.equal(await fromis.locator('.artist-folder-count').innerText(),'0/5 지정');
  const ohMyGirl=page.locator('[data-folder-group="OH MY GIRL"]');assert.deepEqual(await ohMyGirl.locator('h4').allTextContents(),['효정','미미','유아','승희','유빈','아린']);
- assert.equal(await page.locator('[data-folder-group="기타 아티스트"]').count(),0);
+ const others=page.locator('[data-folder-group="기타 아티스트"]');
+ assert.deepEqual(await others.locator('h4').allTextContents(),['미미','지원','채영'],'colliding short nicks keep their own name and group');
+ assert.equal(await others.locator('.artist-folder-count').innerText(),'0/3 지정');
  assert.deepEqual(await page.evaluate(()=>[
-  ['YOOA','OH MY GIRL'],['SEUNGHEE','OH MY GIRL'],['HYOJUNG','OH MY GIRL'],['MIMI','OH MY GIRL'],['BAEK JI HEON','fromis_9']
- ].map(([author,group])=>saveArtistForPost({_artistAuthor:author,_channelName:group}))),['host-y','host-s','host-oh','host-m','host-b'],'canonical authors retain their subscribed folder keys');
+  ['YOOA','OH MY GIRL'],['SEUNGHEE','OH MY GIRL'],['HYOJUNG','OH MY GIRL'],['MIMI','OH MY GIRL'],['BAEK JI HEON','fromis_9'],
+  ['지원','fromis_9'],['미미','OH MY GIRL'],['유빈','OH MY GIRL'],['지원','합성 그룹'],['미미','합성 그룹'],['채영','합성 그룹']
+ ].map(([author,group])=>saveArtistForPost({_artistAuthor:author,_channelName:group}))),['host-y','host-s','host-oh','host-m','host-b','host-j','host-m','host-u','host-xj','host-xm','host-xc'],'canonical authors retain their subscribed folder keys and colliding nicks route to their own room');
  await page.evaluate(()=>folderPath=['Pictures','fromis_9','송하영']);await hayoung.locator('.artist-folder-choose').click();
  await page.waitForFunction(()=>document.querySelector('[data-artist-folder="host-h"] .artist-folder-path').title==='Pictures / fromis_9 / 송하영');
  assert.equal(await fromis.locator('.artist-folder-count').innerText(),'1/5 지정');
@@ -156,5 +162,5 @@ try{
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');
  await page.locator('[data-settings-tab="general"]').click();
  await page.setViewportSize({width:390,height:844});assert.equal(await page.locator('.artist-save-folders').isVisible(),false,'mobile stays outside this feature');
- assert.deepEqual(errors,[]);await context.close();console.log('Grouped birthday roster/counts, truthful long paths, matched switch size, transparent rail and reflection, reversal, slider drag, keyboard, OFF/default and ON/override real writes, reload/group/account persistence, non-destructive reset, themes, reduced motion and mobile exclusion PASS');
+ assert.deepEqual(errors,[]);await context.close();console.log('Grouped birthday roster/counts, colliding other-group nicks, truthful long paths, matched switch size, transparent rail and reflection, reversal, slider drag, keyboard, OFF/default and ON/override real writes, reload/group/account persistence, non-destructive reset, themes, reduced motion and mobile exclusion PASS');
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

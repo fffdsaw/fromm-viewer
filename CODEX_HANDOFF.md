@@ -32,6 +32,8 @@ Tests in this container: Node 22.23.5 and Playwright 1.62.1 Chromium. Units: 286
 - `rail-lens-refraction` is flaky on the previous main too: the media button can be measured while the rail is still opening. In this container it failed 1 of 3 runs on main `bd5f62c` and 2 of 3 on this branch. CI passes it.
 - Four failures happen only in this container: `channel-photos` and `votes` (the download filename comes back as `download`), and `video-quality` and `video-startup` (the hls.js download is blocked).
 
+PR #173. CI on `4143fc1`: all 10 checks passed. These were Download (Chrome, Chromium, Edge), Conversation (Chrome, Chromium, Edge, including `startup-timing`), two `browser` jobs (including `theme-followups` and the player tests) and two `regression` jobs. On the final branch, units, startup-timing, theme-followups, login-startup, startup-parallel, account-switch-isolation and header-glass passed again locally. Merging waits for the user's approval.
+
 Measurement: a paired synthetic startup, 5 runs each. It is a second visit with a saved login, 12 rooms, 800ms API latency and the CPU slowed 4x. Medians, previous main to this branch:
 - Room request sent: 360ms to 170ms.
 - Screen open: 1207ms to 377ms.

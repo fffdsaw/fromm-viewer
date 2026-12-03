@@ -5,6 +5,31 @@ Revision: 1613f8311dbc31bc2331afcfe51a143c56dd6308 (version 0.1.0), MIT ©2026 M
 
 Originally built using Node 22, `npm ci --ignore-scripts` and `npm run build:lib` (upstream package-lock.json). Copy ESM `dist/liquid-glass.js` and its `dist/assets/*.js` worker. Source-map comments omitted because debug maps are not shipped. Preserve LICENSE on redistribution.
 
+## PC edge light and scroll edge — 2026-12-03
+
+App-owned CSS/JS (`web-glass-light.js`, `themes.css`), not an engine change.
+Glass faces created by `web-glass-controls.js` (except the rail lens) and
+`web-clear-controls.js` carry one `.glass-edge-light` span; the header gets one too.
+Its inset highlights rest under a top-left light and turn toward a mouse pointer
+within 220px. Header droplet buttons use the same variables in their box-shadow.
+A fixed `.pc-scroll-edge` band (24px, `blur(5px)` + fade to the page color, z-index
+459 under the search dock, header and sidebar) dissolves content under the header
+only while the page is scrolled. Glass OFF, forced colors, reduced transparency
+and phones keep the previous look; reduced motion keeps the rest light still.
+Vendor JS, worker and license are unchanged.
+
+Header glass (same day): with `.glass-light` the PC header face is the theme
+tint at 68% over one CSS `blur(18px) saturate(1.4)` backdrop filter. The
+page-colored gutter keeps a header-shaped `clip-path` hole, so content shows
+only through the header. No SVG displacement pane is used: under an 18px blur a
+rim-only displacement is not visible, and the earlier full-pane SVG lens cost
+scroll frames. `web-glass-light.js` hit-tests a 12x2 grid beneath the header
+(position only, at most every 120ms, not on pointer moves; an opaque layer ends
+the look) and sets `data-backdrop="media|page"`. Over photo/video cells light
+palettes use a deep tint (theme text mixed with black, 72%) with light text that
+passes WCAG AA over white; Classic deepens its own tint. Glass OFF, reduced
+transparency, forced colors and phones keep the opaque header.
+
 ## Convex edge material — 2026-11-24
 
 The app wrapper opts existing optical controls, the Channel menu and the save result card into a rounded convex bevel. `assets/convex-edge.js` generates a lossless signed-distance map in the existing worker or its main-thread fallback. The ESM bundle normalizes the neutral vector, caps sampling shift to the bevel width and preserves the SDK's filter lifecycle, RGB paths and live morph strength. The same backdrop supplies the flat centre and the displaced edge. The optional specular map paints only the outer rim. Existing fixed-action and sidebar drag profiles still use their dedicated materials. Reapply the ESM and worker integration when updating the pinned vendor files.

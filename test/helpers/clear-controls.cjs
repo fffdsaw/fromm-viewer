@@ -26,7 +26,9 @@ async function plain(page,selector){
   assert.equal(await face.getAttribute('aria-hidden'),'true');
   const material=await face.evaluate(e=>{const s=getComputedStyle(e);return {fill:s.backgroundColor,filter:s.backdropFilter,shadow:s.boxShadow,pointer:s.pointerEvents};});
   assert.equal(material.fill,'rgba(0, 0, 0, 0)');assert.equal(material.pointer,'none');assert.notEqual(material.shadow,'none');
-  assert.equal(material.filter,await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)?'none':'blur(0.4px) saturate(1.17)');
+  // PC header faces stay colorless (user request 2026-12-03): no saturation boost there.
+  const colorless=await target.evaluate(el=>!!el.closest('.viewer-header')&&document.documentElement.matches('[data-fromm-theme].glowme.glowme-phase3.pc-layout')&&matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)').matches);
+  assert.equal(material.filter,await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)?'none':colorless?'blur(0.4px)':'blur(0.4px) saturate(1.17)');
  }
 }
 module.exports={plain,native};

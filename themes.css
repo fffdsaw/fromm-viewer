@@ -201,3 +201,71 @@
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  :root[data-fromm-theme].glowme.glowme-phase3 .capsule-save-control #saveSelectedBtn:hover:not(:disabled){background-image:radial-gradient(48px circle at var(--clear-pointer-x,50%) var(--clear-pointer-y,50%),#ffffff42,transparent 75%)!important}
 }
+/* PC Liquid Glass light (web-glass-light.js). Rims rest under a top-left light
+   and turn toward a nearby pointer; content dissolves as it passes under the
+   floating header. Decorative only: no hit box, layout or content capture. */
+.glass-edge-light,.pc-scroll-edge{display:none}
+.pc-scroll-edge{--edge-color:var(--pc-surround,#f0f8f3)}
+/* White rims read stronger on the dark theme. */
+:root[data-fromm-theme="classic"]{--edge-gain:.55}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ :root.glass-light.pc-layout .glass-edge-light{
+  display:block;position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset calc(var(--edge-x,-.6)*-2px) calc(var(--edge-y,-.8)*-2px) 1.5px -.5px rgb(255 255 255/calc(var(--edge-a,.6)*var(--edge-gain,1))),
+   inset calc(var(--edge-x,-.6)*1.25px) calc(var(--edge-y,-.8)*1.25px) 1px -.5px rgb(255 255 255/calc(var(--edge-a,.6)*.5*var(--edge-gain,1))),
+   inset calc(var(--edge-x,-.6)*-8px) calc(var(--edge-y,-.8)*-8px) 14px -9px rgb(255 255 255/calc(var(--edge-a,.6)*.5*var(--edge-gain,1)));
+ }
+ :root.glass-light.pc-layout :is(.glowme-nav button,.rail-pointer-light) .glass-edge-light{display:none}
+ /* Header droplets: the same moving rim replaces their fixed top highlight. */
+ :root[data-fromm-theme].glowme.glowme-phase3.glass-light.pc-layout .viewer-header button:not(.morph-source-open,#edge-light-none){
+  box-shadow:inset calc(var(--edge-x,-.6)*-1.5px) calc(var(--edge-y,-.8)*-1.5px) 1px rgb(255 255 255/calc(var(--edge-a,.6)*1.5*var(--edge-gain,1))),
+   inset calc(var(--edge-x,-.6)*1px) calc(var(--edge-y,-.8)*1px) 1px -.25px rgb(255 255 255/calc(var(--edge-a,.6)*.6*var(--edge-gain,1))),
+   inset 0 -2px 3px #00000012,0 2px 4px #00000014!important;
+ }
+ :root[data-fromm-theme="glow"].glass-light.pc-layout .viewer-header{box-shadow:0 10px 24px -14px #173e3038,0 2px 6px #244b3a0d}
+ :root.glass-light.pc-layout .pc-scroll-edge:not([hidden]){
+  display:block;position:fixed;z-index:459;height:24px;pointer-events:none;
+  background:linear-gradient(var(--edge-color),color-mix(in srgb,var(--edge-color) 70%,transparent) 25%,transparent 65%);
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+  -webkit-mask-image:linear-gradient(#000 25%,transparent);mask-image:linear-gradient(#000 25%,transparent);
+ }
+ :root[data-fromm-theme]:not([data-fromm-theme="glow"]) .pc-scroll-edge{--edge-color:var(--theme-bg)}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.glass-edge-light,.pc-scroll-edge{display:none!important}}
+/* PC header glass (A). With .glass-light (web-glass-light.js) the header face
+   shows what scrolls beneath it through blur and the theme tint. The page-colored
+   gutter around the header keeps a hole shaped like the header (inset 11px/12px,
+   24px corners), so content stays hidden above and beside it. Cheap: one CSS
+   backdrop blur, no SVG map or content capture. Glass OFF, reduced transparency,
+   forced colors and phones keep the previous opaque header.
+   B: when photo/video cells sit under the header (data-backdrop="media", chosen
+   by position only, never by reading pixels) light palettes switch to a deeper
+   tint with light text; the dark Classic palette deepens its tint. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ :root[data-fromm-theme].glass-light.pc-layout :is(.viewer-header,.viewer-header>.topbar){background:transparent!important}
+ :root[data-fromm-theme].glass-light.pc-layout .viewer-header::before{clip-path:polygon(0 100%,0 0,100% 0,100% 100%,calc(100% - 35px) 100%,calc(100% - 28.79px) calc(100% - 0.82px),calc(100% - 23px) calc(100% - 3.22px),calc(100% - 18.03px) calc(100% - 7.03px),calc(100% - 14.22px) calc(100% - 12px),calc(100% - 11.82px) calc(100% - 17.79px),calc(100% - 11px) calc(100% - 24px),calc(100% - 11px) 36px,calc(100% - 11.82px) 29.79px,calc(100% - 14.22px) 24px,calc(100% - 18.03px) 19.03px,calc(100% - 23px) 15.22px,calc(100% - 28.79px) 12.82px,calc(100% - 35px) 12px,35px 12px,28.79px 12.82px,23px 15.22px,18.03px 19.03px,14.22px 24px,11.82px 29.79px,11px 36px,11px calc(100% - 24px),11.82px calc(100% - 17.79px),14.22px calc(100% - 12px),18.03px calc(100% - 7.03px),23px calc(100% - 3.22px),28.79px calc(100% - 0.82px),35px 100%)}
+ :root[data-fromm-theme].glass-light.pc-layout .viewer-header::after{
+  background:color-mix(in srgb,var(--header-glass-tint,var(--pc-header-bg)) var(--header-glass-fill,68%),transparent)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  transition:background-color .3s ease,border-color .3s ease;
+ }
+ /* Content now continues under the glass, so the media column needs no cut corners. */
+ :root[data-fromm-theme].glass-light.pc-layout :is(.pc-media-row:not([hidden]),.pc-video-list .topbar)::after{display:none}
+ :root[data-fromm-theme].glass-light.pc-layout .viewer-header[data-backdrop="media"]{--header-glass-tint:color-mix(in srgb,var(--theme-text) 70%,#000);--header-glass-fill:72%}
+ :root[data-fromm-theme="classic"].glass-light.pc-layout .viewer-header[data-backdrop="media"]{--header-glass-tint:var(--theme-bg);--header-glass-fill:86%}
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-backdrop="media"]::after{border-color:#ffffff38!important}
+ /* :is(*,#id) lifts the universal selector over the palette's ID-based text rules. */
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-backdrop="media"] :is(*,#header-backdrop-any){color:#f6fbf9!important;text-shadow:0 1px 2px #00000040}
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-backdrop="media"] :is(#artistMediaStats,#scanState,#selectedCount span,#clearSelectionBtn,.pc-mode-count,.pc-list-info){color:#ffffffde!important}
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-backdrop="media"] .header-icon-cluster::before,:root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-backdrop="media"] #selectedCount::after,:root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-backdrop="media"] .pc-mode-heading::after{background:#ffffff47!important}
+}
+@media(prefers-reduced-motion:reduce){:root[data-fromm-theme].glass-light.pc-layout .viewer-header::after{transition:none}}
+/* Top-right header glass stays colorless on PC: the token pill uses the same
+   white rim as the logout/refresh droplets, and its clear face does not boost
+   the header color behind it. Reduced motion keeps its existing no-filter rule. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ :root[data-fromm-theme].glowme.glowme-phase3.pc-layout #tokenLifeWrap{--clear-control-line:#ffffff99}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header .fixed-glass-surface{backdrop-filter:blur(.4px)!important;-webkit-backdrop-filter:blur(.4px)!important}
+}

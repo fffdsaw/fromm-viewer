@@ -36,6 +36,7 @@ function syncMaterial(){
  const additions=[...near].filter(el=>!surfaces.has(el)&&el.isConnected&&el.checkVisibility()&&el.clientWidth&&el.clientHeight).map(el=>({el,relative:getComputedStyle(el).position==='static'}));
  for(const {el,relative}of additions){
   const face=document.createElement('span');face.className='fixed-glass-surface';face.setAttribute('aria-hidden','true');face.inert=true;
+  face.append(Object.assign(document.createElement('span'),{className:'glass-edge-light'}));
   if(relative)el.classList.add('fixed-glass-relative');el.classList.add('fixed-glass-control');el.prepend(face);surfaces.set(el,{face,glass:null});
  }
  if(!visibility||document.hidden||motion.matches)return;

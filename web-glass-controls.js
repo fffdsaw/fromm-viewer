@@ -1,10 +1,11 @@
 /* PC control optics. Meapri demo: LiquidGlass + LiquidInteractive/PointerField.
  * Only decorative faces flex: native controls, hit boxes and handlers stay put.
  * MIT upstream is preserved in vendor/meapri/LICENSE. */
-import {clearControls} from './web-clear-controls.js?v=artist-order-drag-20261203';
+import {clearControls} from './web-clear-controls.js?v=edge-light-20261203';
 import {updateRailCrossing} from './web-rail-lens.js?v=continuous-lens-20261117';
 import {glassPC,glassPreferences} from './web-glass-settings.js?v=artist-order-drag-20261203';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';
+const edgeLight=()=>Object.assign(document.createElement('span'),{className:'glass-edge-light'});
 const controls='.card-download,.replay-download,.chat-media-download,.chat-audio-play:not(.small-player-button),.chat-sound-download,.replay-play,#conversationNew,#chatToolsBtn,#chatMatchPrev,#chatMatchNext,#tokenLifeWrap,#scanBtn,#logoutMiniBtn,#channelRefresh,#scrollTopBtn,#sortBtn,#selectAllBtn,#saveSelectedBtn,#clearSelectionBtn,.live-mini-btn,.replay-page-back,.replay-page-download,#glassSettingsBtn,.glass-switch-thumb:not(#glassSettingsDialog *),.glass-preview-lens';
 const selected='.sidebar-open #rooms .room.active';
 const sidebarPreset=Object.freeze({refraction:80,thickness:60,blur:0,saturation:80,chromatic:88,opacity:60,specular:28});
@@ -32,7 +33,9 @@ function create(el,relative){
  // Keep the translating carrier separate from its lens. The rail lens
  // samples menu glyphs underneath it without owning their hit targets.
  const face=document.createElement('span');
- face.className='control-glass-surface'+(rail?' rail-lens-surface':'');face.setAttribute('aria-hidden','true');face.inert=true;el.prepend(face);
+ face.className='control-glass-surface'+(rail?' rail-lens-surface':'');face.setAttribute('aria-hidden','true');face.inert=true;
+ // The moving rail lens keeps its own optics; other faces carry the PC edge light.
+ if(!rail)face.append(edgeLight());el.prepend(face);
  el.classList.add(drop?'glass-droplet':'glass-control');
  if(el.matches('.card-download,.replay-download,.chat-media-download,.chat-audio-play:not(.small-player-button),.chat-sound-download,.replay-play'))el.classList.add('glass-on-image');
  if(rail||el.matches('.glowme-nav button'))face.style.setProperty('--rail-lens-radius',(Math.min(el.clientWidth,el.clientHeight)/2||20)+'px');

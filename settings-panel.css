@@ -184,3 +184,12 @@
 #glassSettingsDialog .artist-folder-group-name svg{width:18px;height:18px;flex:none;color:var(--theme-accent)}
 
 #glassSettingsDialog .artist-folder-path:focus span{white-space:normal;overflow-wrap:anywhere}
+#glassSettingsDialog .artist-order-settings{margin:20px 0 24px}
+#glassSettingsDialog .artist-order-list{list-style:none;margin:12px 0 0;padding:0;border:1px solid var(--theme-line);border-radius:16px;background:var(--theme-soft);overflow:clip}
+#glassSettingsDialog .artist-order-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;min-height:48px;padding:6px 8px 6px 14px;border-top:1px solid var(--theme-line);cursor:grab;font-size:14px}
+#glassSettingsDialog .artist-order-row:first-child{border-top:0}
+#glassSettingsDialog .artist-order-row.dragging{opacity:.5}
+#glassSettingsDialog .artist-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#glassSettingsDialog .artist-order-row button{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--theme-line);border-radius:999px;background:transparent;color:var(--theme-text);font:inherit;cursor:pointer}
+#glassSettingsDialog .artist-order-row button:disabled{opacity:.35;cursor:default}
+#glassSettingsDialog .artist-order-empty{padding:14px;color:var(--theme-muted);font-size:13px}

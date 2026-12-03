@@ -3,7 +3,7 @@
 let engineModule;
 const loadEngine=()=>engineModule||(engineModule=import('./vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126'));
 let LiquidGlass,pending=null;
-import {glassPreferences} from './web-glass-settings.js?v=glass-preferences-20261127';
+import {glassPreferences} from './web-glass-settings.js?v=artist-order-20261203';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';
 let owner=null,serial=0,builds=0,disposed=0;
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
@@ -96,7 +96,10 @@ function openChannel(trigger){
 function openChannelMember(trigger){
  const member=channelVideoState.artistMember;
  const selected=member?.channelId===channelVideoState.channelId?member.key:'';
- const entries=[['','멤버 전체'],...[...channelArtistMembers()].sort(([,a],[,b])=>window.FrommArtists?.compare(a,b)||a.localeCompare(b,'ko'))];
+ const members=[...channelArtistMembers()],group=state.live.channels.find(c=>c.id===channelVideoState.channelId)?.channelName||'';
+ // Same artist order setting as the artist list: name order, or the account's own room order.
+ const names=window.FrommArtistOrder?window.FrommArtistOrder.rankNames(members.map(([,name])=>name),state.rooms,group):members.map(([,name])=>name).sort((a,b)=>a.localeCompare(b,'ko'));
+ const entries=[['','멤버 전체'],...members.sort(([,a],[,b])=>names.indexOf(a)-names.indexOf(b))];
  open(trigger,{label:'Artist 멤버',items:entries.map(([value,label])=>({value,label,selected:value===selected})),onSelect:selectChannelArtistMember});
 }
 const channelTriggers='[data-channel-content-menu],[data-channel-member-menu]';

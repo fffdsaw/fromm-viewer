@@ -1,5 +1,5 @@
 /* Capsule-only adapter. Meapri MIT API + demo references: vendor/meapri/README.md. */
-import {glassPreferences} from './web-glass-settings.js?v=glass-preferences-20261127';
+import {glassPreferences} from './web-glass-settings.js?v=artist-order-20261203';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';
 let engineModule;
 const loadEngine=()=>engineModule||(engineModule=import('./vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126'));

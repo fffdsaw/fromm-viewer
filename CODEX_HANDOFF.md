@@ -1,3 +1,46 @@
+## Palette follow-ups and faster start — 2026-12-03 Korea
+
+Branch `claude/fromweb-security-audit-owlkv6`, restarted from main after PR #172 merged (see the resume notes below for the exact base). Two user requests. (1) Palette follow-ups seen in Classic: white lines on the search/date panel, the chat input focus ring, the green empty-artist prompt and the mint login advanced box. (2) "The first entry takes over 10 seconds": items 1, 2 and 4 of the proposed plan. PC first, as the user asked.
+
+Palette follow-ups (`themes.css`, `theme-followups-20261203`), outside Glow only: the search/date panel loses Glow's white `::before` rim and inset highlights, and its search field and jump button lose their white inset shadows. The panel keeps its palette border and a neutral drop shadow. The chat input, send, new-message and icon focus rings use `--theme-accent`. `.artist-select-prompt` uses `--theme-muted`. `.auth-advanced` uses `--theme-bg` and `--theme-line`, and its labels and bridge note use `--theme-muted`. Glow is unchanged. New `test/theme-followups.browser.cjs` (in `channel-videos.yml`) checks Classic, Sky and Glow at 1440 and 390. It fails on the previous main.
+
+Startup cause, as far as known: the user's own resource-timing list had nothing over 0.3s except `web-glass.js` (0.47s, a low-priority module). So in that sample the room request and the page files were not slow, and the 10s is not yet explained. Item 4 is there to find it. Items 1 and 2 shorten the part that waits for the network.
+
+Item 4: new `web-startup.js` (a classic script right after `<title>`, `?v=startup-20261203`). It marks steps: page file received, first paint, room request sent and answered, saved room list shown, screen opened or login form shown, artist selected, first chat/photo cell in `#timeline`, glass on, DOM ready, largest paint and load. Long animation frames (Chrome 123+) give the script files behind each stall over 50ms. Older browsers fall back to long tasks with lengths only. It watches the first 60s and keeps at most 300 stalls. `FrommStartup()` prints a Korean list and returns `{steps, stalls, slowFiles}`, and `FrommDiag().startup` holds the same. Same-site files are named by file name. Other sites are named by host plus the letters-only parts of the path, so IDs, numbers, file names and query strings are left out. No token, email, device ID or content is recorded.
+
+Item 2: the same script sends the room list GET with the same headers when a token and device ID are saved and not expired. It uses the same keys, legacy keys and seconds/milliseconds expiry rule as `index.html`. On localhost it goes through `/__fromm_proxy` like the app. `frommApiJson` uses that answer once, only for the same URL, token and device ID within 30s. A failed early request is sent again the normal way, so retries and auth handling are unchanged. There is one room request in total.
+
+Item 1: `loadRooms` saves `fromm.rooms.v1:<account scope>` as `{version:1, rooms:[…]}`. It holds at most 200 rooms, and each keeps only `id`, `hostChatRoomId`, `chatRoomName` and the host's `nick`, `nickname`, profile URLs and `defaultNameOverseas` strings. Keys, salts, user records and messages are not saved. With a saved list, `connectSavedAuth` draws it, hides the login gate and starts the token countdown before the room request returns. The conversation module then reopens the last artist from its own cache as before. The fresh list takes over the shown objects in place (keys cleared, then `Object.assign`), so `state.room` keeps its identity and gains the full fields. A shown artist missing from the fresh list closes its view through `resetUserScopedMemory`. A rejected login (401/403) clears the list and the view and shows the existing error. A network failure keeps the list and shows the existing "로그인은 유지됨" message. `forgetSavedAuth` removes the key. LIVE discovery still starts after the fresh list, and IndexedDB is not touched. Without a saved list, or with an empty one, startup behaves as before.
+
+New `test/startup-timing.browser.cjs` (in `conversation.yml`; `web-startup.js` was added to the path filters of `conversation.yml`, `channel-videos.yml` and `pages-verify.yml`, and to the `pages-verify.yml` hash list; `test/helpers/shell-assets.cjs` now serves it to the mock-server player tests) covers these cases:
+- The room request arrives while a head script is still held, and there is one request in total.
+- The saved list keeps display fields only.
+- The timing steps come in order, use Korean labels and hold no private data.
+- On reload the saved list and the last artist show before the request returns.
+- The in-place refresh handles a renamed, a removed and an added artist, keeping the open artist's identity and highlight.
+- A removed open artist closes its view.
+- A network failure keeps the list.
+- A rejected login removes the list and shows the form.
+- Logout forgets the list.
+- Without a saved login nothing is requested early.
+
+The early-request check fails on the previous main.
+
+Tests in this container: Node 22.23.5 and Playwright 1.62.1 Chromium. Units: 286 passed. Browser: the 88 workflow commands and the two new tests were run one by one. 79 passed, including `startup-timing` and `theme-followups`. The other results:
+- Five mock-server player runs failed because `test/helpers/shell-assets.cjs` did not yet serve `web-startup.js`: channel-videos, channel-player and replay-player, two of them in installed mode. After the fix all five passed.
+- `conversation-controls` timed out only while other browser runs were going. It is a race between `isVisible` and `click` on the latest-message button. It passed alone at all three sizes.
+- `rail-lens-refraction` is flaky on the previous main too: the media button can be measured while the rail is still opening. In this container it failed 1 of 3 runs on main `bd5f62c` and 2 of 3 on this branch. CI passes it.
+- Four failures happen only in this container: `channel-photos` and `votes` (the download filename comes back as `download`), and `video-quality` and `video-startup` (the hls.js download is blocked).
+
+Measurement: a paired synthetic startup, 5 runs each. It is a second visit with a saved login, 12 rooms, 800ms API latency and the CPU slowed 4x. Medians, previous main to this branch:
+- Room request sent: 360ms to 170ms.
+- Screen open: 1207ms to 377ms.
+- First chat message shown: 1334ms to 596ms.
+
+These numbers are synthetic, and the user's 10s was not reproduced. Known gaps: the real cause of the 10s stays unknown until a `FrommStartup()` report comes from the user's browser. Script file names for stalls need long animation frames (Chrome 123+); other browsers get stall lengths only.
+
+Resume: `git fetch origin && git log --oneline -5 origin/claude/fromweb-security-audit-owlkv6`. Then read the open PR's head and checks with `gh api "repos/fffdsaw/fromm-viewer/pulls?head=fffdsaw:claude/fromweb-security-audit-owlkv6&state=all"`. Merging needs the user's approval.
+
 ## PC Liquid Glass edge light and scroll edge — 2026-12-03 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6`, restarted from main `bd5f62c` after PR #171 merged. User goal: move the glass toward Apple Liquid Glass. After an assessment (keep the Meapri SVG engine; WebGL page-snapshot libraries cannot follow live chat/video and would copy private conversation pixels; Chrome HTML-in-Canvas is still an origin trial), the user chose steps 1 and 2: edge light and a scroll edge. PC only.

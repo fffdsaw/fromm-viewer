@@ -1,0 +1,112 @@
+'use strict';
+// Synthetic fixture only. PC Liquid Glass light: glass rims rest under a top-left
+// light and turn toward a nearby pointer; content dissolves under the header.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const edgeVars=el=>['--edge-x','--edge-y','--edge-a'].map(name=>el.style.getPropertyValue(name));
+(async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
+try{
+ const {page,context,errors}=await open(browser,server.url,{width:1440,height:900});
+ await page.waitForFunction(()=>document.documentElement.classList.contains('glass-light'));
+ const edgeShown=()=>page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge');return !!e&&!e.hidden&&getComputedStyle(e).display!=='none';});
+
+ // At the top nothing sits under the header, so there is no scroll edge.
+ await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(120);
+ assert.equal(await edgeShown(),false,'no scroll edge at the top');
+ await page.evaluate(()=>scrollTo(0,640));
+ await page.waitForFunction(()=>{const e=document.querySelector('.pc-scroll-edge');return e&&!e.hidden&&getComputedStyle(e).opacity==='1';});
+ const geo=await page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge'),r=e.getBoundingClientRect(),h=document.querySelector('.viewer-header').getBoundingClientRect(),s=getComputedStyle(e);
+  return {top:r.top,bottom:h.bottom,left:r.left,hLeft:h.left,right:r.right,hRight:h.right,height:r.height,blur:s.backdropFilter,mask:s.maskImage,z:+s.zIndex,events:s.pointerEvents,
+   dock:+getComputedStyle(document.querySelector('#chatSearchDock')).zIndex,header:+getComputedStyle(document.querySelector('.viewer-header')).zIndex,sidebar:+getComputedStyle(document.querySelector('#sidebar')).zIndex};});
+ assert.ok(Math.abs(geo.top-(geo.bottom-1))<=1,'the edge starts at the header bottom');
+ assert.ok(Math.abs(geo.left-(geo.hLeft-12))<=1&&Math.abs(geo.right-(geo.hRight+12))<=1,'the edge spans the header and its gutters');
+ assert.equal(geo.height,24);assert.match(geo.blur,/blur\(/);assert.match(geo.mask,/gradient/);assert.equal(geo.events,'none');
+ assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.header<geo.sidebar,'search dock, header and sidebar stay above the edge');
+
+ // Content under the band fades toward the page; below the band it is untouched.
+ const probe=async()=>{
+  await page.evaluate(()=>{document.querySelector('#edge-probe')?.remove();const h=document.querySelector('.viewer-header').getBoundingClientRect(),d=document.createElement('div');d.id='edge-probe';
+   Object.assign(d.style,{position:'absolute',left:'340px',width:'300px',top:scrollY+h.bottom-20+'px',height:'90px',background:'#000'});document.body.append(d);});
+  await page.waitForTimeout(80);
+  const bottom=await page.evaluate(()=>document.querySelector('.viewer-header').getBoundingClientRect().bottom),png=await page.screenshot({clip:{x:480,y:Math.round(bottom),width:1,height:40}});
+  return page.evaluate(async b64=>{const img=new Image();img.src='data:image/png;base64,'+b64;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);
+   const lum=y=>{const [r,g,b]=x.getImageData(0,y,1,1).data;return Math.round((r+g+b)/3);};return {top:lum(2),below:lum(34)};},png.toString('base64'));
+ };
+ const soft=await probe();
+ assert.ok(soft.top>150,`content right under the header dissolves into the page (${soft.top})`);
+ assert.ok(soft.below<10,`content below the band stays sharp (${soft.below})`);
+
+ // Rims: the header and glass faces carry one; the moving rail lens does not.
+ assert.equal(await page.locator('.viewer-header>.glass-edge-light').count(),1);
+ await page.locator('#chatToolsBtn').hover();
+ await page.waitForFunction(()=>document.querySelector('#chatToolsBtn>.control-glass-surface>.glass-edge-light'));
+ await page.waitForFunction(()=>document.querySelector('#scrollTopBtn>.fixed-glass-surface>.glass-edge-light'));
+ assert.equal(await page.locator('.rail-lens-surface .glass-edge-light').count(),0,'the rail lens keeps its own optics');
+ assert.equal(await page.locator('.glass-edge-light').evaluateAll(els=>els.every(el=>getComputedStyle(el).pointerEvents==='none')),true);
+
+ // Rest: no pointer nearby, so no inline light and the top-left rest highlight.
+ const logout=page.locator('#logoutMiniBtn'),box=await logout.boundingBox();
+ await page.mouse.move(700,820,{steps:3});
+ await page.waitForFunction(()=>!document.querySelector('#logoutMiniBtn').style.getPropertyValue('--edge-x'));
+ const restShadow=await logout.evaluate(el=>getComputedStyle(el).boxShadow);
+ assert.match(restShadow,/inset/);
+ // A pointer to the right lights the right rim; below lights the bottom rim.
+ await page.mouse.move(box.x+box.width+30,box.y+box.height/2,{steps:4});
+ await page.waitForFunction(()=>{const [x,,a]=['--edge-x','--edge-y','--edge-a'].map(n=>+document.querySelector('#logoutMiniBtn').style.getPropertyValue(n));return x>.8&&a>.8;});
+ assert.notEqual(await logout.evaluate(el=>getComputedStyle(el).boxShadow),restShadow,'the rim follows the pointer');
+ await page.mouse.move(box.x+box.width/2,box.y+box.height+40,{steps:4});
+ await page.waitForFunction(()=>+document.querySelector('#logoutMiniBtn').style.getPropertyValue('--edge-y')>.8);
+ assert.ok(await page.evaluate(()=>+document.querySelector('.viewer-header>.glass-edge-light').style.getPropertyValue('--edge-a')>.6),'the header rim brightens near the pointer');
+ // Hit boxes are unchanged: the real button still receives the pointer.
+ assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('#logoutMiniBtn')?.id,[box.x+box.width/2,box.y+box.height/2]),'logoutMiniBtn');
+ // Leaving the window returns every rim to rest.
+ await page.mouse.move(700,820,{steps:3});await page.evaluate(()=>document.documentElement.dispatchEvent(new MouseEvent('mouseleave')));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.glass-edge-light,.viewer-header button')].every(el=>!el.style.getPropertyValue('--edge-x')));
+
+ // Reduced motion keeps the rest light still.
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.mouse.move(box.x+box.width+30,box.y+box.height/2,{steps:4});await page.waitForTimeout(300);
+ assert.deepEqual(await logout.evaluate(edgeVars),['','',''],'no pointer tracking with reduced motion');
+ assert.equal(await page.locator('.viewer-header>.glass-edge-light').evaluate(el=>getComputedStyle(el).display),'block','the rest rim remains');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+
+ // Turning glass OFF restores the previous hard edge and plain header.
+ await page.evaluate(()=>FrommGlassSettings.set({enabled:false},{immediate:true}));
+ await page.waitForFunction(()=>!document.documentElement.classList.contains('glass-light'));
+ assert.equal(await edgeShown(),false);
+ assert.equal(await page.locator('.viewer-header>.glass-edge-light').evaluate(el=>getComputedStyle(el).display),'none');
+ assert.equal(await page.locator('.viewer-header').evaluate(el=>getComputedStyle(el).boxShadow),'rgba(36, 75, 58, 0.03) 0px 2px 6px 0px');
+ const hard=await probe();
+ assert.ok(hard.top<10,`glass OFF keeps the previous hard cut (${hard.top})`);
+ await page.evaluate(()=>FrommGlassSettings.set({enabled:true},{immediate:true}));
+ await page.waitForFunction(()=>document.documentElement.classList.contains('glass-light'));
+ await page.waitForFunction(()=>{const e=document.querySelector('.pc-scroll-edge');return e&&!e.hidden;});
+
+ // Forced colors use the system palette without decorative light.
+ await page.emulateMedia({forcedColors:'active'});
+ await page.waitForFunction(()=>!document.documentElement.classList.contains('glass-light'));
+ assert.equal(await page.locator('.viewer-header>.glass-edge-light').evaluate(el=>getComputedStyle(el).display),'none');
+ assert.equal(await edgeShown(),false);
+ await page.emulateMedia({forcedColors:'none'});
+ await page.waitForFunction(()=>document.documentElement.classList.contains('glass-light'));
+
+ // Other themes fade into their own page color.
+ await page.evaluate(()=>FrommThemes.set('classic'));
+ const classic=await page.evaluate(()=>[getComputedStyle(document.querySelector('.pc-scroll-edge')).getPropertyValue('--edge-color').trim(),getComputedStyle(document.documentElement).getPropertyValue('--theme-bg').trim()]);
+ assert.equal(classic[0],classic[1],'classic theme fades into its own background');
+ await page.evaluate(()=>FrommThemes.set('glow'));
+
+ // Logged out: no scroll edge over the login screen.
+ await page.evaluate(()=>document.querySelector('#loginGate').classList.remove('hidden'));
+ await page.waitForFunction(()=>{const e=document.querySelector('.pc-scroll-edge');return !e||e.hidden;});
+ await page.evaluate(()=>document.querySelector('#loginGate').classList.add('hidden'));
+ assert.deepEqual(errors,[]);await context.close();
+
+ // Phones are not PC: no light class, rims or edge.
+ {const {page,context,errors}=await open(browser,server.url,{width:390,height:844});
+  await page.evaluate(()=>scrollTo(0,640));await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('glass-light')),false);
+  assert.equal(await page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge');return !e||e.hidden;}),true);
+  assert.deepEqual(errors,[]);await context.close();}
+ console.log('1440: rest/pointer rims, header lift, soft scroll edge under the header, reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS');
+}finally{await browser.close();await server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

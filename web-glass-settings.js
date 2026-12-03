@@ -162,6 +162,8 @@ function mountArtistOrderSettings(panel){
   (row?.querySelector(`[data-order-move="${to<from?'up':'down'}"]:not(:disabled)`)||row?.querySelector('[data-order-move]:not(:disabled)'))?.focus();
  };
  function refresh(){
+  // PC only, like the per-artist save folders.
+  section.hidden=!glassPC.matches;
   const custom=order.custom(),rooms=order.sortRooms(state.rooms||[]);
   switchControl.setChecked(custom,{animate:false});
   note.textContent=custom?'끌어서 놓거나 ↑·↓ 버튼으로 순서를 바꾸세요. 왼쪽 아티스트 목록, 저장 폴더, 채널 멤버 메뉴에 같은 순서가 적용됩니다.':'꺼져 있으면 가나다순으로 표시합니다. 켜면 순서를 직접 정할 수 있습니다.';
@@ -183,7 +185,7 @@ function mountArtistOrderSettings(panel){
    row.append(label,up,down);list.append(row);
   });
  }
- window.addEventListener('fromm-artist-order-change',()=>{if(section.isConnected)refresh();});
+ window.addEventListener('fromm-artist-order-change',()=>{if(section.isConnected)refresh();});glassPC.addEventListener('change',refresh);
  return refresh;
 }
 function mountSaveFolderSettings(panel){

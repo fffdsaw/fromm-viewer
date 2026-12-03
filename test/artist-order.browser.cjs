@@ -1,12 +1,12 @@
 'use strict';
-// Synthetic subscriptions only. Artist order: name order by default, per-account custom order when ON.
+// Synthetic subscriptions only. Artist order: name order by default, per-account custom order when ON (PC setting).
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
 const rooms=[['h','송하영'],['oh','쩡이 💙'],['x','다른 그룹 가수'],['j','박지원'],['a','아린']].map(([id,nick])=>({id:'fixture-'+id,hostChatRoomId:'host-'+id,host:{nick}}));
 const byName=['다른 그룹 가수','박지원','송하영','아린','쩡이 💙'];
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
- for(const width of [1440,390]){
+ for(const width of [1440]){
   const {page,context,errors}=await open(browser,server.url,{width});
   const sidebar=()=>page.locator('#rooms .room').allTextContents();
   const aligned=()=>page.evaluate(()=>[...document.querySelectorAll('#rooms .room')].every((button,i)=>button.textContent===state.rooms[i]?.host?.nick));

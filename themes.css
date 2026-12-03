@@ -84,6 +84,15 @@
 
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]) .login-panel input{background:var(--theme-soft);color:var(--theme-text);border-color:var(--theme-line)}
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]) .login-panel input::placeholder{color:var(--theme-muted);opacity:1}
+/* Palette follow-ups (2026-12-03). Glow's white glass highlights read as white
+   lines on the other palettes, and a few Glow-only colors stayed green/mint. */
+:root[data-fromm-theme]:not([data-fromm-theme="glow"]) #chatToolsPanel{box-shadow:0 12px 26px #0000001f!important}
+:root[data-fromm-theme]:not([data-fromm-theme="glow"]) #chatToolsPanel::before{border-color:transparent!important;box-shadow:none!important;background:none!important}
+:root[data-fromm-theme]:not([data-fromm-theme="glow"]) #chatToolsPanel :is(#chatSearchInput,#dateJumpBtn){box-shadow:none!important}
+:root[data-fromm-theme]:not([data-fromm-theme="glow"]) :is(#conversationInput,#conversationSend,#conversationNew,.conversation-icon):focus-visible{outline-color:var(--theme-accent)}
+:root[data-fromm-theme]:not([data-fromm-theme="glow"]) .artist-select-prompt{color:var(--theme-muted)}
+:root[data-fromm-theme]:not([data-fromm-theme="glow"]) .auth-advanced{background:var(--theme-bg);border-color:var(--theme-line)}
+:root[data-fromm-theme]:not([data-fromm-theme="glow"]) .auth-advanced :is(label,.pages-bridge-note){color:var(--theme-muted)}
 
 /* One palette for the header dividers, toolbar surfaces and player tracks. */
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]){--pc-surround:var(--theme-bg);--pc-tools-fill:var(--theme-soft);--pc-tools-line:var(--theme-line);--pc-tools-text:var(--theme-text)}

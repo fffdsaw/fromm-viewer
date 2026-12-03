@@ -8,6 +8,7 @@
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()" />
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'" />
 <title>Fromm Viewer</title>
+<script src="web-startup.js?v=startup-20261203"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d5f5f0">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/glowme/favicon-32.png">
@@ -1167,7 +1168,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <script src="web-artists.js?v=artist-order-20261203"></script>
 <link rel="stylesheet" href="conversation.css?v=chat-settings-shade-20261127">
 <link rel="stylesheet" href="compact-player.css?v=controls-live-20261116">
-<link rel="stylesheet" href="themes.css?v=edge-light-20261203">
+<link rel="stylesheet" href="themes.css?v=theme-followups-20261203">
 <link rel="stylesheet" href="settings-panel.css?v=artist-order-drag-20261203">
 <link rel="stylesheet" href="channel-photos.css?v=channel-artist-20261119">
 <link rel="stylesheet" href="glowme-controls.css?v=artist-folders-20261126">
@@ -3205,7 +3206,8 @@ function diagnosticsSnapshot(){
     generatedAt:new Date().toISOString(),
     note:"토큰, Device ID, 이메일, 응답 본문, 쿼리스트링은 포함하지 않음",
     recentRequests:[...API_DIAGNOSTICS],
-    recentLiveEvents:LIVE_DIAGNOSTICS.map(event=>({...event}))
+    recentLiveEvents:LIVE_DIAGNOSTICS.map(event=>({...event})),
+    startup:window.FrommStartup?.data() || null
   };
 }
 
@@ -3255,7 +3257,11 @@ async function frommApiJson(path, query=null, {signal=null}={}){
 
   let r;
   try{
-    r = await fetch(url.toString(),{
+    // Startup: web-startup.js may have sent this exact request already. A failed
+    // early request is sent again here.
+    const early=!query && !signal ? window.FrommStartup?.takeRooms(url.toString(),auth.token,auth.uuid) : null;
+    if(early) r = await early.catch(()=>null);
+    r ||= await fetch(url.toString(),{
       method:"GET",
       signal,
       headers:{
@@ -6809,6 +6815,7 @@ function resetUserScopedMemory(){
 }
 
 function forgetSavedAuth(){
+  forgetRoomSnapshot();
   clearStoredAuth();
   setActiveAuth();
   clearLoginFields();
@@ -7250,6 +7257,7 @@ async function connectSavedAuth({silent=false}={}){
 
   setActiveAuth(saved.token,saved.uuid,saved.email);
   if(viewerDesktop.matches)void ensureReplyIdentity();
+  const shownEarly = showSavedRooms();
 
   try{
     await loadRoomsForSession({attempts:3});
@@ -7260,6 +7268,14 @@ async function connectSavedAuth({silent=false}={}){
     return true;
   }catch(e){
     if(isAuthenticationFailure(e)){
+      if(shownEarly){
+        stopTokenCountdown();
+        resetUserScopedMemory();
+        $("#rooms").innerHTML = "";
+        $("#artistTitle").textContent = "아티스트를 선택하세요";
+        syncArtistHeaderProfile();
+        render();
+      }
       setActiveAuth();
 
       showLoginGate(
@@ -7508,9 +7524,89 @@ async function ensureFullChatHistory(){
 }
 
 async function loadRooms(){
+  window.FrommStartup?.mark("rooms-request");
   const data = await frommApiJson(FROMM_COMPAT.endpoints.rooms);
-  state.rooms = extractRooms(data);
+  window.FrommStartup?.mark("rooms-response");
+  state.rooms = adoptFreshRooms(extractRooms(data));
+  saveRoomSnapshot(state.rooms);
   renderRoomButtons();
+}
+
+// Startup (2026-12-03): this login's last room list is kept on this device with
+// display fields only (no keys, user records or messages), so a saved login can
+// show the artists before the room request returns. The fresh list replaces it.
+const ROOM_SNAPSHOT_PREFIX = "fromm.rooms.v1:";
+const roomSnapshots = new WeakSet();
+const roomIdentity = room=>`${room?.id ?? ""}::${room?.hostChatRoomId ?? ""}`;
+const roomSnapshotKey = ()=>ROOM_SNAPSHOT_PREFIX+currentAccountScope();
+
+function snapshotRoom(room){
+  const host = room?.host || {}, kept = {};
+  for(const key of ["nick","nickname","profileUrl","profileUrlThumbnail","defaultProfileUrl"]){
+    if(typeof host[key]==="string") kept[key] = host[key];
+  }
+  const names = host.defaultNameOverseas;
+  if(names && typeof names==="object"){
+    kept.defaultNameOverseas = Object.fromEntries(Object.entries(names).filter(([,v])=>typeof v==="string"));
+  }
+  const id = value=>typeof value==="string" || typeof value==="number" ? value : "";
+  return {id:id(room?.id),hostChatRoomId:id(room?.hostChatRoomId),chatRoomName:typeof room?.chatRoomName==="string" ? room.chatRoomName : "",host:kept};
+}
+
+function saveRoomSnapshot(rooms){
+  try{
+    const list = rooms.slice(0,200).map(snapshotRoom).filter(room=>room.hostChatRoomId!=="");
+    localStorage.setItem(roomSnapshotKey(),JSON.stringify({version:1,rooms:list}));
+  }catch{}
+}
+
+function readRoomSnapshot(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(roomSnapshotKey()) || "null");
+    if(saved?.version!==1 || !Array.isArray(saved.rooms)) return [];
+    return saved.rooms.map(snapshotRoom).filter(room=>room.hostChatRoomId!=="").map(room=>{roomSnapshots.add(room);return room;});
+  }catch{
+    return [];
+  }
+}
+
+function forgetRoomSnapshot(){
+  try{ localStorage.removeItem(roomSnapshotKey()); }catch{}
+}
+
+// Fresh rooms take over the shown snapshot objects in place, so the selected
+// artist and its conversation keep running. A shown artist the account no longer
+// has leaves the view.
+function adoptFreshRooms(fresh){
+  const shown = new Map(state.rooms.filter(room=>roomSnapshots.has(room)).map(room=>[roomIdentity(room),room]));
+  if(!shown.size) return fresh;
+  const rooms = fresh.map(room=>{
+    const old = shown.get(roomIdentity(room));
+    if(!old) return room;
+    shown.delete(roomIdentity(room));
+    roomSnapshots.delete(old);
+    for(const key of Object.keys(old)) delete old[key];
+    return Object.assign(old,room);
+  });
+  if(state.room && roomSnapshots.has(state.room)){
+    resetUserScopedMemory();
+    $("#artistTitle").textContent = "아티스트를 선택하세요";
+    syncArtistHeaderProfile();
+    render();
+  }
+  return rooms;
+}
+
+// Shows the saved room list and opens the screen while the login is checked.
+function showSavedRooms(){
+  const rooms = readRoomSnapshot();
+  if(!rooms.length) return false;
+  state.rooms = rooms;
+  renderRoomButtons();
+  window.FrommStartup?.mark("rooms-cache");
+  hideLoginGate();
+  startTokenCountdown();
+  return true;
 }
 
 // Artist order setting: name order by default, or the account's own order.
@@ -7555,6 +7651,7 @@ function syncArtistHeaderProfile(){
 }
 
 function selectRoom(i, btn,{restoreHistoryPosition=false}={}){
+  window.FrommStartup?.mark("room");
   // Explicit artist clicks enter latest; authenticated startup may restore
   // the saved reader position after a reload.
   globalThis.FrommConversation?.beforeRoom(state.rooms[i],{restoreViewOnEntry:restoreHistoryPosition});

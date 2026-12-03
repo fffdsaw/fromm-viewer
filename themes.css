@@ -220,7 +220,7 @@
  :root[data-fromm-theme].glowme.glowme-phase3.glass-light.pc-layout .viewer-header button:not(.morph-source-open,#edge-light-none){
   box-shadow:inset calc(var(--edge-x,-.6)*-1.5px) calc(var(--edge-y,-.8)*-1.5px) 1px rgb(255 255 255/calc(var(--edge-a,.6)*1.5*var(--edge-gain,1))),
    inset calc(var(--edge-x,-.6)*1px) calc(var(--edge-y,-.8)*1px) 1px -.25px rgb(255 255 255/calc(var(--edge-a,.6)*.6*var(--edge-gain,1))),
-   inset 0 -2px 3px #193e3412,0 2px 4px #142c2814!important;
+   inset 0 -2px 3px #00000012,0 2px 4px #00000014!important;
  }
  :root[data-fromm-theme="glow"].glass-light.pc-layout .viewer-header{box-shadow:0 10px 24px -14px #173e3038,0 2px 6px #244b3a0d}
  :root.glass-light.pc-layout .pc-scroll-edge:not([hidden]){
@@ -232,3 +232,12 @@
  :root[data-fromm-theme]:not([data-fromm-theme="glow"]) .pc-scroll-edge{--edge-color:var(--theme-bg)}
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.glass-edge-light,.pc-scroll-edge{display:none!important}}
+/* Top-right header glass stays colorless on PC: the token pill uses the same
+   white rim as the logout/refresh droplets, and its clear face does not boost
+   the header color behind it. Reduced motion keeps its existing no-filter rule. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ :root[data-fromm-theme].glowme.glowme-phase3.pc-layout #tokenLifeWrap{--clear-control-line:#ffffff99}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header .fixed-glass-surface{backdrop-filter:blur(.4px)!important;-webkit-backdrop-filter:blur(.4px)!important}
+}

@@ -226,10 +226,9 @@ function mountArtistOrderSettings(panel){
   if(!rooms.length){const empty=document.createElement('li');empty.className='artist-order-empty';empty.textContent='구독한 아티스트가 표시되면 순서를 정할 수 있습니다.';list.append(empty);return;}
   for(const room of rooms){
    const id=order.roomId(room);if(!id)continue;
-   const name=order.roomName(room)||'아티스트',row=document.createElement('li'),handle=document.createElement('span'),label=document.createElement('span');
+   const name=order.roomName(room)||'아티스트',row=document.createElement('li'),label=document.createElement('span');
    row.className='artist-order-row';row.dataset.artistOrder=id;row.tabIndex=0;row.setAttribute('aria-label',name+', Alt+위·아래 화살표로 순서 변경');
-   handle.className='artist-order-handle';handle.setAttribute('aria-hidden','true');handle.innerHTML='<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="4" r="1.2"/><circle cx="10.5" cy="4" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12" r="1.2"/><circle cx="10.5" cy="12" r="1.2"/></svg>';
-   label.className='artist-order-name';label.textContent=name;row.append(handle,label);list.append(row);
+   label.className='artist-order-name';label.textContent=name;row.append(label);list.append(row);
   }
  }
  function refresh({snap=false}={}){

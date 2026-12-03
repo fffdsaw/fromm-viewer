@@ -18,6 +18,18 @@ only while the page is scrolled. Glass OFF, forced colors, reduced transparency
 and phones keep the previous look; reduced motion keeps the rest light still.
 Vendor JS, worker and license are unchanged.
 
+Header glass (same day): with `.glass-light` the PC header face is the theme
+tint at 68% over one CSS `blur(18px) saturate(1.4)` backdrop filter. The
+page-colored gutter keeps a header-shaped `clip-path` hole, so content shows
+only through the header. No SVG displacement pane is used: under an 18px blur a
+rim-only displacement is not visible, and the earlier full-pane SVG lens cost
+scroll frames. `web-glass-light.js` hit-tests a 12x2 grid beneath the header
+(position only, at most every 120ms, not on pointer moves; an opaque layer ends
+the look) and sets `data-backdrop="media|page"`. Over photo/video cells light
+palettes use a deep tint (theme text mixed with black, 72%) with light text that
+passes WCAG AA over white; Classic deepens its own tint. Glass OFF, reduced
+transparency, forced colors and phones keep the opaque header.
+
 ## Convex edge material — 2026-11-24
 
 The app wrapper opts existing optical controls, the Channel menu and the save result card into a rounded convex bevel. `assets/convex-edge.js` generates a lossless signed-distance map in the existing worker or its main-thread fallback. The ESM bundle normalizes the neutral vector, caps sampling shift to the bevel width and preserves the SDK's filter lifecycle, RGB paths and live morph strength. The same backdrop supplies the flat centre and the displaced edge. The optional specular map paints only the outer rim. Existing fixed-action and sidebar drag profiles still use their dedicated materials. Reapply the ESM and worker integration when updating the pinned vendor files.

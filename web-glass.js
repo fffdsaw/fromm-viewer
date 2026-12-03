@@ -1,10 +1,10 @@
-import './web-morph-menu.js?v=artist-order-20261203';
-import './web-clear-controls.js?v=artist-order-20261203';
-import './web-glass-controls.js?v=artist-order-20261203';
-import {glassPC,glassPreferences,mountGlassSettings} from './web-glass-settings.js?v=artist-order-20261203';
+import './web-morph-menu.js?v=artist-order-drag-20261203';
+import './web-clear-controls.js?v=artist-order-drag-20261203';
+import './web-glass-controls.js?v=artist-order-drag-20261203';
+import {glassPC,glassPreferences,mountGlassSettings} from './web-glass-settings.js?v=artist-order-drag-20261203';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';
 mountGlassSettings();window.addEventListener('load',mountGlassSettings,{once:true});
-import('./web-capsule-materialize.js?v=artist-order-20261203').then(({createCapsuleMaterializer})=>{
+import('./web-capsule-materialize.js?v=artist-order-drag-20261203').then(({createCapsuleMaterializer})=>{
  window.FrommCapsuleMaterializer=createCapsuleMaterializer;window.dispatchEvent(new Event('fromm-capsule-ready'));
 }).catch(()=>{});
 /* Visible mobile controls use the same material immediately, including while

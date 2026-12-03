@@ -140,6 +140,7 @@ function placeInstall(){
  // action so settings remain reachable with the narrow rail collapsed.
  if(footer){if(glassPC.matches)document.querySelector('#sidebar .rail-head')?.append(footer);else document.querySelector('#sidebar')?.append(footer);}
 }
+let cancelOrderDrag=()=>false;
 function mountArtistOrderSettings(panel){
  const order=window.FrommArtistOrder;
  if(!order)return null;
@@ -153,40 +154,104 @@ function mountArtistOrderSettings(panel){
  section.append(heading,note,list);panel.append(section);
  const switchControl=mountLiquidGlassSwitch(toggle,{onToggle:checked=>{order.setCustom(checked,state.rooms);},effectsEnabled:()=>values.enabled,canRender:()=>glassPC.matches});
  window.addEventListener('fromm-theme-change',()=>switchControl.refreshTheme());glassPreferences.subscribe(()=>switchControl.refreshTheme());
- let dragged=null;
- const move=(from,to)=>{
-  const ids=[...list.querySelectorAll('[data-artist-order]')].map(row=>row.dataset.artistOrder);
-  if(to<0||to>=ids.length||from===to)return;
-  const [id]=ids.splice(from,1);ids.splice(to,0,id);order.setOrder(ids);
-  const row=list.querySelector(`[data-artist-order="${CSS.escape(id)}"]`);
-  (row?.querySelector(`[data-order-move="${to<from?'up':'down'}"]:not(:disabled)`)||row?.querySelector('[data-order-move]:not(:disabled)'))?.focus();
- };
- function refresh(){
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let shown=null,listAnimation=null,drag=null,settle=null;
+ const rows=()=>[...list.querySelectorAll('[data-artist-order]')];
+ const ids=()=>rows().map(row=>row.dataset.artistOrder);
+ function commit(next,focusId){
+  order.setOrder(next);
+  if(focusId)list.querySelector(`[data-artist-order="${CSS.escape(focusId)}"]`)?.focus({preventScroll:false});
+ }
+ // Pointer drag: the held card follows the pointer and the others slide aside.
+ function begin(row,event){
+  const items=rows(),from=items.indexOf(row),listTop=list.getBoundingClientRect().top;
+  drag={row,id:event.pointerId,from,to:from,startY:event.clientY,offset:0,moved:false,items,
+   tops:items.map(item=>item.getBoundingClientRect().top-listTop),heights:items.map(item=>item.getBoundingClientRect().height),scrollTop:scroller()?.scrollTop||0};
+  row.setPointerCapture(event.pointerId);
+ }
+ const scroller=()=>list.closest('.glass-settings-body');
+ function layout(){
+  const {items,from,to,heights}=drag,size=heights[from];
+  items.forEach((item,i)=>{if(item===drag.row)return;const shift=from<to&&i>from&&i<=to?-size:from>to&&i>=to&&i<from?size:0;item.style.transform=shift?`translateY(${shift}px)`:'';});
+ }
+ function track(clientY){
+  const {items,from,tops,heights}=drag,last=items.length-1;
+  // Keep the held card inside the list so its rounded frame stays intact.
+  const delta=Math.max(-tops[from],Math.min(tops[last]+heights[last]-heights[from]-tops[from],clientY-drag.startY+((scroller()?.scrollTop||0)-drag.scrollTop)));
+  drag.offset=delta;drag.row.style.transform=`translateY(${delta}px)`;
+  const center=tops[from]+heights[from]/2+delta;let to=0;
+  items.forEach((item,i)=>{if(i!==from&&tops[i]+heights[i]/2<center)to++;});
+  if(to!==drag.to){drag.to=to;layout();}
+ }
+ function autoScroll(){
+  if(!drag?.moved)return;const box=scroller();if(box){const r=box.getBoundingClientRect(),y=drag.lastY;const step=y<r.top+36?-8:y>r.bottom-36?8:0;if(step){box.scrollTop+=step;track(y);}}
+  drag.frame=requestAnimationFrame(autoScroll);
+ }
+ function finish(cancel=false){
+  const current=drag;drag=null;if(!current)return;
+  cancelAnimationFrame(current.frame);
+  const {row,items,from,tops,heights}=current,to=cancel?from:current.to;
+  if(!current.moved){row.classList.remove('dragging');return;}
+  // Glide the held card into its slot, then save the new order.
+  const target=to>from?tops[to]+heights[to]-heights[from]-tops[from]:tops[to]-tops[from];
+  if(cancel)items.forEach(item=>{item.style.transform='';});
+  row.classList.add('settling');row.style.transform=target?`translateY(${target}px)`:'';
+  const done=()=>{if(settle!==done)return;settle=null;row.classList.remove('dragging','settling');list.classList.remove('sorting');
+   if(to===from){items.forEach(item=>{item.style.transform='';});return;}
+   const next=ids();const [id]=next.splice(from,1);next.splice(to,0,id);commit(next,id);};
+  settle=done;
+  if(reduced.matches||Math.abs(target-current.offset)<1)done();else{row.addEventListener('transitionend',done,{once:true});setTimeout(done,260);}
+ }
+ list.addEventListener('pointerdown',event=>{
+  const row=event.target.closest('[data-artist-order]');
+  if(!row||drag||settle||event.button!==0)return;
+  event.preventDefault();row.focus({preventScroll:true});begin(row,event);
+ });
+ list.addEventListener('pointermove',event=>{
+  if(!drag||event.pointerId!==drag.id)return;drag.lastY=event.clientY;
+  if(!drag.moved){if(Math.abs(event.clientY-drag.startY)<4)return;drag.moved=true;drag.row.classList.add('dragging');list.classList.add('sorting');drag.frame=requestAnimationFrame(autoScroll);}
+  track(event.clientY);
+ });
+ for(const name of ['pointerup','lostpointercapture'])list.addEventListener(name,event=>{if(drag&&event.pointerId===drag.id)finish();});
+ list.addEventListener('pointercancel',event=>{if(drag&&event.pointerId===drag.id)finish(true);});
+ // Keyboard: Alt+↑/↓ moves the focused artist.
+ list.addEventListener('keydown',event=>{
+  const row=event.target.closest('[data-artist-order]');
+  if(!row||drag||settle||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key))return;
+  event.preventDefault();const next=ids(),from=next.indexOf(row.dataset.artistOrder),to=from+(event.key==='ArrowUp'?-1:1);
+  if(to<0||to>=next.length)return;next.splice(to,0,next.splice(from,1)[0]);commit(next,row.dataset.artistOrder);
+ });
+ function paintRows(){
+  const rooms=order.sortRooms(state.rooms||[]);list.replaceChildren();
+  if(!rooms.length){const empty=document.createElement('li');empty.className='artist-order-empty';empty.textContent='구독한 아티스트가 표시되면 순서를 정할 수 있습니다.';list.append(empty);return;}
+  for(const room of rooms){
+   const id=order.roomId(room);if(!id)continue;
+   const name=order.roomName(room)||'아티스트',row=document.createElement('li'),label=document.createElement('span');
+   row.className='artist-order-row';row.dataset.artistOrder=id;row.tabIndex=0;row.setAttribute('aria-label',name+', Alt+위·아래 화살표로 순서 변경');
+   label.className='artist-order-name';label.textContent=name;row.append(label);list.append(row);
+  }
+ }
+ function refresh({snap=false}={}){
   // PC only, like the per-artist save folders.
   section.hidden=!glassPC.matches;
-  const custom=order.custom(),rooms=order.sortRooms(state.rooms||[]);
-  switchControl.setChecked(custom,{animate:false});
-  note.textContent=custom?'끌어서 놓거나 ↑·↓ 버튼으로 순서를 바꾸세요. 왼쪽 아티스트 목록, 저장 폴더, 채널 멤버 메뉴에 같은 순서가 적용됩니다.':'꺼져 있으면 가나다순으로 표시합니다. 켜면 순서를 직접 정할 수 있습니다.';
-  list.hidden=!custom;list.replaceChildren();
-  if(!custom)return;
-  if(!rooms.length){const empty=document.createElement('li');empty.className='artist-order-empty';empty.textContent='구독한 아티스트가 표시되면 순서를 정할 수 있습니다.';list.append(empty);return;}
-  rooms.forEach((room,index)=>{
-   const id=order.roomId(room);if(!id)return;
-   const name=order.roomName(room)||'아티스트',row=document.createElement('li'),label=document.createElement('span'),up=document.createElement('button'),down=document.createElement('button');
-   row.className='artist-order-row';row.dataset.artistOrder=id;row.draggable=true;
-   label.className='artist-order-name';label.textContent=name;
-   up.type=down.type='button';up.dataset.orderMove='up';down.dataset.orderMove='down';up.textContent='↑';down.textContent='↓';
-   up.setAttribute('aria-label',name+' 위로');down.setAttribute('aria-label',name+' 아래로');up.disabled=index===0;down.disabled=index===rooms.length-1;
-   up.onclick=()=>move(index,index-1);down.onclick=()=>move(index,index+1);
-   row.addEventListener('dragstart',event=>{dragged=index;row.classList.add('dragging');event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',id);});
-   row.addEventListener('dragend',()=>{dragged=null;row.classList.remove('dragging');});
-   row.addEventListener('dragover',event=>{if(dragged===null)return;event.preventDefault();event.dataTransfer.dropEffect='move';});
-   row.addEventListener('drop',event=>{if(dragged===null)return;event.preventDefault();const from=dragged;dragged=null;move(from,index);});
-   row.append(label,up,down);list.append(row);
-  });
+  if(drag)finish(true);
+  const custom=order.custom(),changed=shown!==null&&shown!==custom;
+  const animate=!snap&&changed&&!reduced.matches&&dialog?.open&&glassPC.matches;
+  switchControl.setChecked(custom,{animate});
+  note.textContent=custom?'아티스트를 끌어서 원하는 위치에 놓으세요. 왼쪽 아티스트 목록, 저장 폴더, 채널 멤버 메뉴에 같은 순서가 적용됩니다.':'꺼져 있으면 가나다순으로 표시합니다. 켜면 순서를 직접 정할 수 있습니다.';
+  if(custom)paintRows();
+  if(shown===custom&&!snap){shown=custom;return;}
+  shown=custom;
+  // Open and close the list like the per-artist folder list.
+  const height=list.hidden?0:list.getBoundingClientRect().height;listAnimation?.cancel();listAnimation=null;
+  if(animate){list.hidden=false;const target=custom?list.scrollHeight:0;const current=list.animate([{height:height+'px',opacity:custom?0:1},{height:target+'px',opacity:custom?1:0}],{duration:200,easing:'ease-out'});listAnimation=current;
+   current.finished.then(()=>{if(listAnimation===current){list.hidden=!custom;listAnimation=null;if(!custom)list.replaceChildren();}}).catch(()=>{});}
+  else{list.hidden=!custom;if(!custom)list.replaceChildren();}
  }
- window.addEventListener('fromm-artist-order-change',()=>{if(section.isConnected)refresh();});glassPC.addEventListener('change',refresh);
- return refresh;
+ // The settings Escape handler cancels a drag before it would close the panel.
+ cancelOrderDrag=()=>{if(!drag)return false;finish(true);return true;};
+ window.addEventListener('fromm-artist-order-change',()=>{if(section.isConnected&&!settle)refresh();});glassPC.addEventListener('change',()=>refresh({snap:true}));
+ return ()=>refresh({snap:true});
 }
 function mountSaveFolderSettings(panel){
  const folder=window.FrommSaveFolder;
@@ -316,7 +381,7 @@ export function mountGlassSettings(){
  for(const name of ['pointerup','pointercancel','lostpointercapture'])head.addEventListener(name,endDrag);
  dialog.addEventListener('close',()=>{endDrag();emit();const restore=()=>{if(document.querySelector('.app')?.inert||dialog.open)return;if(!trigger.checkVisibility())window.FrommGlowME?.setRailOpen(true,{focus:false});if(trigger.checkVisibility())trigger.focus({preventScroll:true});};restore();requestAnimationFrame(restore);});
  dialog.addEventListener('keydown',event=>{if(event.key!=='Tab'||dialog.dataset.modal!=='true')return;const items=[...dialog.querySelectorAll('button,input')].filter(e=>!e.matches(':disabled')&&e.tabIndex>=0&&e.checkVisibility()),first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
- document.addEventListener('keydown',event=>{if(dialog.open&&event.key==='Escape'){event.stopImmediatePropagation();event.preventDefault();const menu=dialog.querySelector('.artist-folder-menu:not([hidden])');if(menu){menu.hidePopover?.();menu.hidden=true;const button=menu.previousElementSibling;button.setAttribute('aria-expanded','false');button.focus();}else close();}},true);
+ document.addEventListener('keydown',event=>{if(dialog.open&&event.key==='Escape'){event.stopImmediatePropagation();event.preventDefault();const menu=dialog.querySelector('.artist-folder-menu:not([hidden])');if(cancelOrderDrag()){}else if(menu){menu.hidePopover?.();menu.hidden=true;const button=menu.previousElementSibling;button.setAttribute('aria-expanded','false');button.focus();}else close();}},true);
  new MutationObserver(()=>{if(!document.querySelector('#loginGate')?.classList.contains('hidden')&&dialog.open)close();}).observe(document.querySelector('#loginGate'),{attributes:true,attributeFilter:['class']});
  window.addEventListener('fromm-theme-change',renderThemes);
  selectCategory(category);renderControls();renderThemes();

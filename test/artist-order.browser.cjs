@@ -21,22 +21,47 @@ try{
   await toggle.scrollIntoViewIfNeeded();
   assert.equal(await toggle.getAttribute('aria-checked'),'false','custom order is OFF by default');
   assert.equal(await list.isHidden(),true);
+  // The switch travels like the other settings switches and the list unfolds.
+  const art=()=>toggle.locator('canvas').evaluate(c=>c.toDataURL());
+  const resting=await art();
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-checked'),'true');
+  assert.ok(await list.evaluate(el=>el.getAnimations().length>0),'the list opens with the same height animation as the save-folder list');
+  const moving=await art();await page.waitForTimeout(700);const settled=await art();
+  assert.notEqual(moving,settled,'the switch animates instead of snapping');
+  assert.notEqual(settled,resting);
   assert.deepEqual(await names(),byName,'turning ON starts from the current name order');
-  await page.getByRole('button',{name:'쩡이 💙 위로',exact:true}).click();
-  await page.getByRole('button',{name:'쩡이 💙 위로',exact:true}).click();
+  assert.equal(await list.locator('button').count(),0,'no up/down buttons');
+  // Drag only: held card follows the pointer and the other cards slide aside.
+  const dragRow=async(id,targetId,{check=false}={})=>{
+   const from=await list.locator(`[data-artist-order="${id}"]`).boundingBox(),to=await list.locator(`[data-artist-order="${targetId}"]`).boundingBox();
+   await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();
+   for(let i=1;i<=12;i++)await page.mouse.move(from.x+from.width/2,from.y+from.height/2+(to.y-from.y)*i/12);
+   if(check){
+    const pushed=await list.evaluate(el=>[...el.querySelectorAll('.artist-order-row:not(.dragging)')].filter(row=>row.style.transform).length);
+    assert.ok(pushed>0,'other cards are pushed aside while dragging');
+    assert.equal(await list.locator('.artist-order-row.dragging').count(),1);
+    await page.waitForTimeout(60);
+    assert.ok(await list.evaluate(el=>[...el.querySelectorAll('.artist-order-row:not(.dragging)')].some(row=>getComputedStyle(row).transitionDuration!=='0s')),'pushed cards slide with a transition');
+   }
+   await page.mouse.up();
+   await page.waitForFunction(()=>!document.querySelector('#artistOrderList .dragging'));
+  };
+  await dragRow('host-oh','host-h',{check:true});
   const custom=['다른 그룹 가수','박지원','쩡이 💙','송하영','아린'];
-  assert.deepEqual(await names(),custom,'arrow buttons move one step');
-  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'쩡이 💙 위로','focus follows the moved artist');
+  assert.deepEqual(await names(),custom,'dropping places the card at the hovered slot');
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.artistOrder),'host-oh','focus stays on the moved artist');
   assert.deepEqual(await sidebar(),custom,'the sidebar follows the custom order immediately');
   assert.ok(await aligned());
-  if(width>700){
-   await list.locator('[data-artist-order="host-a"]').dragTo(list.locator('[data-artist-order="host-x"]'));
-   assert.deepEqual(await names(),['아린',...custom.slice(0,4)],'drag and drop reorders on PC');
-   await list.locator('[data-artist-order="host-a"]').dragTo(list.locator('[data-artist-order="host-h"]'));
-  }
-  assert.deepEqual(await names(),custom);
+  await dragRow('host-a','host-x');
+  assert.deepEqual(await names(),['아린',...custom.slice(0,4)],'dragging upward to the top');
+  // Keyboard alternative: Alt+↓ moves the focused artist one step.
+  for(let i=0;i<4;i++)await page.keyboard.press('Alt+ArrowDown');
+  assert.deepEqual(await names(),custom,'Alt+arrow keys move the focused artist');
+  // Escape cancels a drag in progress.
+  {const row=await list.locator('[data-artist-order="host-x"]').boundingBox();await page.mouse.move(row.x+40,row.y+row.height/2);await page.mouse.down();await page.mouse.move(row.x+40,row.y+row.height*3);
+   await page.keyboard.press('Escape');await page.mouse.up();await page.waitForTimeout(300);
+   assert.deepEqual(await names(),custom,'Escape restores the order');assert.equal(await page.locator('#glassSettingsDialog').evaluate(d=>d.open),true,'Escape cancels the drag without closing settings');}
   // Save-folder rows and the channel member menu use the same order source.
   assert.deepEqual(await page.evaluate(()=>subscribedSaveArtists().map(a=>a.id)),['host-x','host-j','host-oh','host-h','host-a']);
   assert.deepEqual(await page.evaluate(()=>FrommArtistOrder.rankNames(['효정','미미','아린'],state.rooms,'OH MY GIRL')),['효정','아린','미미'],'channel members follow matching subscribed rooms; others by name');
@@ -61,6 +86,6 @@ try{
   await page.locator('#rooms .room',{hasText:'송하영'}).click();
   assert.equal(await page.evaluate(()=>state.room.hostChatRoomId),'host-h');
   assert.deepEqual(errors,[]);await context.close();
-  console.log(`${width}: name order default, custom ON/OFF, arrows${width>700?'/drag':''}, sidebar/save-folder/member order, per-account storage PASS`);
+  console.log(`${width}: name order default, custom ON/OFF, drag with push-aside motion, Alt+arrows, animated switch/list, sidebar/save-folder/member order, per-account storage PASS`);
  }
 }finally{await browser.close();await server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

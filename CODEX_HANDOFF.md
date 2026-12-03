@@ -1,3 +1,11 @@
+## Artist order drag and switch motion — 2026-12-03 Korea
+
+Continues `claude/fromweb-security-audit-owlkv6` from main `83071dd` after PR #170. Requested follow-up: reorder by drag only and remove the ↑·↓ buttons. The other cards should slide aside during a drag, and the order switch should use the same motion as the other settings switches. PC only.
+
+The list now uses pointer events. The held card follows the pointer and stays inside the list. The other cards move by the held card's height with a 180ms transform transition. On release the card glides into its slot before the order is saved. Escape cancels a drag; the settings Escape handler now cancels the drag first instead of closing the panel. Alt+↑·↓ on a focused card is the keyboard alternative. The switch previously snapped with `animate:false`. It now animates like the per-artist folder switch, and the list opens and closes with the same 200ms height animation. Reduced motion skips the animations. Module query strings for the settings chain and `settings-panel.css` moved to `artist-order-drag-20261203`.
+
+Node 22.23.5, Playwright 1.62.1 Chromium, axe-core 4.11.1 (`--no-save`). Units 286 passed. Browser: artist-order (switch canvas motion, list animation, mid-drag push-aside transforms and transitions, drop, upward drag, Alt+arrows, Escape cancel with the panel kept open), artist-folder-settings, glass-settings, glass-settings-startup, settings-themes, desktop-member-latest and artist-save-folders passed.
+
 ## Artist order setting — 2026-12-03 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6`, restarted from main `c6f7b79` after PR #168 merged. User request: remove the hardcoded birthday sorting and use name order (가나다순) by default for every group. Add a settings switch that lets each account set its own artist order, applied to the left artist list, the per-artist save-folder list and the channel member menu.

@@ -186,10 +186,14 @@
 #glassSettingsDialog .artist-folder-path:focus span{white-space:normal;overflow-wrap:anywhere}
 #glassSettingsDialog .artist-order-settings{margin:20px 0 24px}
 #glassSettingsDialog .artist-order-list{list-style:none;margin:12px 0 0;padding:0;border:1px solid var(--theme-line);border-radius:16px;background:var(--theme-soft);overflow:clip}
-#glassSettingsDialog .artist-order-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;min-height:48px;padding:6px 8px 6px 14px;border-top:1px solid var(--theme-line);cursor:grab;font-size:14px}
+#glassSettingsDialog .artist-order-row{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px 6px 10px;border-top:1px solid var(--theme-line);background:var(--theme-soft);cursor:grab;font-size:14px;user-select:none;touch-action:none}
 #glassSettingsDialog .artist-order-row:first-child{border-top:0}
-#glassSettingsDialog .artist-order-row.dragging{opacity:.5}
-#glassSettingsDialog .artist-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#glassSettingsDialog .artist-order-row button{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--theme-line);border-radius:999px;background:transparent;color:var(--theme-text);font:inherit;cursor:pointer}
-#glassSettingsDialog .artist-order-row button:disabled{opacity:.35;cursor:default}
+#glassSettingsDialog .artist-order-row:focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
+#glassSettingsDialog .artist-order-handle{display:grid;place-items:center;flex:none;width:20px;height:20px;color:var(--theme-muted)}
+#glassSettingsDialog .artist-order-handle svg{width:16px;height:16px}
+#glassSettingsDialog .artist-order-list.sorting .artist-order-row{transition:transform .18s ease}
+#glassSettingsDialog .artist-order-list.sorting .artist-order-row.dragging{transition:none;z-index:2;cursor:grabbing;border-radius:12px;border-top-color:transparent;box-shadow:0 10px 24px rgb(0 0 0 / 18%);background:var(--theme-card)}
+#glassSettingsDialog .artist-order-list.sorting .artist-order-row.dragging.settling{transition:transform .18s ease}
+#glassSettingsDialog .artist-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media (prefers-reduced-motion:reduce){#glassSettingsDialog .artist-order-list.sorting .artist-order-row{transition:none}}
 #glassSettingsDialog .artist-order-empty{padding:14px;color:var(--theme-muted);font-size:13px}

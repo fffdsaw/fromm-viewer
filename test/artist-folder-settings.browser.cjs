@@ -39,9 +39,9 @@ try{
  const close=()=>page.locator('#glassSettingsDialog .glass-settings-done').click();
  await roster();await show();await page.getByRole('button',{name:'폴더 선택',exact:true}).click();
  const hayoung=page.locator('[data-artist-folder="host-h"]'),fromis=page.locator('[data-folder-group="fromis_9"]'),toggle=page.getByRole('switch',{name:'아티스트별 저장 폴더',exact:true});
- assert.deepEqual(await fromis.locator('h4').allTextContents(),['송하영','박지원','이채영','이나경','백지헌']);
+ assert.deepEqual(await fromis.locator('h4').allTextContents(),['박지원','백지헌','송하영','이나경','이채영']);
  assert.equal(await fromis.locator('.artist-folder-count').innerText(),'0/5 지정');
- const ohMyGirl=page.locator('[data-folder-group="OH MY GIRL"]');assert.deepEqual(await ohMyGirl.locator('h4').allTextContents(),['효정','미미','유아','승희','유빈','아린']);
+ const ohMyGirl=page.locator('[data-folder-group="OH MY GIRL"]');assert.deepEqual(await ohMyGirl.locator('h4').allTextContents(),['미미','승희','아린','유빈','유아','효정']);
  assert.equal(await page.locator('[data-folder-group="기타 아티스트"]').count(),0);
  assert.deepEqual(await page.evaluate(()=>[
   ['YOOA','OH MY GIRL'],['SEUNGHEE','OH MY GIRL'],['HYOJUNG','OH MY GIRL'],['MIMI','OH MY GIRL'],['BAEK JI HEON','fromis_9']
@@ -156,5 +156,5 @@ try{
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');
  await page.locator('[data-settings-tab="general"]').click();
  await page.setViewportSize({width:390,height:844});assert.equal(await page.locator('.artist-save-folders').isVisible(),false,'mobile stays outside this feature');
- assert.deepEqual(errors,[]);await context.close();console.log('Grouped birthday roster/counts, truthful long paths, matched switch size, transparent rail and reflection, reversal, slider drag, keyboard, OFF/default and ON/override real writes, reload/group/account persistence, non-destructive reset, themes, reduced motion and mobile exclusion PASS');
+ assert.deepEqual(errors,[]);await context.close();console.log('Grouped name-order roster/counts, truthful long paths, matched switch size, transparent rail and reflection, reversal, slider drag, keyboard, OFF/default and ON/override real writes, reload/group/account persistence, non-destructive reset, themes, reduced motion and mobile exclusion PASS');
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

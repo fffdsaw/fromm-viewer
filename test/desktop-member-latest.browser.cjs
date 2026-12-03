@@ -11,7 +11,7 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
  });
  await page.locator('[data-channel-member-menu]').click();await page.locator('[data-morph-value]').first().waitFor();
  const names=await page.locator('[data-morph-value]').allTextContents();
- assert.deepEqual(names,['멤버 전체','송하영','박지원','이채영','이나경','백지헌'],'full birthdate roster before any posts');
+ assert.deepEqual(names,['멤버 전체','박지원','백지헌','송하영','이나경','이채영'],'full roster in name order before any posts');
  const out=process.env.DESKTOP_FOLLOWUP_SCREENSHOT_DIR;if(out){fs.mkdirSync(out,{recursive:true});await page.waitForTimeout(350);await page.screenshot({path:out+'/members-before-posts.png'});}
  await page.locator('[data-morph-value="artist:송하영"]').click();
  await page.evaluate(()=>{
@@ -55,5 +55,5 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
  const count=await page.evaluate(()=>{const ids=[...document.querySelectorAll('#timeline .msg')].map(e=>e.dataset.messageId);return{unique:new Set(ids).size,count:ids.length,start:state.chatWindowStart,end:state.infiniteRendered,first:ids[0],last:ids.at(-1)};});
  assert.equal(count.unique,count.count);assert.equal(count.first,'latest-'+count.start);assert.equal(count.last,'latest-'+(count.end-1));
  await page.emulateMedia({reducedMotion:'reduce'});await start();assert.equal(await page.evaluate(()=>FrommViewState.returning),false);assert.equal(await page.evaluate(()=>state.infiniteRendered),3000);
- assert.deepEqual(errors,[]);await context.close();console.log('PC full member roster, canonical aliases, full birthdate order, checkbox truth, downward journey, bounded DOM, cancellation and reduced motion PASS');
+ assert.deepEqual(errors,[]);await context.close();console.log('PC full member roster, canonical aliases, full name order, checkbox truth, downward journey, bounded DOM, cancellation and reduced motion PASS');
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

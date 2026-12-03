@@ -140,6 +140,52 @@ function placeInstall(){
  // action so settings remain reachable with the narrow rail collapsed.
  if(footer){if(glassPC.matches)document.querySelector('#sidebar .rail-head')?.append(footer);else document.querySelector('#sidebar')?.append(footer);}
 }
+function mountArtistOrderSettings(panel){
+ const order=window.FrommArtistOrder;
+ if(!order)return null;
+ const section=document.createElement('section');section.className='artist-order-settings';
+ const heading=document.createElement('div');heading.className='artist-folders-heading';
+ const title=document.createElement('h3');title.id='artistOrderLabel';title.textContent='아티스트 순서 직접 정하기';
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='artist-folder-switch';toggle.id='artistOrderCustom';toggle.setAttribute('role','switch');toggle.setAttribute('aria-labelledby',title.id);toggle.setAttribute('aria-controls','artistOrderList');toggle.setAttribute('aria-checked','false');toggle.innerHTML='<canvas class="glass-switch-art" aria-hidden="true"></canvas>';
+ heading.append(title,toggle);
+ const note=document.createElement('p');note.setAttribute('role','status');
+ const list=document.createElement('ol');list.className='artist-order-list';list.id='artistOrderList';list.setAttribute('aria-label','아티스트 순서');
+ section.append(heading,note,list);panel.append(section);
+ const switchControl=mountLiquidGlassSwitch(toggle,{onToggle:checked=>{order.setCustom(checked,state.rooms);},effectsEnabled:()=>values.enabled,canRender:()=>glassPC.matches});
+ window.addEventListener('fromm-theme-change',()=>switchControl.refreshTheme());glassPreferences.subscribe(()=>switchControl.refreshTheme());
+ let dragged=null;
+ const move=(from,to)=>{
+  const ids=[...list.querySelectorAll('[data-artist-order]')].map(row=>row.dataset.artistOrder);
+  if(to<0||to>=ids.length||from===to)return;
+  const [id]=ids.splice(from,1);ids.splice(to,0,id);order.setOrder(ids);
+  const row=list.querySelector(`[data-artist-order="${CSS.escape(id)}"]`);
+  (row?.querySelector(`[data-order-move="${to<from?'up':'down'}"]:not(:disabled)`)||row?.querySelector('[data-order-move]:not(:disabled)'))?.focus();
+ };
+ function refresh(){
+  const custom=order.custom(),rooms=order.sortRooms(state.rooms||[]);
+  switchControl.setChecked(custom,{animate:false});
+  note.textContent=custom?'끌어서 놓거나 ↑·↓ 버튼으로 순서를 바꾸세요. 왼쪽 아티스트 목록, 저장 폴더, 채널 멤버 메뉴에 같은 순서가 적용됩니다.':'꺼져 있으면 가나다순으로 표시합니다. 켜면 순서를 직접 정할 수 있습니다.';
+  list.hidden=!custom;list.replaceChildren();
+  if(!custom)return;
+  if(!rooms.length){const empty=document.createElement('li');empty.className='artist-order-empty';empty.textContent='구독한 아티스트가 표시되면 순서를 정할 수 있습니다.';list.append(empty);return;}
+  rooms.forEach((room,index)=>{
+   const id=order.roomId(room);if(!id)return;
+   const name=order.roomName(room)||'아티스트',row=document.createElement('li'),label=document.createElement('span'),up=document.createElement('button'),down=document.createElement('button');
+   row.className='artist-order-row';row.dataset.artistOrder=id;row.draggable=true;
+   label.className='artist-order-name';label.textContent=name;
+   up.type=down.type='button';up.dataset.orderMove='up';down.dataset.orderMove='down';up.textContent='↑';down.textContent='↓';
+   up.setAttribute('aria-label',name+' 위로');down.setAttribute('aria-label',name+' 아래로');up.disabled=index===0;down.disabled=index===rooms.length-1;
+   up.onclick=()=>move(index,index-1);down.onclick=()=>move(index,index+1);
+   row.addEventListener('dragstart',event=>{dragged=index;row.classList.add('dragging');event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',id);});
+   row.addEventListener('dragend',()=>{dragged=null;row.classList.remove('dragging');});
+   row.addEventListener('dragover',event=>{if(dragged===null)return;event.preventDefault();event.dataTransfer.dropEffect='move';});
+   row.addEventListener('drop',event=>{if(dragged===null)return;event.preventDefault();const from=dragged;dragged=null;move(from,index);});
+   row.append(label,up,down);list.append(row);
+  });
+ }
+ window.addEventListener('fromm-artist-order-change',()=>{if(section.isConnected)refresh();});
+ return refresh;
+}
 function mountSaveFolderSettings(panel){
  const folder=window.FrommSaveFolder;
  if(!folder)return;
@@ -236,13 +282,14 @@ export function mountGlassSettings(){
  <fieldset aria-label="유리 효과 조절">${controls.map(([key,label,min,max,step,value,unit])=>`<div class="glass-setting"><label for="glass-${key}">${label}</label><output for="glass-${key}" data-value="${key}">${value}${unit}</output><span class="glass-range"><input id="glass-${key}" name="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><canvas class="glass-range-art" aria-hidden="true"></canvas></span></div>`).join('')}</fieldset><p class="glass-settings-note" role="status"></p></section>
  <section role="tabpanel" id="settings-panel-advanced" aria-labelledby="settings-tab-advanced" data-settings-panel="advanced" hidden><h3>효과 동작</h3><p>동시 효과 수와 저사양·영상 재생 중 자동 제한을 해제했습니다. 직접 끄기와 기기의 접근성 설정은 유지합니다.</p><button class="btn settings-position-reset" type="button">설정창 위치 초기화</button><p>기본값 복원은 화면 설정만 변경합니다. 저장된 대화는 유지됩니다.</p></section>
  </div></div><div class="glass-settings-actions"><button type="button" class="btn glass-settings-reset">기본값 복원</button><button type="button" class="btn glass-settings-done">완료</button></div>`;
+ const refreshArtistOrder=mountArtistOrderSettings(dialog.querySelector('#settings-panel-general'));
  const refreshSaveFolder=mountSaveFolderSettings(dialog.querySelector('#settings-panel-general'));
  document.body.append(dialog);placeInstall();
  const glassInput=dialog.querySelector('#glassEnabled');
  glassSwitch=mountLiquidGlassSwitch(glassInput.parentElement,{input:glassInput,canRender:()=>glassPC.matches});
  window.addEventListener('fromm-theme-change',glassSwitch.refreshTheme);
  dialog.addEventListener('close',()=>glassSwitch.setChecked(values.enabled,{animate:false}));
- trigger.onclick=()=>{if(!document.querySelector('#loginGate')?.classList.contains('hidden'))return;renderControls();renderThemes();refreshSaveFolder?.();if(!dialog.open){dialog.dataset.modal=String(!glassPC.matches);if(glassPC.matches)dialog.show();else dialog.showModal();selectCategory(category);placePanel();dialog.querySelector(`[data-settings-tab="${category}"]`).focus({preventScroll:true});}};
+ trigger.onclick=()=>{if(!document.querySelector('#loginGate')?.classList.contains('hidden'))return;renderControls();renderThemes();refreshArtistOrder?.();refreshSaveFolder?.();if(!dialog.open){dialog.dataset.modal=String(!glassPC.matches);if(glassPC.matches)dialog.show();else dialog.showModal();selectCategory(category);placePanel();dialog.querySelector(`[data-settings-tab="${category}"]`).focus({preventScroll:true});}};
  const close=()=>dialog.close();dialog.querySelector('.glass-settings-close').onclick=close;dialog.querySelector('.glass-settings-done').onclick=close;
  dialog.querySelector('.glass-settings-reset').onclick=()=>{glassPreferences.reset();window.FrommThemes?.reset();position=null;try{localStorage.removeItem(POSITION_KEY);}catch{}placePanel();};
  dialog.querySelector('.settings-position-reset').onclick=()=>{position=null;try{localStorage.removeItem(POSITION_KEY);}catch{}placePanel();};

@@ -3,6 +3,8 @@
 // light and turn toward a nearby pointer; content dissolves under the header.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
+// The tone is decided by position only: the module never reads or copies pixels.
+assert.doesNotMatch(require('node:fs').readFileSync(require('node:path').join(__dirname,'..','web-glass-light.js'),'utf8'),/getImageData|toDataURL|toBlob|drawImage|captureStream|html2canvas/);
 const edgeVars=el=>['--edge-x','--edge-y','--edge-a'].map(name=>el.style.getPropertyValue(name));
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
@@ -105,6 +107,42 @@ try{
  assert.equal(classic[0],classic[1],'classic theme fades into its own background');
  await page.evaluate(()=>FrommThemes.set('glow'));
 
+ // Header backdrop tone (B): position-only hit tests of what lies beneath the header.
+ const tone=()=>page.locator('.viewer-header').getAttribute('data-backdrop');
+ await page.evaluate(()=>scrollTo(0,0));
+ await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='page');
+ // New content under the header is noticed without a scroll event.
+ await page.evaluate(()=>{const h=document.querySelector('.viewer-header').getBoundingClientRect(),img=document.createElement('img');img.id='tone-photo';
+  img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
+  Object.assign(img.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'10'});document.querySelector('main').append(img);});
+ await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='media');
+ // An opaque layer between the header and the photo hides it.
+ await page.evaluate(()=>{const h=document.querySelector('.viewer-header').getBoundingClientRect(),d=document.createElement('div');d.id='tone-cover';
+  Object.assign(d.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'20',background:'#fff'});document.querySelector('main').append(d);});
+ await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='page');
+ // A see-through layer does not.
+ await page.locator('#tone-cover').evaluate(e=>{e.style.background='#ffffff33';e.append(document.createElement('span'));});
+ await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='media');
+ // Hit testing stays bounded while scrolling quickly.
+ const hits=await page.evaluate(async()=>{let calls=0;const original=document.elementsFromPoint;document.elementsFromPoint=function(...a){calls++;return original.apply(this,a);};
+  const start=performance.now();while(performance.now()-start<1000){scrollBy(0,(performance.now()-start)%200<100?6:-6);await new Promise(r=>requestAnimationFrame(r));}
+  document.elementsFromPoint=original;return {calls};});
+ assert.ok(hits.calls>0&&hits.calls<=24*((1000/120|0)+2),`at most one 12x2 grid per 120ms (${hits.calls} hit tests in 1s)`);
+ // Pointer moves alone (the rim light) never re-run the hit tests.
+ await page.waitForTimeout(400);
+ await page.evaluate(()=>{window.__toneHits=0;const original=document.elementsFromPoint;window.__restoreHits=()=>{document.elementsFromPoint=original;};document.elementsFromPoint=function(...a){window.__toneHits++;return original.apply(this,a);};});
+ for(let i=0;i<20;i++)await page.mouse.move(400+i*20,40+i%3*10);
+ await page.waitForTimeout(300);
+ assert.equal(await page.evaluate(()=>{window.__restoreHits();return window.__toneHits;}),0,'pointer moves do not re-run the backdrop hit tests');
+ await page.evaluate(()=>{document.querySelector('#tone-photo').remove();document.querySelector('#tone-cover').remove();scrollTo(0,0);});
+ await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='page');
+ // Glass OFF removes the tone.
+ await page.evaluate(()=>FrommGlassSettings.set({enabled:false},{immediate:true}));
+ await page.waitForFunction(()=>!document.querySelector('.viewer-header').hasAttribute('data-backdrop'));
+ assert.equal(await tone(),null);
+ await page.evaluate(()=>FrommGlassSettings.set({enabled:true},{immediate:true}));
+ await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='page');
+
  // Logged out: no scroll edge over the login screen.
  await page.evaluate(()=>document.querySelector('#loginGate').classList.remove('hidden'));
  await page.waitForFunction(()=>{const e=document.querySelector('.pc-scroll-edge');return !e||e.hidden;});
@@ -117,5 +155,5 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('glass-light')),false);
   assert.equal(await page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge');return !e||e.hidden;}),true);
   assert.deepEqual(errors,[]);await context.close();}
- console.log('1440: rest/pointer rims, header lift, soft scroll edge under the header, reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS');
+ console.log(`1440: rest/pointer rims, header lift, soft scroll edge under the header, backdrop tone (new content, opaque cover, ${hits.calls} hit tests in 1s of scrolling), reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS`);
 }finally{await browser.close();await server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

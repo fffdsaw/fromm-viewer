@@ -22,7 +22,9 @@ async function clickRailSettings(p){
   const{page:p,context,errors}=await open(high,url,opt);await p.evaluate(()=>setFilter('image'));await ready(p);
   assert.equal(await p.evaluate(()=>FrommGlass.count),0);
   assert.equal(await p.locator('.header-glass-surface,.sidebar-glass-surface').count(),0);
-  assert.equal(await p.locator('.viewer-header').evaluate(e=>getComputedStyle(e,'::after').backgroundColor),'rgb(224, 241, 233)');
+  // The PC header is clear mint glass over the page (one CSS blur, no SVG pane).
+  await p.waitForFunction(()=>{const i=document.createElement('i');i.style.color='color-mix(in srgb,#e0f1e9 68%,transparent)';document.body.append(i);const want=getComputedStyle(i).color;i.remove();
+   const face=getComputedStyle(document.querySelector('.viewer-header'),'::after');return face.backgroundColor===want&&face.backdropFilter==='blur(18px) saturate(1.4)';});
   // Glow ME now uses one gentle mint gradient rather than the legacy
   // solid fill or a second full-size glass overlay.
   const railStyle=await p.locator('#sidebar').evaluate(e=>({

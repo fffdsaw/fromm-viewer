@@ -3,17 +3,25 @@
  * 1) Edge light: glass rims rest under a top-left light and turn toward a
  *    nearby mouse pointer, brightening as it approaches.
  * 2) Scroll edge: content passing under the floating header dissolves through a
- *    short blur + fade band instead of being cut at the header's edge. */
+ *    short blur + fade band instead of being cut at the header's edge.
+ * 3) Header backdrop: the glass header (themes.css) learns whether photo/video
+ *    cells sit beneath it by hit-testing a small grid of points. Position only:
+ *    no pixel is read. The answer is data-backdrop="media" on the header. */
 import {glassPC,glassPreferences} from './web-glass-settings.js?v=artist-order-drag-20261203';
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const root=document.documentElement,header=document.querySelector('.viewer-header');
 const rims=document.getElementsByClassName('glass-edge-light'),headerButtons=header?header.getElementsByTagName('button'):[];
 // Light direction is the unit vector from a rim toward the light; rest is top-left.
 const REST=Object.freeze({x:-.6,y:-.8,a:.6}),REACH=220,EASE=.3,SETTLE=.004;
+// Elements that count as photo/video under the header. Text cards and the page do not.
+const MEDIA='img,video,canvas,picture,.thumb,.replay-thumb,.replay-thumb-empty,.media-wrap,.chat-media-visual';
+const COLS=12,ROWS=2,ENTER=.3,LEAVE=.15,TONE_GAP=120;
 const lit=new Map();
-let pointer=null,frame=0,edge=null,edgeState='';
+let pointer=null,frame=0,edge=null,edgeState='',toneAt=-Infinity,toneTimer=0,toneDirty=true;
 const enabled=()=>glassPC.matches&&glassPreferences.value.enabled&&!opaque.matches&&!contrast.matches&&root.classList.contains('pc-layout');
 function schedule(){if(!frame)frame=requestAnimationFrame(update);}
+// Layout, scroll or content changed: the header backdrop needs a fresh look. Pointer moves do not.
+function changed(){toneDirty=true;schedule();}
 function write(el,v){el.style.setProperty('--edge-x',v.x.toFixed(3));el.style.setProperty('--edge-y',v.y.toFixed(3));el.style.setProperty('--edge-a',v.a.toFixed(3));}
 function rest(el){lit.delete(el);el.style.removeProperty('--edge-x');el.style.removeProperty('--edge-y');el.style.removeProperty('--edge-a');}
 function target(r){
@@ -59,22 +67,61 @@ function scrollEdge(on){
  if(next!==edgeState){edgeState=next;Object.assign(edge.style,{top:Math.round(r.bottom-1)+'px',left:left+'px',width:right-left+'px',opacity:fade.toFixed(2)});}
  edge.hidden=false;
 }
+// An opaque layer (a text bubble, a card caption, an overlay) hides whatever lies below it.
+function solid(el){
+ const bg=getComputedStyle(el).backgroundColor;
+ const alpha=bg.includes('/')?parseFloat(bg.split('/').pop()):bg.startsWith('rgba(')?parseFloat(bg.split(',').pop()):bg==='transparent'?0:1;
+ return alpha>=.5;
+}
+function later(){if(!toneTimer)toneTimer=setTimeout(()=>{toneTimer=0;changed();},TONE_GAP);}
+function backdrop(on){
+ if(!header)return;
+ const login=document.querySelector('#loginGate');
+ const r=on&&(!login||login.classList.contains('hidden'))&&header.checkVisibility()?header.getBoundingClientRect():null;
+ if(!r||r.width<COLS||r.height<ROWS||r.bottom<=0){toneDirty=true;if(header.hasAttribute('data-backdrop'))header.removeAttribute('data-backdrop');return;}
+ if(!toneDirty)return;
+ // Hit tests are cheap but bounded: at most one grid every TONE_GAP ms.
+ const now=performance.now();
+ if(now-toneAt<TONE_GAP){later();return;}
+ toneAt=now;toneDirty=false;
+ let media=0;
+ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
+  const x=r.left+(col+.5)*r.width/COLS,y=r.top+(row+.5)*r.height/ROWS;
+  if(x<0||y<0||x>=innerWidth||y>=innerHeight)continue;
+  // Only what paints beneath the header counts; overlays above it (e.g. the rail) do not.
+  let beneath=false;
+  for(const el of document.elementsFromPoint(x,y)){
+   if(header.contains(el)){beneath=true;continue;}
+   if(!beneath)continue;
+   if(el===document.body||el===root)break;
+   if(el.closest(MEDIA)){media++;break;}
+   if(solid(el))break;
+  }
+ }
+ // Two thresholds keep the tone from flickering while a cell edge crosses the header.
+ const share=media/(COLS*ROWS),was=header.getAttribute('data-backdrop')==='media';
+ const next=(was?share>=LEAVE:share>=ENTER)?'media':'page';
+ if(header.getAttribute('data-backdrop')!==next)header.setAttribute('data-backdrop',next);
+}
 function update(){
  frame=0;
  const on=enabled();
  root.classList.toggle('glass-light',on);
  scrollEdge(on);
+ backdrop(on);
  if(lights(on))schedule();
 }
 addEventListener('pointermove',event=>{if(event.pointerType==='touch')return;pointer={x:event.clientX,y:event.clientY};schedule();},{passive:true});
 const away=()=>{if(pointer){pointer=null;schedule();}};
 root.addEventListener('mouseleave',away);addEventListener('blur',away);
 document.addEventListener('mouseout',event=>{if(!event.relatedTarget)away();});
-addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);
-document.addEventListener('visibilitychange',schedule);
-for(const query of[glassPC,motion,opaque,contrast])query.addEventListener('change',schedule);
-glassPreferences.subscribe(schedule);
-if(header&&typeof ResizeObserver==='function')new ResizeObserver(schedule).observe(header);
-new MutationObserver(schedule).observe(root,{attributes:true,attributeFilter:['class','data-fromm-theme']});
-const login=document.querySelector('#loginGate');if(login)new MutationObserver(schedule).observe(login,{attributes:true,attributeFilter:['class']});
+addEventListener('scroll',changed,{passive:true});addEventListener('resize',changed);
+document.addEventListener('visibilitychange',changed);
+for(const query of[glassPC,motion,opaque,contrast])query.addEventListener('change',changed);
+glassPreferences.subscribe(changed);
+if(header&&typeof ResizeObserver==='function')new ResizeObserver(changed).observe(header);
+new MutationObserver(changed).observe(root,{attributes:true,attributeFilter:['class','data-fromm-theme']});
+const login=document.querySelector('#loginGate');if(login)new MutationObserver(changed).observe(login,{attributes:true,attributeFilter:['class']});
+// New cards or a switched view can change what sits under the header without a scroll.
+const main=document.querySelector('main');if(main)new MutationObserver(()=>{if(root.classList.contains('glass-light'))later();}).observe(main,{childList:true,subtree:true});
 schedule();

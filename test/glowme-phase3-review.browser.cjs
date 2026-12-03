@@ -15,7 +15,9 @@ const luminance=rgb=>rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)
   await page.evaluate(()=>scrollTo(0,1200));await page.waitForTimeout(100);
   if(await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'))){
    assert.ok((await page.locator('.viewer-header').boundingBox()).y>=0,'PC header stays visible');
-   assert.equal(await page.locator('.viewer-header').evaluate(e=>getComputedStyle(e,'::after').backgroundColor),'rgb(224, 241, 233)','PC header stays opaque while scrolling');
+   // Scrolled content shows through the PC header glass; the tone follows what lies beneath.
+   await page.waitForFunction(()=>['page','media'].includes(document.querySelector('.viewer-header').getAttribute('data-backdrop')));
+   assert.equal(await page.locator('.viewer-header').evaluate(e=>getComputedStyle(e,'::after').backdropFilter),'blur(18px) saturate(1.4)','PC header is glass while scrolling');
    await page.locator('#logoutMiniBtn').evaluate(e=>{e.hidden=true;FrommGlass.sync();});await page.waitForFunction(()=>!document.querySelector('#logoutMiniBtn').classList.contains('meapri-control'));
    await page.locator('#logoutMiniBtn').evaluate(e=>{e.hidden=false;FrommGlass.sync();});
   }else assert.equal(await page.locator('#logoutMiniBtn').evaluate(e=>e.classList.contains('meapri-control')),false,'offscreen header releases its lens');

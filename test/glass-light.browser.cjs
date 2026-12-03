@@ -1,6 +1,7 @@
 'use strict';
 // Synthetic fixture only. PC Liquid Glass light: glass rims rest under a top-left
-// light and turn toward a nearby pointer; content dissolves under the header.
+// light and turn toward a nearby pointer; content dissolves under the header; the
+// header and rail pick light or dark glass and their frost from what lies beneath.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
 // The tone is decided by position only: the module never reads or copies pixels.
@@ -68,11 +69,17 @@ try{
  await page.mouse.move(box.x+box.width/2,box.y+box.height+40,{steps:4});
  await page.waitForFunction(()=>+document.querySelector('#logoutMiniBtn').style.getPropertyValue('--edge-y')>.8);
  assert.ok(await page.evaluate(()=>+document.querySelector('.viewer-header>.glass-edge-light').style.getPropertyValue('--edge-a')>.6),'the header rim brightens near the pointer');
+ // The rail's glass carries the same rim light.
+ const railRest=await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').boxShadow);
+ assert.match(railRest,/inset/);
+ await page.mouse.move(120,300,{steps:4});
+ await page.waitForFunction(()=>+document.querySelector('#sidebar').style.getPropertyValue('--edge-a')>.8);
+ assert.notEqual(await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').boxShadow),railRest,'the rail rim follows the pointer');
  // Hit boxes are unchanged: the real button still receives the pointer.
  assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('#logoutMiniBtn')?.id,[box.x+box.width/2,box.y+box.height/2]),'logoutMiniBtn');
  // Leaving the window returns every rim to rest.
  await page.mouse.move(700,820,{steps:3});await page.evaluate(()=>document.documentElement.dispatchEvent(new MouseEvent('mouseleave')));
- await page.waitForFunction(()=>[...document.querySelectorAll('.glass-edge-light,.viewer-header button')].every(el=>!el.style.getPropertyValue('--edge-x')));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.glass-edge-light,.viewer-header button,#sidebar')].every(el=>!el.style.getPropertyValue('--edge-x')));
 
  // Reduced motion keeps the rest light still.
  await page.emulateMedia({reducedMotion:'reduce'});
@@ -86,6 +93,7 @@ try{
  await page.waitForFunction(()=>!document.documentElement.classList.contains('glass-light'));
  assert.equal(await edgeShown(),false);
  assert.equal(await page.locator('.viewer-header>.glass-edge-light').evaluate(el=>getComputedStyle(el).display),'none');
+ assert.equal(await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').content),'none','no rail rim light without glass');
  assert.equal(await page.locator('.viewer-header').evaluate(el=>getComputedStyle(el).boxShadow),'rgba(36, 75, 58, 0.03) 0px 2px 6px 0px');
  const hard=await probe();
  assert.ok(hard.top<10,`glass OFF keeps the previous hard cut (${hard.top})`);
@@ -127,7 +135,7 @@ try{
  const hits=await page.evaluate(async()=>{let calls=0;const original=document.elementsFromPoint;document.elementsFromPoint=function(...a){calls++;return original.apply(this,a);};
   const start=performance.now();while(performance.now()-start<1000){scrollBy(0,(performance.now()-start)%200<100?6:-6);await new Promise(r=>requestAnimationFrame(r));}
   document.elementsFromPoint=original;return {calls};});
- assert.ok(hits.calls>0&&hits.calls<=24*((1000/120|0)+2),`at most one 12x2 grid per 120ms (${hits.calls} hit tests in 1s)`);
+ assert.ok(hits.calls>0&&hits.calls<=36*((1000/120|0)+2),`at most one pass (12x2 header + 2x6 rail grid) per 120ms (${hits.calls} hit tests in 1s)`);
  // Pointer moves alone (the rim light) never re-run the hit tests.
  await page.waitForTimeout(400);
  await page.evaluate(()=>{window.__toneHits=0;const original=document.elementsFromPoint;window.__restoreHits=()=>{document.elementsFromPoint=original;};document.elementsFromPoint=function(...a){window.__toneHits++;return original.apply(this,a);};});
@@ -136,10 +144,44 @@ try{
  assert.equal(await page.evaluate(()=>{window.__restoreHits();return window.__toneHits;}),0,'pointer moves do not re-run the backdrop hit tests');
  await page.evaluate(()=>{document.querySelector('#tone-photo').remove();document.querySelector('#tone-cover').remove();scrollTo(0,0);});
  await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='page');
- // Glass OFF removes the tone.
+ // Light or dark glass (the engine's rule), one value for both bars: the brightness
+ // of the solid CSS backgrounds beneath. A replaced panel is noticed without a scroll.
+ const bars=['.viewer-header','#sidebar'];
+ const schemes=()=>page.evaluate(bars=>bars.map(s=>document.querySelector(s).getAttribute('data-glass-scheme')).join('|'),bars);
+ const waitSchemes=value=>page.waitForFunction(([bars,value])=>bars.every(s=>document.querySelector(s).getAttribute('data-glass-scheme')===value),[bars,value]);
+ const panel=color=>page.evaluate(color=>{document.querySelector('#scheme-panel')?.remove();const d=document.createElement('div');d.id='scheme-panel';
+  Object.assign(d.style,{position:'fixed',inset:'0',zIndex:'10',background:color});document.querySelector('main').append(d);},color);
+ await waitSchemes('light');
+ await panel('#101114');await waitSchemes('dark');
+ const flipped=await page.evaluate(()=>[getComputedStyle(document.querySelector('#artistTitle')).color,getComputedStyle(document.querySelector('.glowme-nav button:not(.active)')).color]);
+ assert.deepEqual(flipped,['rgb(246, 251, 249)','rgb(246, 251, 249)'],'light text on dark glass in both bars');
+ // Mid-gray (0.50) sits between the thresholds: the last scheme stays, so it cannot flicker.
+ await panel('#808080');await page.waitForTimeout(400);
+ assert.equal(await schemes(),'dark|dark');
+ await panel('#c8c8c8');await waitSchemes('light');
+ await panel('#808080');await page.waitForTimeout(400);
+ assert.equal(await schemes(),'light|light');
+ // A new palette starts from its own default, then follows what lies beneath:
+ // Classic over a light panel gets light glass with dark text.
+ await panel('#c8c8c8');await page.evaluate(()=>FrommThemes.set('classic'));
+ await waitSchemes('light');
+ assert.equal(await page.locator('#artistTitle').evaluate(e=>getComputedStyle(e).color),'rgb(27, 29, 34)','dark text on light glass in Classic');
+ await page.locator('#scheme-panel').evaluate(e=>e.remove());
+ await waitSchemes('dark');
+ await page.evaluate(()=>FrommThemes.set('glow'));await waitSchemes('light');
+ // Photo/video thickens the frost of the bar it sits under only.
+ await page.evaluate(()=>{const r=document.querySelector('#sidebar').getBoundingClientRect(),img=document.createElement('img');img.id='rail-photo';
+  img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
+  Object.assign(img.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',zIndex:'10'});document.querySelector('main').append(img);});
+ await page.waitForFunction(()=>document.querySelector('#sidebar').getAttribute('data-backdrop')==='media');
+ assert.equal(await tone(),'page','the header keeps its own frost');
+ await page.locator('#rail-photo').evaluate(e=>e.remove());
+ await page.waitForFunction(()=>document.querySelector('#sidebar').getAttribute('data-backdrop')==='page');
+ // Glass OFF removes the tone and the scheme from both bars.
  await page.evaluate(()=>FrommGlassSettings.set({enabled:false},{immediate:true}));
  await page.waitForFunction(()=>!document.querySelector('.viewer-header').hasAttribute('data-backdrop'));
  assert.equal(await tone(),null);
+ assert.equal(await page.evaluate(()=>['.viewer-header','#sidebar'].some(s=>['data-backdrop','data-glass-scheme'].some(a=>document.querySelector(s).hasAttribute(a)))),false);
  await page.evaluate(()=>FrommGlassSettings.set({enabled:true},{immediate:true}));
  await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='page');
 
@@ -155,5 +197,5 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('glass-light')),false);
   assert.equal(await page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge');return !e||e.hidden;}),true);
   assert.deepEqual(errors,[]);await context.close();}
- console.log(`1440: rest/pointer rims, header lift, soft scroll edge under the header, backdrop tone (new content, opaque cover, ${hits.calls} hit tests in 1s of scrolling), reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS`);
+ console.log(`1440: rest/pointer rims, header lift, soft scroll edge under the header, backdrop tone (new content, opaque cover, ${hits.calls} hit tests in 1s of scrolling), shared light/dark glass with hysteresis, per-bar frost, reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS`);
 }finally{await browser.close();await server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

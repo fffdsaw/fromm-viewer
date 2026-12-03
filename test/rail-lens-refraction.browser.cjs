@@ -4,11 +4,13 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
 async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{const pixels=async src=>{const img=new Image();img.src='data:image/png;base64,'+src;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return {data:ctx.getImageData(0,0,c.width,c.height).data,width:c.width};};const [first,second]=await Promise.all([pixels(a),pixels(b)]),x=first.data,y=second.data;let count=0;const rows=new Set();for(let i=0;i<x.length;i+=4)if(Math.max(Math.abs(x[i]-y[i]),Math.abs(x[i+1]-y[i+1]),Math.abs(x[i+2]-y[i+2]))>8){count++;rows.add(Math.floor(i/4/first.width));}return {count,rows:rows.size};},[a.toString('base64'),b.toString('base64')]);}
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true});try{
  const {page,context,errors}=await open(browser,server.url,{width:1440,height:900});
- await page.evaluate(()=>{FrommGlowME.setRailOpen(true);scrollTo(0,0)});await page.waitForTimeout(400);
+ // Geometry is compared below, so wait until the rail's width transition has really ended (a busy machine can start it late).
+ const railSettled=()=>page.waitForFunction(()=>document.documentElement.classList.contains('sidebar-open')&&!FrommGlowME.railAnimating&&!document.querySelector('#sidebar').getAnimations({subtree:true}).some(a=>a instanceof CSSTransition&&a.playState==='running'));
+ await page.evaluate(()=>{FrommGlowME.setRailOpen(true);scrollTo(0,0)});await railSettled();
  const all=page.locator('[data-glow-nav="all"]'),media=page.locator('[data-glow-nav="media"]'),lens=page.locator('.rail-pointer-light');
  assert.equal(await page.locator('.rail-liquid-layer,.rail-lens-drop').count(),0,'one real lens, no pinching membrane or falling drops');
  for(const theme of ['glow','sky','classic']){
-  await page.evaluate(async()=>{await setFilter('all');FrommGlowME.setRailOpen(true)});await page.waitForTimeout(300);await page.evaluate(t=>FrommThemes.set(t),theme);await all.hover();await page.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('));
+  await page.evaluate(async()=>{await setFilter('all');FrommGlowME.setRailOpen(true)});await railSettled();await page.evaluate(t=>FrommThemes.set(t),theme);await all.hover();await page.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('));
   assert.equal(await page.locator('.rail-lens-surface').evaluate(el=>getComputedStyle(el).visibility),'visible','ordinary hover shows the actual lens without pressing');
   const selected=page.locator('.glowme-nav button[aria-current="page"]'),base=await selected.evaluate(el=>getComputedStyle(el).backgroundColor),before=await media.boundingBox();
   const id=await page.locator('.rail-lens-surface').evaluate(el=>/url\(["']?#([^"')]+)/.exec(el.style.backdropFilter)[1]),builds=await page.evaluate(()=>FrommControlGlass.snapshot.builds);
@@ -32,7 +34,12 @@ async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{con
     assert.equal(await page.locator('#'+id+' feDisplacementMap').evaluateAll(es=>es.every(e=>e.getAttribute('in2')==='railDispMap')),true,'global settings retain the fixed sidebar field');
    }
   }
-  await media.hover();assert.deepEqual(await media.boundingBox(),before);assert.equal(await page.evaluate(()=>FrommControlGlass.snapshot.builds),builds);await media.click();assert.equal(await page.evaluate(()=>state.filter),'media');
+  await media.hover();assert.deepEqual(await media.boundingBox(),before);assert.equal(await page.evaluate(()=>FrommControlGlass.snapshot.builds),builds);
+  // The menu click finishes asynchronously: it re-enables the button, closes the rail and lets the button lose focus,
+  // which arms the rail's 160ms focus-leave close. Let all of that happen before the next theme reopens the rail.
+  await page.evaluate(()=>{const rail=document.querySelector('#sidebar');window.__railFocus=window.__railBlur=false;rail.addEventListener('focusin',()=>window.__railFocus=true,{once:true});rail.addEventListener('focusout',()=>window.__railBlur=true,{once:true});});
+  await media.click();assert.equal(await page.evaluate(()=>state.filter),'media');
+  await page.waitForFunction(()=>!document.querySelector('[data-glow-nav="media"]').disabled&&!document.documentElement.classList.contains('sidebar-open')&&(!window.__railFocus||window.__railBlur));
  }
  await page.mouse.move(800,500);assert.equal(await page.locator('.glowme-nav').evaluate(el=>el.classList.contains('rail-pointer-tracking')),false);
  await page.emulateMedia({reducedMotion:'reduce'});await all.hover();assert.equal(await lens.isVisible(),false);await page.emulateMedia({reducedMotion:'no-preference'});await page.emulateMedia({forcedColors:'active'});assert.equal(await lens.isVisible(),false);

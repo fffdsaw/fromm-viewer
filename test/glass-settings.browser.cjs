@@ -22,17 +22,17 @@ async function clickRailSettings(p){
   const{page:p,context,errors}=await open(high,url,opt);await p.evaluate(()=>setFilter('image'));await ready(p);
   assert.equal(await p.evaluate(()=>FrommGlass.count),0);
   assert.equal(await p.locator('.header-glass-surface,.sidebar-glass-surface').count(),0);
-  // The PC header is clear mint glass over the page (one CSS blur, no SVG pane).
-  await p.waitForFunction(()=>{const i=document.createElement('i');i.style.color='color-mix(in srgb,#e0f1e9 68%,transparent)';document.body.append(i);const want=getComputedStyle(i).color;i.remove();
-   const face=getComputedStyle(document.querySelector('.viewer-header'),'::after');return face.backgroundColor===want&&face.backdropFilter==='blur(18px) saturate(1.4)';});
-  // Glow ME now uses one gentle mint gradient rather than the legacy
-  // solid fill or a second full-size glass overlay.
+  // The PC header and rail share one colorless glass over the page (one CSS blur each, no SVG pane).
+  await p.waitForFunction(()=>{const i=document.createElement('i');i.style.color='color-mix(in srgb,#fff 60%,transparent)';document.body.append(i);const want=getComputedStyle(i).color;i.remove();
+   const faces=[getComputedStyle(document.querySelector('.viewer-header'),'::after'),getComputedStyle(document.querySelector('#sidebar'),'::before')];
+   return faces.every(face=>face.backgroundColor===want&&face.backdropFilter==='blur(20px)');});
+  // The rail keeps a single pane: no mint face of its own under the shared glass layer and no second glass overlay.
   const railStyle=await p.locator('#sidebar').evaluate(e=>({
    background:getComputedStyle(e).backgroundImage,
-   innerLayer:getComputedStyle(e,'::before').display
+   fill:getComputedStyle(e).backgroundColor,
+   overlay:getComputedStyle(e,'::after').backdropFilter
   }));
-  assert.match(railStyle.background,/linear-gradient/,'single-pane rail retains its own mint face');
-  assert.equal(railStyle.innerLayer,'none','no nested rail glass pane');
+  assert.deepEqual(railStyle,{background:'none',fill:'rgba(0, 0, 0, 0)',overlay:'none'},'single-pane rail: only the shared glass layer');
   await p.waitForFunction(selector=>document.querySelector(selector)?.style.backdropFilter.includes('url('),navFace);
   await p.locator('.media-card').first().click({position:{x:30,y:30}});await p.waitForFunction(()=>state.selected.size===1);
   const before=await geometry(p),label=opt.width+'x'+opt.height+(opt.installed?'-pwa':'');await shot(p,label+'-clear');

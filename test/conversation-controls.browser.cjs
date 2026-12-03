@@ -172,7 +172,8 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   rows.push({messageId:'own-reconciled',type:'text',userType:'fan',...lastPost,createdAt:Date.now()-1});await page.waitForFunction(()=>!document.querySelector('#conversationPending'));
   // A large pending reply may have been centred by scrollIntoView; explicitly
   // enter the latest view before asserting its follow behaviour.
-  if(await page.locator('#conversationNew').isVisible())await page.locator('#conversationNew').click();
+  // Check and click in one step: the shortcut can hide itself between a visibility check and a later click.
+  await page.evaluate(()=>{const latest=document.querySelector('#conversationNew');if(latest?.checkVisibility())latest.click();});
   await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
   await page.waitForFunction(()=>document.documentElement.scrollHeight-scrollY-innerHeight<3);
   echo=true;await page.locator('#conversationInput').fill('안녕?');await page.locator('#conversationSend').click();await page.waitForFunction(()=>state.messages.some(m=>m.messageId==='own-short'));

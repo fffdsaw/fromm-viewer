@@ -39,8 +39,13 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   if(out)fs.writeFileSync(path.join(out,'glyph-zero-'+cfg.width+'.png'),plain);
   await map.evaluateAll((es,values)=>es.forEach((e,i)=>e.setAttribute('scale',values[i])),scales);
   await page.mouse.move(600,350);await page.mouse.up();
-  await page.locator('[data-glow-nav="video"]').click();await page.waitForFunction(()=>state.filter==='video'&&document.querySelector('[data-glow-nav="video"]')?.getAttribute('aria-current')==='page');assert.equal(await page.locator('[data-glow-nav="video"]').getAttribute('aria-current'),'page','lens never intercepts menu clicks');
-  assert.equal(await page.locator('.room.active .rail-avatar').evaluate(e=>getComputedStyle(e).outlineWidth),'2px','collapsed artist uses its single outline');await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForTimeout(300);
+  // The menu click finishes asynchronously: it re-enables the button, closes the rail and lets the button lose focus,
+  // which arms the rail's 160ms focus-leave close. Wait for all of that so it cannot close the rail reopened below.
+  await page.evaluate(()=>{const rail=document.querySelector('#sidebar');window.__railFocus=window.__railBlur=false;rail.addEventListener('focusin',()=>window.__railFocus=true,{once:true});rail.addEventListener('focusout',()=>window.__railBlur=true,{once:true});});
+  await page.locator('[data-glow-nav="video"]').click();await page.waitForFunction(()=>{const b=document.querySelector('[data-glow-nav="video"]');return state.filter==='video'&&b?.getAttribute('aria-current')==='page'&&!b.disabled&&!document.documentElement.classList.contains('sidebar-open')&&(!window.__railFocus||window.__railBlur);});assert.equal(await page.locator('[data-glow-nav="video"]').getAttribute('aria-current'),'page','lens never intercepts menu clicks');
+  assert.equal(await page.locator('.room.active .rail-avatar').evaluate(e=>getComputedStyle(e).outlineWidth),'2px','collapsed artist uses its single outline');await page.evaluate(()=>FrommGlowME.setRailOpen(true));
+  // Measure the open rail only after its width transition has really ended (a busy machine can start it late).
+  await page.waitForFunction(()=>document.documentElement.classList.contains('sidebar-open')&&!FrommGlowME.railAnimating&&!document.querySelector('#sidebar').getAnimations({subtree:true}).some(a=>a instanceof CSSTransition&&a.playState==='running'));
   assert.deepEqual(await page.locator('.room.active').evaluate(e=>({background:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,outline:getComputedStyle(e.querySelector('.rail-avatar')).outline})),artist);
   await page.mouse.move(600,350);
   assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.glowme-nav .control-glass-surface')].filter(el=>getComputedStyle(el).visibility!=='hidden'&&Number(getComputedStyle(el).opacity)>0&&Number(getComputedStyle(el.parentElement).opacity)>0).length)<=1,'leave hands back to the selected face without a second fading lens');

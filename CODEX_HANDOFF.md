@@ -9,6 +9,8 @@ Branch `claude/fromweb-security-audit-owlkv6`, restarted from main `4a0e3e7` aft
 
 Tests in this container: Node 22.23.5, Playwright 1.63.0, Chromium headless (software rendering). Units: 286 passed. Browser, all passed on the final head (option A): glass-controls, glass-controls-clear, capsule-materialize, my-replies, header-glass, glass-light, glass-settings, settings-themes, glowme-phase3-a11y, search-calendar-panel (axe-core 4.14.0 installed in the scratchpad), glowme, rail-startup, glowme-phase3-review, uiux-review, rail-lens-refraction, rail-glyph-lens, desktop-startup-reply-lists, reply-start-top, reply-anchor-context, theme-followups, glowme-search-dock, glass-controls, pc-layout, conversation-header-rail, conversation-controls, glowme-integration. The full workflow set was not rerun locally; CI runs it. Before/after screenshots (Classic rail, Glow top-right) were taken in the session scratchpad, not committed.
 
+PR #175 (head `abfe85c`): all 10 checks passed (the earlier hairline head `50c2463` also passed). Merged as `15839af` with the user's approval; pages build and deployment and Verify GitHub Pages passed for `15839af`.
+
 Known gaps: on light glass the controls are marked by a soft shadow, not a 3:1 non-text contrast outline; the icons and text inside keep their contrast. The open-rail scroll cost noted in the previous section is unchanged.
 
 Resume: `git fetch origin && git log --oneline -5 origin/claude/fromweb-security-audit-owlkv6`, then `gh api "repos/fffdsaw/fromm-viewer/pulls?head=fffdsaw:claude/fromweb-security-audit-owlkv6&state=all"`. Merging and deploying need the user's approval.

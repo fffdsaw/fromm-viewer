@@ -504,7 +504,8 @@ html.glowme .reply-content{color:#244c42}
 .glowme-phase3 .date-day.selected{color:#173f32;background:#a9d9c4;border-color:#428e7a;box-shadow:inset 0 1px 1px #fff}
 .glowme-phase3 .date-day.has-chat::after{background:var(--theme-accent)}
 .glowme-phase3 .date-day.selected.has-chat::after{background:var(--theme-accent)}
-.glowme-phase3 .msg:is(.chat-match-active,.date-target-flash,.reply-target-flash) .bubble{border-color:#428e7a;box-shadow:inset 0 0 0 1px #428e7a66;background-image:linear-gradient(#94d9c415,#94d9c415)}
+/* Found, dated and replied-to messages take the theme accent (Classic pink-red, Aqua teal, Sky blue, ...). */
+.glowme-phase3 .msg:is(.chat-match-active,.date-target-flash,.reply-target-flash) .bubble{border-color:var(--theme-accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-accent) 40%,transparent);background-image:linear-gradient(color-mix(in srgb,var(--theme-accent) 8%,transparent),color-mix(in srgb,var(--theme-accent) 8%,transparent))}
 /* PC: a found reply or search match glows softly once on arrival, then settles
    into the steady highlight above. The glow stays inside the bubble because
    .msg has paint containment. */
@@ -512,9 +513,9 @@ html.glowme .reply-content{color:#244c42}
  .glowme-phase3 .msg.chat-match-glow .bubble{animation:chat-match-glow 1.6s cubic-bezier(.3,0,.2,1) both}
 }
 @keyframes chat-match-glow{
- 0%{box-shadow:inset 0 0 0 1px #428e7a66,inset 0 0 0 0 #6cc3a800}
- 28%{box-shadow:inset 0 0 0 1px #428e7acc,inset 0 0 20px 2px #6cc3a852}
- 100%{box-shadow:inset 0 0 0 1px #428e7a66,inset 0 0 0 0 #6cc3a800}
+ 0%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-accent) 40%,transparent),inset 0 0 0 0 transparent}
+ 28%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-accent) 80%,transparent),inset 0 0 20px 2px color-mix(in srgb,var(--theme-accent) 32%,transparent)}
+ 100%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-accent) 40%,transparent),inset 0 0 0 0 transparent}
 }
 @media(prefers-reduced-motion:reduce){.glowme-phase3 .msg.chat-match-glow .bubble{animation:none}}
 .glowme-phase3 .date-sep.date-jump-start{color:#285e4b}
@@ -626,6 +627,22 @@ html.glowme .reply-content{color:#244c42}
 
 @keyframes calendar-unfold{from{opacity:0;transform:translateY(-6px);clip-path:inset(0 0 24% 0)}to{opacity:1;transform:none;clip-path:inset(0)}}
 @media(prefers-reduced-motion:no-preference){.glowme-phase3 #chatToolsPanel.open #dateCalendar{animation:calendar-unfold 220ms cubic-bezier(.2,.8,.2,1) both}}
+/* PC: the search/calendar panel unfolds from the search button (its top right)
+   like the menus, the rows following in order; closing folds it back there.
+   The pinned app layout keeps its panel in place. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .glowme-phase3:not([data-glow-layout="pinned"]) #chatToolsPanel.open{animation:search-panel-unfold 280ms cubic-bezier(.3,.45,.2,1) both}
+ .glowme-phase3 #chatToolsPanel.closing:not(.open){display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;max-height:max(0px,calc(100dvh - var(--glow-tools-top,160px) - 12px));pointer-events:none;animation:search-panel-fold 200ms cubic-bezier(.4,0,.6,1) both}
+ .glowme-phase3:not([data-glow-layout="pinned"]) #chatToolsPanel.open :is(.search-panel-heading,.glowme-search-fields>:not(legend),.search-panel-footer){animation:search-row-in 220ms cubic-bezier(.3,0,.2,1) 60ms both}
+ .glowme-phase3:not([data-glow-layout="pinned"]) #chatToolsPanel.open .glowme-search-fields>:nth-child(-n+3):not(legend){animation-delay:90ms}
+ .glowme-phase3:not([data-glow-layout="pinned"]) #chatToolsPanel.open .glowme-search-fields>:nth-child(n+4){animation-delay:120ms}
+ .glowme-phase3:not([data-glow-layout="pinned"]) #chatToolsPanel.open .glowme-search-fields>:nth-child(n+7){animation-delay:150ms}
+ .glowme-phase3:not([data-glow-layout="pinned"]) #chatToolsPanel.open .search-panel-footer{animation-delay:180ms}
+ .glowme-phase3:not([data-glow-layout="pinned"]) #chatToolsPanel.open #dateCalendar{animation-delay:150ms}
+}
+@keyframes search-panel-unfold{from{clip-path:inset(0 0 calc(100% - 48px) calc(100% - 48px) round 24px);opacity:.5}to{clip-path:inset(0 round 20px);opacity:1}}
+@keyframes search-panel-fold{from{clip-path:inset(0 round 20px);opacity:1}to{clip-path:inset(0 0 calc(100% - 48px) calc(100% - 48px) round 24px);opacity:0}}
+@keyframes search-row-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
 /* Video lists reuse their own toolbar instead of reserving an empty action row. */
 @media(min-width:701px) and (hover:hover) and (pointer:fine){

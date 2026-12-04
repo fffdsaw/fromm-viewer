@@ -48,7 +48,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
    assert.equal(await sheet.locator('#saveResultTitle').textContent(),'인용 원문');
    assert.match(await sheet.locator('#saveResultSummary').textContent(),/불러온 대화에 원문이 없습니다/);
    assert.deepEqual(browserAlerts,[]);assert.ok(await page.locator('#timeline .msg').count()<=600,'missing original keeps the rendered list bounded');
-   await sheet.getByRole('button',{name:'확인',exact:true}).click();await sheet.waitFor({state:'hidden'});
+   await sheet.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
    await page.locator('#chatToolsBtn').click();assert.equal(await page.locator('#dateCalendar').isVisible(),true,'calendar remains responsive after an unavailable original');
    await page.evaluate(()=>{state.calendarMonth=new Date(2026,9,1);renderDateCalendar();});
    await page.locator('#dateNextMonth').click();assert.equal(await page.evaluate(()=>state.calendarMonth.getMonth()),10,'next-month button works after quote navigation');

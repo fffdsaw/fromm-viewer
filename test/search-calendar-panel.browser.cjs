@@ -67,12 +67,21 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
     showSaveNotice('저장 완료 · 2개');
    });
    assert.equal(await sheet.locator('#saveResultTitle').textContent(),'저장 결과');
-   await sheet.getByRole('button',{name:'확인',exact:true}).click();
+   await sheet.locator('#saveResultClose').click();
    assert.equal(await sheet.locator('#saveResultTitle').textContent(),'날짜 이동');
    await sheet.getByRole('button',{name:'닫기',exact:true}).click();
    assert.equal(await sheet.locator('#saveResultTitle').textContent(),'인용 원문');
    await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
    assert.deepEqual(alerts,[]);assert.deepEqual(errors,[]);
+  }
+  if(viewport.width===1440&&!viewport.installed){
+   // PC: the panel folds back toward the search button when closed and unfolds from it when opened, rows following.
+   const motion=await page.evaluate(async()=>{const panel=document.querySelector('#chatToolsPanel'),pick=()=>({t:performance.now()-t0,display:getComputedStyle(panel).display,clip:getComputedStyle(panel).clipPath,head:+getComputedStyle(panel.querySelector('.search-panel-heading')).opacity});
+    if(!panel.classList.contains('open'))openChatToolsPanel();await new Promise(r=>setTimeout(r,400));
+    let t0=performance.now();closeChatToolsPanel();const fold=[];while(performance.now()-t0<320){await new Promise(requestAnimationFrame);fold.push(pick());}
+    t0=performance.now();openChatToolsPanel();const unfold=[];while(performance.now()-t0<400){await new Promise(requestAnimationFrame);unfold.push(pick());}return {fold,unfold};});
+   assert.ok(motion.fold.filter(f=>f.t<150).every(f=>f.display==='flex')&&motion.fold.some(f=>f.t<190&&f.clip.includes('calc'))&&motion.fold.at(-1).display==='none','closing folds the panel before hiding it');
+   assert.ok(motion.unfold.some(f=>f.t>40&&f.t<200&&f.clip.includes('calc')&&f.head<1)&&motion.unfold.at(-1).clip.startsWith('inset(0px 0px 0% 0%')&&motion.unfold.at(-1).head===1,'opening unfolds the panel and its rows in order');
   }
   await context.close();console.log(`${viewport.width}${viewport.installed?'-PWA':''}: inline calendar, rounded native checkbox semantics, select/Move, panel layout PASS`);
  }

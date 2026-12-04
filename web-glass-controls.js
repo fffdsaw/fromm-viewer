@@ -18,7 +18,7 @@ const scrollTopPreset=s=>({...s,refraction:Math.round(s.refraction*.5),chromatic
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const faces=new Map(),inView=new Set(),watched=new Set(),failed=new WeakSet();
 let settings=glassPreferences.value,discoveryDirty=true,allControls=[],allSet=new Set(),scans=0;
-let module=null,loading=null,importFailed=false,frame=0,active=null,pressed=null,builds=0,disposed=0,leaving=false;
+let module=null,loading=null,importFailed=false,frame=0,active=null,pressed=null,builds=0,disposed=0,railHolds=0,leaving=false;
 const visibility=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const e of entries)e.isIntersecting?inView.add(e.target):inView.delete(e.target);schedule();},{rootMargin:innerHeight+'px 0px'}):null;
 function enabled(){return !!visibility&&glassPC.matches&&settings.enabled&&!opaque.matches&&!contrast.matches&&document.querySelector('#loginGate')?.classList.contains('hidden');}
 function optics(){return enabled()&&!motion.matches&&!document.hidden;}
@@ -46,6 +46,17 @@ function create(el,relative){
  if(el.matches('.card-download,.replay-download,.chat-media-download,.chat-audio-play:not(.small-player-button),.chat-sound-download,.replay-play'))el.classList.add('glass-on-image');
  if(rail||el.matches('.glowme-nav button'))face.style.setProperty('--rail-lens-radius',(Math.min(el.clientWidth,el.clientHeight)/2||20)+'px');
  const item={el,face,rail,drop,glass:null,interactive:null,settings:null};faces.set(el,item);return item;
+}
+// While the rail opens or closes (about 0.2s) its lenses keep their current
+// map instead of rebuilding it every frame; one rebuild follows the motion.
+// Rebuilding a wide map per frame stuttered with a big glass panel open.
+function holdDuringRailMotion(glass){
+ const rebuild=glass.scheduleRegen.bind(glass);let wait=0;
+ glass.scheduleRegen=()=>{
+  clearTimeout(wait);wait=0;
+  if(window.FrommGlowME?.railAnimating){wait=setTimeout(()=>glass.scheduleRegen(),60);railHolds++;return;}
+  rebuild();
+ };
 }
 function invalidate(){discoveryDirty=true;schedule();}
 function schedule(){if(!frame&&!leaving)frame=requestAnimationFrame(sync);}
@@ -120,6 +131,7 @@ function sync(){
    if(item.glass){item.glass.update(options);if(item.height!==height||item.width!==width)item.glass.scheduleRegen();}
    else{
     item.glass=createGlass(module.LiquidGlass,face,{variant:'regular',profile:'control',preset:'balanced',radius:'auto',applyRadius:false,edges:false,fallbackFilter:'none',respectReducedMotion:true,...options});
+    if(el.closest('#sidebar'))holdDuringRailMotion(item.glass);
     builds++;
    }
    item.settings=settings;item.height=height;item.width=width;
@@ -170,5 +182,5 @@ document.addEventListener('visibilitychange',()=>{clearPress();schedule();});
 window.addEventListener('resize',schedule,{passive:true});
 window.addEventListener('pagehide',()=>{leaving=true;active=null;clearPress();cancelAnimationFrame(frame);frame=0;for(const [el,item]of faces)remove(el,item);visibility?.disconnect();watched.clear();inView.clear();allControls=[];allSet.clear();discoveryDirty=true;});
 window.addEventListener('pageshow',()=>{leaving=false;schedule();});
-window.FrommControlGlass=Object.freeze({sync:schedule,syncRailLens,get snapshot(){return{scans,parked:[...faces.values()].filter(x=>x.glass?.suspended).length,count:faces.size,live:[...faces.values()].filter(x=>x.glass).length,interactive:[...faces.values()].filter(x=>!!x.interactive).length,builds,disposed,limit:null};}});
+window.FrommControlGlass=Object.freeze({sync:schedule,syncRailLens,get snapshot(){return{scans,parked:[...faces.values()].filter(x=>x.glass?.suspended).length,count:faces.size,live:[...faces.values()].filter(x=>x.glass).length,interactive:[...faces.values()].filter(x=>!!x.interactive).length,builds,disposed,railHolds,limit:null};}});
 schedule();

@@ -1,6 +1,6 @@
 import './web-morph-menu.js?v=liquid-menu-20261204';
 import './web-clear-controls.js?v=edge-light-20261203';
-import './web-glass-controls.js?v=scroll-lens-20261204';
+import './web-glass-controls.js?v=rail-hold-20261204';
 import './web-glass-light.js?v=bar-glass-20261203';
 import {glassPC,glassPreferences,mountGlassSettings} from './web-glass-settings.js?v=artist-order-drag-20261203';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';
@@ -34,7 +34,8 @@ function update(){
   saveDesktop=glassPC.matches;
   saveCard.classList.toggle('save-result-depth',saveDesktop);
   try{
-   const options=materialOptions(preferences);
+   // PC: the same clear liquid glass as the filter menu (settings + a little frost, colour, rim and fringe).
+   const options=materialOptions(saveDesktop?liquidPanel(preferences):preferences);
    if(saveGlass)saveGlass.update(options);
    else saveGlass=createGlass(Engine,saveCard,{variant:'clear',profile:'panel',preset:'balanced',radius:'auto',edges:false,applyRadius:false,fallbackFilter:'blur(16px)',respectReducedMotion:true,...options});
   }catch{saveGlass?.destroy();saveGlass=null;}
@@ -52,6 +53,7 @@ function update(){
   }catch{release(el,glass);instances.delete(el);failed.add(el);}
  }
 }
+function liquidPanel(s){return {...s,blur:s.blur+1,saturation:s.saturation+70,specular:Math.min(100,s.specular+70),chromatic:Math.min(100,s.chromatic+15)};}
 function releaseSave(){saveGlass?.destroy();saveGlass=null;saveSettings=null;}
 function clear(){for(const [el,glass]of instances)release(el,glass);instances.clear();releaseSave();}
 window.FrommGlass=Object.freeze({sync,get count(){return instances.size;}});

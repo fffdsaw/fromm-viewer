@@ -133,7 +133,7 @@ async function selectionSize(page) {
       const [saved]=await Promise.all([page.waitForEvent('download'),photo.locator('.card-download').click()]);
       assert.ok(fs.readFileSync(await saved.path(),'utf8').includes('<svg'));
       await page.waitForFunction(()=>state.selected.size===0);
-      await page.locator('#saveResultOkBtn').click();await page.locator('#saveResultModal').waitFor({state:'hidden'});
+      await page.locator('#saveResultClose').click();await page.locator('#saveResultModal').waitFor({state:'hidden'});
       await page.evaluate(() => {state.filter = 'video'; render();});
       await page.locator('#timeline video').scrollIntoViewIfNeeded();
       const sound=page.locator('.mvc-compact-controls [data-compact="sound"]').first();

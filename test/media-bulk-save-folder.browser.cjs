@@ -41,7 +41,7 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
    await page.locator('[data-channel-photo-download="folder-photo"]').click();
    const sheet=page.locator('#saveResultModal');await sheet.waitFor();
    assert.match(await sheet.locator('#saveResultSummary').textContent(),message);
-   await sheet.getByRole('button',{name:'확인',exact:true}).click();await sheet.waitFor({state:'hidden'});
+   await sheet.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
   }
   async function settings(){
    await page.evaluate(()=>FrommGlowME.setRailOpen(true));

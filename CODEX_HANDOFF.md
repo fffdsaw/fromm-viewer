@@ -12,6 +12,8 @@ Tests changed for the requested behavior: `glowme-search-dock` (frame-sampled cl
 
 Tests in this container: Node 22.23.5, Playwright 1.63.0, Chromium headless (software rendering), axe-core 4.14.0 from the scratchpad. Units 286 passed. 49 browser suites that mention the scroll-to-top, match dock or glass ran; all passed except three that fail the same way on unchanged `main` in this container: `channel-photos` and `votes` (download file name reads `download`) and `liquid-glass` (`FrommGlowME.syncSelection is not a function` in its seed; not in CI). Reruns after the last edits: glowme-integration, liquid-glass-convex, collection-header, channel-photos-performance, glowme-search-dock, glass-controls(-clear), header-glass, glass-light, glass-settings, settings-themes, glowme-phase3-review, uiux-review, my-replies all passed. Mockups and before/after screenshots stayed in the session scratchpad.
 
+PR #176 (head `1daaf34`): all 10 checks passed (the earlier head `8215f2f` too). Merged as `c32e109` with the user's approval; `pages build and deployment` and `Verify GitHub Pages` both succeeded. github.io is not reachable from this container, so the live files were not fetched directly here. Branch fast-forwarded to main afterwards.
+
 ## Rail rim, top-right outlines and wrapping match arrows — 2026-12-04 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6`, restarted from main `4a0e3e7` after PR #174 merged (handoff commit `81d214c` first). User requests with photos of the deployed site (PC only), analysis approved before coding:

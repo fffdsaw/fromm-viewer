@@ -1,3 +1,8 @@
+## PC save notice: readable file/failure text over dark pictures — 2026-12-04 Korea
+
+User report after the PR #178 deploy (light mint theme, dark photo behind the notice): the saved-file box and the "외 N개 · 저장 폴더" line were hard to read. Cause: on themed PC glass only the title, summary and close mark were forced to #111 with a white glow (classic: #fff with a dark glow); the file box, failure items and the line under them kept the theme's text colour (dark green) at 72%/68% opacity on a 7% tint. Fix (`index.html`, PC themed-glass block only): the file box and failure section get the same colour and glow as the title; their item boxes get a frosted backing (white 42% with a light rim; classic black 30%); the detail and "외 N개" lines go to 86% opacity. Phones are unchanged.
+Checked with a scratch probe (not committed) over a half-dark backdrop in Aqua, Glow ME and Classic, saved and failed notices, before/after screenshots. Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium, axe-core from the scratchpad): units 286 passed; `liquid-glass-convex`, `media-bulk-save`, `selection-save-ui`, `settings-themes`, `theme-followups` passed.
+
 ## PR #178 merged and deployed; membership badge dropped — 2026-12-04 Korea
 
 PR #178 (save notice design 3, check-mark ordering) merged into main as `8937b46` with the user's approval after all 10 checks passed on `43f67cc`; `pages build and deployment` and `Verify GitHub Pages` succeeded for `8937b46`. The live site could not be fetched from this container (proxy 403), so the deploy check relies on the `Verify GitHub Pages` workflow. The branch was fast-forwarded to `8937b46`.

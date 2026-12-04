@@ -119,9 +119,21 @@ const removeGrid=page=>page.evaluate(()=>document.querySelector('#optical-grid')
   await page.evaluate(()=>FrommThemes.set('classic'));await ready(page,card,68);
   await capture(page,undefined,`save-${width}-dark`);
   if(width===1440){
-   // PC notice: a compact capsule with the close mark only; Enter closes it, and so does a click outside, which still reaches its target.
-   const look=await page.locator(card).evaluate(e=>({width:e.getBoundingClientRect().width,radius:getComputedStyle(e).borderTopLeftRadius,ok:getComputedStyle(document.querySelector('#saveResultOkBtn')).display,actions:getComputedStyle(document.querySelector('.save-result-actions')).display}));
-   assert.ok(look.width<=380&&look.radius==='24px'&&look.ok==='none'&&look.actions==='none',JSON.stringify(look));
+   // PC notice: the earlier 480px card with the close mark only; Enter closes it, and so does a click outside, which still reaches its target.
+   const look=await page.locator(card).evaluate(e=>({width:e.getBoundingClientRect().width,radius:getComputedStyle(e).borderTopLeftRadius,ok:getComputedStyle(document.querySelector('#saveResultOkBtn')).display,actions:getComputedStyle(document.querySelector('.save-result-actions')).display,file:document.querySelector('#saveResultFile').hidden}));
+   assert.ok(look.width>440&&look.width<=480&&look.radius==='22px'&&look.ok==='none'&&look.actions==='none'&&look.file,JSON.stringify(look));
+   // A save that wrote files shows the last one, the rest and the folder, as large as a notice with one failed item.
+   const failedHeight=await page.evaluate(()=>{showSaveResult(1,[{base:'260908_합성 앨범_004',type:'image',date:'260908',reason:'합성 네트워크 오류',message:{}}],2,0);return document.querySelector('.save-result-card').getBoundingClientRect().height;});
+   await sheet.evaluate(s=>Promise.all(s.getAnimations({subtree:true}).map(a=>a.finished)));await capture(page,undefined,'save-1440-failed');
+   const saved=await page.evaluate(()=>{FrommSavedFiles.note('260912_합성 앨범_001.jpg',{folder:FrommSavedFiles.folder('합성 저장','Artist')});FrommSavedFiles.note('260912_합성 앨범_002.jpg',{folder:FrommSavedFiles.folder('합성 저장','Artist')});showSaveResult(2,[],2,0);const card=document.querySelector('.save-result-card');return {height:card.getBoundingClientRect().height,file:document.querySelector('#saveResultFile').hidden,name:document.querySelector('#saveResultFileName').textContent,meta:document.querySelector('#saveResultFileMeta').textContent,more:document.querySelector('#saveResultFileMore').textContent,failures:getComputedStyle(document.querySelector('#saveFailureSection')).display};});
+   assert.deepEqual({file:saved.file,name:saved.name,meta:saved.meta,more:saved.more,failures:saved.failures},{file:false,name:'260912_합성 앨범_002.jpg',meta:'마지막으로 저장한 파일 · 외 1개',more:'저장 폴더 합성 저장 › Artist',failures:'none'});
+   assert.ok(Math.abs(saved.height-failedHeight)<=2,JSON.stringify({saved:saved.height,failedHeight}));
+   await sheet.evaluate(s=>Promise.all(s.getAnimations({subtree:true}).map(a=>a.finished)));
+   const shown=await page.locator('#saveResultFile').evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('.save-result-card').getBoundingClientRect();return {opacity:getComputedStyle(e).opacity,inside:r.height>40&&r.bottom<=c.bottom+1};});
+   assert.deepEqual(shown,{opacity:'1',inside:true});
+   await capture(page,undefined,'save-1440-saved-file');
+   // The log empties once shown: a later plain notice has no file.
+   await page.evaluate(()=>showSaveNotice('저장 완료 · 1개'));assert.equal(await page.locator('#saveResultFile').evaluate(e=>e.hidden),true);
    await page.keyboard.press('Enter');await sheet.waitFor({state:'hidden'});
    await page.evaluate(()=>{showSaveNotice('저장 완료 · 1개');window.outsideClicks=0;const target=document.createElement('button');target.id='outside-target';Object.assign(target.style,{position:'fixed',left:'20px',top:'200px',width:'60px',height:'40px',zIndex:1900});target.onclick=()=>outsideClicks++;document.body.append(target);});
    await sheet.locator('#saveResultSummary').waitFor();await page.locator('#outside-target').click();await sheet.waitFor({state:'hidden'});

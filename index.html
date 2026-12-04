@@ -342,6 +342,7 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
 .save-failure-name{color:var(--theme-text,var(--text));font-size:13px;font-weight:700;overflow-wrap:anywhere}
 .save-failure-meta,.save-failure-reason{margin-top:3px;color:var(--theme-muted,var(--muted));font-size:12px;overflow-wrap:anywhere}
 .save-result-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px 16px 12px}
+.save-result-file{display:none;padding:10px 16px 4px}
 .save-result-actions .btn{background:var(--theme-soft,var(--card));border-color:var(--theme-line,var(--line));color:var(--theme-text,var(--text))}
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  .save-result-sheet.open .save-result-card{animation:save-glass-unfold 260ms cubic-bezier(.3,.45,.2,1) backwards}
@@ -353,9 +354,9 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
  @keyframes save-glass-unfold{
   from{clip-path:inset(73% 37% 0 round 100px)}
   62%{clip-path:inset(16% 12% 0 round 32px)}
-  to{clip-path:inset(0 round 24px)}
+  to{clip-path:inset(0 round 22px)}
  }
- @keyframes save-glass-fold{from{clip-path:inset(0 round 24px)}to{clip-path:inset(73% 37% 0 round 100px)}}
+ @keyframes save-glass-fold{from{clip-path:inset(0 round 22px)}to{clip-path:inset(73% 37% 0 round 100px)}}
  @keyframes save-sheet-content{from{opacity:0}to{opacity:1}}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
@@ -364,20 +365,21 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
  }
  .save-result-card[data-glass-material='convex'][data-scheme='dark']{background-color:rgb(17 19 23/.52)!important}
 }
-/* PC notice as liquid glass like the filter menu (user request 2026-12-04):
-   a compact capsule with a thin theme tint and a bright rim, the close mark
-   only (Enter or a click outside also closes), rows rising in order. */
+/* PC notice as liquid glass like the filter menu (user requests 2026-12-04):
+   the earlier 480px size, a thin theme tint and a bright rim, the close mark
+   only (Enter or a click outside also closes), rows rising in order. A save
+   that wrote files shows the last file and the folder below the summary, so
+   a success notice is as large as one with a failed item. */
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
- .save-result-sheet{width:min(380px,calc(100vw - 32px))}
  .save-result-sheet.open .save-result-card{pointer-events:auto}
- .save-result-card[class]{border-radius:24px}
  .save-result-card::before{display:none}
- .save-result-head{align-items:center;padding:12px 10px 12px 18px}
- .save-result-title{font-size:15px;font-weight:700}
- .save-result-summary{margin-top:2px}
- .save-result-close{width:30px;height:30px;flex-basis:30px;background:color-mix(in srgb,currentColor 8%,transparent)}
+ .save-result-head{padding:16px 12px 12px 20px}
+ .save-result-close{background:color-mix(in srgb,currentColor 8%,transparent)}
  #saveResultOkBtn{display:none}
  .save-result-actions:has(#retryFailedBtn[style*="none"]){display:none}
+ .save-result-file:not([hidden]){display:block}
+ /* Success with a file and failure notices share one size (more failures grow it). */
+ .save-result-card:is(:has(#saveResultFile:not([hidden])),:has(#saveFailureSection[style*="block"])){min-height:280px}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-transparency:no-preference) and (forced-colors:none){
  :root[data-fromm-theme] .save-result-card[class]{
@@ -389,9 +391,10 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
  :root[data-fromm-theme='classic'] .save-result-card[class] :is(.save-result-title,.save-result-summary,.save-result-close){color:#fff;text-shadow:0 0 10px #00000080}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- .save-result-sheet.open :is(#saveResultTitle,#saveResultSummary,#saveResultClose){animation:save-row-in 220ms cubic-bezier(.3,0,.2,1) 90ms both}
+ .save-result-sheet.open :is(#saveResultTitle,#saveResultSummary,#saveResultClose,#saveResultFile){animation:save-row-in 220ms cubic-bezier(.3,0,.2,1) 90ms both}
  .save-result-sheet.open #saveResultSummary{animation-delay:130ms}
  .save-result-sheet.open #saveResultClose{animation-delay:170ms}
+ .save-result-sheet.open #saveResultFile{animation-delay:190ms}
  @keyframes save-row-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 }
 @media(prefers-reduced-motion:reduce){.save-result-sheet.open,.save-result-sheet.closing{animation:none}}
@@ -1414,6 +1417,11 @@ body.download-marquee-active{user-select:none;cursor:default}
       <button id="saveResultClose" class="save-result-close" type="button" aria-label="닫기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
 
+    <div id="saveResultFile" class="save-result-file" hidden>
+      <div class="save-failure-label">저장한 파일</div>
+      <div class="save-failure-item"><div id="saveResultFileName" class="save-failure-name"></div><div id="saveResultFileMeta" class="save-failure-meta"></div><div id="saveResultFileMore" class="save-failure-reason"></div></div>
+    </div>
+
     <div id="saveFailureSection" class="save-failure-section" style="display:none">
       <div class="save-failure-label">실패 항목</div>
       <div id="saveFailureList" class="save-failure-list"></div>
@@ -2334,6 +2342,7 @@ async function runChannelVideoDownload(post, button, preparedSink, artistCurrent
     if (button) feedback(writesFile ? "done" : "handed-off");
     if(sameSession()){
       confirmDownloadSelection("channel",post);
+      noteSavedFile(sink.filename,{folder:sink.writable?"":saveFolderLabel()});
       showSaveNotice(writesFile?"저장 완료 · 1개":"다운로드 요청 완료 · 1개");
     }
   } catch (e) {
@@ -3580,6 +3589,7 @@ async function saveVoteImage(vote,index,button,current){
     setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
     setDownloadButtonFeedback(button,"handed-off");
     status.textContent="브라우저에 다운로드를 요청했습니다.";
+    noteSavedFile(anchor.download,{folder:saveFolderLabel()});
     showSaveNotice("사진 다운로드 요청 완료 · 1장");
   }catch{
     if(current()){
@@ -5648,7 +5658,7 @@ async function saveArtistVideo(post,directory,current,onProgress){
     if(directory){
       const exists=await existingPostDownload(directory,names);
       assertMediaSaveCurrent(current);
-      if(exists)return true;
+      if(exists){noteSavedFile(names.filename,{folder:saveFolderLabel(directory),existing:true});return true;}
       const handle=await directory.getFileHandle(names.filename,{create:true});
       if((await handle.getFile()).size)throw new Error("같은 이름의 기존 파일이 있습니다.");
       assertMediaSaveCurrent(current);
@@ -5661,6 +5671,7 @@ async function saveArtistVideo(post,directory,current,onProgress){
       await downloadReplayStream(url,{filename:names.filename,writable,chunks:directory?null:[]},
         (done,total)=>onProgress(total>0?done/total:null),{current});
       writable=null;
+      noteSavedFile(names.filename,{folder:saveFolderLabel(directory)});
       return false;
     }
 
@@ -5696,6 +5707,7 @@ async function saveArtistVideo(post,directory,current,onProgress){
       setTimeout(()=>URL.revokeObjectURL(objectUrl),60_000);
       if(stage){setTimeout(stage.discard,60_000);stage=null;}
     }
+    noteSavedFile(names.filename,{folder:saveFolderLabel(directory)});
     onProgress(1);
     return false;
   }finally{
@@ -5864,6 +5876,7 @@ async function runReplayPostDownload(post,button,preparedSink){
     if(button) feedback(writesFile ? "done" : "handed-off");
     if(sameSession()){
       confirmDownloadSelection("replay",post);
+      noteSavedFile(sink.filename,{folder:sink.writable?"":saveFolderLabel()});
       showSaveNotice(writesFile?"저장 완료 · 1개":"다운로드 요청 완료 · 1개");
     }
   }catch(e){
@@ -8890,6 +8903,7 @@ async function saveSelectedPosts(){
         if(!current()) break;
         if(exists){
           skipped++;
+          noteSavedFile(filename,{folder:saveFolderLabel(directory),existing:true});
           window.FrommGlowME?.confirmBulkSaveItem?.(scope.kind,post);
           state.postSelected.delete(downloadSelectionKey(scope.kind,post));
           syncDownloadSelection();
@@ -8908,6 +8922,7 @@ async function saveSelectedPosts(){
           if(total>0)setBulkSaveButtonProgress(button,(i+done/total)/items.length);
         },{current});
         ok++;
+        noteSavedFile(filename,{folder:saveFolderLabel(directory)});
         window.FrommGlowME?.confirmBulkSaveItem?.(scope.kind,post);
         state.postSelected.delete(downloadSelectionKey(scope.kind,post));
         syncDownloadSelection();
@@ -11117,6 +11132,7 @@ async function downloadSingleMedia(m,button=null){
     setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
     setDownloadButtonFeedback(button,"handed-off");
     if(current())confirmDownloadSelection("media",m);
+    noteSavedFile(a.download,{folder:saveFolderLabel()});
     showSaveNotice("다운로드 요청 완료 · 1개");
   }catch(e){
     if(e?.code==="MEDIA_FETCH_NO_RESPONSE" && startDirectMediaDownload(m)){
@@ -11166,6 +11182,36 @@ function openSaveResultSheet(){
 const viewerNoticeQueue=[];
 let activeViewerNotice=null;
 
+// Files written (or found already saved) since the last save notice. A
+// success notice shows the last one, how many more, and the folder (PC).
+let savedFileLog={count:0,existing:0,last:null,lastExisting:null,at:0};
+function saveFolderLabel(...directories){
+  const names=directories.map(dir=>typeof dir==="string"?dir:dir?.name).filter(Boolean);
+  return [...new Set(names)].join(" › ")||"다운로드 폴더";
+}
+function noteSavedFile(name,{folder="",existing=false}={}){
+  if(!name)return;
+  const record={name:String(name),folder:folder?String(folder):""};
+  if(existing){savedFileLog.existing++;savedFileLog.lastExisting=record;}
+  else{savedFileLog.count++;savedFileLog.last=record;}
+  savedFileLog.at=Date.now();
+}
+window.FrommSavedFiles=Object.freeze({note:noteSavedFile,folder:saveFolderLabel});
+function takeSavedFileLog(){
+  const log=savedFileLog;savedFileLog={count:0,existing:0,last:null,lastExisting:null,at:0};
+  return log.at&&Date.now()-log.at<120000?log:null;
+}
+function showSavedFile(log){
+  const box=$("#saveResultFile");if(!box)return;
+  const file=log?.last||log?.lastExisting;
+  box.hidden=!file;
+  if(!file)return;
+  const total=log.last?log.count:log.existing;
+  $("#saveResultFileName").textContent=file.name;
+  $("#saveResultFileMeta").textContent=[log.last?"마지막으로 저장한 파일":"이미 저장되어 있던 파일",total>1?`외 ${total-1}개`:""].filter(Boolean).join(" · ");
+  $("#saveResultFileMore").textContent=file.folder?`저장 폴더 ${file.folder}`:"";
+}
+
 function clearSaveFailureDetails(){
   $("#saveFailureSection").style.display="none";
   $("#retryFailedBtn").style.display="none";
@@ -11184,7 +11230,7 @@ function showNextViewerNotice(){
   const notice=viewerNoticeQueue.shift();
   if(!notice)return false;
   activeViewerNotice=notice;
-  clearSaveFailureDetails();
+  clearSaveFailureDetails();showSavedFile(null);
   $("#saveResultTitle").textContent=notice.title;
   $("#saveResultSummary").textContent=notice.message;
   openSaveResultSheet();
@@ -11203,6 +11249,7 @@ function showSaveNotice(message,{keepFailures=false}={}){
   if(!summary)return;
   prepareSaveResultSheet();
   if(!keepFailures)clearSaveFailureDetails();
+  const saved=takeSavedFileLog();showSavedFile(keepFailures?null:saved);
   summary.textContent=message;
   openSaveResultSheet();
 }
@@ -11445,6 +11492,7 @@ async function saveOneMediaItem(m, root,onProgress=null,current=()=>true){
       await writable.close();
       if(typeof onProgress==="function") onProgress(1,blob.size,blob.size);
     }
+    noteSavedFile(filename,{folder:saveFolderLabel(root,targetDir)});
     return filename;
   }catch(e){
     try{ if(reader) await reader.cancel(); else await r?.body?.cancel?.(); }catch{}
@@ -11548,6 +11596,8 @@ function showSaveResult(ok, failures, total, skippedExisting=0){
   }
 
   list.innerHTML = "";
+  const saved=takeSavedFileLog();
+  showSavedFile(failures.length?null:saved);
 
   if(failures.length){
     section.style.display = "block";
@@ -11702,6 +11752,7 @@ async function saveSelectedToDownloads(items,current=()=>true){
         setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
         setMediaDownloadVisual(m,"handed-off");
         confirmDownloadSelection("media",m);
+        noteSavedFile(names.get(m)+ext,{folder:saveFolderLabel()});
         ok++;
         // Android browsers may throttle back-to-back downloads.
         if(i+1<items.length) await sleep(450);
@@ -11843,7 +11894,7 @@ async function saveSelectedToFolder(){
     for(const result of prepared) if(result.status==="rejected") throw result.reason;
     const items=prepared[0].value,existing=prepared[1].value;
     const {pending,skipped} = splitExistingItems(items,existing);
-    for(const m of skipped) confirmDownloadSelection("media",m);
+    for(const m of skipped){confirmDownloadSelection("media",m);noteSavedFile(baseName(m),{folder:saveFolderLabel(root,mediaFolder(m.type)),existing:true});}
     state.lastSaveRoot=root;
     state.lastSaveCurrent=current;
 
@@ -12224,7 +12275,7 @@ autoConnectSaved();
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">
 <script src="web-video-playlist.js?v=glass-preferences-20261127"></script>
 <script src="web-compact-player.js?v=ended-reset-20261116"></script>
-<script src="web-channel-photos.js?v=photo-count-20261204"></script>
+<script src="web-channel-photos.js?v=saved-file-20261204"></script>
 <script>
 (function () {
   // The background-sync experiment belongs to mobile devices only.

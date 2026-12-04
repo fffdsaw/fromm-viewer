@@ -214,8 +214,9 @@ async function runCase(browser, origin, name, options = {}, record = () => {}) {
   await page.waitForFunction(() => qa.clickFinished, null, {timeout: nativePicker ? nativeWaitMs : 60000});
   let result = await summary(page); record(result);
   if(result.result){
+    // The notice rises right after the capsule's finishing bar and check mark.
     const sheet=page.locator('#saveResultModal.open');
-    assert.equal(await sheet.isVisible(),true);
+    await sheet.waitFor({state:'visible',timeout:2000});
     const position=await sheet.evaluate(async el=>{
       await new Promise(requestAnimationFrame);
       await Promise.all(el.getAnimations().map(animation=>animation.finished));

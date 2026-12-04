@@ -23,7 +23,7 @@ function setup(kind = 'channel') {
     if (!options?.create && !files.has(name)) throw Object.assign(new Error('missing'), {name: 'NotFoundError'});
     return {async getFile() {return {size: files.has(name) ? 4 : 0};}, async createWritable() {return {async abort() {aborted.push(name);}};}};
   }};
-  const c = vm.createContext({setPostDownloadFeedback(){},state, channelVideoState, postDownloadRunning:false, Set, String, Math, TextEncoder,
+  const c = vm.createContext({setPostDownloadFeedback(){},noteSavedFile(){},saveFolderLabel(){return '';},state, channelVideoState, postDownloadRunning:false, Set, String, Math, TextEncoder,
     viewerDesktop: {matches:true},
     window: {showDirectoryPicker: async () => directory, alert: message => alerts.push(message)},
     $: () => button, supportsDirectorySave: () => true, sleep: async () => {},

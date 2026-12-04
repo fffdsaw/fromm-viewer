@@ -116,6 +116,18 @@
     const key=downloadSelectionKey(kind,item);
     if(saveJob.keys.has(key)){saveJob.done.add(key);paintSaveProgress();}
   }
+  // The save notice waits for the capsule's finishing bar and 240ms check
+  // mark, so the two motions do not share frames (the glass card is costly).
+  let finishingSave=null,checkMotionUntil=0;
+  function saveCheckSettled(){
+    if(!mediaPC.matches)return null;
+    // A save's closing notice comes just before its capsule leaves 'saving'
+    // (a microtask or the save's finally block); look again after that.
+    if(saveControl.dataset.saveState==='saving')return Promise.resolve().then(()=>saveControl.dataset.saveState==='saving'?null:saveCheckSettled());
+    if(saveControl.dataset.saveState==='finishing'&&finishingSave)return finishingSave.then(()=>new Promise(resolve=>setTimeout(resolve,240)));
+    const left=checkMotionUntil-performance.now();
+    return left>0?new Promise(resolve=>setTimeout(resolve,left)):null;
+  }
   function syncSaveResult(progress){
     if(!mediaPC.matches)return;
     const valid=progress?.current();
@@ -128,11 +140,12 @@
       if(progress.phase!=='error')saveControl.style.setProperty('--selection-save-progress','100%');
       if(progress.phase==='done'&&saveControl.dataset.saveState==='saving'&&!reducedMotion.matches){
         saveControl.dataset.saveState='finishing';
-        const finish=()=>{if(terminalSaveProgress===progress&&progress.current())saveControl.dataset.saveState=next;};
+        const finish=()=>{if(terminalSaveProgress===progress&&progress.current()){saveControl.dataset.saveState=next;checkMotionUntil=performance.now()+240;}};
         const fill=saveVisual.querySelector('.selection-save-track>span');
         const transition=(fill.getAnimations?.()||[]).find(animation=>animation.transitionProperty==='width');
-        if(transition)transition.finished.then(finish,finish);else finish();
-      }else saveControl.dataset.saveState=next;
+        finishingSave=transition?transition.finished.then(finish,finish):null;
+        if(!transition)finish();
+      }else{saveControl.dataset.saveState=next;if(next==='complete'&&!reducedMotion.matches)checkMotionUntil=performance.now()+240;}
     }else if(saveJob&&saveJob.scope===capsuleScope())saveControl.dataset.saveState='saving';
     else{
       terminalSaveProgress=null;
@@ -521,7 +534,7 @@
     if(searchWasOpen&&!panel.classList.contains('open')&&panel.contains(document.activeElement)&&all)search.focus({preventScroll:true});searchWasOpen=panel.classList.contains('open');
     syncHeader();syncMediaDock();fitPanel();syncMatchNav();window.FrommGlass?.sync();
   }
-  window.FrommGlowME=Object.freeze({get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,setBulkSaveUnits,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
+  window.FrommGlowME=Object.freeze({saveCheckSettled,get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,setBulkSaveUnits,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
   installed.addEventListener('change',()=>{if(installed.matches)appWindow=true;syncNavigation();});wide.addEventListener('change',syncNavigation);
   window.addEventListener('resize',fitPanel,{passive:true});let frame=0;
   window.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;fitPanel();});},{passive:true});

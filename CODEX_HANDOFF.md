@@ -14,6 +14,8 @@ Tests added or changed: `glowme-search-dock` (panel-open fold before the move; f
 
 Tests in this container (Node 22.23.5, Playwright 1.63.0, headless Chromium, axe-core 4.14.0 from the scratchpad): units 286 passed; 65 browser suites touching these areas ran, 62 passed, and the same three as before fail identically on unchanged main here (`channel-photos`, `votes`: download file name `download`; `liquid-glass`: `syncSelection is not a function`, not in CI). `video-download-engine` failed 2 of 7 local runs at timing checks (save icon path after 260ms; a download count right after a click) and passed the other 5; its previous commit passed 2 of 2.
 
+PR #177: the first CI run failed `channel-photos` (the PC notice was already closed by the earlier content-menu click, so `#saveResultClose` was not visible); `066c660` asserts that close where it happens (PC closes and the menu opens; 390 keeps the notice). The next run's `Conversation / chromium` failed once at the 390 bookmark-restore offset after reload, an app path this PR does not touch (same app code passed all three browsers on `9c5a6fa`; 4 of 4 local runs and 4x/6x CPU-throttled runs passed); its one re-run passed. All checks green on `066c660`; merged as `e9bccd4` with the user's approval; `pages build and deployment` and `Verify GitHub Pages` succeeded for `e9bccd4`. The branch was fast-forwarded to it.
+
 ## Reply arrow reveal, scroll-to-top lens, match glow, liquid-glass filter menu — 2026-12-04 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6`, continued from the PR #175 handoff commit `82166c5`. User requests (PC only):

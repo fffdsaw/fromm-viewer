@@ -12,8 +12,9 @@ const face=page=>page.evaluate(()=>{const h=document.querySelector('.viewer-head
 const material=page=>page.evaluate(()=>{const h=document.querySelector('.viewer-header'),s=document.querySelector('#sidebar');
  const one=(el,layer)=>{const l=getComputedStyle(el,layer),e=getComputedStyle(el);return {fill:l.backgroundColor,filter:l.backdropFilter,rim:l.borderTopColor+' '+l.borderTopWidth,radius:l.borderTopLeftRadius,shadow:e.boxShadow,inner:l.boxShadow};};
  return {header:one(h,'::after'),rail:one(s,'::before'),railFill:getComputedStyle(s).backgroundColor};});
-// Top-right header controls: their rim color (token pill, logout, refresh).
+// Top-right header controls (token pill, logout, refresh): rim color and whether they float on the soft drop shadow.
 const controlLines=page=>page.evaluate(()=>['#tokenLifeWrap','#logoutMiniBtn','#scanBtn'].map(s=>getComputedStyle(document.querySelector(s)).borderTopColor));
+const controlLift=page=>page.evaluate(()=>['#tokenLifeWrap>.fixed-glass-surface','#logoutMiniBtn','#scanBtn'].map(s=>/0px 4px 12px -4px/.test(getComputedStyle(document.querySelector(s)).boxShadow)));
 const sidebarStyle=page=>page.locator('#sidebar').evaluate(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e,'::before').backdropFilter]);
 // The browser resolves expected colors itself, so the test does not depend on color serialization.
 const resolve=(page,value)=>page.evaluate(v=>{const i=document.createElement('i');i.style.color=v;document.body.append(i);const c=getComputedStyle(i).color;i.remove();return c;},value);
@@ -46,8 +47,9 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    assert.equal(top.railFill,'rgba(0, 0, 0, 0)','the rail has no mint face of its own');
    assert.ok(neutral(top.header.rim)&&neutral(top.header.shadow),'rim and shadow carry no palette color');
    assert.equal(top.rail.inner,'none','the rail glass has no extra inner white rim (only the shared edge light)');
-   const hairline=await resolve(page,'#00000024');
-   assert.deepEqual(await controlLines(page),[hairline,hairline,hairline],'light glass gives the top-right controls a visible dark hairline');
+   const none='rgba(0, 0, 0, 0)';
+   assert.deepEqual(await controlLines(page),[none,none,none],'light glass drops the white rim that vanished on the frost');
+   assert.deepEqual(await controlLift(page),[true,true,true],'light glass floats the top-right controls on a soft shadow');
    assert.equal(await page.locator('.header-glass-surface,.sidebar-glass-surface').count(),0,'no SVG lens panes or content capture');
    const pageText=await page.evaluate(()=>['#artistTitle','#artistMediaStats','.glowme-nav button:not(.active)'].map(s=>getComputedStyle(document.querySelector(s)).color));
    for(const color of pageText)assert.ok(contrast(channels(color),over(light,[240,248,243]))>=4.5,'bar text stays readable on the light glass over the page');
@@ -93,6 +95,7 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    assert.ok(neutral(night.header.shadow),'dark glass shadow is neutral');
    const whiteLine=await resolve(page,'#ffffff99');
    assert.deepEqual(await controlLines(page),[whiteLine,whiteLine,whiteLine],'dark glass keeps the white control rim');
+   assert.deepEqual(await controlLift(page),[false,false,false],'dark glass keeps the previous control shadows');
    const lightText=await page.evaluate(()=>['#artistTitle','#artistMediaStats','.glowme-nav button:not(.active)','.room:not(.active) .rail-artist-name'].map(s=>getComputedStyle(document.querySelector(s)).color));
    // Worst case for light text is a white area under the dark glass.
    for(const color of lightText)assert.ok(contrast(over(color,over(dark,[255,255,255])),over(dark,[255,255,255]))>=4.5,'light text passes AA over the dark glass on white');

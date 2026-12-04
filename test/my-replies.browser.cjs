@@ -138,6 +138,12 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
     assert.match(peak,/inset.*inset/,'the glow is drawn inside the bubble');assert.doesNotMatch(peak.replace(/[^,]*inset[^,]*/g,''),/\d+px/,'no glow outside the bubble');}
    await page.waitForFunction(()=>!document.querySelector('.chat-match-glow'),null,{timeout:2500});
    assert.equal(await page.evaluate(()=>document.querySelector('[data-message-id="my-reply"]').classList.contains('chat-match-active')),true,'steady highlight remains after the glow');
+   // The highlight takes the theme accent, not a fixed green.
+   if(glow.glass)for(const theme of ['classic','sky','glow']){
+    const colors=await page.evaluate(theme=>{window.FrommThemes?.set(theme);const probe=document.createElement('span');probe.style.color='var(--theme-accent)';document.body.append(probe);const accent=getComputedStyle(probe).color;probe.remove();
+     return {accent,border:getComputedStyle(document.querySelector('[data-message-id="my-reply"] .bubble')).borderTopColor};},theme);
+    assert.equal(colors.border,colors.accent,theme+' match highlight uses the theme accent');
+   }
    await ensureToolsOpen(page);
    assert.equal(await page.locator('.msg').count(),messages.length);
    assert.equal(await page.locator('.reply-mine').count(),2);

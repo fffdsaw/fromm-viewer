@@ -14,6 +14,7 @@
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]) .viewer-header::after{background:var(--theme-header)!important}
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]) :is(.bubble,.media-card,.card-body,.replay-card,.replay-body){background:var(--theme-card)!important;color:var(--theme-text)!important;border-color:var(--theme-line)!important}
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]) .me .bubble{background:var(--theme-me)!important}
+@media(forced-colors:none){:root[data-fromm-theme]:not([data-fromm-theme="glow"]) .msg:is(.chat-match-active,.date-target-flash,.reply-target-flash) .bubble{border-color:var(--theme-accent)!important;background-image:linear-gradient(color-mix(in srgb,var(--theme-accent) 8%,transparent),color-mix(in srgb,var(--theme-accent) 8%,transparent))!important}}
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]) :is(.reply-quote,.reply-preview,.reply-box){background:var(--theme-soft)!important;border-color:var(--theme-accent)!important;color:var(--theme-text)!important}
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]) :is(.btn,.pill,.sort-btn,.chat-tools-btn,.replay-filter,.glass-settings-trigger){color:var(--theme-text);border-color:var(--theme-line);background:var(--theme-soft)}
 :root[data-fromm-theme]:not([data-fromm-theme="glow"]) :is(.room,.glowme-nav button){color:var(--theme-text)!important}

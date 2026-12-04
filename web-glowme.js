@@ -527,6 +527,14 @@
   window.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;fitPanel();});},{passive:true});
   new ResizeObserver(fitPanel).observe($('.viewer-header'));
   new MutationObserver(syncNavigation).observe($('.toolbar'),{subtree:true,attributes:true,attributeFilter:['class','style']});
+  // PC: a closing panel stays drawn for its 200ms fold (closed and inert meanwhile).
+  let panelWasOpen=panel.classList.contains('open'),panelFold=0;
+  const foldMotion=matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
+  new MutationObserver(()=>{
+    const open=panel.classList.contains('open');if(open===panelWasOpen)return;panelWasOpen=open;clearTimeout(panelFold);
+    if(open||!foldMotion.matches||panel.hidden){panel.classList.remove('closing');return;}
+    panel.classList.add('closing');panelFold=setTimeout(()=>panel.classList.remove('closing'),200);
+  }).observe(panel,{attributes:true,attributeFilter:['class']});
   new MutationObserver(()=>{panel.inert=!panel.classList.contains('open')||panel.hidden;search.setAttribute('aria-expanded',String(!panel.inert));if(!panel.inert&&!calendar.classList.contains('open'))openDateCalendar();syncMatchNav();}).observe(panel,{attributes:true,attributeFilter:['class']});
   new MutationObserver(syncMatchNav).observe(matchNav,{attributes:true,attributeFilter:['hidden']});
   // These functions remain the authoritative data/render paths; only the PC

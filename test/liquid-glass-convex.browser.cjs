@@ -97,7 +97,8 @@ const removeGrid=page=>page.evaluate(()=>document.querySelector('#optical-grid')
    const flat=await capture(page,middle);
    await optics(page,34);await ready(page,card,68);
    const curved=await capture(page,middle,'save-desktop-unfold');
-   const [live]=await compare(page,flat,curved,[{x:125,y:66,w:220,h:27}]);
+   // Sample the lower middle of the card, which the unfolding shape already covers at 110ms (the PC notice is a compact capsule).
+   const [live]=await compare(page,flat,curved,[{x:Math.round(middle.width*.35),y:Math.round(middle.height*.55),w:Math.round(middle.width*.3),h:Math.max(8,Math.round(middle.height*.35))}]);
    assert.ok(live>.03,'the backdrop remains refracted during the actual morph: '+live);
    console.log('Desktop middle frame changed pixels:',live);
    await sheet.evaluate(sheet=>sheet.getAnimations({subtree:true}).forEach(animation=>animation.finish()));
@@ -117,7 +118,17 @@ const removeGrid=page=>page.evaluate(()=>document.querySelector('#optical-grid')
   await capture(page,undefined,`save-${width}-light`);
   await page.evaluate(()=>FrommThemes.set('classic'));await ready(page,card,68);
   await capture(page,undefined,`save-${width}-dark`);
-  await sheet.getByRole('button',{name:'확인',exact:true}).click();
+  if(width===1440){
+   // PC notice: a compact capsule with the close mark only; Enter closes it, and so does a click outside, which still reaches its target.
+   const look=await page.locator(card).evaluate(e=>({width:e.getBoundingClientRect().width,radius:getComputedStyle(e).borderTopLeftRadius,ok:getComputedStyle(document.querySelector('#saveResultOkBtn')).display,actions:getComputedStyle(document.querySelector('.save-result-actions')).display}));
+   assert.ok(look.width<=380&&look.radius==='24px'&&look.ok==='none'&&look.actions==='none',JSON.stringify(look));
+   await page.keyboard.press('Enter');await sheet.waitFor({state:'hidden'});
+   await page.evaluate(()=>{showSaveNotice('저장 완료 · 1개');window.outsideClicks=0;const target=document.createElement('button');target.id='outside-target';Object.assign(target.style,{position:'fixed',left:'20px',top:'200px',width:'60px',height:'40px',zIndex:1900});target.onclick=()=>outsideClicks++;document.body.append(target);});
+   await sheet.locator('#saveResultSummary').waitFor();await page.locator('#outside-target').click();await sheet.waitFor({state:'hidden'});
+   assert.equal(await page.evaluate(()=>{const n=outsideClicks;document.querySelector('#outside-target').remove();return n;}),1,'the outside click closes the notice and still presses its target');
+   await page.evaluate(()=>showSaveNotice('저장 완료 · 1개'));await sheet.locator('#saveResultSummary').waitFor();
+  }
+  await sheet.locator('#saveResultClose').click();
   await sheet.waitFor({state:'hidden'});
   await page.waitForFunction(()=>!document.querySelector('.save-result-card')?.dataset.glassMaterial);
 
@@ -155,7 +166,7 @@ const removeGrid=page=>page.evaluate(()=>document.querySelector('#optical-grid')
  await fallback.page.evaluate(()=>showSaveNotice('저장 완료 · 1개'));
  await fallback.page.waitForFunction(()=>document.querySelector('.save-result-card')?.style.backdropFilter==='blur(16px)');
  assert.equal(await fallback.page.locator(card).getAttribute('data-glass-material'),null);
- await fallback.page.getByRole('button',{name:'확인',exact:true}).click();
+ await fallback.page.locator('#saveResultClose').click();
  await fallback.page.locator('#saveResultModal').waitFor({state:'hidden'});
  assert.deepEqual(fallback.errors,[]);await fallback.context.close();
  console.log('Unsupported SVG backdrop uses the readable CSS card and native dismissal');

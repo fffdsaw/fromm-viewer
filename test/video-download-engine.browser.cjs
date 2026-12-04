@@ -50,7 +50,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
    const summary=page.locator('#saveResultModal.open #saveResultSummary');
    async function acknowledge(pattern){
     await summary.waitFor();assert.match(await summary.textContent(),pattern);
-    await page.locator('#saveResultOkBtn').click();
+    await page.locator('#saveResultClose').click();
     await page.locator('#saveResultModal').waitFor({state:'hidden'});
    }
    for(const kind of ['channel','replay']){

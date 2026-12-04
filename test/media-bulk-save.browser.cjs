@@ -237,7 +237,7 @@ async function runCase(browser, origin, name, options = {}, record = () => {}) {
     assert.equal(firstAttempt.result.failed, 1); assert.equal(firstAttempt.result.ok, 2);
     assert.equal(firstAttempt.files.filter(f => f.size === 0).length, 1, 'an aborted first write leaves a real empty OPFS entry');
     assert.ok(await page.locator('#retryFailedBtn').isVisible());
-    await page.locator('#saveResultOkBtn').click();
+    await page.locator('#saveResultClose').click();
     await page.locator('#saveResultModal').waitFor({state:'hidden'});
     await page.evaluate(() => {qa.progress = []; qa.result = null;});
     await page.locator('#saveSelectedBtn').click(); await page.waitForFunction(() => qa.clickFinished);

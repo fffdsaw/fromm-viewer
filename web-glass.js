@@ -34,7 +34,8 @@ function update(){
   saveDesktop=glassPC.matches;
   saveCard.classList.toggle('save-result-depth',saveDesktop);
   try{
-   const options=materialOptions(preferences);
+   // PC: the same clear liquid glass as the filter menu (settings + a little frost, colour, rim and fringe).
+   const options=materialOptions(saveDesktop?liquidPanel(preferences):preferences);
    if(saveGlass)saveGlass.update(options);
    else saveGlass=createGlass(Engine,saveCard,{variant:'clear',profile:'panel',preset:'balanced',radius:'auto',edges:false,applyRadius:false,fallbackFilter:'blur(16px)',respectReducedMotion:true,...options});
   }catch{saveGlass?.destroy();saveGlass=null;}
@@ -52,6 +53,7 @@ function update(){
   }catch{release(el,glass);instances.delete(el);failed.add(el);}
  }
 }
+function liquidPanel(s){return {...s,blur:s.blur+1,saturation:s.saturation+70,specular:Math.min(100,s.specular+70),chromatic:Math.min(100,s.chromatic+15)};}
 function releaseSave(){saveGlass?.destroy();saveGlass=null;saveSettings=null;}
 function clear(){for(const [el,glass]of instances)release(el,glass);instances.clear();releaseSave();}
 window.FrommGlass=Object.freeze({sync,get count(){return instances.size;}});

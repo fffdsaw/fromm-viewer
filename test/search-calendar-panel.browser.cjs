@@ -67,7 +67,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
     showSaveNotice('저장 완료 · 2개');
    });
    assert.equal(await sheet.locator('#saveResultTitle').textContent(),'저장 결과');
-   await sheet.getByRole('button',{name:'확인',exact:true}).click();
+   await sheet.locator('#saveResultClose').click();
    assert.equal(await sheet.locator('#saveResultTitle').textContent(),'날짜 이동');
    await sheet.getByRole('button',{name:'닫기',exact:true}).click();
    assert.equal(await sheet.locator('#saveResultTitle').textContent(),'인용 원문');

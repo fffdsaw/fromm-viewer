@@ -75,7 +75,7 @@ try{
  // then ON. Check default and assigned destination without replacing writers.
  const prepareMedia=()=>page.evaluate(()=>{state.filter='media';state.chatHistoryComplete=true;state.hasMoreMessages=false;state.messages=[{messageId:'folder-toggle-photo',userType:'star',type:'image',content:'https://fixture.test/photo.svg',createdAt:1791534600000}];state.chatMessages=state.messages;state.selected=new Set(['folder-toggle-photo']);buildMediaSequences();render();});
  await close();await prepareMedia();
- async function save(){await page.locator('#saveSelectedBtn').click();await page.locator('#saveResultModal').waitFor();assert.match(await page.locator('#saveResultSummary').innerText(),/새로 저장 1개/);await page.getByRole('button',{name:'확인',exact:true}).click();await page.locator('#saveResultModal').waitFor({state:'hidden'});}
+ async function save(){await page.locator('#saveSelectedBtn').click();await page.locator('#saveResultModal').waitFor();assert.match(await page.locator('#saveResultSummary').innerText(),/새로 저장 1개/);await page.locator('#saveResultClose').click();await page.locator('#saveResultModal').waitFor({state:'hidden'});}
  await save();
  async function counts(){return page.evaluate(async()=>{const root=await navigator.storage.getDirectory(),base=await root.getDirectoryHandle('Pictures'),artist=await(await base.getDirectoryHandle('fromis_9')).getDirectoryHandle('송하영');const list=async dir=>{const files=[];for await(const[name,handle]of dir.entries())if(handle.kind==='file')files.push({name,size:(await handle.getFile()).size});return files;};return{base:await list(base),artist:await list(artist)};});}
  let files=await counts();assert.equal(files.base.length,1);assert.equal(files.artist.length,0);

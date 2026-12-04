@@ -353,9 +353,9 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
  @keyframes save-glass-unfold{
   from{clip-path:inset(73% 37% 0 round 100px)}
   62%{clip-path:inset(16% 12% 0 round 32px)}
-  to{clip-path:inset(0 round 22px)}
+  to{clip-path:inset(0 round 24px)}
  }
- @keyframes save-glass-fold{from{clip-path:inset(0 round 22px)}to{clip-path:inset(73% 37% 0 round 100px)}}
+ @keyframes save-glass-fold{from{clip-path:inset(0 round 24px)}to{clip-path:inset(73% 37% 0 round 100px)}}
  @keyframes save-sheet-content{from{opacity:0}to{opacity:1}}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
@@ -363,6 +363,36 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
   background-color:rgb(255 255 255/.41)!important;box-shadow:inset 0 1px 1px #fff8,0 8px 24px #0003;
  }
  .save-result-card[data-glass-material='convex'][data-scheme='dark']{background-color:rgb(17 19 23/.52)!important}
+}
+/* PC notice as liquid glass like the filter menu (user request 2026-12-04):
+   a compact capsule with a thin theme tint and a bright rim, the close mark
+   only (Enter or a click outside also closes), rows rising in order. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .save-result-sheet{width:min(380px,calc(100vw - 32px))}
+ .save-result-sheet.open .save-result-card{pointer-events:auto}
+ .save-result-card[class]{border-radius:24px}
+ .save-result-card::before{display:none}
+ .save-result-head{align-items:center;padding:12px 10px 12px 18px}
+ .save-result-title{font-size:15px;font-weight:700}
+ .save-result-summary{margin-top:2px}
+ .save-result-close{width:30px;height:30px;flex-basis:30px;background:color-mix(in srgb,currentColor 8%,transparent)}
+ #saveResultOkBtn{display:none}
+ .save-result-actions:has(#retryFailedBtn[style*="none"]){display:none}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-transparency:no-preference) and (forced-colors:none){
+ :root[data-fromm-theme] .save-result-card[class]{
+  border-color:#ffffff70;background-color:rgba(255,255,255,.34)!important;
+  box-shadow:inset 0 1px 0 #ffffffb0,inset 0 -1px 0 #ffffff30,0 18px 40px -18px #00000055,0 2px 8px #0000001a;
+ }
+ :root[data-fromm-theme='classic'] .save-result-card[class]{background-color:rgba(24,26,31,.42)!important;border-color:#ffffff38}
+ :root[data-fromm-theme] .save-result-card[class] :is(.save-result-title,.save-result-summary,.save-result-close){color:#111;text-shadow:0 0 10px #ffffffb0}
+ :root[data-fromm-theme='classic'] .save-result-card[class] :is(.save-result-title,.save-result-summary,.save-result-close){color:#fff;text-shadow:0 0 10px #00000080}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .save-result-sheet.open :is(#saveResultTitle,#saveResultSummary,#saveResultClose){animation:save-row-in 220ms cubic-bezier(.3,0,.2,1) 90ms both}
+ .save-result-sheet.open #saveResultSummary{animation-delay:130ms}
+ .save-result-sheet.open #saveResultClose{animation-delay:170ms}
+ @keyframes save-row-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 }
 @media(prefers-reduced-motion:reduce){.save-result-sheet.open,.save-result-sheet.closing{animation:none}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.save-result-card{background-color:var(--theme-card,var(--card))!important;backdrop-filter:none}}
@@ -1162,7 +1192,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <link rel="preload" as="script" href="web-glowme.js?v=photo-count-20261204">
 <link rel="preload" as="script" href="web-ui-a11y.js?v=list-polish-20261107">
 <link rel="preload" as="script" href="web-view-state.js?v=rich-media-live-20261125">
-<link rel="modulepreload" href="web-glass.js?v=liquid-menu-20261204" fetchpriority="low">
+<link rel="modulepreload" href="web-glass.js?v=save-notice-20261204" fetchpriority="low">
 <script src="web-video-download.js?v=pool-20261109"></script>
 <script src="web-save-folder.js?v=artist-folders-20261126"></script>
 <script src="web-artists.js?v=artist-order-20261203"></script>
@@ -11842,6 +11872,22 @@ async function saveSelectedToFolder(){
 }
 $("#saveResultClose").onclick=closeSaveResultModal;
 $("#saveResultOkBtn").onclick=closeSaveResultModal;
+// PC: Enter, or a click anywhere outside the notice, closes it. The outside
+// click still reaches what it pressed (saving or opening the next item needs
+// no extra click); typing keeps Enter.
+const saveNoticePC=window.matchMedia("(min-width:701px) and (hover:hover) and (pointer:fine)");
+function saveNoticeOpen(){const sheet=$("#saveResultModal");return !!sheet&&!sheet.hidden&&sheet.classList.contains("open");}
+document.addEventListener("keydown",event=>{
+  if(event.key!=="Enter"||event.isComposing||!saveNoticePC.matches||!saveNoticeOpen())return;
+  const target=event.target;
+  if(target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
+  if(target?.closest?.("#saveResultModal")&&target.id!=="saveResultClose")return;
+  event.preventDefault();event.stopPropagation();closeSaveResultModal();
+},true);
+document.addEventListener("pointerdown",event=>{
+  if(event.button!==0||!saveNoticePC.matches||!saveNoticeOpen()||event.target?.closest?.("#saveResultModal .save-result-card"))return;
+  closeSaveResultModal();
+},true);
 $("#retryFailedBtn").onclick=retryFailedSaves;
 
 document.addEventListener("close",event=>restoreSaveResultHost(event.target),true);
@@ -12191,6 +12237,6 @@ autoConnectSaved();
 })();
 </script>
 <script src="web-pwa.js"></script>
-<script type="module" src="web-glass.js?v=liquid-menu-20261204"></script>
+<script type="module" src="web-glass.js?v=save-notice-20261204"></script>
 </body>
 </html>

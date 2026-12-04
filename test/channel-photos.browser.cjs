@@ -31,7 +31,7 @@ async function checkArtistMedia(page) {
     else if(pathname==='/posts/v')data={post:playHls?{...video,mediaUrl:'https://fixture.test/artist.m3u8'}:video};
     return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{success:true,data}});
   });
-  await page.locator('#saveResultOkBtn').click();
+  await page.locator('#saveResultClose').click();
   await page.locator('#saveResultModal').waitFor({state:'hidden'});
   const member=page.getByRole('button',{name:/^멤버 선택/});
   const memberMenu=page.getByRole('menu',{name:'Artist 멤버'});

@@ -28,7 +28,8 @@ async function menuReady(p){await p.waitForFunction(()=>FrommMorphMenus.snapshot
    assert.ok(await p.locator('.morph-menu-glass').evaluate(e=>e.matches('.morph-menu-skin') && e.getAnimations().length>0),'the animated pane itself samples the background');
   }
   const content=await p.locator('.morph-menu-content').boundingBox();assert.ok(content.x>=0&&content.x+content.width<=width);assert.ok(await p.locator('[data-morph-value=image]').evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'menu wins hit testing over sort');
-  await p.evaluate(()=>FrommGlassSettings.set({refraction:55,thickness:28,chromatic:85,blur:2,saturation:135},{immediate:true,persist:false}));await p.waitForTimeout(600);const high=await optical(p);assert.notDeepEqual(high.scales,low.scales);assert.equal(high.blur,2);assert.equal(high.saturation,1.35);assert.ok(high.scales.length>=3,'shared chromatic preference updates real RGB filter');
+  await p.evaluate(()=>FrommGlassSettings.set({refraction:55,thickness:28,chromatic:85,blur:2,saturation:135},{immediate:true,persist:false}));await p.waitForTimeout(600);const high=await optical(p);assert.notDeepEqual(high.scales,low.scales);// PC menu is liquid glass: the user's settings plus +1 blur and +70% saturation; phones follow the settings exactly.
+  assert.equal(high.blur,width>700?3:2);assert.equal(high.saturation,width>700?2.05:1.35);assert.ok(high.scales.length>=3,'shared chromatic preference updates real RGB filter');
   assert.deepEqual(await p.locator('#sortBtn').evaluate(e=>({fill:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow})),ordinary,'ordinary CSS controls ignore optical preferences');
   assert.equal(await p.locator('.morph-menu-glass').getAttribute('data-adaptive'),'');
   if(width>700)await p.locator('.morph-menu-glass').evaluate(e=>{

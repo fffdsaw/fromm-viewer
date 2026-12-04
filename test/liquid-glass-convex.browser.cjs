@@ -38,7 +38,8 @@ async function addGrid(page,zIndex=1700){
 async function ready(page,selector,scale){
  await page.waitForFunction(({selector,scale})=>{
   const surface=document.querySelector(selector),id=/url\(["']?#([^"')]+)/.exec(surface?.style.backdropFilter)?.[1];
-  return surface?.dataset.glassMaterial==='convex'&&document.getElementById(id)?.querySelector('feDisplacementMap')?.getAttribute('scale')===String(scale);
+  // With a colour fringe (the PC menu) red/blue maps spread around the green one, which carries the refraction.
+  return surface?.dataset.glassMaterial==='convex'&&[...document.getElementById(id)?.querySelectorAll('feDisplacementMap')||[]].some(map=>map.getAttribute('scale')===String(scale));
  },{selector,scale});
 }
 const optics=(page,refraction)=>page.evaluate(refraction=>FrommGlassSettings.set({refraction},{immediate:true,persist:false}),refraction);

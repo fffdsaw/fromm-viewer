@@ -4,23 +4,30 @@
  *    nearby mouse pointer, brightening as it approaches.
  * 2) Scroll edge: content passing under the floating header dissolves through a
  *    short blur + fade band instead of being cut at the header's edge.
- * 3) Header backdrop: the glass header (themes.css) learns whether photo/video
- *    cells sit beneath it by hit-testing a small grid of points. Position only:
- *    no pixel is read. The answer is data-backdrop="media" on the header. */
+ * 3) Bar backdrop: the glass header and side rail (themes.css) learn what sits
+ *    beneath them by hit-testing a small grid of points per bar. Positions and
+ *    CSS colors only: no pixel is read.
+ *    - data-backdrop="media" (per bar): photo/video cells cover enough of it.
+ *    - data-glass-scheme="light"|"dark" (one value for both bars, so they always
+ *      match): the mean brightness of the solid CSS backgrounds beneath, with
+ *      the glass engine's thresholds (vendor/meapri/liquid-glass.js
+ *      adaptToBackdrop: >=0.55 light, <=0.45 dark, else keep the last). */
 import {glassPC,glassPreferences} from './web-glass-settings.js?v=artist-order-drag-20261203';
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
-const root=document.documentElement,header=document.querySelector('.viewer-header');
+const root=document.documentElement,header=document.querySelector('.viewer-header'),sidebar=document.querySelector('#sidebar');
 const rims=document.getElementsByClassName('glass-edge-light'),headerButtons=header?header.getElementsByTagName('button'):[];
 // Light direction is the unit vector from a rim toward the light; rest is top-left.
 const REST=Object.freeze({x:-.6,y:-.8,a:.6}),REACH=220,EASE=.3,SETTLE=.004;
-// Elements that count as photo/video under the header. Text cards and the page do not.
-const MEDIA='img,video,canvas,picture,.thumb,.replay-thumb,.replay-thumb-empty,.media-wrap,.chat-media-visual';
-const COLS=12,ROWS=2,ENTER=.3,LEAVE=.15,TONE_GAP=120;
+// Elements that count as photo/video under a bar, playback stages included. Text cards and the page do not.
+const MEDIA='img,video,canvas,picture,.thumb,.replay-thumb,.replay-thumb-empty,.media-wrap,.chat-media-visual,.replay-page-stage,.live-stage,.channel-player-stage';
+const ENTER=.3,LEAVE=.15,TONE_GAP=120,LIGHT=.55,DARK=.45;
+// Sample grids: a wide, short header and a tall, narrow rail.
+const bars=[{el:header,cols:12,rows:2},{el:sidebar,cols:2,rows:6}].filter(bar=>bar.el);
 const lit=new Map();
-let pointer=null,frame=0,edge=null,edgeState='',toneAt=-Infinity,toneTimer=0,toneDirty=true;
+let pointer=null,frame=0,edge=null,edgeState='',toneAt=-Infinity,toneTimer=0,toneDirty=true,scheme=null,schemeTheme=null;
 const enabled=()=>glassPC.matches&&glassPreferences.value.enabled&&!opaque.matches&&!contrast.matches&&root.classList.contains('pc-layout');
 function schedule(){if(!frame)frame=requestAnimationFrame(update);}
-// Layout, scroll or content changed: the header backdrop needs a fresh look. Pointer moves do not.
+// Layout, scroll or content changed: the bar backdrops need a fresh look. Pointer moves do not.
 function changed(){toneDirty=true;schedule();}
 function write(el,v){el.style.setProperty('--edge-x',v.x.toFixed(3));el.style.setProperty('--edge-y',v.y.toFixed(3));el.style.setProperty('--edge-a',v.a.toFixed(3));}
 function rest(el){lit.delete(el);el.style.removeProperty('--edge-x');el.style.removeProperty('--edge-y');el.style.removeProperty('--edge-a');}
@@ -38,8 +45,9 @@ function lights(on){
  if(header&&!header.querySelector(':scope>.glass-edge-light')){
   const span=document.createElement('span');span.className='glass-edge-light';span.setAttribute('aria-hidden','true');header.prepend(span);
  }
+ // The rail draws its rim light on #sidebar::after from the same variables.
  // The mobile toolbar observes inline styles; its hosts keep the CSS rest light.
- const hosts=[...rims,...headerButtons].filter(el=>(pointer&&!motion.matches||lit.has(el))&&!el.closest('.toolbar'));
+ const hosts=[...rims,...headerButtons,...(sidebar?[sidebar]:[])].filter(el=>(pointer&&!motion.matches||lit.has(el))&&!el.closest('.toolbar'));
  const boxes=hosts.map(el=>el.getBoundingClientRect());
  let moving=false;
  hosts.forEach((el,i)=>{
@@ -67,41 +75,70 @@ function scrollEdge(on){
  if(next!==edgeState){edgeState=next;Object.assign(edge.style,{top:Math.round(r.bottom-1)+'px',left:left+'px',width:right-left+'px',opacity:fade.toFixed(2)});}
  edge.hidden=false;
 }
-// An opaque layer (a text bubble, a card caption, an overlay) hides whatever lies below it.
-function solid(el){
- const bg=getComputedStyle(el).backgroundColor;
- const alpha=bg.includes('/')?parseFloat(bg.split('/').pop()):bg.startsWith('rgba(')?parseFloat(bg.split(',').pop()):bg==='transparent'?0:1;
- return alpha>=.5;
+// Brightness of a solid CSS background (the engine's Rec. 709 weights), or null
+// when it is mostly see-through. A solid layer (a bubble, a card, an overlay)
+// hides whatever lies below it.
+function brightness(el){
+ const bg=getComputedStyle(el).backgroundColor,m=bg.match(/^(rgba?|color)\((?:srgb )?([^)]*)\)$/);
+ if(!m)return null;
+ const v=m[2].split(/[\s,/]+/).filter(Boolean).map(Number),scale=m[1]==='color'?1:255;
+ if((v.length>3?v[3]:1)<.5)return null;
+ return (.2126*v[0]+.7152*v[1]+.0722*v[2])/scale;
 }
 function later(){if(!toneTimer)toneTimer=setTimeout(()=>{toneTimer=0;changed();},TONE_GAP);}
+function clear(){
+ scheme=null;
+ for(const {el} of bars)for(const name of['data-backdrop','data-glass-scheme'])if(el.hasAttribute(name))el.removeAttribute(name);
+}
+// One grid under one bar: its media share, and brightness samples added to tally.
+function look(bar,r,tally){
+ let media=0;
+ for(let row=0;row<bar.rows;row++)for(let col=0;col<bar.cols;col++){
+  const x=r.left+(col+.5)*r.width/bar.cols,y=r.top+(row+.5)*r.height/bar.rows;
+  if(x<0||y<0||x>=innerWidth||y>=innerHeight)continue;
+  // Only what paints beneath the bar counts; overlays above it (e.g. the rail over the header) do not.
+  let beneath=false;
+  for(const el of document.elementsFromPoint(x,y)){
+   if(bar.el.contains(el)){beneath=true;continue;}
+   if(!beneath)continue;
+   // The other bar is glass too: look through it.
+   if(bars.some(other=>other!==bar&&other.el.contains(el)))continue;
+   if(el.closest(MEDIA)){media++;break;}
+   const lum=brightness(el);
+   if(lum!==null){tally.sum+=lum;tally.count++;break;}
+   if(el===root)break;
+  }
+ }
+ return media/(bar.cols*bar.rows);
+}
 function backdrop(on){
  if(!header)return;
  const login=document.querySelector('#loginGate');
  const r=on&&(!login||login.classList.contains('hidden'))&&header.checkVisibility()?header.getBoundingClientRect():null;
- if(!r||r.width<COLS||r.height<ROWS||r.bottom<=0){toneDirty=true;if(header.hasAttribute('data-backdrop'))header.removeAttribute('data-backdrop');return;}
+ if(!r||r.width<12||r.height<2||r.bottom<=0){toneDirty=true;clear();return;}
+ // A new palette starts from its own default glass at once, not the last one's.
+ const theme=root.dataset.frommTheme||'glow';
+ if(theme!==schemeTheme){schemeTheme=theme;scheme=null;for(const {el} of bars)el.removeAttribute('data-glass-scheme');}
  if(!toneDirty)return;
- // Hit tests are cheap but bounded: at most one grid every TONE_GAP ms.
+ // Hit tests are cheap but bounded: at most one pass every TONE_GAP ms.
  const now=performance.now();
  if(now-toneAt<TONE_GAP){later();return;}
  toneAt=now;toneDirty=false;
- let media=0;
- for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
-  const x=r.left+(col+.5)*r.width/COLS,y=r.top+(row+.5)*r.height/ROWS;
-  if(x<0||y<0||x>=innerWidth||y>=innerHeight)continue;
-  // Only what paints beneath the header counts; overlays above it (e.g. the rail) do not.
-  let beneath=false;
-  for(const el of document.elementsFromPoint(x,y)){
-   if(header.contains(el)){beneath=true;continue;}
-   if(!beneath)continue;
-   if(el===document.body||el===root)break;
-   if(el.closest(MEDIA)){media++;break;}
-   if(solid(el))break;
-  }
+ const tally={sum:0,count:0};
+ for(const bar of bars){
+  const box=bar.el===header?r:bar.el.checkVisibility()?bar.el.getBoundingClientRect():null;
+  if(!box||!box.width||!box.height){for(const name of['data-backdrop','data-glass-scheme'])bar.el.removeAttribute(name);bar.share=null;continue;}
+  // Two thresholds keep the frost from flickering while a cell edge crosses the bar.
+  const share=look(bar,box,tally),was=bar.el.getAttribute('data-backdrop')==='media';
+  bar.share=(was?share>=LEAVE:share>=ENTER)?'media':'page';
  }
- // Two thresholds keep the tone from flickering while a cell edge crosses the header.
- const share=media/(COLS*ROWS),was=header.getAttribute('data-backdrop')==='media';
- const next=(was?share>=LEAVE:share>=ENTER)?'media':'page';
- if(header.getAttribute('data-backdrop')!==next)header.setAttribute('data-backdrop',next);
+ const mean=tally.count?tally.sum/tally.count:null,fallback=scheme||(theme==='classic'?'dark':'light');
+ scheme=mean===null?fallback:mean>=LIGHT?'light':mean<=DARK?'dark':fallback;
+ for(const bar of bars){
+  if(!bar.share)continue;
+  if(bar.el.getAttribute('data-backdrop')!==bar.share)bar.el.setAttribute('data-backdrop',bar.share);
+  if(bar.el.getAttribute('data-glass-scheme')!==scheme)bar.el.setAttribute('data-glass-scheme',scheme);
+ }
 }
 function update(){
  frame=0;
@@ -119,9 +156,9 @@ addEventListener('scroll',changed,{passive:true});addEventListener('resize',chan
 document.addEventListener('visibilitychange',changed);
 for(const query of[glassPC,motion,opaque,contrast])query.addEventListener('change',changed);
 glassPreferences.subscribe(changed);
-if(header&&typeof ResizeObserver==='function')new ResizeObserver(changed).observe(header);
+if(typeof ResizeObserver==='function'){const sizes=new ResizeObserver(changed);for(const {el} of bars)sizes.observe(el);}
 new MutationObserver(changed).observe(root,{attributes:true,attributeFilter:['class','data-fromm-theme']});
 const login=document.querySelector('#loginGate');if(login)new MutationObserver(changed).observe(login,{attributes:true,attributeFilter:['class']});
-// New cards or a switched view can change what sits under the header without a scroll.
+// New cards or a switched view can change what sits under the bars without a scroll.
 const main=document.querySelector('main');if(main)new MutationObserver(()=>{if(root.classList.contains('glass-light'))later();}).observe(main,{childList:true,subtree:true});
 schedule();

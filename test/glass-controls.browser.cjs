@@ -49,17 +49,22 @@ async function press(p,selector){
    await p.waitForTimeout(300);const clip=await p.locator('.card-download').first().boundingBox(),beforePixels=await p.screenshot({clip});await p.evaluate(()=>FrommGlassSettings.set({refraction:80,chromatic:100},{immediate:true,persist:false}));await p.waitForTimeout(250);assert.ok(beforePixels.equals(await p.screenshot({clip})),'native download pixels ignore refraction settings');await p.evaluate(()=>FrommGlassSettings.reset());
    await p.locator('.media-card .thumb').first().evaluate((e,old)=>{e.style.background=old.background;e.querySelector('img').style.opacity=old.opacity},restore);
   }
-  // The rail retains a solid fill from the first frame of width motion.
+  // From the first frame of width motion the rail keeps one steady face: the shared
+  // colorless glass layer with glass on (white frost between the page and photo
+  // levels, never tinted), otherwise its solid mint fill.
   const expanding=await p.evaluate(async()=>{
-   const sidebar=document.querySelector('#sidebar'),rows=[];
+   const sidebar=document.querySelector('#sidebar'),rows=[],glass=document.documentElement.classList.contains('glass-light');
    FrommGlowME.setRailOpen(true);
    const start=performance.now();
-   await new Promise(resolve=>{function frame(t){const css=getComputedStyle(sidebar);rows.push({fill:css.backgroundColor,filter:css.backdropFilter,width:sidebar.clientWidth});t-start<400?requestAnimationFrame(frame):resolve()}requestAnimationFrame(frame)});
+   await new Promise(resolve=>{function frame(t){const css=getComputedStyle(sidebar),pane=getComputedStyle(sidebar,'::before');rows.push({glass,fill:css.backgroundColor,filter:css.backdropFilter,face:pane.backgroundColor,paneFilter:pane.backdropFilter,width:sidebar.clientWidth});t-start<400?requestAnimationFrame(frame):resolve()}requestAnimationFrame(frame)});
    return rows;
   });
   assert.ok(expanding.length>5);
   assert.ok(new Set(expanding.map(x=>x.width)).size>1);
-  assert.ok(expanding.every(x=>x.fill==='rgb(224, 241, 233)'&&x.filter==='none'),'rail stays opaque while the selection lens moves');
+  // Colorless white at 60-78%; mid-transition values are reported in oklab.
+  const frost=face=>{const srgb=/^color\(srgb 1 1 1 \/ ([\d.]+)\)$/.exec(face),lab=/^oklab\(([\d.]+) (-?[\d.e-]+) (-?[\d.e-]+) \/ ([\d.]+)\)$/.exec(face);
+   const alpha=srgb?+srgb[1]:lab&&+lab[1]>.999&&Math.abs(+lab[2])<.001&&Math.abs(+lab[3])<.001?+lab[4]:NaN;return alpha>=.6&&alpha<=.78;};
+  assert.ok(expanding.every(x=>x.glass?x.fill==='rgba(0, 0, 0, 0)'&&x.filter==='none'&&x.paneFilter==='blur(20px)'&&frost(x.face):x.fill==='rgb(224, 241, 233)'&&x.filter==='none'),'rail keeps one steady face while the selection lens moves');
   await p.locator('[data-glow-nav="sound"]').hover();await p.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));await lens(p,'.rail-pointer-light');
   const light=await p.locator('.rail-pointer-light').boundingBox(),row=await p.locator('[data-glow-nav="sound"]').boundingBox();assert.ok(Math.abs(light.y-row.y)<1);await shot(p,label+'-sidebar');
   for(const key of ['media','image','sound','channel','all','video'])await p.locator(`[data-glow-nav="${key}"]`).hover();assert.equal(await p.locator('.rail-pointer-light').count(),1,'one cursor drop, no trails');
@@ -189,7 +194,7 @@ async function press(p,selector){
   await p.waitForTimeout(500);const count=await p.evaluate(()=>FrommControlGlass.snapshot);assert.ok(count.limit===null&&count.live<=count.count);assert.ok(count.interactive<=count.live,'spatial interactions share the bounded control budget');assert.equal(count.builds-count.disposed,count.live,'no orphaned engines after rapid changes');
   await p.emulateMedia({reducedMotion:'reduce'});await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0);await p.locator('#sortBtn').hover();await p.mouse.down();assert.equal(await p.locator('#sortBtn .control-glass-surface').count(),0);await plain(p,'#sortBtn');await p.mouse.move(500,400);await p.mouse.up();await p.emulateMedia({reducedMotion:'no-preference'});await ready(p);
   await p.evaluate(()=>showLoginGate());await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0&&FrommControlGlass.snapshot.count===0);assert.equal(await p.locator('.control-glass-surface').count(),0);
-  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();console.log(label+': opaque rail through expansion, rail drops/trails, real download, press with fixed hit boxes, Replay/Channel/chat/sticky, lifecycle/reduced motion PASS');
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();console.log(label+': steady rail face through expansion, rail drops/trails, real download, press with fixed hit boxes, Replay/Channel/chat/sticky, lifecycle/reduced motion PASS');
  }
  const noObserver={newContext:async options=>{const c=await high.newContext(options);await c.addInitScript(()=>{delete window.IntersectionObserver;});return c;}};
  const unsupported=await open(noObserver,url);await unsupported.page.evaluate(()=>setFilter('image'));await unsupported.page.waitForTimeout(160);assert.equal(await unsupported.page.evaluate(()=>FrommControlGlass.snapshot.live),0);assert.equal(await unsupported.page.locator('.control-glass-surface').count(),0);await unsupported.page.locator('.media-card').first().click({position:{x:30,y:30}});await unsupported.page.waitForFunction(()=>state.selected.size===1);assert.equal(await unsupported.page.locator('#saveSelectedBtn').isEnabled(),true);assert.deepEqual(unsupported.errors,[]);await unsupported.context.close();console.log('No IntersectionObserver: original controls and selection remain usable, no engine/exception PASS');

@@ -30,6 +30,18 @@ palettes use a deep tint (theme text mixed with black, 72%) with light text that
 passes WCAG AA over white; Classic deepens its own tint. Glass OFF, reduced
 transparency, forced colors and phones keep the opaque header.
 
+Shared bar glass (same day, later): the header face and the side rail now use one
+colorless material instead of the palette tint: white at 60% (78% over
+photo/video) or, on dark glass, `#16171b` at 66% (84%), under one CSS
+`blur(20px)` with no saturation boost, the same white rim, rim light and neutral
+shadow. The rail glass is `#sidebar::before` (z-index -1) so the rail lens is not
+under a new backdrop root; `#sidebar::after` carries the rim light. Light or dark
+glass follows this engine's `adaptToBackdrop` rule: Rec. 709 brightness of the
+solid CSS backgrounds beneath (no pixels), >=0.55 light, <=0.45 dark, else keep;
+one value for both bars (`data-glass-scheme`), so they always match. Photo/video
+and playback stages count as media, not brightness. A 2x6 grid under the rail is
+added to the 12x2 header grid (36 hit tests per pass, still at most every 120ms).
+
 ## Convex edge material — 2026-11-24
 
 The app wrapper opts existing optical controls, the Channel menu and the save result card into a rounded convex bevel. `assets/convex-edge.js` generates a lossless signed-distance map in the existing worker or its main-thread fallback. The ESM bundle normalizes the neutral vector, caps sampling shift to the bevel width and preserves the SDK's filter lifecycle, RGB paths and live morph strength. The same backdrop supplies the flat centre and the displaced edge. The optional specular map paints only the outer rim. Existing fixed-action and sidebar drag profiles still use their dedicated materials. Reapply the ESM and worker integration when updating the pinned vendor files.

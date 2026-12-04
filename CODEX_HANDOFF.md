@@ -1,5 +1,7 @@
 ## PC header and rail share one frost (option 가) — 2026-12-04 Korea
 
+PR #180 merged as `759682f` with the user's approval after all 10 checks passed on `70c1b6f`; `pages build and deployment` and `Verify GitHub Pages` succeeded.
+
 User feedback after PR #179: the header turns more opaque when photos scroll under it, the rail never does, so the two bars feel separate. Mockups (now / 가 shared frost / 나 a blurred colour bleed of the left column behind the rail / 다 a less transparent header) were shown; the user picked 가.
 - `web-glass-light.js` (`?v=bar-frost-20261204`, imported by `web-glass.js?v=bar-frost-20261204`): `data-backdrop` is now one value for both bars, like `data-glass-scheme`. Each bar still measures its own photo/video coverage with its own hysteresis (kept in `bar.share`, reset when the glass turns off), and either bar over media gives both `media` (78% white, Classic 84% dark); both return to `page` together. `themes.css` comment updated; CSS unchanged.
 - The visible change is small on light palettes (the rail sits over the plain page, so 60% -> 78% white looks alike); it is mainly that the two bars can no longer be in different states.

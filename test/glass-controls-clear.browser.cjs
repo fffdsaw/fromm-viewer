@@ -29,7 +29,13 @@ async function rail(page){return page.locator('.rail-lens-surface').evaluate(e=>
    const fixed=await rail(p);assert.deepEqual(fixed.scales,[110.72,160,209.28]);assert.equal(fixed.blur,0);assert.equal(fixed.saturation,.8);
    for(const patch of [{refraction:0,thickness:4,blur:6,saturation:150,chromatic:0,opacity:0,specular:0},{refraction:20,thickness:28,chromatic:100,opacity:28,specular:60}]){await p.evaluate(patch=>FrommGlassSettings.set(patch,{immediate:true,persist:false}),patch);await p.waitForTimeout(180);assert.deepEqual(await rail(p),fixed,'global sliders cannot change the sidebar preset');}
    await p.evaluate(()=>FrommGlassSettings.set({enabled:false},{immediate:true,persist:false}));await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0);await plain(p,'.card-download');await p.evaluate(()=>FrommGlassSettings.reset());
-   await p.mouse.move(config.width-2,400);await p.evaluate(()=>scrollTo(0,900));await p.locator('#scrollTopBtn.visible').waitFor();await plain(p,'#scrollTopBtn');await p.locator('#scrollTopBtn').click();await p.waitForFunction(()=>scrollY<2);
+   await p.mouse.move(config.width-2,400);await p.evaluate(()=>scrollTo(0,900));await p.locator('#scrollTopBtn.visible').waitFor();
+   // PC glass (this block is PC only, glass back on after reset): scroll-to-top wears a gentle engine lens and its clear CSS surface steps aside.
+   {
+    await p.waitForFunction(()=>{const e=document.querySelector('#scrollTopBtn'),face=e.querySelector(':scope>.control-glass-surface'),id=/url\(["']?#([^"')]+)/.exec(face?.style.backdropFilter||'')?.[1];return e.dataset.controlOptics==='engine'&&!!id&&!!document.getElementById(id);});
+    assert.equal(await p.locator('#scrollTopBtn').evaluate(e=>[...e.querySelectorAll(':scope>.fixed-glass-surface')].every(s=>getComputedStyle(s).display==='none')),true,'scroll-to-top shows one lens, not a second clear surface');
+   }
+   await p.locator('#scrollTopBtn').click();await p.waitForFunction(()=>scrollY<2);
   }
   const download=p.waitForEvent('download');await p.locator('.card-download').first().click();assert.ok(fs.statSync(await(await download).path()).size>0,'native download still returns fixture bytes');
   if(output){fs.mkdirSync(output,{recursive:true});await p.screenshot({path:path.join(output,'clear-'+config.width+'.png')});}

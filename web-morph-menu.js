@@ -17,10 +17,13 @@ function close(focus=true,immediate=false){
  pending=null;const o=owner;if(!o)return;o.focus=focus;o.menu.close();sync(o);
  if(immediate)destroy(o,focus);
 }
+// PC liquid-glass menu: the user's glass settings plus a little frost, livelier
+// colour, a bright rim and a faint colour fringe, so the settings still tune it.
+const liquidMenu=s=>({...s,blur:s.blur+1,saturation:s.saturation+70,specular:Math.min(100,s.specular+70),chromatic:Math.min(100,s.chromatic+15)});
 function optics(o,opening=false){
  if(owner!==o||o.fallback||!opening&&!o.menu.isOpen)return;
  if(!glassPreferences.value.enabled||opaque.matches||contrast.matches||motion.matches){if(o.glass)close(true,true);return;}
- const settings={...materialOptions(glassPreferences.value),scheme:'adaptive'};
+ const settings={...materialOptions(o.vertical?liquidMenu(glassPreferences.value):glassPreferences.value),scheme:'adaptive'};
  try{if(o.glass)o.glass.update(settings);else{o.glass=createGlass(LiquidGlass,o.skin,{variant:'clear',profile:o.vertical?'panel':'control',preset:'balanced',radius:'auto',edges:false,applyRadius:false,fallbackFilter:'none',respectReducedMotion:true,...settings});o.menu.glass=o.glass;builds++;}}
  catch{o.menu.destroy();release(o);o.fallback=true;o.content.dataset.optics='fallback';}
 }
@@ -67,7 +70,7 @@ async function open(trigger,{items,onSelect,label='필터 선택'}={}){
   button.onclick=()=>{if(owner!==o)return;close(true);void onSelect(item.value);};content.append(button);
  }
  document.body.append(skin,content);
- const width=Math.min(vertical?196:280,innerWidth-20);
+ const width=Math.min(vertical?150:280,innerWidth-20);
  const height=vertical?Math.min(16+items.length*38+Math.max(0,items.length-1)*4,Math.max(90,innerHeight-24)):56;
  skin.style.width=content.style.width=width+'px';
  skin.style.height=content.style.height=height+'px';

@@ -150,6 +150,8 @@
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  :root[data-fromm-theme].pc-control-glass.pc-layout #sidebar .rail-pointer-light{background:none!important;border-color:#ffffffb3!important;box-shadow:inset 0 1px 1px #ffffffa0,0 2px 7px #0002!important}
  :root[data-fromm-theme].pc-control-glass.pc-layout [data-control-optics]>.control-glass-surface:not(.rail-lens-surface){background:none!important;border-color:#ffffff9c!important;box-shadow:inset 0 1px 1px #ffffff99,inset 0 -1px 1px #0002,0 2px 6px #0002!important}
+ /* Scroll-to-top: once the engine lens owns it, its clear CSS surface steps aside (no second rim or backdrop). */
+ :root[data-fromm-theme].pc-control-glass.pc-layout #scrollTopBtn[data-control-optics]>.fixed-glass-surface{display:none!important}
  :root[data-fromm-theme].pc-control-glass.pc-layout .glass-pressed>.control-glass-surface:not(.rail-lens-surface){box-shadow:inset 0 2px 3px #0003,inset 0 -1px 0 #ffffff99!important}
  :root[data-fromm-theme].pc-control-glass.pc-layout [data-control-optics]>.control-glass-surface[data-glass-material='convex']{border-color:#fff6!important;box-shadow:0 2px 5px #0002!important}
  :root[data-fromm-theme].pc-control-glass.pc-layout [data-control-optics]>.control-glass-surface[data-glass-material='convex']::before{content:none}

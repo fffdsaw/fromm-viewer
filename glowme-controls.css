@@ -227,32 +227,39 @@
  :root[data-fromm-theme].glowme.glowme-phase3.pc-layout :is(.viewer-header button,#mediaActionDock button){background-color:Canvas!important;border-color:ButtonText!important}
 }
 
-/* The desktop menu stays under its trigger and samples the cards below it. */
-.morph-menu-skin.morph-menu-vertical{
- border-radius:18px;
- background-color:rgba(244,252,250,.30)!important;
- border-color:#ffffff85;
- box-shadow:inset 0 1px 1px #fff9,0 8px 22px #0003;
+/* The desktop menu stays under its trigger and samples the cards below it.
+   Liquid glass: a clear lens with a bright top rim and a thin tint that follows
+   the theme like the bars (Classic dark, others light), so the text keeps one
+   colour. [class] lifts these above the shared convex material rules. */
+:root[data-fromm-theme] .morph-menu-skin.morph-menu-vertical[class]{
+ border-radius:24px;
+ background-color:rgba(255,255,255,.34)!important;
+ border-color:#ffffff70;
+ box-shadow:inset 0 1px 0 #ffffffb0,inset 0 -1px 0 #ffffff30,0 18px 40px -18px #00000055,0 2px 8px #0000001a;
 }
-.morph-menu-skin.morph-menu-vertical[data-scheme='dark'],
-:root[data-fromm-theme='classic'] .morph-menu-skin.morph-menu-vertical:not([data-scheme]){
- background-color:rgba(19,24,30,.34)!important;
+:root[data-fromm-theme='classic'] .morph-menu-skin.morph-menu-vertical[class]{
+ background-color:rgba(24,26,31,.42)!important;border-color:#ffffff38;
 }
 .morph-menu-content.morph-menu-vertical{
  flex-direction:column;align-items:stretch;padding:8px;transition:none;
 }
 .morph-menu-content.morph-menu-vertical button{
- flex:0 0 38px;text-align:left;padding-inline:13px;border-radius:10px;
- color:#142c29;text-shadow:0 0 7px #fffd,0 1px 1px #fffb;
+ flex:0 0 38px;display:flex;align-items:center;justify-content:space-between;text-align:left;padding-inline:14px 12px;border-radius:16px;
+ font-size:14px;font-weight:600;color:#111;text-shadow:0 0 10px #ffffffb0;
 }
-.morph-menu-skin[data-scheme='dark']+.morph-menu-content.morph-menu-vertical button,
-:root[data-fromm-theme='classic'] .morph-menu-skin:not([data-scheme])+.morph-menu-content.morph-menu-vertical button{
- color:#fbfdfd;text-shadow:0 0 7px #000d,0 1px 2px #000c;
+:root[data-fromm-theme='classic'] .morph-menu-content.morph-menu-vertical button{color:#fff;text-shadow:0 0 10px #00000080}
+.morph-menu-content.morph-menu-vertical button:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+.morph-menu-content.morph-menu-vertical button[aria-checked='true']{background:color-mix(in srgb,currentColor 12%,transparent)}
+.morph-menu-content.morph-menu-vertical button[aria-checked='true']::after{content:'\2713';font-weight:700;color:var(--theme-accent)}
+/* Opening: the rows follow the glass in, top to bottom 30ms apart, each
+   fading up 4px; closing stays a single fold. */
+@media(prefers-reduced-motion:no-preference){
+ .morph-menu-content.morph-menu-vertical.is-open button{animation:morph-item-in 220ms cubic-bezier(.3,0,.2,1) 40ms both}
+ .morph-menu-content.morph-menu-vertical.is-open button:nth-child(2){animation-delay:70ms}
+ .morph-menu-content.morph-menu-vertical.is-open button:nth-child(3){animation-delay:100ms}
+ .morph-menu-content.morph-menu-vertical.is-open button:nth-child(n+4){animation-delay:130ms}
 }
-.morph-menu-content.morph-menu-vertical button:hover{background:#ffffff38}
-.morph-menu-content.morph-menu-vertical button[aria-checked='true']{
- background:color-mix(in srgb,var(--theme-selected) 54%,transparent);
-}
+@keyframes morph-item-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .morph-menu-skin.morph-menu-glass[data-glass-material='convex']{
  background-color:rgb(255 255 255/.22)!important;
  border-color:#fff6;
@@ -266,12 +273,13 @@
  .morph-menu-glass[data-glass-material='convex'][data-scheme='dark']+.morph-menu-content:not(.morph-menu-vertical) button[aria-checked='false']{color:#fbfdfd;text-shadow:0 0 5px #000}
 }
 @media(prefers-reduced-transparency:reduce){
- .morph-menu-skin.morph-menu-vertical{background-color:var(--theme-card)!important}
+ :root[data-fromm-theme] .morph-menu-skin.morph-menu-vertical[class]{background-color:var(--theme-card)!important}
 }
 @media(forced-colors:active){
- .morph-menu-skin.morph-menu-vertical{background-color:Canvas!important;border-color:ButtonText}
+ :root[data-fromm-theme] .morph-menu-skin.morph-menu-vertical[class]{background-color:Canvas!important;border-color:ButtonText}
  .morph-menu-content.morph-menu-vertical button{color:ButtonText;text-shadow:none}
  .morph-menu-content.morph-menu-vertical button[aria-checked='true']{background:Highlight;color:HighlightText}
+ .morph-menu-content.morph-menu-vertical button[aria-checked='true']::after{color:HighlightText}
 }
 
 .morph-menu-content.morph-menu-vertical{overflow:auto;overscroll-behavior:contain}

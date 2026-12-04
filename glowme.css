@@ -505,6 +505,18 @@ html.glowme .reply-content{color:#244c42}
 .glowme-phase3 .date-day.has-chat::after{background:var(--theme-accent)}
 .glowme-phase3 .date-day.selected.has-chat::after{background:var(--theme-accent)}
 .glowme-phase3 .msg:is(.chat-match-active,.date-target-flash,.reply-target-flash) .bubble{border-color:#428e7a;box-shadow:inset 0 0 0 1px #428e7a66;background-image:linear-gradient(#94d9c415,#94d9c415)}
+/* PC: a found reply or search match glows softly once on arrival, then settles
+   into the steady highlight above. The glow stays inside the bubble because
+   .msg has paint containment. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .glowme-phase3 .msg.chat-match-glow .bubble{animation:chat-match-glow 1.6s cubic-bezier(.3,0,.2,1) both}
+}
+@keyframes chat-match-glow{
+ 0%{box-shadow:inset 0 0 0 1px #428e7a66,inset 0 0 0 0 #6cc3a800}
+ 28%{box-shadow:inset 0 0 0 1px #428e7acc,inset 0 0 20px 2px #6cc3a852}
+ 100%{box-shadow:inset 0 0 0 1px #428e7a66,inset 0 0 0 0 #6cc3a800}
+}
+@media(prefers-reduced-motion:reduce){.glowme-phase3 .msg.chat-match-glow .bubble{animation:none}}
 .glowme-phase3 .date-sep.date-jump-start{color:#285e4b}
 .glowme-phase3 mark{background:#b2dec8;color:#143c2e}
 @media(pointer:coarse),(max-width:700px),(max-height:500px){
@@ -575,6 +587,16 @@ html.glowme .reply-content{color:#244c42}
 :root[data-fromm-theme].glowme-phase3 #chatMatchNav{border-radius:999px}
 :root[data-fromm-theme].glowme-phase3 #chatMatchNav button>svg{display:block}
 .glowme-phase3 .chat-match-slot #chatMatchPosition{font-size:12px;font-variant-numeric:tabular-nums}
+/* PC: the reply arrows open like the save capsule, a mask drawn from the search
+   button leftward with the same 300ms curve; closing plays it back. Space is
+   reserved at once (the dock is right-anchored, so search never moves) and
+   released only after the closing mask finishes. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .glowme-phase3 .chat-match-slot{transform:none;clip-path:inset(0 0 0 97% round 999px);transition:clip-path 300ms cubic-bezier(.35,0,.25,1),opacity 300ms cubic-bezier(.35,0,.25,1),max-width 1ms linear 300ms,visibility 0s linear 300ms}
+ .glowme-phase3 .chat-match-slot.expanded{clip-path:inset(0 0 0 0 round 999px);transition-delay:0s}
+ /* Keep the hidden arrows laid out in the folded slot (invisible and inert there) so closing has something to fold. */
+ .glowme-phase3 .chat-match-slot #chatMatchNav[hidden]{display:flex}
+}
 @media(prefers-reduced-motion:reduce){.glowme-phase3 .chat-match-slot{transition:none;transform:none}}
 
 /* Unified search and inline date picker on the shared theme surface. */

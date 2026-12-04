@@ -261,11 +261,11 @@
    opaque bars. */
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  :root[data-fromm-theme].glass-light.pc-layout :is(.viewer-header,#sidebar){
-  --bar-tint:#fff;--bar-page:60%;--bar-media:78%;--bar-fill:var(--bar-page);--bar-rim:#ffffffa6;--edge-gain:1;
+  --bar-tint:#fff;--bar-page:60%;--bar-media:78%;--bar-fill:var(--bar-page);--bar-rim:#ffffffa6;--edge-gain:1;--bar-control-line:#00000024;
   --bar-shadow:0 10px 24px -14px #0000002e,0 2px 6px #0000000d;
  }
  :root[data-fromm-theme="classic"].glass-light.pc-layout :is(.viewer-header,#sidebar):not([data-glass-scheme="light"]),:root[data-fromm-theme].glass-light.pc-layout :is(.viewer-header,#sidebar)[data-glass-scheme="dark"]{
-  --bar-tint:#16171b;--bar-page:66%;--bar-media:84%;--bar-rim:#ffffff26;--edge-gain:.55;
+  --bar-tint:#16171b;--bar-page:66%;--bar-media:84%;--bar-rim:#ffffff26;--edge-gain:.55;--bar-control-line:#ffffff99;
   --bar-shadow:0 10px 24px -14px #00000080,0 2px 6px #00000024;
  }
  :root[data-fromm-theme].glass-light.pc-layout :is(.viewer-header,#sidebar)[data-backdrop="media"]{--bar-fill:var(--bar-media)}
@@ -279,7 +279,9 @@
  }
  /* The rail: its own fill, border and lines give way to the glass layer and rim light. */
  :root[data-fromm-theme].glass-light.pc-layout #sidebar{background:transparent!important;border:0!important;box-shadow:var(--bar-shadow)!important}
- :root[data-fromm-theme].glass-light.pc-layout #sidebar::before{content:""!important;display:block!important;position:absolute;inset:0;z-index:-1;box-sizing:border-box;border-width:1px!important;border-style:solid!important;border-radius:inherit;pointer-events:none}
+ :root[data-fromm-theme].glass-light.pc-layout #sidebar::before{content:""!important;display:block!important;position:absolute;inset:0;z-index:-1;box-sizing:border-box;border-width:1px!important;border-style:solid!important;border-radius:inherit;pointer-events:none;box-shadow:none}
+ /* Top-right controls: a white rim vanishes on light glass, so light glass gives them a faint dark hairline. */
+ :root[data-fromm-theme].glowme.glowme-phase3.glass-light.pc-layout .viewer-header :is(#tokenLifeWrap,#logoutMiniBtn,#scanBtn,#channelRefresh){--clear-control-line:var(--bar-control-line);--droplet-rim:var(--bar-control-line)!important}
  :root[data-fromm-theme].glass-light.pc-layout #sidebar::after{
   content:""!important;display:block!important;position:absolute;inset:0;z-index:0;border:0!important;border-radius:inherit;pointer-events:none;background:none;-webkit-mask-image:none;mask-image:none;
   box-shadow:inset calc(var(--edge-x,-.6)*-2px) calc(var(--edge-y,-.8)*-2px) 1.5px -.5px rgb(255 255 255/calc(var(--edge-a,.6)*var(--edge-gain,1))),

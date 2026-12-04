@@ -47,14 +47,14 @@ try{
  assert.equal(await page.locator('.rail-lens-surface .glass-edge-light').count(),0,'the rail lens keeps its own optics');
  assert.equal(await page.locator('.glass-edge-light').evaluateAll(els=>els.every(el=>getComputedStyle(el).pointerEvents==='none')),true);
 
- // Top-right header glass is colorless: white rims, neutral shadows, no saturation boost.
+ // Top-right header glass is colorless: neutral rims (a faint dark hairline on light glass, so they stay visible), neutral shadows, no saturation boost.
  await page.waitForFunction(()=>document.querySelector('#tokenLifeWrap>.fixed-glass-surface'));
  const topRight=await page.evaluate(()=>{const css=s=>getComputedStyle(document.querySelector(s));
   const colors=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].map(m=>m[1].split(',').slice(0,3).map(Number));
   return {token:css('#tokenLifeWrap').borderTopColor,face:css('#tokenLifeWrap>.fixed-glass-surface').backdropFilter,
    neutral:['#tokenLifeWrap>.fixed-glass-surface','#logoutMiniBtn','#scanBtn'].every(s=>colors(css(s).boxShadow).every(([r,g,b])=>r===g&&g===b)),
    rims:['#logoutMiniBtn','#scanBtn'].map(s=>css(s).borderTopColor)};});
- assert.deepEqual(topRight,{token:'rgba(255, 255, 255, 0.6)',face:'blur(0.4px)',neutral:true,rims:['rgba(255, 255, 255, 0.6)','rgba(255, 255, 255, 0.6)']},'token/logout/refresh carry no theme color');
+ assert.deepEqual(topRight,{token:'rgba(0, 0, 0, 0.14)',face:'blur(0.4px)',neutral:true,rims:['rgba(0, 0, 0, 0.14)','rgba(0, 0, 0, 0.14)']},'token/logout/refresh carry no theme color and stay outlined on light glass');
 
  // Rest: no pointer nearby, so no inline light and the top-left rest highlight.
  const logout=page.locator('#logoutMiniBtn'),box=await logout.boundingBox();

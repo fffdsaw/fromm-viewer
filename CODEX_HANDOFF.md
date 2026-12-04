@@ -1,3 +1,8 @@
+## PR #178 merged and deployed; membership badge dropped — 2026-12-04 Korea
+
+PR #178 (save notice design 3, check-mark ordering) merged into main as `8937b46` with the user's approval after all 10 checks passed on `43f67cc`; `pages build and deployment` and `Verify GitHub Pages` succeeded for `8937b46`. The live site could not be fetched from this container (proxy 403), so the deploy check relies on the `Verify GitHub Pages` workflow. The branch was fast-forwarded to `8937b46`.
+Membership badge: mockups were made (glass heart, heart + "멤버십" capsule, heart + border/line), then the user decided not to do it. Nothing was implemented; the APK finding (`isMembershipOnly`) above stays for reference.
+
 ## Save notice design 3 (last saved file) and membership field from the APK — 2026-12-04 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6` after PR #177 (merged `e9bccd4`). The user preferred the earlier 480px notice and picked mock design "3" (last saved file): same box for success and failure, no section labels.

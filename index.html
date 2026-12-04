@@ -1208,7 +1208,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(prefers-reduced-motion:reduce){.modern-video-controls,.modern-video-controls.mvc-hidden{transition:none}}
 </style>
 <link rel="stylesheet" href="glowme.css?v=search-unfold-20261204">
-<link rel="preload" as="script" href="web-glowme.js?v=search-unfold-20261204">
+<link rel="preload" as="script" href="web-glowme.js?v=save-after-check-20261204">
 <link rel="preload" as="script" href="web-ui-a11y.js?v=list-polish-20261107">
 <link rel="preload" as="script" href="web-view-state.js?v=rich-media-live-20261125">
 <link rel="modulepreload" href="web-glass.js?v=rail-hold-20261204" fetchpriority="low">
@@ -11179,6 +11179,14 @@ window.addEventListener("resize",positionSaveResultSheet);
 function openSaveResultSheet(){
   const sheet=$("#saveResultModal");
   if(!sheet)return;
+  // PC: rise after the save capsule's check mark instead of during it.
+  const settle=sheet.hidden&&window.FrommGlowME?.saveCheckSettled?.();
+  if(settle){
+    const wait=openSaveResultSheet.wait={};
+    settle.then(()=>{if(openSaveResultSheet.wait===wait){openSaveResultSheet.wait=null;openSaveResultSheet();}});
+    return;
+  }
+  openSaveResultSheet.wait=null;
   clearTimeout(closeSaveResultModal.timer);
   const host=Array.from(document.querySelectorAll("dialog[open]")).at(-1)||document.fullscreenElement||document.body;
   if(sheet.parentElement!==host){
@@ -11272,6 +11280,7 @@ function showSaveNotice(message,{keepFailures=false}={}){
 
 function closeSaveResultModal({immediate=false}={}){
   const sheet=$("#saveResultModal");
+  openSaveResultSheet.wait=null;
   if(immediate)viewerNoticeQueue.length=0;
   activeViewerNotice=null;
   if(!sheet||sheet.hidden)return;
@@ -12282,7 +12291,7 @@ autoConnectSaved();
 
 <script src="web-ui-a11y.js?v=list-polish-20261107"></script>
 <script src="web-view-state.js?v=rich-media-live-20261125"></script>
-<script src="web-glowme.js?v=search-unfold-20261204" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
+<script src="web-glowme.js?v=save-after-check-20261204" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="web-unread.js?v=multi-room-20261110"></script>
 <script src="web-native-live.js?v=live-pip-instant-comments-20261128"></script>
 <script src="web-live-pip.js?v=live-pip-instant-comments-20261128"></script>

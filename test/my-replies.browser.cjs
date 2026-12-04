@@ -129,6 +129,15 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
    assert.equal(await page.locator('#chatMatchPrev').isDisabled(),false,'up is available before a reply is chosen');
    await page.locator('#chatMatchPrev').click();await page.waitForFunction(()=>state.chatMatchKey==='my-image-reply');assert.equal(await position(),'2 / 2');
    await page.locator('#chatMatchPrev').click();await page.waitForFunction(()=>state.chatMatchKey==='my-reply');assert.equal(await position(),'1 / 2');
+   // The reached reply glows softly once (PC only), stays inside the bubble, then settles to the steady highlight.
+   const glow=await page.evaluate(()=>{const msg=document.querySelector('[data-message-id="my-reply"]'),bubble=msg.querySelector('.bubble');
+    return {glowing:msg.classList.contains('chat-match-glow'),others:document.querySelectorAll('.chat-match-glow').length,animation:getComputedStyle(bubble).animationName,glass:document.documentElement.classList.contains('glowme-phase3')};});
+   assert.equal(glow.glowing,true,'the reached reply glows');assert.equal(glow.others,1,'only the reached reply glows');
+   if(glow.glass)assert.equal(glow.animation,width>700?'chat-match-glow':'none','the glow is a PC-only animation');
+   if(glow.glass&&width>700){await page.waitForTimeout(450);const peak=await page.evaluate(()=>getComputedStyle(document.querySelector('[data-message-id="my-reply"] .bubble')).boxShadow);
+    assert.match(peak,/inset.*inset/,'the glow is drawn inside the bubble');assert.doesNotMatch(peak.replace(/[^,]*inset[^,]*/g,''),/\d+px/,'no glow outside the bubble');}
+   await page.waitForFunction(()=>!document.querySelector('.chat-match-glow'),null,{timeout:2500});
+   assert.equal(await page.evaluate(()=>document.querySelector('[data-message-id="my-reply"]').classList.contains('chat-match-active')),true,'steady highlight remains after the glow');
    await ensureToolsOpen(page);
    assert.equal(await page.locator('.msg').count(),messages.length);
    assert.equal(await page.locator('.reply-mine').count(),2);

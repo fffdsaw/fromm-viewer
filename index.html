@@ -1158,7 +1158,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(max-width:600px){.mvc-popover label.mvc-mobile-volume{display:flex;margin-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.modern-video-controls,.modern-video-controls.mvc-hidden{transition:none}}
 </style>
-<link rel="stylesheet" href="glowme.css?v=reply-reveal-20261204">
+<link rel="stylesheet" href="glowme.css?v=reply-glow-20261204">
 <link rel="preload" as="script" href="web-glowme.js?v=rail-close-20261203">
 <link rel="preload" as="script" href="web-ui-a11y.js?v=list-polish-20261107">
 <link rel="preload" as="script" href="web-view-state.js?v=rich-media-live-20261125">
@@ -8506,6 +8506,7 @@ async function navigateChatMatch(direction,{first=false,valid=null}={}){
   }
   document.querySelectorAll(".chat-match-active").forEach(el=>el.classList.remove("chat-match-active"));
   target?.classList.add("chat-match-active");syncChatMatchControls();
+  glowChatMatch(target);
   requestAnimationFrame(()=>{
     const current=()=>generation===state.scanGeneration && state.filter==="all" && (!valid || valid()) && state.chatMatchKey===key;
     if(current() && target?.isConnected){
@@ -8519,6 +8520,16 @@ async function navigateChatMatch(direction,{first=false,valid=null}={}){
       window.FrommViewState?.settleAnchor(target,inset,current,1500);
     }
   });
+}
+// The chosen match glows softly once each time the arrows land on it (even the same one again).
+let chatMatchGlowTimer=0;
+function glowChatMatch(el){
+  clearTimeout(chatMatchGlowTimer);
+  document.querySelectorAll(".chat-match-glow").forEach(n=>n.classList.remove("chat-match-glow"));
+  if(!el)return;
+  void el.offsetWidth;
+  el.classList.add("chat-match-glow");
+  chatMatchGlowTimer=setTimeout(()=>el.classList.remove("chat-match-glow"),1700);
 }
 function filteredMessages(){
   if(state.filter==="all"){

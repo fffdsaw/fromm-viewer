@@ -31,6 +31,8 @@ Screenshots (main vs branch, Glow/Sky/Classic; top, scrolled over photos, rail o
 
 Known gaps: the open-rail scroll cost above; a possible safeguard is to pause the rail blur (thicker frost) only while the page scrolls under the open rail, not done without the user's choice. Brightness comes from CSS backgrounds only (like the engine), so a dark photo is handled by the thicker frost, not by switching to dark glass. Layers with `pointer-events:none` are invisible to the hit tests. Light text on the rail under a flipped scheme covers the nav buttons and artist names only.
 
+PR #174 (head `a7a8021`). CI: the first run had one failure, Conversation / chrome in `conversation-audio` at 390px (`FrommViewState is not defined` on the phone pass; the test and `web-view-state.js` are not changed here, Chromium and Edge passed in the same run, it passed 4/4 locally under parallel load, and no earlier run shows this error). One re-run of that job passed, so all 10 checks passed. The user approved the merge and deploy without the optional scroll safeguard. Merged as `4a0e3e7`; pages build and deployment and Verify GitHub Pages passed for `4a0e3e7`. The open-rail scroll safeguard remains an option, not done.
+
 Resume: `git fetch origin && git log --oneline -5 origin/claude/fromweb-security-audit-owlkv6`, then `gh api "repos/fffdsaw/fromm-viewer/pulls?head=fffdsaw:claude/fromweb-security-audit-owlkv6&state=all"` for the PR head and checks. Merging and deploying need the user's approval.
 
 ## Palette follow-ups and faster start — 2026-12-03 Korea

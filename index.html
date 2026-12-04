@@ -1168,7 +1168,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <script src="web-artists.js?v=artist-order-20261203"></script>
 <link rel="stylesheet" href="conversation.css?v=chat-settings-shade-20261127">
 <link rel="stylesheet" href="compact-player.css?v=controls-live-20261116">
-<link rel="stylesheet" href="themes.css?v=bar-glass-20261203">
+<link rel="stylesheet" href="themes.css?v=bar-lift-20261204">
 <link rel="stylesheet" href="settings-panel.css?v=artist-order-drag-20261203">
 <link rel="stylesheet" href="channel-photos.css?v=channel-artist-20261119">
 <link rel="stylesheet" href="glowme-controls.css?v=artist-folders-20261126">
@@ -8478,8 +8478,9 @@ function syncChatMatchControls(){
   if(index<0) state.chatMatchKey="";
   $("#chatMatchPosition").textContent=`${index+1} / ${items.length}`;
   const unavailable=!state.chatHistoryComplete || (state.onlyMyReplies && !currentReplyUserId());
-  $("#chatMatchPrev").disabled=unavailable || index<=0;
-  $("#chatMatchNext").disabled=unavailable || !items.length || index>=items.length-1;
+  // The arrows wrap around, so they stay available whenever there is a match.
+  $("#chatMatchPrev").disabled=unavailable || !items.length;
+  $("#chatMatchNext").disabled=unavailable || !items.length;
 }
 async function navigateChatMatch(direction,{first=false,valid=null}={}){
   if(state.filter!=="all") return;
@@ -8492,7 +8493,9 @@ async function navigateChatMatch(direction,{first=false,valid=null}={}){
   // before it can replace the target DOM in the next animation frame.
   window.FrommViewState?.cancel();
   const previous=matches.findIndex(m=>messageStableKey(m)===state.chatMatchKey);
-  const index=first || previous<0 ? 0 : Math.max(0,Math.min(matches.length-1,previous+direction));
+  // Nothing chosen yet (0 / N): up starts at the newest match, down at the oldest.
+  // Past either end the arrows wrap around (N / N -> 1 / N, 1 / N -> N / N).
+  const count=matches.length, index=first ? 0 : previous<0 ? (direction<0 ? count-1 : 0) : (previous+direction+count)%count;
   const key=messageStableKey(matches[index]);state.chatMatchKey=key;state.chatAutoTopPending=false;
   let target=[...document.querySelectorAll("#timeline .msg")].find(el=>el.dataset.messageId===key);
   if(!target){

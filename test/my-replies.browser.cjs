@@ -99,7 +99,7 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
    assert.equal(await page.locator('#chatContextBtn').count(),0);
    assert.equal(await page.locator('.msg').count(),messages.length,'reply targets always retain surrounding conversation');
    assert.equal(await page.locator('#chatMatchPosition').innerText(),'1 / 2');
-   assert.equal(await page.locator('#chatMatchPrev').isDisabled(),true);
+   assert.equal(await page.locator('#chatMatchPrev').isDisabled(),false,'up wraps around from the first reply');
    // All message target states stay inside the rounded bubble's paint box.
    const highlightStyles=await page.evaluate(()=>{
     const message=document.querySelector('[data-message-id="ordinary"]'), bubble=message.querySelector('.bubble');
@@ -118,9 +118,17 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
    await page.locator('#chatMatchNext').click();
    await page.waitForFunction(()=>state.chatMatchKey==='my-image-reply');
    assert.equal(await page.locator('#chatMatchPosition').innerText(),'2 / 2');
-   assert.equal(await page.locator('#chatMatchNext').isDisabled(),true);
+   assert.equal(await page.locator('#chatMatchNext').isDisabled(),false,'down wraps around from the last reply');
    assert.equal(await page.evaluate(()=>window.contextNode===document.querySelector('[data-message-id="ordinary"]')),true,'nearby arrow jumps preserve existing DOM');
    await page.locator('#chatMatchPrev').click();await page.waitForFunction(()=>state.chatMatchKey==='my-reply');
+   // Wrap-around: 1 / N up goes to N / N, N / N down goes to 1 / N; from 0 / N up goes to the newest.
+   const position=()=>page.locator('#chatMatchPosition').innerText();
+   await page.locator('#chatMatchPrev').click();await page.waitForFunction(()=>state.chatMatchKey==='my-image-reply');assert.equal(await position(),'2 / 2');
+   await page.locator('#chatMatchNext').click();await page.waitForFunction(()=>state.chatMatchKey==='my-reply');assert.equal(await position(),'1 / 2');
+   await page.evaluate(()=>{state.chatMatchKey='';syncChatMatchControls();});assert.equal(await position(),'0 / 2');
+   assert.equal(await page.locator('#chatMatchPrev').isDisabled(),false,'up is available before a reply is chosen');
+   await page.locator('#chatMatchPrev').click();await page.waitForFunction(()=>state.chatMatchKey==='my-image-reply');assert.equal(await position(),'2 / 2');
+   await page.locator('#chatMatchPrev').click();await page.waitForFunction(()=>state.chatMatchKey==='my-reply');assert.equal(await position(),'1 / 2');
    await ensureToolsOpen(page);
    assert.equal(await page.locator('.msg').count(),messages.length);
    assert.equal(await page.locator('.reply-mine').count(),2);

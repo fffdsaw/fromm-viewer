@@ -342,7 +342,7 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
 .save-failure-name{color:var(--theme-text,var(--text));font-size:13px;font-weight:700;overflow-wrap:anywhere}
 .save-failure-meta,.save-failure-reason{margin-top:3px;color:var(--theme-muted,var(--muted));font-size:12px;overflow-wrap:anywhere}
 .save-result-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px 16px 12px}
-.save-result-file{display:none;padding:10px 16px 4px}
+.save-result-file{display:none}
 .save-result-actions .btn{background:var(--theme-soft,var(--card));border-color:var(--theme-line,var(--line));color:var(--theme-text,var(--text))}
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  .save-result-sheet.open .save-result-card{animation:save-glass-unfold 260ms cubic-bezier(.3,.45,.2,1) backwards}
@@ -378,8 +378,24 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
  #saveResultOkBtn{display:none}
  .save-result-actions:has(#retryFailedBtn[style*="none"]){display:none}
  .save-result-file:not([hidden]){display:block}
- /* Success with a file and failure notices share one size (more failures grow it). */
- .save-result-card:is(:has(#saveResultFile:not([hidden])),:has(#saveFailureSection[style*="block"])){min-height:280px}
+ .save-result-head{padding:16px 12px 14px 20px}
+ /* Saved and failed items: see-through boxes without a label; the rest and
+    the folder go under the saved file; retry is a theme-tinted pill. */
+ .save-failure-section{padding:0 14px 0 20px}
+ .save-failure-label{display:none}
+ .save-result-file{padding:0 14px 0 20px}
+ :is(.save-failure-section,.save-result-file) .save-failure-item{padding:9px 11px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:12px;background:color-mix(in srgb,currentColor 7%,transparent)}
+ :is(.save-failure-section,.save-result-file) .save-failure-name{color:inherit;font-size:12.5px}
+ :is(.save-failure-section,.save-result-file) :is(.save-failure-meta,.save-failure-reason){margin-top:2px;color:inherit;opacity:.72}
+ .save-failure-section .save-failure-reason{display:inline}
+ .save-failure-section .save-failure-meta{display:inline}
+ .save-failure-section .save-failure-reason::before{content:" · "}
+ .save-result-more{margin:8px 0 0;font-size:12px;opacity:.68}
+ .save-result-more:empty{display:none}
+ .save-result-actions{padding:10px 14px 14px}
+ #retryFailedBtn{border-radius:999px;padding:7px 14px;font-size:13px;font-weight:650;color:inherit;background:color-mix(in srgb,var(--theme-accent,var(--accent)) 30%,transparent);border:1px solid color-mix(in srgb,var(--theme-accent,var(--accent)) 60%,transparent)}
+ /* A success notice with a file is as large as one with a failed item. */
+ .save-result-card:has(#saveResultFile:not([hidden])){min-height:214px}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-transparency:no-preference) and (forced-colors:none){
  :root[data-fromm-theme] .save-result-card[class]{
@@ -1418,8 +1434,8 @@ body.download-marquee-active{user-select:none;cursor:default}
     </div>
 
     <div id="saveResultFile" class="save-result-file" hidden>
-      <div class="save-failure-label">저장한 파일</div>
-      <div class="save-failure-item"><div id="saveResultFileName" class="save-failure-name"></div><div id="saveResultFileMeta" class="save-failure-meta"></div><div id="saveResultFileMore" class="save-failure-reason"></div></div>
+      <div class="save-failure-item"><div id="saveResultFileName" class="save-failure-name"></div><div id="saveResultFileMeta" class="save-failure-meta"></div></div>
+      <div id="saveResultFileMore" class="save-result-more"></div>
     </div>
 
     <div id="saveFailureSection" class="save-failure-section" style="display:none">
@@ -11189,9 +11205,9 @@ function saveFolderLabel(...directories){
   const names=directories.map(dir=>typeof dir==="string"?dir:dir?.name).filter(Boolean);
   return [...new Set(names)].join(" › ")||"다운로드 폴더";
 }
-function noteSavedFile(name,{folder="",existing=false}={}){
+function noteSavedFile(name,{folder="",detail="",existing=false}={}){
   if(!name)return;
-  const record={name:String(name),folder:folder?String(folder):""};
+  const record={name:String(name),folder:folder?String(folder):"",detail:detail?String(detail):""};
   if(existing){savedFileLog.existing++;savedFileLog.lastExisting=record;}
   else{savedFileLog.count++;savedFileLog.last=record;}
   savedFileLog.at=Date.now();
@@ -11208,8 +11224,8 @@ function showSavedFile(log){
   if(!file)return;
   const total=log.last?log.count:log.existing;
   $("#saveResultFileName").textContent=file.name;
-  $("#saveResultFileMeta").textContent=[log.last?"마지막으로 저장한 파일":"이미 저장되어 있던 파일",total>1?`외 ${total-1}개`:""].filter(Boolean).join(" · ");
-  $("#saveResultFileMore").textContent=file.folder?`저장 폴더 ${file.folder}`:"";
+  $("#saveResultFileMeta").textContent=[log.last?"마지막으로 저장한 파일":"이미 저장되어 있던 파일",file.detail].filter(Boolean).join(" · ");
+  $("#saveResultFileMore").textContent=[total>1?`외 ${total-1}개`:"",file.folder?`저장 폴더 ${file.folder}`:""].filter(Boolean).join(" · ");
 }
 
 function clearSaveFailureDetails(){
@@ -11492,7 +11508,7 @@ async function saveOneMediaItem(m, root,onProgress=null,current=()=>true){
       await writable.close();
       if(typeof onProgress==="function") onProgress(1,blob.size,blob.size);
     }
-    noteSavedFile(filename,{folder:saveFolderLabel(root,targetDir)});
+    noteSavedFile(filename,{folder:saveFolderLabel(root,targetDir),detail:`${mediaLocationLabel(normType(m.type))} · ${dateKey(m)}`});
     return filename;
   }catch(e){
     try{ if(reader) await reader.cancel(); else await r?.body?.cancel?.(); }catch{}
@@ -11752,7 +11768,7 @@ async function saveSelectedToDownloads(items,current=()=>true){
         setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
         setMediaDownloadVisual(m,"handed-off");
         confirmDownloadSelection("media",m);
-        noteSavedFile(names.get(m)+ext,{folder:saveFolderLabel()});
+        noteSavedFile(names.get(m)+ext,{folder:saveFolderLabel(),detail:`${mediaLocationLabel(normType(m.type))} · ${dateKey(m)}`});
         ok++;
         // Android browsers may throttle back-to-back downloads.
         if(i+1<items.length) await sleep(450);
@@ -11894,7 +11910,7 @@ async function saveSelectedToFolder(){
     for(const result of prepared) if(result.status==="rejected") throw result.reason;
     const items=prepared[0].value,existing=prepared[1].value;
     const {pending,skipped} = splitExistingItems(items,existing);
-    for(const m of skipped){confirmDownloadSelection("media",m);noteSavedFile(baseName(m),{folder:saveFolderLabel(root,mediaFolder(m.type)),existing:true});}
+    for(const m of skipped){confirmDownloadSelection("media",m);noteSavedFile(baseName(m),{folder:saveFolderLabel(root,mediaFolder(m.type)),detail:`${mediaLocationLabel(normType(m.type))} · ${dateKey(m)}`,existing:true});}
     state.lastSaveRoot=root;
     state.lastSaveCurrent=current;
 

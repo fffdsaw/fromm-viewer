@@ -75,7 +75,7 @@ function setup(options = {}) {
     messageId: String(index + 1), type, artist: true,
     createdAt: `2026-10-15T12:00:0${index}Z`, fixtureUrl: `/synthetic-media/${index + 1}`
   }));
-  const events = [], records = [], notices = [], results = [], visual = [], progress = [], logs = [], downloads = [];
+  const events = [], records = [], notices = [], results = [], visual = [], progress = [], logs = [], downloads = [], savedNotes = [];
   const metrics = {fetches: 0, active: 0, maxActive: 0, readers: 0, cancels: 0, releases: 0,
     aborts: 0, blobCalls: 0, blobFetches: 0, objectUrls: 0, revokedUrls: 0,
     pendingWrites: 0, maxPendingWrites: 0, history: 0};
@@ -92,6 +92,7 @@ function setup(options = {}) {
   const auth = {token: 'fixture-only', uuid: 'fixture-only', accountKey: 'fixture-only'};
   const context = vm.createContext({
     viewerDesktop: {matches:true}, syncDownloadSelection(){},
+    noteSavedFile: (name, options) => savedNotes.push({name, ...options}), saveFolderLabel: (...dirs) => dirs.map(dir => typeof dir === 'string' ? dir : dir?.name).filter(Boolean).join(' › '),
     state, Set, Map, String, Number, Math, Date, Promise, Uint8Array, ArrayBuffer, Blob,
     TextDecoder, AbortController, DOMException,
     setTimeout: (callback, delay) => delay === 30000 ? setImmediate(callback) : setTimeout(callback, delay), clearTimeout,
@@ -113,7 +114,7 @@ function setup(options = {}) {
     isArtist: m => !!m.artist,
     isMedia: m => ['image', 'video', 'sound'].includes(m.type),
     hasUsableMedia: m => !!m.fixtureUrl && ['image', 'video', 'sound'].includes(m.type),
-    dateKey: () => '2026-10-15',
+    dateKey: () => '2026-10-15', mediaLocationLabel: type => type,
     proxyUrl: m => m.fixtureUrl,
     localProxyUrl: value => value,
     safeErrorDetail: value => String(value),
@@ -191,7 +192,7 @@ function setup(options = {}) {
     vm.runInContext(source('acquireMediaBufferSlot'), context);
   }
   context.buildMediaSequences();
-  return {context, state, root, media, button, events, records, notices, results, metrics, visual, progress, logs, downloads,
+  return {context, state, root, media, button, events, records, notices, results, metrics, visual, progress, logs, downloads, savedNotes,
     loseActivation: () => {activation = false;}, expire: () => {authenticated = false;}};
 }
 function unlocked(h) {
@@ -213,6 +214,9 @@ test('one original click opens destination before history lookup and saves mixed
   assert.deepEqual(h.records.map(record => record.destination).sort(), [
     'backup/2026-10-15_1.jpg', 'backup/2026-10-15_2.mp4', 'backup/audio/2026-10-15_1.m4a'
   ]);
+  // Each written file reaches the save notice's last-file log with its folder.
+  assert.deepEqual(h.savedNotes.map(note => note.name).sort(), ['2026-10-15_1.jpg', '2026-10-15_1.m4a', '2026-10-15_2.mp4']);
+  assert.ok(h.savedNotes.every(note => note.folder && !note.existing));
   assert.equal(h.results[0].ok, 3); unlocked(h);
 });
 

@@ -34,8 +34,19 @@ try{
   if(shots)await page.screenshot({path:shots+`/reply-dock-${viewport.width}.png`});
   await page.evaluate(()=>scrollTo(0,1500));await page.waitForTimeout(100);
   const scrolledHeader=await page.locator('.viewer-header').boundingBox(),scrolledButton=await search.boundingBox();assert.ok(Math.abs(scrolledButton.y-Math.max(12,scrolledHeader.y+scrolledHeader.height+12))<2,'dock tracks header and remains at top after scrolling');
-  // PC: closing plays the save-capsule mask back toward search (300ms); the arrows stay laid out until it ends and search never moves.
   const pc=viewport.width>700;
+  // Turning reply mode off with the panel open moves the arrows into the panel; on PC the slot folds first, then they move.
+  await search.click();await page.locator('#chatToolsPanel.open').waitFor();
+  const moving=await page.evaluate(async()=>{const slot=document.querySelector('.chat-match-slot');state.onlyMyReplies=false;render();const frames=[];const t0=performance.now();
+   while(performance.now()-t0<420){await new Promise(requestAnimationFrame);frames.push({t:performance.now()-t0,width:slot.getBoundingClientRect().width,inPanel:!!document.querySelector('#chatToolsPanel #chatMatchNav')});}return frames;});
+  if(pc){
+   assert.ok(moving.filter(f=>f.t<250).every(f=>f.width>100&&!f.inPanel),'the arrows fold beside search before moving into the panel');
+   assert.ok(moving.at(-1).inPanel&&moving.at(-1).width===0,'after the fold the arrows live in the panel');
+  }else assert.ok(moving.at(-1).inPanel,'phones move the arrows into the panel');
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#chatToolsPanel').classList.contains('open'));
+  await page.evaluate(()=>{state.onlyMyReplies=true;render();});
+  await page.waitForFunction(()=>document.querySelector('.chat-match-slot').classList.contains('expanded'));await page.waitForTimeout(330);
+  // PC: closing plays the save-capsule mask back toward search (300ms); the arrows stay laid out until it ends and search never moves.
   const closing=await page.evaluate(async()=>{const slot=document.querySelector('.chat-match-slot'),button=document.querySelector('#chatToolsBtn'),x=button.getBoundingClientRect().x;state.onlyMyReplies=false;render();const frames=[];const t0=performance.now();
    while(performance.now()-t0<420){await new Promise(requestAnimationFrame);const left=parseFloat((/inset\(\S+ \S+ \S+ ([\d.e-]+)%/.exec(getComputedStyle(slot).clipPath)||[])[1]||0);frames.push({t:performance.now()-t0,width:slot.getBoundingClientRect().width,left,shift:Math.abs(button.getBoundingClientRect().x-x)});}return frames;});
   assert.ok(closing.every(f=>f.shift<.5),'search stays put while the arrows fold');

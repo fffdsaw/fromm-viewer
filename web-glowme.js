@@ -420,8 +420,20 @@
   searchDock.append(search,matchSlot);document.body.append(searchDock);
   search.setAttribute('aria-controls','chatToolsPanel');search.classList.add('glowme-search-toggle');
   const matchNav=$('#chatMatchNav');
+  let matchFoldTimer=0;
   function syncMatchNav(){
     const inside=!panel.hidden&&panel.classList.contains('open')&&(isSearchPinned()||!state.onlyMyReplies);
+    // PC: when the arrows move into the opening panel (or the dock hides), the
+    // slot folds back toward the search button first; the move follows the fold.
+    const leaving=(inside||search.hidden)&&matchNav.parentElement===matchSlot&&matchSlot.classList.contains('expanded');
+    if(leaving&&mediaPC.matches&&!reducedMotion.matches){
+      clearTimeout(matchFoldTimer);
+      matchSlot.classList.remove('expanded');matchSlot.inert=true;matchSlot.setAttribute('aria-hidden','true');
+      document.documentElement.classList.remove('chat-reply-navigation');
+      matchFoldTimer=setTimeout(()=>{matchFoldTimer=0;syncMatchNav();},300);
+      return;
+    }
+    if(matchFoldTimer){if(inside||search.hidden)return;clearTimeout(matchFoldTimer);matchFoldTimer=0;}
     const target=inside?fields:matchSlot;
     const focused=matchNav.contains(document.activeElement)?document.activeElement:null;
     if(matchNav.parentElement!==target){

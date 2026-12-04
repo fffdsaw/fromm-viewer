@@ -47,6 +47,19 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   const final=await p.locator('.channel-photo-image img').evaluate(e=>({index:e.dataset.albumIndex,width:e.naturalWidth}));
   assert.deepEqual(final,{index:'2',width:660},'late original responses cannot replace the current photo with an older one');
   await p.keyboard.press('Escape');assert.equal(await p.evaluate(()=>FrommChannelPhotos.snapshot.cachedImages),0);
+  if(width>700){
+   // The PC save capsule counts photos: two 5-photo albums read 0/10 ... 10/10, not 0/2.
+   await p.evaluate(()=>{window.showDirectoryPicker=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('count-fixture',{create:true});FileSystemHandle.prototype.requestPermission=async()=>'granted';FileSystemHandle.prototype.queryPermission=async()=>'granted';window.saveCounts=[];const number=document.querySelector('.selection-save-number');new MutationObserver(()=>saveCounts.push(number.textContent)).observe(number,{childList:true,characterData:true,subtree:true});
+    state.postSelected=new Set(channelVideoPage().posts.slice(0,2).map(post=>downloadSelectionKey('channel-image',post)));syncDownloadSelection();});
+   await p.waitForFunction(()=>FrommGlowME.capsule.phase==='shown');
+   await p.locator('#saveSelectedBtn').click();
+   await p.waitForFunction(()=>document.querySelector('#saveResultSummary')?.textContent&&!state.postBulkSaving,null,{timeout:30000});
+   const counts=await p.evaluate(()=>[...new Set(saveCounts.filter(Boolean))]);
+   assert.equal(counts[0],'0/10','starts from the photo total of the chosen albums: '+counts.join(' '));
+   assert.equal(counts.at(-1),'10/10','ends with every photo counted: '+counts.join(' '));
+   assert.ok(counts.length>=6&&counts.every(text=>/^\d+\/10$/.test(text)),'advances one photo at a time: '+counts.join(' '));
+   const save=await p.locator('#saveResultModal').isVisible();if(save)await p.keyboard.press('Escape');
+  }
   await p.locator('[data-channel-content-menu]').click();await p.locator('[data-morph-value="video"]').click();
   await p.waitForFunction(()=>FrommChannelPhotos.snapshot.pendingCounts===0);
   assert.deepEqual(errors,[]);await context.close();console.log(width+': first-frame neighboring image, stable stage, bounded cache/count requests and stale-original rejection PASS');

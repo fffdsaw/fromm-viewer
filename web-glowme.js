@@ -101,10 +101,15 @@
   }
   function paintSaveProgress(){
     if(!saveJob)return;
-    const done=saveJob.done.size,total=saveJob.total;
+    // Channel photo albums report photos (saved or already there), not posts.
+    const units=saveJob.units,done=units?units.done:saveJob.done.size,total=units?units.total:saveJob.total;
     saveNumber.textContent=`${done}/${total}`;
     saveControl.style.setProperty('--selection-save-progress',`${total?done/total*100:0}%`);
-    $('#saveSelectedBtn').setAttribute('aria-label',`저장 중 · 저장 또는 기존 파일 확인 ${done}/${total}`);
+    $('#saveSelectedBtn').setAttribute('aria-label',`저장 중 · 저장 또는 기존 파일 확인 ${done}/${total}${units?'장':''}`);
+  }
+  function setBulkSaveUnits(done,total){
+    if(!saveJob||!Number.isFinite(done)||!Number.isFinite(total))return;
+    saveJob.units={done:Math.min(done,total),total};paintSaveProgress();
   }
   function confirmBulkSaveItem(kind,item){
     if(!saveJob||saveJob.scope!==capsuleScope())return;
@@ -516,7 +521,7 @@
     if(searchWasOpen&&!panel.classList.contains('open')&&panel.contains(document.activeElement)&&all)search.focus({preventScroll:true});searchWasOpen=panel.classList.contains('open');
     syncHeader();syncMediaDock();fitPanel();syncMatchNav();window.FrommGlass?.sync();
   }
-  window.FrommGlowME=Object.freeze({get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
+  window.FrommGlowME=Object.freeze({get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,setBulkSaveUnits,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
   installed.addEventListener('change',()=>{if(installed.matches)appWindow=true;syncNavigation();});wide.addEventListener('change',syncNavigation);
   window.addEventListener('resize',fitPanel,{passive:true});let frame=0;
   window.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;fitPanel();});},{passive:true});

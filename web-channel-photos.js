@@ -135,7 +135,7 @@ async function fetchChannelPhotoBlob(url,current) {
   }
   throw failure;
 }
-async function saveChannelPhotoContents(post,{directory,current,index=null,onProgress}={}){
+async function saveChannelPhotoContents(post,{directory,current,index=null,onProgress,onPhoto}={}){
   const detail=await fetchChannelPhotoDetail(post),indexes=index===null?detail.urls.map((_url,i)=>i):[index];
   let ok=0,skipped=0,failed=0;
   for(const i of indexes){
@@ -148,14 +148,14 @@ async function saveChannelPhotoContents(post,{directory,current,index=null,onPro
       if(directory){
         const handle=await channelPhotoSaveHandle(directory,filename,blob,current);
         if(!current())break;
-        if(!handle){skipped++;continue;}
+        if(!handle){skipped++;onPhoto?.();continue;}
         writable=await handle.createWritable();if(!current())throw new Error('SESSION_CHANGED');
         await writable.write(blob);if(!current())throw new Error('SESSION_CHANGED');await writable.close();writable=null;
       }else{
         const objectUrl=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=filename;anchor.hidden=true;document.body.append(anchor);anchor.click();anchor.remove();
         setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);if(indexes.length>1)await sleep(450);
       }
-      ok++;
+      ok++;onPhoto?.();
     }catch{try{await writable?.abort();}catch{}failed++;}
   }
   const complete=current()&&ok+skipped===indexes.length&&failed===0;
@@ -168,6 +168,12 @@ async function saveChannelPhotoPosts(posts,{button,index=null}={}){
   const iconOnly=button?.matches?.('[data-channel-photo-download]')&&window.pcMediaPresentation?.();
   const batchButton=button?.id==='saveSelectedBtn'?button:null;
   if(batchButton)setBulkSaveButtonProgress(batchButton,0);
+  // The PC save capsule counts photos, not posts: card counts give the first
+  // total (1 for an album not opened yet), corrected as each album loads.
+  const estimates=posts.map(post=>index!==null?1:channelPhotoCount(post)||1);
+  let photoTotal=estimates.reduce((sum,n)=>sum+n,0),photoDone=0;
+  const paintPhotos=()=>{if(batchButton){window.FrommGlowME?.setBulkSaveUnits?.(photoDone,photoTotal);setBulkSaveButtonProgress(batchButton,photoTotal?photoDone/photoTotal:0);}};
+  paintPhotos();
   let directory,directoryForPost,ok=0,skipped=0,failed=0,status='',phase="idle";
   try{
     if(supportsDirectorySave()){
@@ -180,17 +186,18 @@ async function saveChannelPhotoPosts(posts,{button,index=null}={}){
       if(directoryForPost)directory=directoryForPost(post);
       if(batchButton)batchButton.textContent=`저장 ${i+1}/${posts.length}`;
       try{
-        const result=await saveChannelPhotoContents(post,{directory,current,index,onProgress:(done,total)=>{
+        let counted=false;
+        const result=await saveChannelPhotoContents(post,{directory,current,index,onPhoto:()=>{photoDone++;paintPhotos();},onProgress:(done,total)=>{
+          if(!counted){counted=true;const actual=index!==null?1:total;photoTotal+=actual-estimates[i];estimates[i]=actual;if(batchButton)paintPhotos();}
           if(iconOnly){
             button.title=`다운로드 중 · ${done}/${total}장`;
             button.setAttribute('aria-label',button.title);
-          }else if(batchButton)setBulkSaveButtonProgress(batchButton,(i+(done-1)/total)/posts.length);
+          }else if(batchButton){/* painted per photo */}
           else if(button)button.textContent=`저장 ${done}/${total}`;
         }});
         ok+=result.ok;skipped+=result.skipped;failed+=result.failed;
         if(result.albumComplete)confirmDownloadSelection('channel-image',post);
       }catch{failed++;}
-      if(batchButton)setBulkSaveButtonProgress(batchButton,(i+1)/posts.length);
     }
     status=[ok?`${directory?'저장 완료':'다운로드 요청 완료'} · ${ok}장`:'',
       skipped?`기존 파일 ${skipped}장 건너뜀`:'',failed?`저장 실패 ${failed}개`:''].filter(Boolean).join(' · ');

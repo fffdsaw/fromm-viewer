@@ -9,6 +9,12 @@ const edgeLight=()=>Object.assign(document.createElement('span'),{className:'gla
 const controls='.card-download,.replay-download,.chat-media-download,.chat-audio-play:not(.small-player-button),.chat-sound-download,.replay-play,#conversationNew,#chatToolsBtn,#chatMatchPrev,#chatMatchNext,#tokenLifeWrap,#scanBtn,#logoutMiniBtn,#channelRefresh,#scrollTopBtn,#sortBtn,#selectAllBtn,#saveSelectedBtn,#clearSelectionBtn,.live-mini-btn,.replay-page-back,.replay-page-download,#glassSettingsBtn,.glass-switch-thumb:not(#glassSettingsDialog *),.glass-preview-lens';
 const selected='.sidebar-open #rooms .room.active';
 const sidebarPreset=Object.freeze({refraction:80,thickness:60,blur:0,saturation:80,chromatic:88,opacity:60,specular:28});
+// Scroll-to-top keeps its clear native look elsewhere, but on PC it takes a
+// gentle engine lens: half the user's refraction so photos and videos passing
+// under it bend only a little, with a moderate fixed chromatic fringe.
+const engineClear='#scrollTopBtn';
+const native=el=>el.matches(clearControls)&&!el.matches(engineClear);
+const scrollTopPreset=s=>({...s,refraction:Math.round(s.refraction*.5),chromatic:35});
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const faces=new Map(),inView=new Set(),watched=new Set(),failed=new WeakSet();
 let settings=glassPreferences.value,discoveryDirty=true,allControls=[],allSet=new Set(),scans=0;
@@ -49,14 +55,14 @@ function opticalSettings(item){
  if(menu)item.face.style.setProperty('--rail-lens-radius',(Math.min(el.clientWidth,el.clientHeight)/2||20)+'px');
  // Sidebar optics are a dedicated preset; global sliders still tune the
  // preview and other optical controls. The master/accessibility switches remain.
- return materialOptions(el.closest('#sidebar')?sidebarPreset:settings);
+ return materialOptions(el.closest('#sidebar')?sidebarPreset:el.matches(engineClear)?scrollTopPreset(settings):settings);
 }
 function sync(){
  frame=0;
  const look=!!enabled();if(document.documentElement.classList.contains('pc-control-glass')!==look)document.documentElement.classList.toggle('pc-control-glass',look);
  if(!look){active=null;clearPress();for(const [el,item]of faces)remove(el,item);visibility?.disconnect();watched.clear();inView.clear();allControls=[];allSet.clear();discoveryDirty=true;return;}
  if(discoveryDirty){
-  allControls=[...document.querySelectorAll(controls+','+selected+',.rail-pointer-light')].filter(el=>!el.matches(clearControls));allSet=new Set(allControls);discoveryDirty=false;scans++;
+  allControls=[...document.querySelectorAll(controls+','+selected+',.rail-pointer-light')].filter(el=>!native(el));allSet=new Set(allControls);discoveryDirty=false;scans++;
   for(const el of allControls)if(!watched.has(el)){watched.add(el);visibility.observe(el);}
   for(const el of watched)if(!allSet.has(el)||!el.isConnected){visibility.unobserve(el);watched.delete(el);inView.delete(el);}
  }
@@ -121,7 +127,7 @@ function sync(){
   }catch{releaseEngine(item);failed.add(el);el.dataset.controlOptics='basic';}
  }
 }
-function controlAt(target){const el=target instanceof Element?target.closest(controls+','+selected):null;return el&&!el.matches(clearControls)?el:null;}
+function controlAt(target){const el=target instanceof Element?target.closest(controls+','+selected):null;return el&&!native(el)?el:null;}
 function pressable(el){return !!el?.matches('button,a,[role="button"],summary')&&!el.disabled&&el.getAttribute('aria-disabled')!=='true';}
 function syncRailLens(){const el=document.querySelector('.rail-pointer-light'),glass=faces.get(el)?.glass;if(glass)updateRailCrossing(glass);}
 function clearPress(){pressed?.classList.remove('glass-pressed');pressed=null;}

@@ -22,7 +22,7 @@ try{
   await page.keyboard.press('Escape');assert.equal(await page.locator('.chat-match-slot').getAttribute('aria-hidden'),'true');
   await page.evaluate(()=>{state.onlyMyReplies=true;render();});
   await page.waitForFunction(()=>document.querySelector('.chat-match-slot').classList.contains('expanded'));
-  await page.waitForTimeout(230);
+  await page.waitForTimeout(330);
   await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(80);
   for(const id of ['chatMatchPrev','chatMatchNext']){const control=page.locator('#'+id);assert.equal(await control.evaluate(el=>getComputedStyle(el).borderRadius),'50%');assert.equal(await control.locator('svg').count(),1);}
   const nav=await page.locator('#chatMatchNav').boundingBox(),button=await search.boundingBox();
@@ -34,7 +34,16 @@ try{
   if(shots)await page.screenshot({path:shots+`/reply-dock-${viewport.width}.png`});
   await page.evaluate(()=>scrollTo(0,1500));await page.waitForTimeout(100);
   const scrolledHeader=await page.locator('.viewer-header').boundingBox(),scrolledButton=await search.boundingBox();assert.ok(Math.abs(scrolledButton.y-Math.max(12,scrolledHeader.y+scrolledHeader.height+12))<2,'dock tracks header and remains at top after scrolling');
-  await page.evaluate(()=>{state.onlyMyReplies=false;render();});await page.waitForTimeout(230);
+  // PC: closing plays the save-capsule mask back toward search (300ms); the arrows stay laid out until it ends and search never moves.
+  const pc=viewport.width>700;
+  const closing=await page.evaluate(async()=>{const slot=document.querySelector('.chat-match-slot'),button=document.querySelector('#chatToolsBtn'),x=button.getBoundingClientRect().x;state.onlyMyReplies=false;render();const frames=[];const t0=performance.now();
+   while(performance.now()-t0<420){await new Promise(requestAnimationFrame);const left=parseFloat((/inset\(\S+ \S+ \S+ ([\d.e-]+)%/.exec(getComputedStyle(slot).clipPath)||[])[1]||0);frames.push({t:performance.now()-t0,width:slot.getBoundingClientRect().width,left,shift:Math.abs(button.getBoundingClientRect().x-x)});}return frames;});
+  assert.ok(closing.every(f=>f.shift<.5),'search stays put while the arrows fold');
+  if(pc){
+   assert.ok(closing.filter(f=>f.t<250).every(f=>f.width>100),'the arrows stay laid out while folding');
+   const mid=closing.filter(f=>f.t>60&&f.t<240);assert.ok(mid.some(f=>f.left>5&&f.left<90),'the mask is drawn back gradually: '+JSON.stringify(mid.map(f=>Math.round(f.left))));
+   assert.ok(closing.at(-1).width===0&&closing.at(-1).left>=96,'space is released after the fold');
+  }
   assert.equal(await page.locator('.chat-match-slot').getAttribute('aria-hidden'),'true');
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.chat-match-slot').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
   assert.deepEqual(errors,[]);await context.close();console.log(`${viewport.width}: upper search, reply-only expansion, stable anchor and panel clearance PASS`);

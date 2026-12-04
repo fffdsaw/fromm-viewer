@@ -575,6 +575,16 @@ html.glowme .reply-content{color:#244c42}
 :root[data-fromm-theme].glowme-phase3 #chatMatchNav{border-radius:999px}
 :root[data-fromm-theme].glowme-phase3 #chatMatchNav button>svg{display:block}
 .glowme-phase3 .chat-match-slot #chatMatchPosition{font-size:12px;font-variant-numeric:tabular-nums}
+/* PC: the reply arrows open like the save capsule, a mask drawn from the search
+   button leftward with the same 300ms curve; closing plays it back. Space is
+   reserved at once (the dock is right-anchored, so search never moves) and
+   released only after the closing mask finishes. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .glowme-phase3 .chat-match-slot{transform:none;clip-path:inset(0 0 0 97% round 999px);transition:clip-path 300ms cubic-bezier(.35,0,.25,1),opacity 300ms cubic-bezier(.35,0,.25,1),max-width 1ms linear 300ms,visibility 0s linear 300ms}
+ .glowme-phase3 .chat-match-slot.expanded{clip-path:inset(0 0 0 0 round 999px);transition-delay:0s}
+ /* Keep the hidden arrows laid out in the folded slot (invisible and inert there) so closing has something to fold. */
+ .glowme-phase3 .chat-match-slot #chatMatchNav[hidden]{display:flex}
+}
 @media(prefers-reduced-motion:reduce){.glowme-phase3 .chat-match-slot{transition:none;transform:none}}
 
 /* Unified search and inline date picker on the shared theme surface. */

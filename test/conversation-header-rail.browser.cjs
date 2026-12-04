@@ -17,6 +17,17 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   assert.ok(Math.abs((await page.locator('#timeline').boundingBox()).width-content.width)<1,'rail expansion must not shift content');
   await page.locator('#sidebarToggleBtn').focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>document.activeElement.dataset.glowNav),'all');await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>document.activeElement.id),'sidebarToggleBtn');
   await page.locator('#sidebar').hover({position:{x:20,y:20}});await video.hover();await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.rail-pointer-light').evaluate(e=>getComputedStyle(e).display),'none');
+  if(!viewport.installed){
+   // With the search/calendar panel open, the rail's lenses keep their map while it widens and rebuild once afterwards (no per-frame rebuilds).
+   await page.emulateMedia({reducedMotion:'no-preference'});await page.mouse.move(700,450);await page.evaluate(()=>FrommGlowME.setRailOpen(false));await page.waitForTimeout(400);
+   await page.locator('#chatToolsBtn').click();await page.locator('#dateCalendar.open').waitFor();
+   await page.waitForFunction(()=>document.querySelector('#sidebar [data-control-optics="engine"]'));await page.waitForTimeout(800);
+   const rebuilds=await page.evaluate(async()=>{let during=0,after=0;const t0=performance.now(),holds=FrommControlGlass.snapshot.railHolds;
+    const watch=new MutationObserver(list=>{for(const r of list)if(r.target.closest('filter'))(performance.now()-t0<200?during++:after++);});watch.observe(document.body,{subtree:true,attributes:true,attributeFilter:['href']});
+    document.querySelector('.rail-toggle').click();await new Promise(r=>setTimeout(r,900));watch.disconnect();return {during,after,held:FrommControlGlass.snapshot.railHolds-holds};});
+   assert.ok(rebuilds.during===0&&rebuilds.after>=1&&rebuilds.held>0,'rail lenses rebuild after the motion, not during it: '+JSON.stringify(rebuilds));
+   await page.evaluate(()=>FrommGlowME.setRailOpen(false));await page.keyboard.press('Escape');await page.waitForTimeout(400);
+  }
   assert.deepEqual(errors,[]);await context.close();console.log(`PC1440${viewport.installed?'-PWA':''}: header beside full-height rail, no arrow, pointer tracking and keyboard/reduced motion PASS`);
  }
  // Minimum touch-layout smoke only; no mobile redesign or broad mobile matrix.

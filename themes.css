@@ -254,8 +254,9 @@
      Until it is known each palette uses its own default (Classic dark). Text
      flips only when the scheme differs from the palette; dark glass also
      deepens the shadow.
-   - data-backdrop="media" (per bar): photo/video beneath thickens the frost, so
-     text stays readable without any color change.
+   - data-backdrop="media" (shared by both bars): photo/video beneath either bar
+     thickens the frost of both, so text stays readable without any color change
+     and the rail changes with the header (content never scrolls under the rail).
    The page-colored gutter around the header keeps a hole shaped like the header
    (inset 11px/12px, 24px corners), so content stays hidden above and beside it.
    The rail glass is its ::before layer, so the rail lens inside still sees the

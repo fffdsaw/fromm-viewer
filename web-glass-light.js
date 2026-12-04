@@ -7,7 +7,9 @@
  * 3) Bar backdrop: the glass header and side rail (themes.css) learn what sits
  *    beneath them by hit-testing a small grid of points per bar. Positions and
  *    CSS colors only: no pixel is read.
- *    - data-backdrop="media" (per bar): photo/video cells cover enough of it.
+ *    - data-backdrop="media" (one value for both bars): photo/video cells cover
+ *      enough of either bar, so the rail thickens its frost with the header
+ *      even though content never scrolls under the rail (user request 2026-12-04).
  *    - data-glass-scheme="light"|"dark" (one value for both bars, so they always
  *      match): the mean brightness of the solid CSS backgrounds beneath, with
  *      the glass engine's thresholds (vendor/meapri/liquid-glass.js
@@ -88,7 +90,7 @@ function brightness(el){
 function later(){if(!toneTimer)toneTimer=setTimeout(()=>{toneTimer=0;changed();},TONE_GAP);}
 function clear(){
  scheme=null;
- for(const {el} of bars)for(const name of['data-backdrop','data-glass-scheme'])if(el.hasAttribute(name))el.removeAttribute(name);
+ for(const bar of bars){bar.share=null;for(const name of['data-backdrop','data-glass-scheme'])if(bar.el.hasAttribute(name))bar.el.removeAttribute(name);}
 }
 // One grid under one bar: its media share, and brightness samples added to tally.
 function look(bar,r,tally){
@@ -128,15 +130,17 @@ function backdrop(on){
  for(const bar of bars){
   const box=bar.el===header?r:bar.el.checkVisibility()?bar.el.getBoundingClientRect():null;
   if(!box||!box.width||!box.height){for(const name of['data-backdrop','data-glass-scheme'])bar.el.removeAttribute(name);bar.share=null;continue;}
-  // Two thresholds keep the frost from flickering while a cell edge crosses the bar.
-  const share=look(bar,box,tally),was=bar.el.getAttribute('data-backdrop')==='media';
+  // Two thresholds keep the frost from flickering while a cell edge crosses the bar
+  // (each bar's own coverage; the attribute below is shared).
+  const share=look(bar,box,tally),was=bar.share==='media';
   bar.share=(was?share>=LEAVE:share>=ENTER)?'media':'page';
  }
  const mean=tally.count?tally.sum/tally.count:null,fallback=scheme||(theme==='classic'?'dark':'light');
  scheme=mean===null?fallback:mean>=LIGHT?'light':mean<=DARK?'dark':fallback;
+ const frost=bars.some(bar=>bar.share==='media')?'media':'page';
  for(const bar of bars){
   if(!bar.share)continue;
-  if(bar.el.getAttribute('data-backdrop')!==bar.share)bar.el.setAttribute('data-backdrop',bar.share);
+  if(bar.el.getAttribute('data-backdrop')!==frost)bar.el.setAttribute('data-backdrop',frost);
   if(bar.el.getAttribute('data-glass-scheme')!==scheme)bar.el.setAttribute('data-glass-scheme',scheme);
  }
 }

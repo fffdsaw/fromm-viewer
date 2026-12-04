@@ -124,6 +124,10 @@ try{
   img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
   Object.assign(img.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'10'});document.querySelector('main').append(img);});
  await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='media');
+ // Content never scrolls under the rail, so the rail thickens its frost with the header (user request 2026-12-04).
+ assert.equal(await page.locator('#sidebar').getAttribute('data-backdrop'),'media','the rail follows the header frost');
+ // Same frost once the 0.3s fill transition ends.
+ await page.waitForFunction(()=>{const fill=(s,layer)=>getComputedStyle(document.querySelector(s),layer).backgroundColor;return fill('#sidebar','::before')===fill('.viewer-header','::after')&&/0\.78\)$/.test(fill('#sidebar','::before'));});
  // An opaque layer between the header and the photo hides it.
  await page.evaluate(()=>{const h=document.querySelector('.viewer-header').getBoundingClientRect(),d=document.createElement('div');d.id='tone-cover';
   Object.assign(d.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'20',background:'#fff'});document.querySelector('main').append(d);});
@@ -169,14 +173,15 @@ try{
  await page.locator('#scheme-panel').evaluate(e=>e.remove());
  await waitSchemes('dark');
  await page.evaluate(()=>FrommThemes.set('glow'));await waitSchemes('light');
- // Photo/video thickens the frost of the bar it sits under only.
+ // Photo/video under either bar thickens the frost of both (one frost, like the scheme).
  await page.evaluate(()=>{const r=document.querySelector('#sidebar').getBoundingClientRect(),img=document.createElement('img');img.id='rail-photo';
   img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
   Object.assign(img.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',zIndex:'10'});document.querySelector('main').append(img);});
  await page.waitForFunction(()=>document.querySelector('#sidebar').getAttribute('data-backdrop')==='media');
- assert.equal(await tone(),'page','the header keeps its own frost');
+ assert.equal(await tone(),'media','the header follows the rail frost');
  await page.locator('#rail-photo').evaluate(e=>e.remove());
  await page.waitForFunction(()=>document.querySelector('#sidebar').getAttribute('data-backdrop')==='page');
+ assert.equal(await tone(),'page','both bars return to the page frost');
  // Glass OFF removes the tone and the scheme from both bars.
  await page.evaluate(()=>FrommGlassSettings.set({enabled:false},{immediate:true}));
  await page.waitForFunction(()=>!document.querySelector('.viewer-header').hasAttribute('data-backdrop'));
@@ -197,5 +202,5 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('glass-light')),false);
   assert.equal(await page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge');return !e||e.hidden;}),true);
   assert.deepEqual(errors,[]);await context.close();}
- console.log(`1440: rest/pointer rims, header lift, soft scroll edge under the header, backdrop tone (new content, opaque cover, ${hits.calls} hit tests in 1s of scrolling), shared light/dark glass with hysteresis, per-bar frost, reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS`);
+ console.log(`1440: rest/pointer rims, header lift, soft scroll edge under the header, backdrop tone (new content, opaque cover, ${hits.calls} hit tests in 1s of scrolling), shared light/dark glass with hysteresis, shared frost, reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS`);
 }finally{await browser.close();await server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

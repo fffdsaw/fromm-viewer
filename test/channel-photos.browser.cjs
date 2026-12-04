@@ -31,7 +31,7 @@ async function checkArtistMedia(page) {
     else if(pathname==='/posts/v')data={post:playHls?{...video,mediaUrl:'https://fixture.test/artist.m3u8'}:video};
     return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{success:true,data}});
   });
-  await page.locator('#saveResultClose').click();
+  // The PC save notice already closed when the content menu was clicked outside it.
   await page.locator('#saveResultModal').waitFor({state:'hidden'});
   const member=page.getByRole('button',{name:/^멤버 선택/});
   const memberMenu=page.getByRole('menu',{name:'Artist 멤버'});
@@ -277,7 +277,10 @@ async function checkArtistMedia(page) {
   await page.evaluate(()=>saveSelectedPosts());await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);
   assert.equal(downloads.length,7);assert.match(await page.locator('body > #saveResultModal.open #saveResultSummary').textContent(),/다운로드 요청 완료.*4장/);
   assert.deepEqual(alerts,[],'single, album and selected photo downloads never show a browser alert');
-  await page.locator('[data-channel-content-menu]').click();await page.locator('[data-morph-value="video"]').click();
+  await page.locator('[data-channel-content-menu]').click();
+  // PC: a click outside the save notice closes it and still opens the menu; phones keep the notice.
+  assert.equal(await page.locator('body > #saveResultModal.open').count(),width===1440?0:1);
+  await page.locator('[data-morph-value="video"]').click();
   assert.equal(await page.locator('.channel-photo-card').count(),0);
   assert.ok(await page.locator('[data-channel-video-play="v"]').count());
   assert.equal(await page.evaluate(()=>downloadSelectionScope().items.filter(p=>state.postSelected.has(downloadSelectionKey('channel',p))).length),0);

@@ -118,11 +118,12 @@
   }
   // The save notice waits for the capsule's finishing bar and 240ms check
   // mark, so the two motions do not share frames (the glass card is costly).
-  let finishingSave=null,checkMotionUntil=0,donePending=false;
+  let finishingSave=null,checkMotionUntil=0;
   function saveCheckSettled(){
     if(!mediaPC.matches)return null;
-    // showBulkSaveDone updates the capsule in a microtask; look again after it.
-    if(donePending)return Promise.resolve().then(()=>saveCheckSettled());
+    // A save's closing notice comes just before its capsule leaves 'saving'
+    // (a microtask or the save's finally block); look again after that.
+    if(saveControl.dataset.saveState==='saving')return Promise.resolve().then(()=>saveControl.dataset.saveState==='saving'?null:saveCheckSettled());
     if(saveControl.dataset.saveState==='finishing'&&finishingSave)return finishingSave.then(()=>new Promise(resolve=>setTimeout(resolve,240)));
     const left=checkMotionUntil-performance.now();
     return left>0?new Promise(resolve=>setTimeout(resolve,left)):null;
@@ -290,7 +291,6 @@
     const progress={current:()=>capsuleScope()===scope,phase:handedOff?'handed-off':'done',label:handedOff?'요청 완료':'저장 완료',detail:handedOff?'선택 항목 다운로드 요청 완료':'선택 항목 저장 완료'};
     state.replayBulkSaveProgress=progress;
     queueMicrotask(syncMediaDock);
-    if(!handedOff){donePending=true;queueMicrotask(()=>{donePending=false;});}
     setTimeout(()=>{if(state.replayBulkSaveProgress===progress){state.replayBulkSaveProgress=null;syncMediaDock();}},1100);
   }
   function syncReplaySaveButton(button,active){

@@ -20,7 +20,7 @@ async function cursorLens(p,label){
  assert.equal(optical.equals(await p.screenshot({clip:centre})),true,'settled label stays clear inside the rim-only lens');
  await shot(p,label+'-zero-displacement',clip);await map.evaluateAll((es,values)=>es.forEach((e,i)=>e.setAttribute('scale',values[i])),scales);
  const initial=await p.evaluate(()=>FrommControlGlass.snapshot.builds);
- for(const key of ['image','channel','video']){await p.locator(`[data-glow-nav="${key}"]`).hover();await p.waitForTimeout(280);}
+ for(const key of ['image','vote','video']){await p.locator(`[data-glow-nav="${key}"]`).hover();await p.waitForTimeout(280);}
  assert.equal(await p.locator('.rail-lens-surface').count(),1,'one translating carrier and one lens');
  assert.equal(await p.locator('.rail-lens-surface').evaluate(e=>/url\(["']?#([^"')]+)/.exec(e.style.backdropFilter)[1]),id,'hover movement reuses the same SDK instance and map');
  assert.equal(await p.evaluate(()=>FrommControlGlass.snapshot.builds),initial);

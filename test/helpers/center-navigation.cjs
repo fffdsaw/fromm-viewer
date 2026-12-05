@@ -1,6 +1,26 @@
 'use strict';
-// Same public route through the floating rail; legacy baseline uses its tabs.
+// Same public route a person takes: on PC the header's LIVE/Channel links (Replay is
+// the last item of Channel's content menu); elsewhere the floating rail; the legacy
+// baseline uses its tabs.
+async function headerLink(page,mode){
+ const link=page.locator(`#pcViewSwitch [data-pc-view="${mode}"]`);
+ await link.click();
+ // The link is busy until its navigation (including the first list request) settles.
+ await page.waitForFunction(mode=>{const link=document.querySelector(`#pcViewSwitch [data-pc-view="${mode}"]`);return !link.dataset.busy&&state.filter==='live'&&state.live.centerMode===mode;},mode);
+}
+async function pcRoute(page,mode){
+ if(mode!=='replay')return headerLink(page,mode);
+ if(await page.evaluate(()=>state.filter==='live'&&state.live.centerMode==='replay'))return;
+ if(!await page.evaluate(()=>state.filter==='live'&&state.live.centerMode==='channel'))await headerLink(page,'channel');
+ // Hold on to the switch the menu starts, so the caller continues once Replay has loaded.
+ await page.evaluate(()=>{const original=window.setLiveCenterMode;window.centerNavigationDone=null;window.setLiveCenterMode=function(...args){window.setLiveCenterMode=original;return window.centerNavigationDone=original.apply(this,args);};});
+ await page.locator('.viewer-header [data-channel-content-menu]').click();
+ const item=page.locator('.morph-menu-content [data-morph-value="replay"]');await item.waitFor({state:'visible'});await item.click();
+ await page.waitForFunction(()=>window.centerNavigationDone);await page.evaluate(()=>window.centerNavigationDone);
+ await page.waitForFunction(()=>state.live.centerMode==='replay'&&!window.FrommMorphMenus?.snapshot.open);
+}
 module.exports=async(page,mode)=>{
+ if(await page.locator('#pcViewSwitch').isVisible())return pcRoute(page,mode);
  if(await page.locator('.glowme-phase3').count()){
   await page.locator('#sidebarToggleBtn').focus();
   if(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded')!=='true')await page.keyboard.press('Enter');

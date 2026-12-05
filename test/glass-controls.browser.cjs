@@ -67,7 +67,7 @@ async function press(p,selector){
   assert.ok(expanding.every(x=>x.glass?x.fill==='rgba(0, 0, 0, 0)'&&x.filter==='none'&&x.paneFilter==='blur(20px)'&&frost(x.face):x.fill==='rgb(224, 241, 233)'&&x.filter==='none'),'rail keeps one steady face while the selection lens moves');
   await p.locator('[data-glow-nav="sound"]').hover();await p.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));await lens(p,'.rail-pointer-light');
   const light=await p.locator('.rail-pointer-light').boundingBox(),row=await p.locator('[data-glow-nav="sound"]').boundingBox();assert.ok(Math.abs(light.y-row.y)<1);await shot(p,label+'-sidebar');
-  for(const key of ['media','image','sound','channel','all','video'])await p.locator(`[data-glow-nav="${key}"]`).hover();assert.equal(await p.locator('.rail-pointer-light').count(),1,'one cursor drop, no trails');
+  for(const key of ['media','image','sound','vote','all','video'])await p.locator(`[data-glow-nav="${key}"]`).hover();assert.equal(await p.locator('.rail-pointer-light').count(),1,'one cursor drop, no trails');
   await p.mouse.move(opt.width-30,350);await p.waitForFunction(()=>!document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));await p.evaluate(()=>FrommGlowME.setRailOpen(false));await p.waitForTimeout(240);
   await press(p,'.card-download');
   if(opt.width===1440){
@@ -160,6 +160,7 @@ async function press(p,selector){
   }
   if(opt.width===1440){
    await p.evaluate(()=>{
+    // PC header: login time and logout moved to the rail foot; refresh stays a header droplet.
     const token=document.querySelector('#tokenLifeWrap');token.style.display='inline-flex';token.querySelector('#tokenLifeText').textContent='24:00';
     document.querySelector('#scanBtn').disabled=false;
     document.querySelector('#logoutMiniBtn').style.display='inline-flex';
@@ -171,7 +172,7 @@ async function press(p,selector){
     for(const [el] of ids)el.removeAttribute('id');document.body.append(fixture);fixture.hidden=false;fixture.style.cssText='display:flex;position:fixed;right:24px;top:118px;z-index:1600';
     state.onlyMyReplies=false;state.chatQuery='glass-control-fixture';state.chatMessages=[0,1,2].map(i=>({messageId:'glass-match-'+i,type:'text',content:'glass-control-fixture'}));state.chatMatchKey='glass-match-1';chatMatchCache=null;syncChatMatchControls();
    });
-   for(const selector of ['#tokenLifeWrap','#scanBtn','#logoutMiniBtn','#chatMatchPrev','#chatMatchNext']){
+   for(const selector of ['#scanBtn','#chatMatchPrev','#chatMatchNext']){
     await lens(p,selector);
     const target=p.locator(selector).first();
     if(native.has(selector)){await plain(p,selector);continue;}
@@ -183,7 +184,10 @@ async function press(p,selector){
     assert.ok(displacement>0,selector+' refracts with its LiquidGlass face');
     if(selector.startsWith('#chatMatch'))await press(p,selector);
    }
-   const token=p.locator('#tokenLifeWrap');await token.hover();await p.mouse.down();
+   for(const selector of ['#tokenLifeWrap','#logoutMiniBtn'])assert.equal(await p.locator(selector).isVisible(),false,selector+' stays out of the PC header');
+   await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForTimeout(260);
+   for(const selector of ['#sidebar .rail-logout','#sidebar .rail-foot #glassSettingsBtn'])assert.equal(await p.locator(selector+' .control-glass-surface:visible').count(),0,selector+' is a plain rail row');
+   const token=p.locator('#sidebar .rail-token');assert.equal(await token.locator('.rail-token-text').textContent(),'24:00','rail foot mirrors the countdown');await token.hover();await p.mouse.down();
    assert.equal(await token.evaluate(el=>el.classList.contains('glass-pressed')),false,'the non-button token indicator never enters the pressed state');
    await p.mouse.move(opt.width-3,opt.height-3);await p.mouse.up();
    await p.evaluate(()=>{const saved=window.chatMatchGlassFixture;if(saved){saved.fixture.remove();for(const [el,id]of saved.ids)el.id=id;state.chatQuery=saved.query;state.chatMessages=saved.messages;state.chatMatchKey=saved.matchKey;state.onlyMyReplies=saved.onlyMyReplies;chatMatchCache=null;if(saved.parent?.isConnected)saved.parent.insertBefore(saved.nav,saved.next?.parentElement===saved.parent?saved.next:null);saved.nav.hidden=saved.hidden;if(saved.style===null)saved.nav.removeAttribute('style');else saved.nav.setAttribute('style',saved.style);syncChatMatchControls();}delete window.chatMatchGlassFixture;});

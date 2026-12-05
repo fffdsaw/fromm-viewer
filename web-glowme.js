@@ -18,18 +18,30 @@
   toggle.className='rail-toggle';toggle.innerHTML=svg('m9 6 6 6-6 6');toggle.removeAttribute('style');
   const railHead=document.createElement('div');railHead.className='rail-head';sidebar.prepend(railHead);railHead.append(toggle,brand);
   const nav=document.createElement('nav');nav.className='glowme-nav';nav.setAttribute('aria-label','주요 화면');
+  const showCollection=key=>state.filter==='live'?setLiveCenterMode(key):(state.live.centerMode=key,setFilter('live'));
   for(const [key,label] of Object.entries(labels)){
     const button=document.createElement('button');button.type='button';button.dataset.glowNav=key;button.className='pill';
     if(!['live','replay','channel'].includes(key))button.dataset.filter=key;
     button.title=label;button.setAttribute('aria-label',label);button.innerHTML=svg(paths[key])+`<span>${label}</span>`;
     button.addEventListener('click',async()=>{
       if(button.disabled)return;clearRailLight();button.disabled=true;
-      try{if(['live','replay','channel'].includes(key)){
-        if(state.filter==='live')await setLiveCenterMode(key);else{state.live.centerMode=key;await setFilter('live');}
-      }else await setFilter(key);}finally{button.disabled=false;syncNavigation();setRailOpen(false);if(!mediaPC.matches||keyboardFocus)toggle.focus({preventScroll:true});else if(document.activeElement===button)button.blur();}
+      try{if(['live','replay','channel'].includes(key))await showCollection(key);else await setFilter(key);}finally{button.disabled=false;syncNavigation();setRailOpen(false);if(!mediaPC.matches||keyboardFocus)toggle.focus({preventScroll:true});else if(document.activeElement===button)button.blur();}
     });nav.append(button);
   }
   railHead.after(nav);
+  // PC header: LIVE and Channel as text links beside the refresh button. Replay
+  // is a kind of Channel content there, so the rail drops these three items on PC.
+  const viewSwitch=document.createElement('div');viewSwitch.id='pcViewSwitch';viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','LIVE · Channel');
+  for(const key of ['live','channel']){
+    const button=document.createElement('button');button.type='button';button.dataset.pcView=key;button.setAttribute('aria-current','false');
+    button.innerHTML=(key==='live'?'<span class="pc-view-dot" aria-hidden="true"></span>':svg(paths.channel))+`<span>${labels[key]}</span>`;
+    button.addEventListener('click',async()=>{
+      if(button.dataset.busy)return;button.dataset.busy='true';
+      // The mode changes before the list loads; show the new selection at once.
+      try{const done=showCollection(key);syncNavigation();await done;}finally{delete button.dataset.busy;syncNavigation();}
+    });viewSwitch.append(button);
+  }
+  $('.header-icon-cluster').prepend(viewSwitch);
   // A single decoration follows the pointer independently of the optional lens.
   const railLight=document.createElement('span');railLight.className='rail-pointer-light';railLight.dataset.phase='idle';railLight.setAttribute('aria-hidden','true');nav.append(railLight);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');let lightFrame=0,lightPoint=null;
@@ -207,6 +219,8 @@
   function syncPCLayout(){
     if(pcRenderDepth)return;
     const pc=mediaPC.matches,active=mediaDockActive(),collection=state.filter==='live',list=active&&collection,channelList=list&&state.live.centerMode==='channel';
+    // PC presents Replay as Channel content: the Channel title and the same content menu.
+    const replayAsChannel=pc&&collection&&state.live.centerMode==='replay',contentList=channelList||replayAsChannel&&list;
     document.documentElement.classList.toggle('pc-layout',pc);
     document.documentElement.classList.toggle('pc-collection',pc&&collection);
     document.documentElement.classList.toggle('collection-list',active);
@@ -214,9 +228,9 @@
     document.documentElement.dataset.collectionKind=list?state.live.centerMode:state.filter;
     document.documentElement.dataset.pcMode=collection?state.live.centerMode:'';
     document.documentElement.classList.toggle('pc-video-list',pc&&list);
-    document.documentElement.classList.toggle('pc-channel-list',pc&&channelList);
+    document.documentElement.classList.toggle('pc-channel-list',pc&&contentList);
     pcHeading.hidden=!(list||pc&&collection);pcModeCount.hidden=!list;pcModeTitle.hidden=pcHeading.hidden;
-    pcModeTitle.textContent=collection?labels[state.live.centerMode]||'LIVE':'';
+    pcModeTitle.textContent=collection?labels[replayAsChannel?'channel':state.live.centerMode]||'LIVE':'';
     let mounted=null;
     const candidate=list?document.querySelector('#timeline .replay-toolbar')||pcToolbar:null;
     if(!candidate)restorePCToolbar();
@@ -240,7 +254,7 @@
     pcMediaRow.hidden=!active;pcListInfo.hidden=list;
     const countParent=pc&&list?pcMediaRow:pcHeading;
     if(pcModeCount.parentElement!==countParent)countParent.prepend(pcModeCount);
-    if(channelList){
+    if(contentList){
       const tabs=document.querySelector('#timeline .channel-media-tabs')||pcChannelTabs;
       if(tabs&&tabs!==pcChannelTabs){restoreChannelTabs();pcChannelTabs=tabs;pcChannelTabsHome=document.createComment('Channel content filter home');tabs.before(pcChannelTabsHome);}
       if(pcChannelTabs&&pcChannelTabs.parentElement!==pcMediaRow){
@@ -319,7 +333,7 @@
   }
   new MutationObserver(()=>syncMediaDock()).observe($('#saveSelectedBtn'),{attributes:true,attributeFilter:['disabled']});
   window.addEventListener('fromm-glass-enabled',syncMediaDock);
-  mediaPC.addEventListener('change',()=>{if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
+  mediaPC.addEventListener('change',()=>{if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
 
   const artists=sidebar.querySelector('.card');artists.classList.add('rail-artists');
   $('#rooms').setAttribute('aria-label','아티스트 목록');
@@ -338,7 +352,7 @@
   // Fit the actual artist count, including the ninth row. When the list is
   // longer than the viewport, reserve whole rows and expose its scrollbar.
   function fitArtistRail(){
-    const rooms=$('#rooms'),rows=[...rooms.querySelectorAll('.room')],buttons=[...nav.querySelectorAll('button')];
+    const rooms=$('#rooms'),rows=[...rooms.querySelectorAll('.room')],buttons=[...nav.querySelectorAll('button')].filter(button=>button.checkVisibility());
     if(!rows.length||!buttons.length)return;
     const roomCSS=getComputedStyle(rooms),artistCSS=getComputedStyle(artists),navCSS=getComputedStyle(nav);
     const desktop=mediaPC.matches&&innerHeight>600,count=rows.length,baseGap=desktop&&count>=9?2:3;
@@ -375,12 +389,36 @@
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;installButton.hidden=appWindow;});
   window.addEventListener('appinstalled',()=>{promptEvent=null;installButton.hidden=true;});
   installButton.onclick=async()=>{const pending=promptEvent;if(!pending)return;promptEvent=null;installButton.hidden=true;await pending.prompt();await pending.userChoice;};
+  // PC rail foot: login time, settings and logout. The header's own token and
+  // logout stay authoritative (and in place on phones); the foot mirrors them.
+  const railFoot=document.createElement('div');railFoot.className='rail-foot';
+  const railToken=document.createElement('div');railToken.className='rail-token';railToken.title='로그인 토큰 남은 유효시간';
+  railToken.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="glowme-sr">로그인 남은 시간 </span><span class="rail-token-text"></span>';
+  const railLogout=document.createElement('button');railLogout.type='button';railLogout.className='rail-logout';railLogout.title='로그아웃';railLogout.setAttribute('aria-label','로그아웃');
+  railLogout.innerHTML=($('#logoutMiniBtn svg')?.outerHTML||'')+'<span class="rail-foot-label">로그아웃</span>';
+  railLogout.onclick=()=>$('#logoutMiniBtn').click();
+  railFoot.append(railToken,railLogout);sidebar.append(railFoot);
+  const tokenWrap=$('#tokenLifeWrap'),tokenText=$('#tokenLifeText'),headerLogout=$('#logoutMiniBtn'),railTokenText=railToken.querySelector('.rail-token-text');
+  function syncRailAccount(){
+    railToken.hidden=tokenWrap.style.display==='none';railLogout.hidden=headerLogout.style.display==='none';
+    if(railTokenText.textContent!==tokenText.textContent)railTokenText.textContent=tokenText.textContent;
+  }
+  new MutationObserver(syncRailAccount).observe(tokenWrap,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style']});
+  new MutationObserver(syncRailAccount).observe(headerLogout,{attributes:true,attributeFilter:['style']});syncRailAccount();
+  // Settings mounts later in the rail head (its own module returns it there on PC); PC keeps it in the foot.
+  function placeRailSettings(){
+    const footer=sidebar.querySelector('.glass-settings-footer');if(!mediaPC.matches||!footer||footer.parentElement===railFoot)return;
+    const focused=footer.contains(document.activeElement)?document.activeElement:null;
+    const trigger=footer.querySelector('#glassSettingsBtn');if(trigger&&!trigger.querySelector('.rail-foot-label'))trigger.insertAdjacentHTML('beforeend','<span class="rail-foot-label">설정</span>');
+    railLogout.before(footer);focused?.focus({preventScroll:true});
+  }
+  new MutationObserver(placeRailSettings).observe(railHead,{childList:true});
   function setRailOpen(open,{focus=false,restore=false}={}){
     clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
     if(!expanded){clearRailLight();clearTimeout(intentTimer);dropRailPeek();}
     sidebar.inert=false;sidebar.setAttribute('aria-hidden','false');
     toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-controls','sidebar');toggle.setAttribute('aria-label',expanded?'탐색 메뉴 접기':'탐색 메뉴 펼치기');toggle.title=expanded?'메뉴 접기':'메뉴 펼치기';
-    if(focus&&expanded)(nav.querySelector('[aria-current="page"]')||nav.firstElementChild).focus({preventScroll:true});
+    if(focus&&expanded){const shown=[...nav.querySelectorAll('button')].filter(button=>button.checkVisibility());(shown.find(button=>button.getAttribute('aria-current')==='page')||shown[0])?.focus({preventScroll:true});}
     if(restore&&!expanded)toggle.focus({preventScroll:true});
     window.FrommGlass?.sync();
   }
@@ -533,6 +571,8 @@
     window.syncHeaderLiveIndicator?.();
     const key=state.filter==='live'?state.live.centerMode:state.filter,all=state.filter==='all',pinned=isSearchPinned();
     for(const button of nav.querySelectorAll('button')){const selected=button.dataset.glowNav===key;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
+    const view=state.filter!=='live'?'':state.live.centerMode==='live'?'live':'channel';
+    for(const button of viewSwitch.querySelectorAll('button')){const selected=button.dataset.pcView===view;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
     fields.disabled=!all;search.hidden=!all||pinned;panel.hidden=!all;
     document.documentElement.classList.toggle('chat-search-available',all&&!pinned);
     document.documentElement.dataset.glowLayout=pinned?'pinned':'web';
@@ -567,7 +607,7 @@
     window[name]=function(...args){if(!pcRenderDepth)restorePCToolbar();pcRenderDepth++;try{return original.apply(this,args);}finally{if(!--pcRenderDepth){syncMediaDock();fitPanel();}}};
   }
   connectCapsule();window.addEventListener('pageshow',()=>syncSelection(selectionCount));
-  setRailOpen(false);syncNavigation();updateSelectedCount();
+  setRailOpen(false);placeRailSettings();syncNavigation();updateSelectedCount();
   document.documentElement.classList.add('glowme-shell-ready');
   document.documentElement.classList.remove('glowme-shell-failed');
 })();

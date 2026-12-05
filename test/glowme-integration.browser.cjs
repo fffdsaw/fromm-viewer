@@ -22,11 +22,12 @@ async function menuReady(p){await p.waitForFunction(()=>FrommMorphMenus.snapshot
   if(width>700){
    const origin=await p.locator('[data-channel-content-menu]').boundingBox();
    const rows=await p.getByRole('menuitemradio').all();
-   assert.deepEqual(await p.getByRole('menuitemradio').allTextContents(),['전체','영상','사진','Artist']);
-   const first=await rows[0].boundingBox(),last=await rows[3].boundingBox();
+   // PC: Replay (past LIVE) is the last kind of Channel content.
+   assert.deepEqual(await p.getByRole('menuitemradio').allTextContents(),['전체','영상','사진','Artist','Replay']);
+   const first=await rows[0].boundingBox(),last=await rows[4].boundingBox();
    assert.ok(first.y>origin.y+origin.height&&last.y>first.y&&first.x===last.x,'the PC menu opens below the trigger in a single column');
    assert.ok(await p.locator('.morph-menu-glass').evaluate(e=>e.matches('.morph-menu-skin') && e.getAnimations().length>0),'the animated pane itself samples the background');
-   assert.deepEqual(await p.getByRole('menuitemradio').evaluateAll(rows=>rows.map(row=>{const s=getComputedStyle(row);return s.animationName+' '+s.animationDelay+' '+s.opacity;})),['morph-item-in 0.04s 1','morph-item-in 0.07s 1','morph-item-in 0.1s 1','morph-item-in 0.13s 1'],'PC rows appear one after another and end fully visible');
+   assert.deepEqual(await p.getByRole('menuitemradio').evaluateAll(rows=>rows.map(row=>{const s=getComputedStyle(row);return s.animationName+' '+s.animationDelay+' '+s.opacity;})),['morph-item-in 0.04s 1','morph-item-in 0.07s 1','morph-item-in 0.1s 1','morph-item-in 0.13s 1','morph-item-in 0.13s 1'],'PC rows appear one after another and end fully visible');
   }
   const content=await p.locator('.morph-menu-content').boundingBox();assert.ok(content.x>=0&&content.x+content.width<=width);assert.ok(await p.locator('[data-morph-value=image]').evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'menu wins hit testing over sort');
   await p.evaluate(()=>FrommGlassSettings.set({refraction:55,thickness:28,chromatic:85,blur:2,saturation:135},{immediate:true,persist:false}));await p.waitForTimeout(600);const high=await optical(p);assert.notDeepEqual(high.scales,low.scales);// PC menu is liquid glass: the user's settings plus +1 blur and +70% saturation; phones follow the settings exactly.
@@ -48,8 +49,8 @@ async function menuReady(p){await p.waitForFunction(()=>FrommMorphMenus.snapshot
   // SDK trigger toggle must reverse once, not double-toggle in document delegation.
   await p.locator('[data-channel-content-menu]').click();await menuReady(p);await p.locator('[data-channel-content-menu]').dispatchEvent('click');await p.waitForFunction(()=>!FrommMorphMenus.snapshot.open);await p.locator('[data-channel-content-menu]').dispatchEvent('click');await menuReady(p);
   await p.keyboard.press('End');
-  assert.equal(await p.evaluate(()=>document.activeElement.dataset.morphValue),width>700?'artist':'image');
-  if(width>700)await p.keyboard.press('ArrowUp');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.morphValue),width>700?'replay':'image');
+  if(width>700){await p.keyboard.press('ArrowUp');assert.equal(await p.evaluate(()=>document.activeElement.dataset.morphValue),'artist');await p.keyboard.press('ArrowUp');}
   await p.keyboard.press('Enter');await p.waitForFunction(()=>channelVideoState.mediaType==='image'&&!channelVideoState.loading);assert.equal(await p.locator('.replay-card').count(),1);assert.equal(await p.locator('[data-channel-content-menu]').textContent(),'사진 ');
   await contentFilter(p,'video');assert.equal(await p.locator('.channel-photo-card').count(),0);assert.equal(await p.locator('[data-channel-video-play]').count(),1);await contentFilter(p,'all');assert.equal(await p.locator('.replay-card').count(),2);
   // The mixed all scope delegates album transfer to the existing real blob saver.

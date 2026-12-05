@@ -21,13 +21,25 @@ async function mode(p,name){
 async function boxes(p,selector){return p.locator(selector).evaluateAll(es=>es.filter(e=>e.getClientRects().length).map(e=>({id:e.id||e.classList[0],...e.getBoundingClientRect().toJSON()})));}
 function separate(a,b){return a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;}
 async function authTools(p,name,size){
- assert.equal(await p.locator('#tokenLifeWrap').isVisible(),true,`${name} shows countdown`);
- assert.match(await p.locator('#tokenLifeText').textContent(),/^325h \d+m$/);
- const token=await p.locator('#tokenLifeWrap').boundingBox();
- const logout=await p.locator('#logoutMiniBtn').boundingBox();
  const refresh=await p.locator(name==='channel'?'#channelRefresh':'#scanBtn').boundingBox();
- assert.ok(token.x+token.width<=logout.x&&logout.x+logout.width<=refresh.x,`${name} uses the existing auth order`);
- for(const control of [logout,refresh])assert.deepEqual([control.width,control.height],[size,size]);
+ assert.deepEqual([refresh.width,refresh.height],[size,size],`${name} refresh size`);
+ if(!await p.evaluate(()=>document.documentElement.classList.contains('pc-layout'))){
+  assert.equal(await p.locator('#tokenLifeWrap').isVisible(),true,`${name} shows countdown`);
+  assert.match(await p.locator('#tokenLifeText').textContent(),/^325h \d+m$/);
+  const token=await p.locator('#tokenLifeWrap').boundingBox();
+  const logout=await p.locator('#logoutMiniBtn').boundingBox();
+  assert.ok(token.x+token.width<=logout.x&&logout.x+logout.width<=refresh.x,`${name} uses the existing auth order`);
+  assert.deepEqual([logout.width,logout.height],[size,size]);
+  return;
+ }
+ // PC: LIVE and Channel sit just before refresh; the countdown and logout moved to the foot of the rail.
+ for(const selector of ['#tokenLifeWrap','#logoutMiniBtn'])assert.equal(await p.locator(selector).isVisible(),false,`${name}: ${selector} leaves the PC header`);
+ const views=await p.locator('#pcViewSwitch').boundingBox();
+ assert.ok(views.x+views.width<=refresh.x&&Math.abs((views.y+views.height/2)-(refresh.y+refresh.height/2))<2,`${name}: LIVE/Channel share the refresh row`);
+ assert.match(await p.locator('#sidebar .rail-foot .rail-token-text').textContent(),/^325h \d+m$/,`${name}: rail countdown`);
+ assert.deepEqual(await p.locator('#sidebar .rail-foot>*').evaluateAll(es=>es.map(e=>e.classList[0])),['rail-token','glass-settings-footer','rail-logout'],`${name}: rail foot order`);
+ const current=await p.locator('#pcViewSwitch [aria-current="page"]').evaluateAll(es=>es.map(e=>e.dataset.pcView));
+ assert.deepEqual(current,name==='live'?['live']:['replay','channel'].includes(name)?['channel']:[],`${name}: header marks the current view`);
 }
 (async()=>{
  const server=await serve(),browser=await chromium.launch();
@@ -111,17 +123,19 @@ async function authTools(p,name,size){
     assert.ok(stats.width>0 && stats.x>=artist.x+artist.width-1,`${width} ${name}: single-row artist statistics`);
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${width} ${name}: no overflow`);
    }
-   // LIVE is accessible only from the sidebar; the status appears red
-   // when a broadcast is known and disappears when it ends.
+   // On PC, LIVE is the header link beside Channel (the rail drops LIVE/Replay/Channel);
+   // its dot turns red when a broadcast is known and goes back when it ends.
    assert.equal(await p.locator('.header-live-btn').count(),0,`${width}: no duplicate header LIVE button`);
-   const liveNav=p.locator('.glowme-nav [data-glow-nav="live"]');
-   assert.equal(await liveNav.count(),1);
+   assert.deepEqual(await p.locator('.glowme-nav button').evaluateAll(es=>es.filter(e=>e.checkVisibility()).map(e=>e.dataset.glowNav)),['all','media','image','video','sound','vote'],`${width}: rail keeps the artist filters only`);
+   const liveNav=p.locator('#pcViewSwitch [data-pc-view="live"]'),dot=()=>liveNav.locator('.pc-view-dot').evaluate(e=>getComputedStyle(e).backgroundColor);
+   assert.equal(await liveNav.count(),1);assert.equal(await liveNav.isVisible(),true);
+   const idle=await dot();
    await p.evaluate(()=>{state.live.entrances=[{id:'live-fixture'}];state.live.config=null;syncHeaderLiveIndicator();});
    assert.equal(await liveNav.getAttribute('aria-label'),'LIVE 방송 중');
-   assert.equal(await liveNav.evaluate(e=>getComputedStyle(e,'::after').display),'block',`${width}: red status dot visible`);
-   assert.equal(await liveNav.evaluate(e=>getComputedStyle(e).color),'rgb(188, 38, 52)',`${width}: LIVE label red`);
+   assert.equal(await p.locator('.glowme-nav [data-glow-nav="live"]').getAttribute('aria-label'),'LIVE 방송 중','the phone rail item keeps the same state');
+   assert.equal(await dot(),'rgb(229, 47, 66)',`${width}: red status dot visible`);
    await p.evaluate(()=>{state.live.entrances=[];state.live.config=null;syncHeaderLiveIndicator();});
-   assert.equal(await liveNav.getAttribute('aria-label'),'LIVE');
+   assert.equal(await liveNav.getAttribute('aria-label'),'LIVE');assert.equal(await dot(),idle);
    assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('glowme-live-broadcasting')),false);
    await mode(p,'image');const header=await p.locator('.viewer-header').boundingBox(),auth=await boxes(p,'.top-auth-controls');
    await p.evaluate(()=>{state.loadingMessages=true;state.hasMoreMessages=true;FrommGlowME.syncHeader();});

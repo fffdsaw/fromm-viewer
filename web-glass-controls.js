@@ -77,11 +77,13 @@ function sync(){
   for(const el of allControls)if(!watched.has(el)){watched.add(el);visibility.observe(el);}
   for(const el of watched)if(!allSet.has(el)||!el.isConnected){visibility.unobserve(el);watched.delete(el);inView.delete(el);}
  }
- const candidates=[...inView].filter(el=>allSet.has(el)&&!el.matches('.rail-pointer-light')&&visible(el));
+ // The account row's settings button is a plain round button (its face is hidden there): no lens to build.
+ const candidates=[...inView].filter(el=>allSet.has(el)&&!el.matches('.rail-pointer-light')&&!el.closest('.rail-foot')&&visible(el));
  const pointer=document.querySelector('.rail-pointer-light');
  // Prewarm the single cursor lens at the active row's size, before first hover.
  // Its existing rail position/scroll/leave logic remains authoritative.
- if(look&&pointer){
+ // PC has no rail (the artist list is in the header), so nothing is built for a hidden one.
+ if(look&&pointer&&pointer.closest('#sidebar')?.checkVisibility()){
   if(!pointer.style.width){const r=document.querySelector('.glowme-nav button')?.getBoundingClientRect();if(r){pointer.style.width=r.width+'px';pointer.style.height=r.height+'px';}}
   candidates.unshift(pointer);
  }

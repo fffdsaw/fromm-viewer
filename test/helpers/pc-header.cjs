@@ -1,4 +1,5 @@
 'use strict';
+const assert=require('node:assert/strict');
 // Routes a person takes without the PC rail. The artist list opens from the ⌄ after the artist
 // name (or after the LIVE/Channel title) and ends with the login time, settings and logout;
 // the conversation kind is picked from "전체 대화 ⌄". Phones and tablets keep the rail.
@@ -37,4 +38,14 @@ async function openSettings(page){
  await page.locator('#glassSettingsBtn').click();
  await page.waitForFunction(()=>document.querySelector('#glassSettingsDialog')?.open);
 }
-module.exports={isPC,openArtistList,artistNames,pickArtist,pickKind,openSettings};
+// The rail's cursor lens only exists where the rail is shown. PC has no rail (option 가): once the
+// controls' optics are ready, no rail lens may be built, even after the pointer visits the left edge.
+// Returns false where the rail is shown, so the rail lens checks run there unchanged.
+async function noRailLens(page){
+ if(await page.locator('#sidebar').isVisible())return false;
+ await page.waitForFunction(()=>document.querySelector('#chatToolsBtn .control-glass-surface')?.style.backdropFilter.includes('url('));
+ await page.mouse.move(2,300,{steps:3});await page.waitForTimeout(300);
+ assert.equal(await page.evaluate(()=>document.querySelectorAll('.rail-pointer-light .control-glass-surface,.rail-lens-surface').length),0,'PC without the rail builds no rail lens');
+ return true;
+}
+module.exports={isPC,openArtistList,artistNames,pickArtist,pickKind,openSettings,noRailLens};

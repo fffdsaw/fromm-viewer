@@ -2,8 +2,10 @@
 const{chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const{serve,open,seed}=require('./helpers/phase3-fixture.cjs');const{openSettings}=require('./helpers/pc-header.cjs');
 const key='fromm.pcGlass.v1',out=process.env.GLASS_SETTINGS_DIR;
-const ready=p=>p.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('),null,{timeout:7000});
-const navFace='.rail-pointer-light .control-glass-surface',tunableFace='.glass-preview-lens .control-glass-surface';
+// Optics are ready once a visible control wears a real SVG lens. PC has no rail lens, so this is checked where one is
+// shown: the search button in the conversation view, or the preview lens while settings are open.
+const ready=p=>p.waitForFunction(()=>[...document.querySelectorAll('.control-glass-surface')].some(face=>face.checkVisibility()&&face.style.backdropFilter.includes('url(')),null,{timeout:7000});
+const tunableFace='.glass-preview-lens .control-glass-surface';
 function scale(p){return p.locator(tunableFace).evaluate(e=>{
  const id=/url\(["']?#([^"')]+)/.exec(e.style.backdropFilter)?.[1];
  return Number(document.getElementById(id)?.querySelector('feDisplacementMap')?.getAttribute('scale'));
@@ -18,21 +20,16 @@ async function clickRailSettings(p){
  const high={newContext:async options=>{const c=await b.newContext(options);await c.addInitScript(()=>{Object.defineProperty(navigator,'deviceMemory',{configurable:true,get:()=>8});Object.defineProperty(navigator,'hardwareConcurrency',{configurable:true,get:()=>8});});return c;}};
  try{
  for(const opt of [{width:1440,height:900},{width:760,height:900},{width:900,height:700,installed:true},{width:900,height:560}]){
-  const{page:p,context,errors}=await open(high,url,opt);await p.evaluate(()=>setFilter('image'));await ready(p);
+  const{page:p,context,errors}=await open(high,url,opt);await ready(p);await p.evaluate(()=>setFilter('image'));
   assert.equal(await p.evaluate(()=>FrommGlass.count),0);
   assert.equal(await p.locator('.header-glass-surface,.sidebar-glass-surface').count(),0);
-  // The PC header and rail share one colorless glass over the page (one CSS blur each, no SVG pane).
+  // The PC header is one colorless glass over the page (one CSS blur, no SVG pane). PC has no rail (the artist list
+  // is in the header), so no rail pane or rail lens is drawn or built.
   await p.waitForFunction(()=>{const i=document.createElement('i');i.style.color='color-mix(in srgb,#fff 60%,transparent)';document.body.append(i);const want=getComputedStyle(i).color;i.remove();
-   const faces=[getComputedStyle(document.querySelector('.viewer-header'),'::after'),getComputedStyle(document.querySelector('#sidebar'),'::before')];
-   return faces.every(face=>face.backgroundColor===want&&face.backdropFilter==='blur(20px)');});
-  // The rail keeps a single pane: no mint face of its own under the shared glass layer and no second glass overlay.
-  const railStyle=await p.locator('#sidebar').evaluate(e=>({
-   background:getComputedStyle(e).backgroundImage,
-   fill:getComputedStyle(e).backgroundColor,
-   overlay:getComputedStyle(e,'::after').backdropFilter
-  }));
-  assert.deepEqual(railStyle,{background:'none',fill:'rgba(0, 0, 0, 0)',overlay:'none'},'single-pane rail: only the shared glass layer');
-  await p.waitForFunction(selector=>document.querySelector(selector)?.style.backdropFilter.includes('url('),navFace);
+   const face=getComputedStyle(document.querySelector('.viewer-header'),'::after');
+   return face.backgroundColor===want&&face.backdropFilter==='blur(20px)';});
+  assert.equal(await p.locator('#sidebar').evaluate(e=>getComputedStyle(e).display),'none');
+  assert.equal(await p.locator('.rail-pointer-light .control-glass-surface,.rail-lens-surface').count(),0,'no rail lens is built');
   await p.locator('.media-card').first().click({position:{x:30,y:30}});await p.waitForFunction(()=>state.selected.size===1);
   const before=await geometry(p),label=opt.width+'x'+opt.height+(opt.installed?'-pwa':'');await shot(p,label+'-clear');
   await clickRailSettings(p);assert.equal(await p.locator('dialog[open]').count(),1);assert.deepEqual(await geometry(p),before);
@@ -60,16 +57,17 @@ async function clickRailSettings(p){
   assert.deepEqual(await geometry(p),before,'material changes do not move cards or tools');
   assert.equal(await p.locator('#glassSettingsDialog').evaluate(e=>e.matches(':modal')),false,'desktop live settings allow background interaction');await p.locator('#sortBtn').focus();assert.equal(await p.evaluate(()=>document.activeElement.id),'sortBtn','desktop preview leaves page controls focusable');
   await p.keyboard.press('Escape');assert.equal(await p.locator('dialog[open]').count(),0);await p.waitForFunction(()=>document.activeElement.id==='pcArtistPicker');assert.equal(await p.evaluate(()=>state.selected.size),1);
-  await p.reload();await seed(p);await p.evaluate(()=>setFilter('image'));await ready(p);assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),{enabled:true,...chosen},'sliders restore after reload');
+  await p.reload();await seed(p);await ready(p);await p.evaluate(()=>setFilter('image'));assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),{enabled:true,...chosen},'sliders restore after reload');
   await clickRailSettings(p);await p.locator('#glassEnabled').uncheck();await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0);assert.equal(await p.locator('#glass-refraction').isDisabled(),true);assert.equal(await p.locator('.control-glass-surface').count(),0);
   await p.locator('.glass-settings-reset').click();await ready(p);assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),await p.evaluate(()=>FrommGlassSettings.defaults));
-  await p.locator('.glass-settings-done').click();
+  // (Rapid toggles run while settings are open, so the preview lens shows the optics are back.)
   await p.evaluate(()=>{for(let i=0;i<10;i++)FrommGlassSettings.set({enabled:i%2===0,refraction:30+i},{immediate:true});FrommGlassSettings.reset();});await ready(p);
   const live=await p.evaluate(()=>FrommControlGlass.snapshot);
   assert.ok(live.limit===null&&live.live<=live.count&&live.builds-live.disposed===live.live,'rapid toggles leave only bounded live control maps');
+  await p.locator('.glass-settings-done').click();
   if(opt.width===1440){
-   const second=await open({newContext:async()=>context},url,opt);await second.page.evaluate(()=>FrommGlassSettings.set({refraction:50},{immediate:true}));await p.waitForFunction(()=>FrommGlassSettings.value.refraction===50);await second.page.close();await p.evaluate(()=>FrommGlassSettings.reset());await ready(p);
-   await clickRailSettings(p);await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const violations=await p.evaluate(async()=>{const r=await axe.run('#glassSettingsDialog',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(v=>v.id)});assert.deepEqual(violations,[]);await p.keyboard.press('Escape');
+   const second=await open({newContext:async()=>context},url,opt);await second.page.evaluate(()=>FrommGlassSettings.set({refraction:50},{immediate:true}));await p.waitForFunction(()=>FrommGlassSettings.value.refraction===50);await second.page.close();await p.evaluate(()=>FrommGlassSettings.reset());
+   await clickRailSettings(p);await ready(p);await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const violations=await p.evaluate(async()=>{const r=await axe.run('#glassSettingsDialog',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(v=>v.id)});assert.deepEqual(violations,[]);await p.keyboard.press('Escape');
   }
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();console.log(label+': opaque panes, actual control sliders, reload/reset/off, focus and bounded cleanup PASS');
  }

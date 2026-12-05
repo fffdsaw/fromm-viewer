@@ -7,19 +7,23 @@ const luminance=rgb=>rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)
  for(const viewport of [{width:320,height:640},{width:844,height:390},{width:1440,height:900,installed:true}]){
   const {page,context,errors}=await open(browser,server.url,viewport);
   const pc=await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'));
-  if(pc)await page.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('));
+  // PC has no rail lens (and the installed layout no search button): wait for the optics on the scroll-to-top
+  // button, shown once the conversation is scrolled, then return to where the page was.
+  if(pc){const y=await page.evaluate(()=>scrollY);await page.evaluate(()=>scrollTo(0,900));await page.waitForFunction(()=>document.querySelector('#scrollTopBtn .control-glass-surface')?.style.backdropFilter.includes('url('));await page.evaluate(y=>scrollTo(0,y),y);}
   else await page.waitForFunction(()=>window.FrommGlass&&window.FrommControlGlass);
-  assert.equal(await page.locator('#logoutMiniBtn').evaluate(e=>e.classList.contains('meapri-control')),false,'native header never attaches a mobile engine');
-  assert.equal(await page.locator('#logoutMiniBtn .control-glass-surface').count(),0,'native header has no PC engine face');
-  await require('./helpers/clear-controls.cjs').plain(page,'#logoutMiniBtn');
+  // PC moved logout to the foot of the rail; refresh is the header's remaining native control there.
+  const headerControl=pc?'#scanBtn':'#logoutMiniBtn';
+  assert.equal(await page.locator(headerControl).evaluate(e=>e.classList.contains('meapri-control')),false,'native header never attaches a mobile engine');
+  assert.equal(await page.locator(headerControl+' .control-glass-surface').count(),0,'native header has no PC engine face');
+  await require('./helpers/clear-controls.cjs').plain(page,headerControl);
   await page.evaluate(()=>scrollTo(0,1200));await page.waitForTimeout(100);
   if(await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'))){
    assert.ok((await page.locator('.viewer-header').boundingBox()).y>=0,'PC header stays visible');
    // Scrolled content shows through the PC header glass; the tone follows what lies beneath.
    await page.waitForFunction(()=>['page','media'].includes(document.querySelector('.viewer-header').getAttribute('data-backdrop')));
    assert.equal(await page.locator('.viewer-header').evaluate(e=>getComputedStyle(e,'::after').backdropFilter),'blur(20px)','PC header is glass while scrolling');
-   await page.locator('#logoutMiniBtn').evaluate(e=>{e.hidden=true;FrommGlass.sync();});await page.waitForFunction(()=>!document.querySelector('#logoutMiniBtn').classList.contains('meapri-control'));
-   await page.locator('#logoutMiniBtn').evaluate(e=>{e.hidden=false;FrommGlass.sync();});
+   await page.locator(headerControl).evaluate(e=>{e.hidden=true;FrommGlass.sync();});await page.waitForFunction(s=>!document.querySelector(s).classList.contains('meapri-control'),headerControl);
+   await page.locator(headerControl).evaluate(e=>{e.hidden=false;FrommGlass.sync();});
   }else assert.equal(await page.locator('#logoutMiniBtn').evaluate(e=>e.classList.contains('meapri-control')),false,'offscreen header releases its lens');
   await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(100);
   const paths=await page.locator('.glowme-nav svg path').evaluateAll(es=>es.map(e=>e.getAttribute('d')));assert.equal(new Set(paths).size,9,'collapsed navigation has nine distinct icons');

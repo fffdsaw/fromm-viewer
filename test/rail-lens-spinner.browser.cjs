@@ -1,6 +1,6 @@
 'use strict';
 const{chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const{serve,open,openRail,revealRail}=require('./helpers/phase3-fixture.cjs');
+const{serve,open,openRail,revealRail}=require('./helpers/phase3-fixture.cjs'),{noRailLens}=require('./helpers/pc-header.cjs');
 const out=process.env.RAIL_LENS_DIR;
 async function shot(p,name,clip){if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,name+'.png'),...(clip?{clip}:{})});}}
 async function cursorLens(p,label){
@@ -20,7 +20,7 @@ async function cursorLens(p,label){
  assert.equal(optical.equals(await p.screenshot({clip:centre})),true,'settled label stays clear inside the rim-only lens');
  await shot(p,label+'-zero-displacement',clip);await map.evaluateAll((es,values)=>es.forEach((e,i)=>e.setAttribute('scale',values[i])),scales);
  const initial=await p.evaluate(()=>FrommControlGlass.snapshot.builds);
- for(const key of ['image','channel','video']){await p.locator(`[data-glow-nav="${key}"]`).hover();await p.waitForTimeout(280);}
+ for(const key of ['image','vote','video']){await p.locator(`[data-glow-nav="${key}"]`).hover();await p.waitForTimeout(280);}
  assert.equal(await p.locator('.rail-lens-surface').count(),1,'one translating carrier and one lens');
  assert.equal(await p.locator('.rail-lens-surface').evaluate(e=>/url\(["']?#([^"')]+)/.exec(e.style.backdropFilter)[1]),id,'hover movement reuses the same SDK instance and map');
  assert.equal(await p.evaluate(()=>FrommControlGlass.snapshot.builds),initial);
@@ -67,6 +67,6 @@ async function queuedRing(p,label){
 (async()=>{const s=await serve(),b=await chromium.launch(process.env.PUBLIC_SHA?{proxy:{server:process.env.HTTPS_PROXY||process.env.HTTP_PROXY}}:{});
  const url=process.env.PUBLIC_SHA?'https://fffdsaw.github.io/fromm-viewer/?deployment='+process.env.PUBLIC_SHA:s.url;
  const high={newContext:async o=>{const c=await b.newContext({...o,...(out?{recordVideo:{dir:out,size:{width:1440,height:900}}}:{})});await c.addInitScript(()=>{Object.defineProperty(navigator,'deviceMemory',{get:()=>8});Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8})});return c}};
- try{for(const opt of [{width:1440,height:900},{width:760,height:900},{width:900,height:700,installed:true}]){const{page:p,context,errors}=await open(high,url,opt),label=opt.width+(opt.installed?'-pwa':'');await cursorLens(p,label);await playingFallback(p);await queuedRing(p,label);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();console.log(label+': real cursor displacement/specular, retained lens/artist markers, centered queued rotation and reduced motion PASS')}
+ try{for(const opt of [{width:1440,height:900},{width:760,height:900},{width:900,height:700,installed:true}]){const{page:p,context,errors}=await open(high,url,opt),label=opt.width+(opt.installed?'-pwa':''),rail=!await noRailLens(p);if(rail){await cursorLens(p,label);await playingFallback(p);}await queuedRing(p,label);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();console.log(label+(rail?': real cursor displacement/specular, retained lens/artist markers':': no rail lens on PC without the rail')+', centered queued rotation and reduced motion PASS')}
  const mobile=await open(high,url,{width:390,height:844});await mobile.page.evaluate(()=>setFilter('image'));await mobile.page.locator('.media-card').first().click({position:{x:30,y:30}});await mobile.page.waitForFunction(()=>state.selected.size===1);assert.equal(await mobile.page.locator('#saveSelectedBtn').isEnabled(),true);assert.equal(await mobile.page.locator('.rail-lens-surface').count(),0);await queuedRing(mobile.page,'390-touch');assert.equal(await mobile.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(mobile.errors,[]);await mobile.context.close();console.log('390 touch: selection/save and original layout, no PC cursor engine PASS');
  }finally{await b.close();await s.close()}})().catch(e=>{console.error(e);process.exitCode=1});

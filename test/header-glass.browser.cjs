@@ -12,9 +12,12 @@ const face=page=>page.evaluate(()=>{const h=document.querySelector('.viewer-head
 const material=page=>page.evaluate(()=>{const h=document.querySelector('.viewer-header'),s=document.querySelector('#sidebar');
  const one=(el,layer)=>{const l=getComputedStyle(el,layer),e=getComputedStyle(el);return {fill:l.backgroundColor,filter:l.backdropFilter,rim:l.borderTopColor+' '+l.borderTopWidth,radius:l.borderTopLeftRadius,shadow:e.boxShadow,inner:l.boxShadow};};
  return {header:one(h,'::after'),rail:one(s,'::before'),railFill:getComputedStyle(s).backgroundColor};});
-// Top-right header controls (token pill, logout, refresh): rim color and whether they float on the soft drop shadow.
-const controlLines=page=>page.evaluate(()=>['#tokenLifeWrap','#logoutMiniBtn','#scanBtn'].map(s=>getComputedStyle(document.querySelector(s)).borderTopColor));
-const controlLift=page=>page.evaluate(()=>['#tokenLifeWrap>.fixed-glass-surface','#logoutMiniBtn','#scanBtn'].map(s=>/0px 4px 12px -4px/.test(getComputedStyle(document.querySelector(s)).boxShadow)));
+// Top-right header controls: the refresh droplet's rim color and whether it floats on the soft drop shadow.
+// (The login time and logout moved to the rail foot; LIVE/Channel beside refresh are plain text links.)
+const controlLines=page=>page.evaluate(()=>['#scanBtn'].map(s=>getComputedStyle(document.querySelector(s)).borderTopColor));
+const controlLift=page=>page.evaluate(()=>['#scanBtn'].map(s=>/0px 4px 12px -4px/.test(getComputedStyle(document.querySelector(s)).boxShadow)));
+// 대화 · LIVE · Channel: no rim or fill; only the current one carries its inset underline.
+const flatLinks=page=>page.locator('#pcViewSwitch>button').evaluateAll(es=>es.length===3&&es.every(e=>{const s=getComputedStyle(e),current=e.getAttribute('aria-current')==='page';return s.borderTopWidth==='0px'&&(current?/^\S.* 0px -2\.5px 0px 0px inset$/.test(s.boxShadow):s.boxShadow==='none')&&s.backgroundColor==='rgba(0, 0, 0, 0)';}));
 const sidebarStyle=page=>page.locator('#sidebar').evaluate(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e,'::before').backdropFilter]);
 // The browser resolves expected colors itself, so the test does not depend on color serialization.
 const resolve=(page,value)=>page.evaluate(v=>{const i=document.createElement('i');i.style.color=v;document.body.append(i);const c=getComputedStyle(i).color;i.remove();return c;},value);
@@ -50,8 +53,8 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    assert.ok(neutral(top.header.rim)&&neutral(top.header.shadow),'rim and shadow carry no palette color');
    assert.equal(top.rail.inner,'none','the rail glass has no extra inner white rim (only the shared edge light)');
    const none='rgba(0, 0, 0, 0)';
-   assert.deepEqual(await controlLines(page),[none,none,none],'light glass drops the white rim that vanished on the frost');
-   assert.deepEqual(await controlLift(page),[true,true,true],'light glass floats the top-right controls on a soft shadow');
+   assert.deepEqual(await controlLines(page),[none],'light glass drops the white rim that vanished on the frost');
+   assert.deepEqual(await controlLift(page),[true],'light glass floats the top-right controls on a soft shadow');assert.equal(await flatLinks(page),true,'LIVE/Channel stay plain text on light glass');
    assert.equal(await page.locator('.header-glass-surface,.sidebar-glass-surface').count(),0,'no SVG lens panes or content capture');
    const pageText=await page.evaluate(()=>['#artistTitle','#artistMediaStats','.glowme-nav button:not(.active)'].map(s=>getComputedStyle(document.querySelector(s)).color));
    for(const color of pageText)assert.ok(contrast(channels(color),over(light,[240,248,243]))>=4.5,'bar text stays readable on the light glass over the page');
@@ -62,7 +65,7 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    await waitFace(page,frost,'media');
    assert.equal((await face(page)).filter,glass);
    assert.equal(await page.locator('#artistTitle').evaluate(e=>getComputedStyle(e).color),ink,'text keeps the palette color over photos');
-   const mediaText=await page.evaluate(()=>['#artistTitle','#sortBtn','#artistMediaStats','#tokenLifeText','.pc-list-info'].map(s=>getComputedStyle(document.querySelector(s)).color));
+   const mediaText=await page.evaluate(()=>['#artistTitle','#sortBtn','#artistMediaStats','#pcViewSwitch [data-pc-view="live"]','.pc-list-info'].map(s=>getComputedStyle(document.querySelector(s)).color));
    // Worst case is a black area under the frost; dark text must still pass AA.
    for(const color of mediaText)assert.ok(contrast(channels(color),over(frost,[0,0,0]))>=4.5,'dark text passes AA over the frost on black');
 
@@ -76,14 +79,15 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
     Object.assign(backdrop.style,{position:'fixed',inset:'0',zIndex:'300',pointerEvents:'none',background:'#aa174e'});
     document.body.append(backdrop);
    });
-   const h=await header.boundingBox(),s=await sidebar.boundingBox();
-   const clips={face:{x:Math.round(h.x+h.width/2),y:Math.round(h.y+h.height-14),width:40,height:6},gutter:{x:Math.round(h.x+h.width/2),y:2,width:40,height:6},sidebar:{x:Math.ceil(s.x+16),y:Math.ceil(s.y+14),width:40,height:12}};
+   // PC has no rail on screen any more (its glass rules stay, see the computed checks); the header is the bar to look through.
+   assert.equal(await sidebar.isVisible(),false,'no rail on PC');
+   const h=await header.boundingBox();
+   const clips={face:{x:Math.round(h.x+h.width/2),y:Math.round(h.y+h.height-14),width:40,height:6},gutter:{x:Math.round(h.x+h.width/2),y:2,width:40,height:6}};
    const shoot=async()=>{const shots={};for(const [name,clip] of Object.entries(clips))shots[name]=await page.screenshot({clip,animations:'disabled'});return shots;};
    const red=await shoot();
    await page.locator('#pane-fixture').evaluate(e=>e.style.background='#00682c');
    const green=await shoot();
    assert.ok(!red.face.equals(green.face),'content beneath shows through the header glass');
-   assert.ok(!red.sidebar.equals(green.sidebar),'content beneath shows through the rail glass');
    assert.ok(red.gutter.equals(green.gutter),'the gutter above the header stays opaque');
 
    // Dark surface beneath both bars: they switch together to neutral dark glass with light text.
@@ -91,14 +95,15 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    await page.locator('#pane-fixture').evaluate(e=>{e.remove();const d=document.createElement('div');d.id='pane-fixture';
     Object.assign(d.style,{position:'fixed',inset:'0',zIndex:'300',background:'#101114'});document.querySelector('main').append(d);});
    const dark=await resolve(page,'color-mix(in srgb,#16171b 66%,transparent)');
-   await page.waitForFunction(dark=>['.viewer-header','#sidebar'].every(s=>document.querySelector(s).getAttribute('data-glass-scheme')==='dark')&&getComputedStyle(document.querySelector('.viewer-header'),'::after').backgroundColor===dark,dark);
+   // PC has no rail on screen: the hidden rail is skipped by the scheme measurement and only the header turns dark.
+   await page.waitForFunction(dark=>document.querySelector('.viewer-header').getAttribute('data-glass-scheme')==='dark'&&getComputedStyle(document.querySelector('.viewer-header'),'::after').backgroundColor===dark,dark);
    const night=await material(page);
-   assert.deepEqual(night.rail,night.header,'dark glass is shared too');
+   assert.equal(await sidebar.getAttribute('data-glass-scheme'),null,'the hidden rail is not measured');
    assert.ok(neutral(night.header.shadow),'dark glass shadow is neutral');
    const whiteLine=await resolve(page,'#ffffff99');
-   assert.deepEqual(await controlLines(page),[whiteLine,whiteLine,whiteLine],'dark glass keeps the white control rim');
-   assert.deepEqual(await controlLift(page),[false,false,false],'dark glass keeps the previous control shadows');
-   const lightText=await page.evaluate(()=>['#artistTitle','#artistMediaStats','.glowme-nav button:not(.active)','.room:not(.active) .rail-artist-name'].map(s=>getComputedStyle(document.querySelector(s)).color));
+   assert.deepEqual(await controlLines(page),[whiteLine],'dark glass keeps the white control rim');
+   assert.deepEqual(await controlLift(page),[false],'dark glass keeps the previous control shadows');assert.equal(await flatLinks(page),true,'LIVE/Channel stay plain text on dark glass');
+   const lightText=await page.evaluate(()=>['#artistTitle','#artistMediaStats','#pcViewSwitch [data-pc-view="live"]','#pcArtistPicker','#pcFilterPicker'].map(s=>getComputedStyle(document.querySelector(s)).color));
    // Worst case for light text is a white area under the dark glass.
    for(const color of lightText)assert.ok(contrast(over(color,over(dark,[255,255,255])),over(dark,[255,255,255]))>=4.5,'light text passes AA over the dark glass on white');
    await page.locator('#pane-fixture').evaluate(e=>e.style.background='#aa174e');
@@ -125,7 +130,7 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    const night84=await resolve(page,'color-mix(in srgb,#16171b 84%,transparent)');
    await waitFace(page,night84,'media');
    assert.equal(await page.locator('#artistTitle').evaluate(e=>getComputedStyle(e).color),'rgb(245, 246, 248)');
-   const classicText=await page.evaluate(()=>['#artistTitle','#sortBtn','#artistMediaStats','#tokenLifeText','.pc-list-info'].map(s=>getComputedStyle(document.querySelector(s)).color));
+   const classicText=await page.evaluate(()=>['#artistTitle','#sortBtn','#artistMediaStats','#pcViewSwitch [data-pc-view="live"]','.pc-list-info'].map(s=>getComputedStyle(document.querySelector(s)).color));
    for(const color of classicText)assert.ok(contrast(over(color,over(night84,[255,255,255])),over(night84,[255,255,255]))>=4.5,'Classic text passes AA over the dark frost on white');
    await page.evaluate(()=>scrollTo(0,0));
    await waitFace(page,dark,'page');
@@ -148,7 +153,7 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    }
    assert.deepEqual(errors,[]);
    await context.close();
-   console.log(viewport.width+': header and rail share one colorless glass (white frost, thicker over photos; shared dark glass over dark surfaces), AA text, opaque gutter, glass OFF/reduced motion/Classic/reduced transparency PASS');
+   console.log(viewport.width+': header colorless glass (white frost, thicker over photos; dark glass over dark surfaces; rail rules kept, no rail on PC), AA text, opaque gutter, glass OFF/reduced motion/Classic/reduced transparency PASS');
   }
   // Phones keep the existing header: no glass, no tone.
   {const {page,context,errors}=await open(browser,url,{width:390,height:844});

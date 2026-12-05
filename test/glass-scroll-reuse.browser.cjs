@@ -1,6 +1,7 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {openArtistList}=require('./helpers/pc-header.cjs');
 (async()=>{const s=await serve(),b=await chromium.launch();try{const {page:p,context,errors}=await open(b,s.url,{width:1440,height:900});
  await p.evaluate(async()=>{await setFilter('image');const tl=document.querySelector('#timeline');for(const card of tl.querySelectorAll('.media-card')){const fixture=document.createElement('span');fixture.className='glass-switch-thumb';fixture.style.cssText='display:block;position:relative;width:40px;height:24px;pointer-events:auto';card.append(fixture);}const card=tl.querySelector('.media-card');for(let i=0;i<180;i++)tl.append(card.cloneNode(true));});
  assert.equal(await p.locator('.card-download .control-glass-surface').count(),0,'gallery downloads stay engine-free');
@@ -20,9 +21,12 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   await first.hover();await p.mouse.down();
   assert.ok(await p.locator('[data-control-optics="engine"]>.control-glass-surface').evaluateAll(es=>es.every(el=>{const c=getComputedStyle(el);return c.backgroundColor==='rgba(0, 0, 0, 0)'&&c.backgroundImage==='none'})),theme+' optics stay transparent under press');await p.mouse.move(800,100);await p.mouse.up();
  }
- await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForFunction(()=>document.querySelector('.room.active')?.dataset.controlOptics==='engine');await p.evaluate(()=>FrommGlowME.setRailOpen(false));await p.waitForTimeout(300);
- assert.equal(await p.locator('.room.active>.control-glass-surface').count(),0,'collapsed artists have no second optical face');
- const artist=await p.locator('.room.active').evaluate(el=>({background:getComputedStyle(el).backgroundColor,marker:getComputedStyle(el,'::before').display,outline:getComputedStyle(el.querySelector('.rail-avatar')).outlineWidth,border:getComputedStyle(el.querySelector('.rail-avatar')).borderWidth}));assert.equal(artist.background,'rgba(0, 0, 0, 0)');assert.equal(artist.marker,'none');assert.equal(artist.outline,'2px');assert.equal(artist.border,'0px');
+ // PC has no rail: the artist list (name ⌄) shows no optical faces, and the current artist is the one checked, filled row.
+ await openArtistList(p);
+ assert.equal(await p.locator('#pcPicker .control-glass-surface').evaluateAll(es=>es.filter(e=>e.checkVisibility()).length),0,'the artist list has no optical faces');
+ const current=await p.locator('#pcPickerList [aria-checked="true"]').evaluateAll(es=>es.map(el=>({fill:getComputedStyle(el).backgroundColor,shadow:getComputedStyle(el).boxShadow})));
+ assert.equal(current.length,1,'one current artist');assert.notEqual(current[0].fill,'rgba(0, 0, 0, 0)','marked by its row fill');assert.equal(current[0].shadow,'none','no second rim');
+ await p.keyboard.press('Escape');await p.waitForFunction(()=>document.querySelector('#pcPicker').hidden);
  await p.evaluate(()=>setFilter('all'));await p.waitForFunction(()=>!document.querySelector('#timeline .glass-switch-thumb'));await p.waitForFunction(()=>!__firstFace.isConnected);assert.equal(await p.evaluate(filter=>document.getElementById(/#([^"')]+)/.exec(filter)[1])!==null,original),false,'unmounted controls release retained SVG maps');
- assert.deepEqual(errors,[]);await context.close();console.log('Scroll: ahead-of-view optics, same-filter return, zero warm rebuild/dispose, cached discovery, six clear palettes, one collapsed artist outline, unmount cleanup PASS');
+ assert.deepEqual(errors,[]);await context.close();console.log('Scroll: ahead-of-view optics, same-filter return, zero warm rebuild/dispose, cached discovery, six clear palettes, plain artist list with one current row, unmount cleanup PASS');
 }finally{await b.close();await s.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1010,7 +1010,7 @@ html.glowme .reply-content{color:#244c42}
 }
 
 
-/* LIVE indication belongs to the existing sidebar item, never to the header. */
+/* LIVE indication on the rail item (phones); PC shows it on the header's LIVE dot. */
 .glowme-phase3.glowme-live-broadcasting .glowme-nav button[data-glow-nav="live"]{
   color:#bc2634!important;
 }

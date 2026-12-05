@@ -1,15 +1,19 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open}=require('./helpers/phase3-fixture.cjs'),{isPC,openArtistList}=require('./helpers/pc-header.cjs');
 (async()=>{const s=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});try{
  for(const [width,height] of [[1440,900],[900,560],[390,844]]){
   const {page:p,context,errors}=await open(browser,s.url,{width,height});
-  await p.evaluate(()=>FrommGlowME.setRailOpen(true));
-  await p.locator('#rooms .room').last().scrollIntoViewIfNeeded();
-  const last=await p.locator('#rooms .room').last().locator('.rail-avatar').boundingBox(),area=await p.locator('#rooms').boundingBox();
+  // PC picks the artist and the conversation kind from the header lists; the phone keeps the rail.
+  const pc=await isPC(p),list=pc?'#pcPickerList':'#rooms',avatar=pc?'.pc-picker-avatar':'#rooms .room .rail-avatar';
+  if(pc)await openArtistList(p);else await p.evaluate(()=>FrommGlowME.setRailOpen(true));
+  await p.locator(avatar).last().scrollIntoViewIfNeeded();
+  const last=await p.locator(avatar).last().boundingBox(),area=await p.locator(list).boundingBox();
   assert.ok(last.y>=area.y&&last.y+last.height<=area.y+area.height,'last avatar fits completely within artist scroller');
   assert.equal(Math.round(last.width),32,'existing avatar size retained');
-  assert.match(await p.locator('[data-glow-nav="sound"] path').getAttribute('d'),/M12 3v18/,'audio tab uses waveform');
+  if(pc){await p.keyboard.press('Escape');await p.locator('#pcFilterPicker').click();await p.waitForFunction(()=>document.querySelector('#pcPicker').dataset.kind==='filter');}
+  assert.match(await p.locator(pc?'#pcPickerList .pc-picker-item:has-text("음성") path':'[data-glow-nav="sound"] path').first().getAttribute('d'),/M12 3v18/,'audio tab uses waveform');
+  if(pc)await p.keyboard.press('Escape');
   await p.evaluate(()=>{FrommGlowME.setRailOpen(false);state.filter='all';render();scrollTo(0,0)});
   await p.evaluate(()=>{state.messages.push({messageId:'outgoing-name',userType:'fan',type:'text',content:'Synthetic outgoing',createdAt:1791534600000+181*60000});state.chatMessages=state.messages;render();});assert.equal(await p.locator('[data-message-id="outgoing-name"] .bubble>.meta').count(),0,'outgoing name label removed');assert.equal(await p.locator('[data-message-id="outgoing-name"] .chat-message-time').count(),1,'outgoing time retained');
   const text=p.locator('.msg.star .bubble:has(>.text)').first();

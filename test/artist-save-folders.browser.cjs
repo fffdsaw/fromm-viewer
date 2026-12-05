@@ -1,6 +1,7 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {serve,open,seed}=require('./helpers/phase3-fixture.cjs');
+const {openSettings}=require('./helpers/pc-header.cjs');
 const {seedCollection}=require('./helpers/collection-fixture.cjs');
 (async()=>{const server=await serve(),browser=await chromium.launch();try{
  const setup={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{
@@ -10,7 +11,7 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
  });return c;}};
  const {page,context,errors}=await open(setup,server.url,{width:1440});
  async function artists(){await page.evaluate(()=>{state.rooms=[{id:'synthetic-h',hostChatRoomId:'host-h',host:{nick:'송하영'}},{id:'synthetic-j',hostChatRoomId:'host-j',host:{nick:'박지원'}}];state.room=state.rooms[0];});}
- async function settings(){await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="general"]').click();}
+ async function settings(){await openSettings(page);await page.locator('[data-settings-tab="general"]').click();}
  async function close(){await page.locator('#glassSettingsDialog .glass-settings-done').click();}
  await artists();await settings();await page.getByRole('button',{name:'폴더 선택',exact:true}).click();
  await page.evaluate(()=>folderName='Hayoung-fixture');await page.getByRole('button',{name:'송하영 저장 폴더 지정',exact:true}).click();

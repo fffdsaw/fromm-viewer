@@ -21,13 +21,27 @@ async function mode(p,name){
 async function boxes(p,selector){return p.locator(selector).evaluateAll(es=>es.filter(e=>e.getClientRects().length).map(e=>({id:e.id||e.classList[0],...e.getBoundingClientRect().toJSON()})));}
 function separate(a,b){return a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;}
 async function authTools(p,name,size){
- assert.equal(await p.locator('#tokenLifeWrap').isVisible(),true,`${name} shows countdown`);
- assert.match(await p.locator('#tokenLifeText').textContent(),/^325h \d+m$/);
- const token=await p.locator('#tokenLifeWrap').boundingBox();
- const logout=await p.locator('#logoutMiniBtn').boundingBox();
  const refresh=await p.locator(name==='channel'?'#channelRefresh':'#scanBtn').boundingBox();
- assert.ok(token.x+token.width<=logout.x&&logout.x+logout.width<=refresh.x,`${name} uses the existing auth order`);
- for(const control of [logout,refresh])assert.deepEqual([control.width,control.height],[size,size]);
+ assert.deepEqual([refresh.width,refresh.height],[size,size],`${name} refresh size`);
+ if(!await p.evaluate(()=>document.documentElement.classList.contains('pc-layout'))){
+  assert.equal(await p.locator('#tokenLifeWrap').isVisible(),true,`${name} shows countdown`);
+  assert.match(await p.locator('#tokenLifeText').textContent(),/^325h \d+m$/);
+  const token=await p.locator('#tokenLifeWrap').boundingBox();
+  const logout=await p.locator('#logoutMiniBtn').boundingBox();
+  assert.ok(token.x+token.width<=logout.x&&logout.x+logout.width<=refresh.x,`${name} uses the existing auth order`);
+  assert.deepEqual([logout.width,logout.height],[size,size]);
+  return;
+ }
+ // PC: LIVE and Channel sit just before refresh; the countdown and logout moved to the foot of the rail.
+ for(const selector of ['#tokenLifeWrap','#logoutMiniBtn'])assert.equal(await p.locator(selector).isVisible(),false,`${name}: ${selector} leaves the PC header`);
+ const views=await p.locator('#pcViewSwitch').boundingBox();
+ assert.ok(views.x+views.width<=refresh.x&&Math.abs((views.y+views.height/2)-(refresh.y+refresh.height/2))<2,`${name}: LIVE/Channel share the refresh row`);
+ // PC has no rail: the countdown, settings and logout end the artist list (name ⌄).
+ assert.match(await p.locator('#pcPicker .rail-foot .rail-token-text').textContent(),/^325h \d+m$/,`${name}: artist-list countdown`);
+ assert.deepEqual(await p.locator('#pcPicker .rail-foot>*').evaluateAll(es=>es.map(e=>e.classList[0])),['rail-token','glass-settings-footer','rail-logout'],`${name}: account row order`);
+ assert.equal(await p.locator('#pcArtistPicker').isVisible(),true,`${name}: the artist ⌄ is in the header`);
+ const current=await p.locator('#pcViewSwitch [aria-current="page"]').evaluateAll(es=>es.map(e=>e.dataset.pcView));
+ assert.deepEqual(current,name==='live'?['live']:['replay','channel'].includes(name)?['channel']:['chat'],`${name}: header marks the current view`);
 }
 (async()=>{
  const server=await serve(),browser=await chromium.launch();
@@ -35,17 +49,22 @@ async function authTools(p,name,size){
   for(const width of (process.env.PC_LAYOUT_WIDTHS||'1440,900,760').split(',').map(Number)){
    const {page:p,context,errors}=await open(browser,server.url,{width,height:900});
    await p.evaluate(()=>{localStorage.setItem(AUTH_EXPIRY_KEY,String(Date.now()+(325*60+56)*60000));syncTokenCountdown();});
-   const geometry=()=>p.evaluate(()=>Object.fromEntries(['#sidebar','.glowme-nav','#rooms'].map(s=>[s,document.querySelector(s).getBoundingClientRect().toJSON()])));
-   const baseline=await geometry();assert.equal(baseline['#sidebar'].top,12);
+   // PC has no rail: the header starts at the 12px gutter and keeps its place in every view.
+   const geometry=()=>p.evaluate(()=>Object.fromEntries(['.viewer-header'].map(s=>[s,document.querySelector(s).getBoundingClientRect().toJSON()])));
+   const baseline=await geometry();assert.equal(baseline['.viewer-header'].top,12);assert.equal(baseline['.viewer-header'].left,12);
+   for(const sel of ['#sidebar','#railEdge'])assert.equal(await p.locator(sel).isVisible(),false,`${width}: no ${sel} on PC`);
    for(const name of ['all','image','replay','channel','live']){
     await mode(p,name);const g=await geometry();
-    for(const sel of Object.keys(g))for(const key of ['top','height'])assert.ok(Math.abs(g[sel][key]-baseline[sel][key])<1,`${width} ${name} stable ${sel} ${key}`);
-    const h=await p.locator('.viewer-header').boundingBox();assert.ok(h.x>=g['#sidebar'].right+10,'header starts beside rail');
+    for(const sel of Object.keys(g))for(const key of ['top','left'])assert.ok(Math.abs(g[sel][key]-baseline[sel][key])<1,`${width} ${name} stable ${sel} ${key}`);
     const bar=await p.locator('.topbar').boundingBox();assert.ok(bar.height>=70&&bar.height<=74,'all PC tabs use the media header height');
     if(!['live','replay','channel'].includes(name)){
      const artist=await p.locator('#artistTitle').boundingBox(),stats=await p.locator('#artistMediaStats').boundingBox(),auth=await p.locator('.top-auth-controls').boundingBox();
      assert.ok(stats.width>0 && stats.x>=artist.x+artist.width-1,`${width} ${name}: metadata follows artist name`);
      assert.ok(Math.abs((stats.y+stats.height/2)-(artist.y+artist.height/2))<4,`${width} ${name}: artist name and metadata share a row`);
+     const chevron=await p.locator('#pcArtistPicker').boundingBox(),kind=await p.locator('#pcFilterPicker').boundingBox();
+     assert.ok(chevron.x>=artist.x+artist.width-8&&kind.x>=chevron.x+chevron.width&&kind.x+kind.width<=stats.x+1,`${width} ${name}: name ⌄, then the kind ⌄, then the counts`);
+     for(const box of [chevron,kind])assert.ok(Math.abs((box.y+box.height/2)-(artist.y+artist.height/2))<4,`${width} ${name}: the pickers share the name row`);
+     assert.equal(await p.locator('#artistTitle').evaluate(e=>e.scrollWidth<=e.clientWidth),true,`${width} ${name}: the artist name is not cut`);
      // Compare actual rendered text centers, not just outer element boxes.
      const visual=await p.evaluate(()=>{
       const title=document.querySelector('#artistTitle'),stats=document.querySelector('#artistMediaStats'),avatar=document.querySelector('#artistProfileWrap'),image=document.querySelector('#artistProfileImage');
@@ -111,17 +130,23 @@ async function authTools(p,name,size){
     assert.ok(stats.width>0 && stats.x>=artist.x+artist.width-1,`${width} ${name}: single-row artist statistics`);
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${width} ${name}: no overflow`);
    }
-   // LIVE is accessible only from the sidebar; the status appears red
-   // when a broadcast is known and disappears when it ends.
+   // On PC, LIVE is the header link beside Channel (the rail drops LIVE/Replay/Channel);
+   // its dot turns red when a broadcast is known and goes back when it ends.
    assert.equal(await p.locator('.header-live-btn').count(),0,`${width}: no duplicate header LIVE button`);
-   const liveNav=p.locator('.glowme-nav [data-glow-nav="live"]');
-   assert.equal(await liveNav.count(),1);
+   // PC has no rail: the six artist filters are the rows of "전체 대화 ⌄".
+   assert.deepEqual(await p.locator('.glowme-nav button').evaluateAll(es=>es.filter(e=>e.checkVisibility()).map(e=>e.dataset.glowNav)),[],`${width}: no rail items on PC`);
+   await p.locator('#pcFilterPicker').click();await p.waitForFunction(()=>{const m=document.querySelector('#pcPicker');return !m.hidden&&m.dataset.kind==='filter';});
+   assert.deepEqual(await p.locator('#pcPickerList .pc-picker-name').allTextContents(),['전체 대화','미디어','사진','영상','음성','투표'],`${width}: the kind menu holds the artist filters`);
+   await p.keyboard.press('Escape');await p.waitForFunction(()=>document.querySelector('#pcPicker').hidden);
+   const liveNav=p.locator('#pcViewSwitch [data-pc-view="live"]'),dot=()=>liveNav.locator('.pc-view-dot').evaluate(e=>getComputedStyle(e).backgroundColor);
+   assert.equal(await liveNav.count(),1);assert.equal(await liveNav.isVisible(),true);
+   const idle=await dot();
    await p.evaluate(()=>{state.live.entrances=[{id:'live-fixture'}];state.live.config=null;syncHeaderLiveIndicator();});
    assert.equal(await liveNav.getAttribute('aria-label'),'LIVE 방송 중');
-   assert.equal(await liveNav.evaluate(e=>getComputedStyle(e,'::after').display),'block',`${width}: red status dot visible`);
-   assert.equal(await liveNav.evaluate(e=>getComputedStyle(e).color),'rgb(188, 38, 52)',`${width}: LIVE label red`);
+   assert.equal(await p.locator('.glowme-nav [data-glow-nav="live"]').getAttribute('aria-label'),'LIVE 방송 중','the phone rail item keeps the same state');
+   assert.equal(await dot(),'rgb(229, 47, 66)',`${width}: red status dot visible`);
    await p.evaluate(()=>{state.live.entrances=[];state.live.config=null;syncHeaderLiveIndicator();});
-   assert.equal(await liveNav.getAttribute('aria-label'),'LIVE');
+   assert.equal(await liveNav.getAttribute('aria-label'),'LIVE');assert.equal(await dot(),idle);
    assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('glowme-live-broadcasting')),false);
    await mode(p,'image');const header=await p.locator('.viewer-header').boundingBox(),auth=await boxes(p,'.top-auth-controls');
    await p.evaluate(()=>{state.loadingMessages=true;state.hasMoreMessages=true;FrommGlowME.syncHeader();});
@@ -131,7 +156,7 @@ async function authTools(p,name,size){
    await p.evaluate(()=>{state.loadingMessages=false;FrommGlowME.syncHeader();});assert.equal(await p.locator('#artistLoadStatus').isVisible(),false);
    await p.evaluate(()=>{state.historyError='fixture';FrommGlowME.syncHeader();});assert.match(await p.locator('#artistLoadStatus').textContent(),/재시도/);
    await p.evaluate(()=>{state.historyError='';state.scanGeneration++;state.room=state.rooms[1];state.loadingMessages=false;FrommGlowME.syncHeader();});assert.equal(await p.locator('#artistLoadStatus').textContent(),'');assert.equal(await p.locator('#artistTitle').textContent(),'아티스트 2');
-   assert.deepEqual(errors,[]);await context.close();console.log(`PC ${width}: fixed rail, compact modes, aligned tools, animation/focus/loading and stable list PASS`);
+   assert.deepEqual(errors,[]);await context.close();console.log(`PC ${width}: no rail (header pickers), compact modes, aligned tools, animation/focus/loading and stable list PASS`);
   }
   // Only two affected touch screens; no mobile redesign or broad device matrix.
   const {page:p,context,errors}=await open(browser,server.url,{width:390,height:844});

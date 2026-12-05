@@ -5,7 +5,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const {revealRail}=require('./helpers/phase3-fixture.cjs');
+const {isPC,pickKind}=require('./helpers/pc-header.cjs');
+// PC has no rail: 투표 is picked from the "전체 대화 ⌄" menu; phones keep the rail entry.
+async function openVotes(page){if(await isPC(page))return pickKind(page,'vote');await page.locator('[data-filter="vote"]').click();}
 const originalBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6ncAAAAASUVORK5CYII=','base64');
 const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2026-10-24T15:17:00Z',
  isArtiPickExposed:true,hasArtiParticipated:true,artiPickOptionId:2,
@@ -112,7 +114,7 @@ const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2
 
    await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.getElementById('voteDetailDialog').open);
    assert.equal(await opener.evaluate(el=>document.activeElement===el),true,'Escape restores opener focus');
-   await revealRail(page);await page.locator('[data-filter="vote"]').click();
+   await openVotes(page);
    await page.locator('.vote-list-item').first().waitFor();
    assert.match(await page.locator('.vote-list-item .vote-date').first().textContent(),/00:17:00 종료$/);
    for(const theme of ['glow','aqua','sky','lavender','neutral','classic']){
@@ -181,7 +183,7 @@ const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2
    listDelay=200;await page.evaluate(()=>{void loadVotes({refresh:true});});
    await page.evaluate(()=>{selectRoom(1,document.createElement('button'));});
    await page.waitForTimeout(250);listDelay=0;
-   await revealRail(page);await page.locator('[data-filter="vote"]').click();
+   await openVotes(page);
    await page.getByText('다른 아티스트 투표',{exact:true}).waitFor();
    assert.equal(await page.locator('.vote-list-item').count(),1,'room change rejects the delayed previous list');
    await page.locator('.vote-list-item').click();await page.getByRole('heading',{name:'합성 투표 9',exact:true}).waitFor();

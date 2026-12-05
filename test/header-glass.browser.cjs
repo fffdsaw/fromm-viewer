@@ -18,6 +18,8 @@ const controlLift=page=>page.evaluate(()=>['#tokenLifeWrap>.fixed-glass-surface'
 const sidebarStyle=page=>page.locator('#sidebar').evaluate(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e,'::before').backdropFilter]);
 // The browser resolves expected colors itself, so the test does not depend on color serialization.
 const resolve=(page,value)=>page.evaluate(v=>{const i=document.createElement('i');i.style.color=v;document.body.append(i);const c=getComputedStyle(i).color;i.remove();return c;},value);
+// Scroll so the first photo row lies under the header (layout independent: a fixed offset can land on a caption gap).
+const photoUnderHeader=page=>page.evaluate(()=>{const t=document.querySelector('.gallery .thumb'),h=document.querySelector('.viewer-header');scrollTo(0,t.getBoundingClientRect().top+scrollY-parseFloat(getComputedStyle(h).top||'12'));});
 const waitFace=(page,fill,tone)=>page.waitForFunction(([fill,tone])=>{const h=document.querySelector('.viewer-header');return getComputedStyle(h,'::after').backgroundColor===fill&&h.getAttribute('data-backdrop')===tone;},[fill,tone]);
 // WCAG contrast of text over the frost composited on a backdrop color.
 const channels=c=>{const m=c.match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/);if(m)return [+m[1]*255,+m[2]*255,+m[3]*255,m[4]===undefined?1:+m[4]];
@@ -55,7 +57,7 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    for(const color of pageText)assert.ok(contrast(channels(color),over(light,[240,248,243]))>=4.5,'bar text stays readable on the light glass over the page');
 
    // Scrolled: photo cells pass under the header; its frost thickens and stays colorless, text keeps its color.
-   await page.evaluate(()=>scrollTo(0,400));
+   await photoUnderHeader(page);
    assert.equal((await header.boundingBox()).y,12);
    await waitFace(page,frost,'media');
    assert.equal((await face(page)).filter,glass);
@@ -141,7 +143,7 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    await page.waitForFunction(()=>document.documentElement.classList.contains('glass-light'));
    if(out){
     fs.mkdirSync(out,{recursive:true});
-    await page.evaluate(()=>scrollTo(0,400));await waitFace(page,frost,'media');
+    await photoUnderHeader(page);await waitFace(page,frost,'media');
     await page.screenshot({path:path.join(out,'glass-'+viewport.width+(viewport.installed?'-pwa':'')+'.png')});
    }
    assert.deepEqual(errors,[]);

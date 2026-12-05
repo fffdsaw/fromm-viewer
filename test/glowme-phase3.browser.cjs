@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
 (async()=>{const server=await serve(),browser=await chromium.launch(),results=[];try{
  for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:1440,height:900},{width:1440,height:900,installed:true}]){
  const{page,context,errors}=await open(browser,server.url,viewport);
@@ -33,6 +33,8 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   await page.locator('#rooms').evaluate(el=>{el.scrollTop=0;});
   await page.evaluate(()=>FrommGlowME.setRailOpen(false));
   await page.waitForTimeout(240);
+  // The rail rests out of view on PC: bring in the narrow rail from the left edge first.
+  await revealRail(page);
   const artistTarget=page.locator('#rooms .room').nth(2),closedArtist=await artistTarget.boundingBox();
   const aim={x:closedArtist.x+Math.min(24,closedArtist.width/2),y:closedArtist.y+closedArtist.height/2};
   await page.mouse.move(aim.x,aim.y);

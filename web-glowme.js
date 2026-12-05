@@ -377,7 +377,7 @@
   installButton.onclick=async()=>{const pending=promptEvent;if(!pending)return;promptEvent=null;installButton.hidden=true;await pending.prompt();await pending.userChoice;};
   function setRailOpen(open,{focus=false,restore=false}={}){
     clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
-    if(!expanded)clearRailLight();
+    if(!expanded){clearRailLight();clearTimeout(intentTimer);dropRailPeek();}
     sidebar.inert=false;sidebar.setAttribute('aria-hidden','false');
     toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-controls','sidebar');toggle.setAttribute('aria-label',expanded?'탐색 메뉴 접기':'탐색 메뉴 펼치기');toggle.title=expanded?'메뉴 접기':'메뉴 펼치기';
     if(focus&&expanded)(nav.querySelector('[aria-current="page"]')||nav.firstElementChild).focus({preventScroll:true});
@@ -385,14 +385,24 @@
     window.FrommGlass?.sync();
   }
   toggle.onclick=event=>setRailOpen(!expanded,{focus:event.detail===0,restore:expanded});
-  sidebar.addEventListener('pointerenter',event=>{if(hover.matches&&event.pointerType!=='touch')setRailOpen(true);});
-  sidebar.addEventListener('pointerleave',()=>{if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
+  // PC: the rail stays out of view. The left edge shows the narrow rail; moving into it opens the full rail.
+  const railEdge=document.createElement('div');railEdge.id='railEdge';railEdge.setAttribute('aria-hidden','true');document.body.append(railEdge);
+  let peekTimer=0,intentTimer=0;
+  const setRailPeek=on=>{clearTimeout(peekTimer);document.documentElement.classList.toggle('rail-peek',!!on);};
+  const dropRailPeek=()=>{clearTimeout(peekTimer);peekTimer=setTimeout(()=>{if(!expanded&&!railEdge.matches(':hover')&&!sidebar.matches(':hover')&&!(document.documentElement.classList.contains('rail-keyboard-entry')&&sidebar.contains(document.activeElement)))setRailPeek(false);},220);};
+  // Only real movement counts: Chromium sends still pointer moves at the last position after layout changes (0,0 after a load).
+  railEdge.addEventListener('pointermove',event=>{if(mediaPC.matches&&event.pointerType==='mouse'&&(event.movementX||event.movementY)&&!document.documentElement.classList.contains('rail-peek'))setRailPeek(true);});
+  railEdge.addEventListener('pointerleave',dropRailPeek);
+  railEdge.addEventListener('click',()=>{setRailPeek(true);setRailOpen(true);});
+  // A short pause keeps a pointer that only passes over the narrow rail from opening it.
+  sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(peekTimer);clearTimeout(intentTimer);if(mediaPC.matches&&!expanded)intentTimer=setTimeout(()=>setRailOpen(true),120);else setRailOpen(true);});
+  sidebar.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);if(mediaPC.matches)dropRailPeek();if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
   // Restoring an old item focus after selection must not reopen the rail.
   document.addEventListener('keydown',()=>{keyboardFocus=true;document.documentElement.classList.add('rail-keyboard-entry');},true);
   document.addEventListener('pointerdown',()=>{keyboardFocus=false;document.documentElement.classList.remove('rail-keyboard-entry');},{capture:true,passive:true});
-  sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
+  sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(keyboardFocus&&mediaPC.matches)setRailPeek(true);if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
   // Its own timer: the pointer-leave timer must not overwrite it, or opening the rail could not cancel it.
-  sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover'))setRailOpen(false);},160);});
+  sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover'))setRailOpen(false);if(mediaPC.matches)dropRailPeek();},160);});
   document.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
     if(document.querySelector('#glassSettingsDialog[open]'))return;

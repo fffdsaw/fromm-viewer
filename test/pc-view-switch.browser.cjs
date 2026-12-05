@@ -120,7 +120,12 @@ const active=page=>page.evaluate(()=>document.activeElement.id||document.activeE
   assert.match((await look('channel')).shadow,/0px -2\.5px 0px 0px inset$/,'the current view is underlined');
   assert.equal((await look('channel')).fill,'rgba(0, 0, 0, 0)','no pill behind the current view');
   assert.equal(await page.locator('.pc-mode-title').textContent(),'Channel');
-  for(const selector of ['#pcArtistPicker','#pcFilterPicker'])assert.equal(await page.locator(selector).isVisible(),false,selector+' belongs to the artist feed');
+  // The kind ⌄ belongs to the artist feed; the artist ⌄ follows the view title, so settings and logout stay reachable.
+  assert.equal(await page.locator('#pcFilterPicker').isVisible(),false,'#pcFilterPicker belongs to the artist feed');
+  assert.equal(await page.locator('#pcArtistPicker').evaluate(e=>e.checkVisibility()&&e.previousElementSibling?.classList.contains('pc-mode-title')),true,'the artist ⌄ follows the Channel title');
+  await page.locator('#pcArtistPicker').click();await page.waitForFunction(()=>{const p=document.querySelector('#pcPicker');return !p.hidden&&p.dataset.kind==='artist';});
+  assert.equal(await page.locator('#pcPickerList [aria-checked="true"]').count(),0,'no artist is checked outside the artist feed');assert.equal(await page.locator('#pcPicker #glassSettingsBtn').isVisible(),true,'settings is reachable from Channel');
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>document.querySelector('#pcPicker').hidden);
   await openContentMenu(page);
   const items=await menuValues(page);
   assert.deepEqual(items.at(-1),['replay','Replay','false'],'Replay is the last item');

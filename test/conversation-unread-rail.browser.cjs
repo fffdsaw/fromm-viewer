@@ -2,6 +2,7 @@
 // Verify preview-style unread badge presentation without changing production unread logic.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {openArtistList}=require('./helpers/pc-header.cjs');
 
 (async()=>{
  const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
@@ -27,6 +28,29 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
      FrommGlowME.setRailOpen(false);
     });
     const button=page.locator('#rooms .room').nth(1),badge=button.locator('.rail-unread');
+    if(await page.locator('#pcArtistPicker').isVisible()){
+     // PC has no rail: a red dot on the artist ⌄, and the count on that artist's row of the list.
+     await page.waitForFunction(()=>document.querySelector('#pcArtistPicker').classList.contains('has-unread'));
+     const dot=await page.locator('#pcArtistPicker .pc-picker-dot').evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();return{color:cs.backgroundColor,width:r.width,height:r.height,display:cs.display};});
+     assert.deepEqual(dot,{color:'rgb(229, 47, 66)',width:8,height:8,display:'block'},'a small red dot on the ⌄');
+     assert.equal(await page.locator('#pcArtistPicker').getAttribute('aria-label'),'아티스트 바꾸기 · 다른 아티스트에 새 메시지');
+     await openArtistList(page);
+     const row=page.locator('#pcPickerList [role="menuitemradio"]').nth(1),count=row.locator('.pc-picker-badge');
+     assert.equal(await count.textContent(),'3','the list keeps the unread count');
+     assert.ok((await count.boundingBox()).width>=22,'the count is a capsule');
+     assert.equal(await row.getAttribute('aria-label'),'아티스트 2 · 새 메시지 3개');
+     await page.keyboard.press('Escape');
+     await badge.evaluate(el=>{el.textContent='99+';});await openArtistList(page);
+     assert.equal(await count.textContent(),'99+');assert.equal(await count.evaluate(el=>el.scrollWidth<=el.clientWidth),true,'99+ count remains visible');
+     await page.keyboard.press('Escape');
+     await badge.evaluate(el=>{el.hidden=true;el.parentElement.classList.remove('has-unread');});
+     await page.waitForFunction(()=>!document.querySelector('#pcArtistPicker').classList.contains('has-unread'));
+     assert.equal(await page.locator('#pcArtistPicker .pc-picker-dot').evaluate(el=>getComputedStyle(el).display),'none','no unread hides the dot');
+     await openArtistList(page);assert.equal(await count.count(),0,'no unread, no count');await page.keyboard.press('Escape');
+     assert.deepEqual(errors,[]);
+     console.log(viewport.width+': artist text card, red dot on the artist ⌄ and the count in its list PASS');
+     continue;
+    }
     const collapsed=await badge.evaluate(el=>{
      const cs=getComputedStyle(el),r=el.getBoundingClientRect(),a=el.parentElement.querySelector('.rail-avatar').getBoundingClientRect();
      return{color:cs.backgroundColor,font:cs.fontSize,width:r.width,height:r.height,left:r.left,avatarLeft:a.left,display:cs.display};

@@ -192,7 +192,9 @@ const upload = (id, title, timestamp = 1791534600000) => ({id, type: 'video', ti
       assert.equal(await page.locator('.live-center-tabs').isVisible(), false, 'player keeps only Back/title/video');
       await page.locator('#channelBackToList').click();
       await page.locator('[data-channel-video-play="v1"]').waitFor();
-      assert.equal(await page.locator('.glowme-nav').isVisible(), true, 'error Back restores tab navigation');
+      // PC has no rail: the header links are the navigation there.
+      if (await page.locator('#pcViewSwitch').isVisible()) assert.equal(await page.locator('#pcViewSwitch [data-pc-view="channel"]').getAttribute('aria-current'), 'page', 'error Back restores the header links');
+      else assert.equal(await page.locator('.glowme-nav').isVisible(), true, 'error Back restores tab navigation');
       await require('./helpers/center-navigation.cjs')(page,'replay');
       await page.getByText('Replay 전용', {exact: true}).waitFor();
       assert.equal(await page.getByText('아티스트의 새로운 영상', {exact: true}).count(), 0);

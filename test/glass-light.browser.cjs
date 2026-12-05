@@ -52,8 +52,8 @@ try{
  const topRight=await page.evaluate(()=>{const css=s=>getComputedStyle(document.querySelector(s));
   const colors=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].map(m=>m[1].split(',').slice(0,3).map(Number));
   return {neutral:['#scanBtn'].every(s=>colors(css(s).boxShadow).every(([r,g,b])=>r===g&&g===b)),
-   rims:['#scanBtn'].map(s=>css(s).borderTopColor),links:[...document.querySelectorAll('#pcViewSwitch>button')].map(e=>getComputedStyle(e).boxShadow)};});
- assert.deepEqual(topRight,{neutral:true,rims:['rgba(0, 0, 0, 0)'],links:['none','none']},'refresh carries no theme color and floats on a neutral shadow on light glass; LIVE/Channel stay plain text');
+   rims:['#scanBtn'].map(s=>css(s).borderTopColor),links:[...document.querySelectorAll('#pcViewSwitch>button')].map(e=>{const shadow=getComputedStyle(e).boxShadow;return e.getAttribute('aria-current')==='page'&&/ 0px -2\.5px 0px 0px inset$/.test(shadow)?'underline':shadow;})};});
+ assert.deepEqual(topRight,{neutral:true,rims:['rgba(0, 0, 0, 0)'],links:['underline','none','none']},'refresh carries no theme color and floats on a neutral shadow on light glass; LIVE/Channel stay plain text');
 
  // Rest: no pointer nearby, so no inline light and the top-left rest highlight.
  const refresh=page.locator('#scanBtn'),box=await refresh.boundingBox();
@@ -68,14 +68,8 @@ try{
  await page.mouse.move(box.x+box.width/2,box.y+box.height+40,{steps:4});
  await page.waitForFunction(()=>+document.querySelector('#scanBtn').style.getPropertyValue('--edge-y')>.8);
  assert.ok(await page.evaluate(()=>+document.querySelector('.viewer-header>.glass-edge-light').style.getPropertyValue('--edge-a')>.6),'the header rim brightens near the pointer');
- // The rail's glass carries the same rim light. On PC the rail rests out of view; keyboard focus on its menu button keeps the narrow rail in.
- await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Shift');await page.locator('#sidebarToggleBtn').focus();
- await page.waitForFunction(()=>{const rail=document.querySelector('#sidebar');return Math.abs(rail.getBoundingClientRect().left-12)<0.5&&!rail.getAnimations().some(a=>a.playState==='running');});
- const railRest=await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').boxShadow);
- assert.match(railRest,/inset/);
- await page.mouse.move(120,300,{steps:4});
- await page.waitForFunction(()=>+document.querySelector('#sidebar').style.getPropertyValue('--edge-a')>.8);
- assert.notEqual(await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').boxShadow),railRest,'the rail rim follows the pointer');
+ // PC has no rail on screen any more (the rail rim-light rules stay for a possible return): the header is the only lit bar.
+ assert.equal(await page.locator('#sidebar').isVisible(),false,'no rail on PC');
  // Hit boxes are unchanged: the real button still receives the pointer.
  assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('#scanBtn')?.id,[box.x+box.width/2,box.y+box.height/2]),'scanBtn');
  // Leaving the window returns every rim to rest.
@@ -125,10 +119,9 @@ try{
   img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
   Object.assign(img.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'10'});document.querySelector('main').append(img);});
  await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='media');
- // Content never scrolls under the rail, so the rail thickens its frost with the header (user request 2026-12-04).
- assert.equal(await page.locator('#sidebar').getAttribute('data-backdrop'),'media','the rail follows the header frost');
- // Same frost once the 0.3s fill transition ends.
- await page.waitForFunction(()=>{const fill=(s,layer)=>getComputedStyle(document.querySelector(s),layer).backgroundColor;return fill('#sidebar','::before')===fill('.viewer-header','::after')&&/0\.78\)$/.test(fill('#sidebar','::before'));});
+ // PC has no rail on screen: the hidden rail is skipped by the measurement; the header thickens its frost once the 0.3s fill transition ends.
+ assert.equal(await page.locator('#sidebar').getAttribute('data-backdrop'),null,'the hidden rail is not measured');
+ await page.waitForFunction(()=>/0\.78\)$/.test(getComputedStyle(document.querySelector('.viewer-header'),'::after').backgroundColor));
  // An opaque layer between the header and the photo hides it.
  await page.evaluate(()=>{const h=document.querySelector('.viewer-header').getBoundingClientRect(),d=document.createElement('div');d.id='tone-cover';
   Object.assign(d.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'20',background:'#fff'});document.querySelector('main').append(d);});
@@ -149,23 +142,25 @@ try{
  assert.equal(await page.evaluate(()=>{window.__restoreHits();return window.__toneHits;}),0,'pointer moves do not re-run the backdrop hit tests');
  await page.evaluate(()=>{document.querySelector('#tone-photo').remove();document.querySelector('#tone-cover').remove();scrollTo(0,0);});
  await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='page');
- // Light or dark glass (the engine's rule), one value for both bars: the brightness
- // of the solid CSS backgrounds beneath. A replaced panel is noticed without a scroll.
- const bars=['.viewer-header','#sidebar'];
+ // Light or dark glass (the engine's rule): the brightness of the solid CSS backgrounds beneath.
+ // A replaced panel is noticed without a scroll. PC has no rail on screen, so the header is the only bar.
+ const bars=['.viewer-header'];
  const schemes=()=>page.evaluate(bars=>bars.map(s=>document.querySelector(s).getAttribute('data-glass-scheme')).join('|'),bars);
  const waitSchemes=value=>page.waitForFunction(([bars,value])=>bars.every(s=>document.querySelector(s).getAttribute('data-glass-scheme')===value),[bars,value]);
  const panel=color=>page.evaluate(color=>{document.querySelector('#scheme-panel')?.remove();const d=document.createElement('div');d.id='scheme-panel';
   Object.assign(d.style,{position:'fixed',inset:'0',zIndex:'10',background:color});document.querySelector('main').append(d);},color);
  await waitSchemes('light');
  await panel('#101114');await waitSchemes('dark');
- const flipped=await page.evaluate(()=>[getComputedStyle(document.querySelector('#artistTitle')).color,getComputedStyle(document.querySelector('.glowme-nav button:not(.active)')).color]);
- assert.deepEqual(flipped,['rgb(246, 251, 249)','rgb(246, 251, 249)'],'light text on dark glass in both bars');
+ // The header links and the ⌄ ease their colour; read them once it has settled.
+ await page.waitForFunction(()=>['#pcArtistPicker','#pcViewSwitch [data-pc-view="live"]'].every(s=>!document.querySelector(s).getAnimations().some(a=>a.playState==='running')),null,{timeout:2000}).catch(()=>{});
+ const flipped=await page.evaluate(()=>['#artistTitle','#pcArtistPicker','#pcViewSwitch [data-pc-view="live"]'].map(s=>getComputedStyle(document.querySelector(s)).color));
+ assert.deepEqual(flipped,['rgb(246, 251, 249)','rgb(246, 251, 249)','rgb(246, 251, 249)'],'light text (and the artist ⌄) on dark glass');
  // Mid-gray (0.50) sits between the thresholds: the last scheme stays, so it cannot flicker.
  await panel('#808080');await page.waitForTimeout(400);
- assert.equal(await schemes(),'dark|dark');
+ assert.equal(await schemes(),'dark');
  await panel('#c8c8c8');await waitSchemes('light');
  await panel('#808080');await page.waitForTimeout(400);
- assert.equal(await schemes(),'light|light');
+ assert.equal(await schemes(),'light');
  // A new palette starts from its own default, then follows what lies beneath:
  // Classic over a light panel gets light glass with dark text.
  await panel('#c8c8c8');await page.evaluate(()=>FrommThemes.set('classic'));
@@ -174,15 +169,8 @@ try{
  await page.locator('#scheme-panel').evaluate(e=>e.remove());
  await waitSchemes('dark');
  await page.evaluate(()=>FrommThemes.set('glow'));await waitSchemes('light');
- // Photo/video under either bar thickens the frost of both (one frost, like the scheme).
- await page.evaluate(()=>{const r=document.querySelector('#sidebar').getBoundingClientRect(),img=document.createElement('img');img.id='rail-photo';
-  img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
-  Object.assign(img.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',zIndex:'10'});document.querySelector('main').append(img);});
- await page.waitForFunction(()=>document.querySelector('#sidebar').getAttribute('data-backdrop')==='media');
- assert.equal(await tone(),'media','the header follows the rail frost');
- await page.locator('#rail-photo').evaluate(e=>e.remove());
- await page.waitForFunction(()=>document.querySelector('#sidebar').getAttribute('data-backdrop')==='page');
- assert.equal(await tone(),'page','both bars return to the page frost');
+ // (The rail-frost sync of 2026-12-04 has nothing to follow on PC now: the hidden rail keeps no tone or scheme.)
+ assert.equal(await page.evaluate(()=>['data-backdrop','data-glass-scheme'].some(a=>document.querySelector('#sidebar').hasAttribute(a))),false,'the hidden rail carries no tone');
  // Glass OFF removes the tone and the scheme from both bars.
  await page.evaluate(()=>FrommGlassSettings.set({enabled:false},{immediate:true}));
  await page.waitForFunction(()=>!document.querySelector('.viewer-header').hasAttribute('data-backdrop'));
@@ -203,5 +191,5 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('glass-light')),false);
   assert.equal(await page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge');return !e||e.hidden;}),true);
   assert.deepEqual(errors,[]);await context.close();}
- console.log(`1440: rest/pointer rims, header lift, soft scroll edge under the header, backdrop tone (new content, opaque cover, ${hits.calls} hit tests in 1s of scrolling), shared light/dark glass with hysteresis, shared frost, reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS`);
+ console.log(`1440: rest/pointer rims, header lift, soft scroll edge under the header, backdrop tone (new content, opaque cover, ${hits.calls} hit tests in 1s of scrolling), light/dark glass with hysteresis (header only, no rail on PC), reduced motion, glass OFF, forced colors, themes, login and phone fallbacks PASS`);
 }finally{await browser.close();await server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

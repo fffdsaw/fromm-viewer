@@ -462,6 +462,9 @@
  }
  :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcArtistPicker:not(#pc-view-flat):is(:hover,[aria-expanded="true"]){color:var(--theme-accent)!important}
  :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcArtistPicker:focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
+ /* Like the links: the ⌄ keeps the scheme's text colour on the dark and Classic light glass; :is(…,*) outranks the accent/hover rule. */
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-glass-scheme="dark"] #pcArtistPicker:not(#pc-view-flat):is([aria-expanded],*){color:#f6fbf9!important}
+ :root[data-fromm-theme="classic"].glass-light.pc-layout .viewer-header[data-glass-scheme="light"] #pcArtistPicker:not(#pc-view-flat):is([aria-expanded],*){color:#1b1d22!important}
  #pcArtistPicker::before{display:none}
  #pcArtistPicker .filter-chevron{width:18px;height:18px;transition:transform .16s}
  #pcArtistPicker[aria-expanded="true"] .filter-chevron,#pcFilterPicker[aria-expanded="true"] .filter-chevron{transform:rotate(180deg)}

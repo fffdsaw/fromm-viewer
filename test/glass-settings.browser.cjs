@@ -1,6 +1,6 @@
 'use strict';
 const{chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const{serve,open,seed}=require('./helpers/phase3-fixture.cjs');
+const{serve,open,seed,openRail}=require('./helpers/phase3-fixture.cjs');
 const key='fromm.pcGlass.v1',out=process.env.GLASS_SETTINGS_DIR;
 const ready=p=>p.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('),null,{timeout:7000});
 const navFace='.rail-pointer-light .control-glass-surface',tunableFace='.glass-preview-lens .control-glass-surface';
@@ -11,7 +11,7 @@ function scale(p){return p.locator(tunableFace).evaluate(e=>{
 const geometry=p=>p.evaluate(()=>Object.fromEntries(['.viewer-header','#timeline','.media-card','.card-download','#sortBtn'].map(s=>[s,document.querySelector(s)?.getBoundingClientRect().toJSON()])));
 async function shot(p,name){if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,name+'.png'),animations:'disabled'});}}
 async function clickRailSettings(p){
- await p.locator('#sidebar').hover({position:{x:20,y:20}});
+ await openRail(p);
  await p.waitForFunction(()=>document.documentElement.classList.contains('sidebar-open'));
  await p.locator('#glassSettingsBtn').click();await p.locator('[data-settings-tab="glass"]').click();
 }

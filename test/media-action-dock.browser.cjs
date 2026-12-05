@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,openRail}=require('./helpers/phase3-fixture.cjs');
 (async()=>{const server=await serve(),browser=await chromium.launch();try{
  const {page,context,errors}=await open(browser,server.url,{width:1440,height:900});await page.evaluate(()=>setFilter('image'));
  await page.waitForFunction(()=>!document.querySelector('#mediaActionDock').hidden);const dock=page.locator('#mediaActionDock');
@@ -14,7 +14,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
  await page.evaluate(()=>{scrollTo(0,2200);setTimeout(()=>render(),90);window.topSamples=[];const sample=()=>{topSamples.push(scrollY);if(topSamples.length<70)requestAnimationFrame(sample);};requestAnimationFrame(sample);});await page.locator('#scrollTopBtn').click();await page.waitForFunction(()=>scrollY<1&&!document.querySelector('#scrollTopBtn').classList.contains('is-returning'));const samples=await page.evaluate(()=>topSamples);assert.ok(samples.some(y=>y>20&&y<1800),'top return has visible intermediate frames');
  await page.evaluate(()=>scrollTo(0,2200));await page.locator('#scrollTopBtn').click();await page.waitForTimeout(70);await page.mouse.wheel(0,350);await page.waitForTimeout(180);const interrupted=await page.evaluate(()=>scrollY);await page.waitForTimeout(550);assert.ok(Math.abs(await page.evaluate(()=>scrollY)-interrupted)<3,'wheel cancels automatic return');assert.equal(await page.locator('#scrollTopBtn').evaluate(e=>e.classList.contains('is-returning')),false);
  await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>{scrollTo(0,2200);FrommViewState.toStart();});assert.equal(await page.evaluate(()=>scrollY),0);await page.emulateMedia({reducedMotion:'no-preference'});
- await page.locator('#sidebar').hover({position:{x:20,y:20}});await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().width>260);
+ await openRail(page);await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().width>260);
  for(const name of ['sound','video','media','all']){
   const button=page.locator(`[data-glow-nav="${name}"]`);await button.hover();await page.waitForFunction(name=>{const a=document.querySelector(`[data-glow-nav="${name}"]`).getBoundingClientRect(),b=document.querySelector('.rail-pointer-light').getBoundingClientRect();return Math.abs(a.y-b.y)<1;},name);const row=await button.boundingBox(),light=await page.locator('.rail-pointer-light').boundingBox();assert.ok(Math.abs(row.y-light.y)<1,'capsule aligns after its short glide');
   const trails=await page.locator('.glowme-nav button').evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).backgroundColor!=='rgba(0, 0, 0, 0)'||getComputedStyle(n).boxShadow!=='none').map(n=>n.dataset.glowNav));assert.deepEqual(trails,[await page.locator('.glowme-nav [aria-current="page"]').getAttribute('data-glow-nav')],'only the selected row paints a persistent capsule; hover uses one moving layer');

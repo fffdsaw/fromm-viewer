@@ -58,6 +58,8 @@ async function volumeUI(p,root,media,{touch=false}={}){
    await p.evaluate(count=>{state.rooms=state.rooms.slice(0,count);document.querySelectorAll('#rooms .room').forEach((row,i)=>{if(i>=count)row.remove()});},count);
    for(const expanded of [false,true]){
     await p.evaluate(value=>{FrommGlowME.setRailOpen(value);document.querySelector('#rooms').scrollTop=0;},expanded);await p.waitForTimeout(260);
+    // On PC the rail also slides in from out of view (280ms); measure at rest.
+    await p.waitForFunction(()=>!document.querySelector('#sidebar').getAnimations().some(a=>a.playState==='running'));
     const geometry=await p.evaluate(()=>{const rooms=document.querySelector('#rooms'),area=rooms.getBoundingClientRect(),rows=[...rooms.children].map(el=>{const avatar=el.querySelector('.rail-avatar').getBoundingClientRect(),row=el.getBoundingClientRect();return{top:row.top,bottom:row.bottom,avatarTop:avatar.top,avatarBottom:avatar.bottom,size:avatar.width};}),visible=rows.filter(r=>r.bottom>area.top&&r.top<area.bottom);return{area:area.toJSON(),rows,visible,scroll:rooms.scrollHeight-rooms.clientHeight};});
     assert.ok(geometry.visible.length>0);
     assert.ok(geometry.visible.every(r=>r.avatarTop>=geometry.area.top&&r.avatarBottom<=geometry.area.bottom),'initial visible avatars are complete '+JSON.stringify({width,height,count,expanded,...geometry}));

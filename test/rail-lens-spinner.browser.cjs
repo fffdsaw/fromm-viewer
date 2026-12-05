@@ -1,11 +1,11 @@
 'use strict';
 const{chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const{serve,open}=require('./helpers/phase3-fixture.cjs');
+const{serve,open,openRail,revealRail}=require('./helpers/phase3-fixture.cjs');
 const out=process.env.RAIL_LENS_DIR;
 async function shot(p,name,clip){if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,name+'.png'),...(clip?{clip}:{})});}}
 async function cursorLens(p,label){
  await p.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('));
- await p.locator('#sidebar').hover({position:{x:20,y:20}});await p.waitForTimeout(300);
+ await openRail(p);await p.waitForTimeout(300);
  const artist=await p.locator('.room.active').evaluate(e=>({shadow:getComputedStyle(e).boxShadow,color:getComputedStyle(e).backgroundColor,border:getComputedStyle(e.querySelector('.rail-avatar')).outline}));
  await p.locator('[data-glow-nav="sound"]').hover();
  await p.waitForFunction(()=>{const face=document.querySelector('.rail-lens-surface'),id=/url\(["']?#([^"')]+)/.exec(face?.style.backdropFilter)?.[1];return document.getElementById(id)?.querySelector('feImage[result="specMap"]');});
@@ -31,7 +31,10 @@ async function cursorLens(p,label){
 }
 async function playingFallback(p){
  for(const theme of ['sky','classic','lavender','glow']){await p.evaluate(theme=>FrommThemes.set(theme),theme);await p.waitForFunction(scheme=>document.querySelector('.rail-pointer-light')?.dataset.controlOptics==='engine'&&document.querySelector('.rail-lens-surface')?.dataset.scheme===scheme,theme==='classic'?'dark':'light');const resources=await p.evaluate(()=>FrommControlGlass.snapshot);assert.ok(resources.limit===null&&resources.live<=resources.count&&resources.builds-resources.disposed===resources.live,'theme re-bakes bounded engines without leaks');}
- const target=p.locator('[data-glow-nav="image"]');await target.hover();await p.waitForTimeout(300);await p.waitForFunction(()=>document.querySelector('.rail-pointer-light').dataset.phase==='idle'&&document.querySelector('.rail-pointer-light').dataset.target==='image');const before=await target.boundingBox();
+ const target=p.locator('[data-glow-nav="image"]');await revealRail(p);await target.hover();await p.waitForTimeout(300);
+ // The rail opens after its short hover pause; measure once its width has settled.
+ await p.waitForFunction(()=>document.documentElement.classList.contains('sidebar-open')&&!document.querySelector('#sidebar').getAnimations().some(a=>a.playState==='running'));
+ await p.waitForFunction(()=>document.querySelector('.rail-pointer-light').dataset.phase==='idle'&&document.querySelector('.rail-pointer-light').dataset.target==='image');const before=await target.boundingBox();
  await p.evaluate(()=>{const v=document.createElement('video');v.id='playing-optics-fixture';Object.defineProperties(v,{readyState:{get:()=>2},paused:{get:()=>false},ended:{get:()=>false}});document.body.append(v);v.dispatchEvent(new Event('playing',{bubbles:true}));});
  await p.waitForFunction(()=>document.querySelector('.rail-pointer-light')?.dataset.controlOptics==='engine');
  const look=await p.locator('.rail-pointer-light').evaluate(el=>{const s=getComputedStyle(el);return{opacity:s.opacity,background:s.backgroundImage,color:s.backgroundColor,border:s.borderWidth}});

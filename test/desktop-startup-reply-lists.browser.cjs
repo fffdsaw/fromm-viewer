@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {serve,open,seed}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,seed,openRail}=require('./helpers/phase3-fixture.cjs');
 (async()=>{const server=await serve(),browser=await chromium.launch();let release=()=>{};try{
  // A cold browser must build the navigation before a slow Native bridge loads.
  const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'}),page=await context.newPage(),errors=[];
@@ -8,7 +8,7 @@ const {serve,open,seed}=require('./helpers/phase3-fixture.cjs');
  const held=new Promise(r=>release=r);await page.route('**/web-native-live.js*',async route=>{nativeHeld=true;markNative();await held;await route.continue();});
  await page.route('https://fixture.test/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#94d9c4"/></svg>'}));
  await page.goto(server.url,{waitUntil:'commit'});await page.waitForFunction(()=>document.documentElement.classList.contains('glowme-shell-ready'));await nativeStarted;assert.equal(nativeHeld,true);assert.equal(await page.locator('.glowme-nav button').count(),9);assert.equal(await page.locator('.toolbar > [data-filter]').count(),0);await seed(page);
- await page.locator('#sidebar').hover({position:{x:20,y:20}});await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().width>260);
+ await openRail(page);await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().width>260);
  const logo=await page.locator('.rail-head .brand img').boundingBox(),rail=await page.locator('#sidebar').boundingBox();assert.ok(Math.abs(logo.x+logo.width/2-rail.x-rail.width/2)<2,'brand is centered in expanded rail');
  const sound=page.locator('[data-glow-nav="sound"]');await sound.hover();await page.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));
  const selected=await page.locator('.glowme-nav [aria-current="page"]').evaluate(el=>({background:getComputedStyle(el).backgroundColor,shadow:getComputedStyle(el).boxShadow,weight:getComputedStyle(el).fontWeight}));assert.equal(selected.background,'rgb(201, 233, 218)','selected row remains distinguishable during hover');assert.equal(selected.shadow,'none','selected row is a flat single-color surface');assert.equal(await page.locator('.glowme-nav [aria-current="page"] .control-glass-surface').count(),0,'selection has no optical overlay');assert.equal(selected.weight,'700');

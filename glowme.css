@@ -762,6 +762,19 @@ html.glowme .reply-content{color:#244c42}
  /* Keep the rail above the pinned header for the entire width transition. */
  .glowme-phase3.pc-layout #sidebar{z-index:500}
 }
+/* PC: the rail stays out of view until the pointer reaches the left edge (#railEdge), then peeks as the narrow rail. */
+#railEdge{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .glowme-phase3.pc-layout .main,.glowme-phase3.pc-layout[data-glow-layout="pinned"] .main{margin-left:0}
+ /* Starts below the header: a pointer coming down from the browser toolbar at the corner does not pop the rail. */
+ .glowme-phase3.pc-layout #railEdge{display:block;position:fixed;left:0;top:96px;bottom:0;width:20px;z-index:501}
+ .glowme-phase3.pc-layout.sidebar-open #railEdge{pointer-events:none}
+ .glowme-phase3.pc-layout #sidebar,.glowme-phase3.pc-layout[data-glow-layout="pinned"] #sidebar{transition-property:width,transform;transition-duration:200ms,280ms;transition-timing-function:cubic-bezier(.2,.8,.2,1),cubic-bezier(.3,1.3,.5,1)}
+ .glowme-phase3.pc-layout:not(.rail-peek):not(.sidebar-open) #sidebar{transform:translateX(calc(-100% - 40px))!important;transition-duration:200ms,220ms;transition-timing-function:cubic-bezier(.2,.8,.2,1),cubic-bezier(.5,0,.8,.4)}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
+ .glowme-phase3.pc-layout #sidebar,.glowme-phase3.pc-layout[data-glow-layout="pinned"] #sidebar{transition:none}
+}
 
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .glowme-phase3.pc-layout.pc-collection.pc-has-list-refresh #scanBtn{display:none!important}

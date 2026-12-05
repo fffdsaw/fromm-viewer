@@ -4,6 +4,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const {revealRail}=require('./helpers/phase3-fixture.cjs');
 const root=path.resolve(__dirname,'..');
 async function ensureToolsOpen(page){if(await page.locator('#chatToolsPanel').getAttribute('aria-hidden')==='true')await page.locator('#chatToolsBtn').click();}
 async function ensureCalendarOpen(page){if(await page.locator('#dateCalendar').getAttribute('aria-hidden')==='true')await page.locator('#datePickerBtn').click();}
@@ -177,8 +178,8 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
    assert.equal(await page.evaluate(()=>state.chatQuery),'일반 대화');
    await ensureToolsOpen(page);await page.locator('#chatSearchClear').click();
    assert.equal(await page.locator('#chatMatchNav').isVisible(),false);
-   await page.locator('[data-filter="media"]').click();assert.equal(await page.locator('.media-card').count(),1);
-   await page.locator('[data-filter="all"]').click();assert.equal(await page.locator('.msg').count(),messages.length);
+   await revealRail(page);await page.locator('[data-filter="media"]').click();assert.equal(await page.locator('.media-card').count(),1);
+   await revealRail(page);await page.locator('[data-filter="all"]').click();assert.equal(await page.locator('.msg').count(),messages.length);
    // Far-apart matches keep the full conversation but render a bounded window.
    await page.evaluate(()=>{
     window.smallHistory=state.chatMessages;

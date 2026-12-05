@@ -28,4 +28,15 @@ async function open(browser,url,{width=1440,height=900,installed=false,login=fal
   if(u.origin===new URL(url).origin)return route.continue();return route.abort();
  });await page.goto(url);if(!login)await seed(page);return{page,context,errors};
 }
-module.exports={serve,seed,open};
+// PC keeps the rail out of view at rest; bring it in as a person does, by moving the pointer to the left edge (below the header).
+const railInPlace=()=>{const rail=document.querySelector('#sidebar'),r=rail.getBoundingClientRect();return document.documentElement.matches('.rail-peek,.sidebar-open')&&Math.abs(r.left-12)<0.5&&!rail.getAnimations().some(a=>a.playState==='running');};
+async function revealRail(page,y){
+ // No-op on phones/tablets and on app versions before the hidden rail (performance comparisons load an older build).
+ if(!await page.evaluate(()=>matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)').matches&&!!document.querySelector('#railEdge')))return;
+ // Two single-step moves inside the edge strip: real movement even if the pointer already rests there, without crossing the rail.
+ y??=Math.round(page.viewportSize().height/2);await page.mouse.move(3,y);await page.mouse.move(2,y);
+ await page.waitForFunction(railInPlace);
+}
+// Edge first, then into the rail: the full rail opens after its short hover pause.
+async function openRail(page){await revealRail(page);await page.locator('#sidebar').hover({position:{x:20,y:20}});await page.waitForFunction(()=>document.documentElement.classList.contains('sidebar-open'));}
+module.exports={serve,seed,open,revealRail,openRail};

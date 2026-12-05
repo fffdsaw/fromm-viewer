@@ -1,15 +1,15 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
-const {serve,open,seed}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,seed,openRail}=require('./helpers/phase3-fixture.cjs');
 (async()=>{const server=await serve(),browser=await chromium.launch();try{
  const fixtureBrowser={newContext:async options=>{const context=await browser.newContext(options);await context.addInitScript(()=>{Object.defineProperty(navigator,'deviceMemory',{get:()=>8});Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8});});return context;}};
  const {page,context,errors}=await open(fixtureBrowser,server.url,{login:true});
  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('/vendor/meapri/')).length),0,'login does not download the unused optics engine');
  let release;const held=new Promise(r=>release=r);await page.route('**/vendor/meapri/liquid-glass.js*',async route=>{await held;await route.continue();});
- await seed(page);await page.locator('#sidebar').hover({position:{x:20,y:20}});assert.equal(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded'),'true','rail opens while optics download is pending');
+ await seed(page);await openRail(page);assert.equal(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded'),'true','rail opens while optics download is pending');
  assert.equal(await page.evaluate(()=>FrommControlGlass.snapshot.live),0);await page.keyboard.press('Escape');assert.equal(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded'),'false');
  release();await page.waitForFunction(()=>document.querySelector('.rail-pointer-light .control-glass-surface')?.style.backdropFilter.includes('url('));
- await page.mouse.move(700,200);await page.waitForTimeout(300);await page.locator('#sidebar').hover({position:{x:20,y:20}});await page.waitForTimeout(40);
+ await page.mouse.move(700,200);await page.waitForTimeout(300);await openRail(page);await page.waitForTimeout(40);
  const sidebar=page.locator('#sidebar');
  assert.equal(await sidebar.evaluate(el=>getComputedStyle(el).backdropFilter),'none','expanding rail never uses a pane lens');
  await page.waitForFunction(()=>!FrommGlowME.railAnimating);

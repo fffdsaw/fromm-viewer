@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
 const out=process.env.GLASS_SETTINGS_DIR;
 const preview='.glass-preview-lens';
 async function show(page){await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="glass"]').click();}
@@ -22,7 +22,7 @@ async function channels(page,expected){await page.waitForFunction(({selector,exp
   await channels(page,[68]);
   const box=await page.locator('#glassSettingsDialog').boundingBox();assert.ok(box.width<=400&&box.x>=0&&box.y>=0&&box.y+box.height<=viewport.height+1,'compact panel fits screen');
   assert.equal(await page.locator('#glassSettingsDialog').evaluate(el=>el.matches(':modal')),viewport.width<700);
-  if(viewport.width>700){assert.ok(box.x>viewport.width/2,'desktop panel leaves the page in view');await page.locator('[data-glow-nav="video"]').hover();await page.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));}
+  if(viewport.width>700){assert.ok(box.x>viewport.width/2,'desktop panel leaves the page in view');await revealRail(page);await page.locator('[data-glow-nav="video"]').hover();await page.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));}
   assert.equal(await page.locator('#glassSettingsDialog').evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter),'none');
   await page.locator('[name="refraction"]').fill('80');await channels(page,[160]);
   await page.locator('[name="blur"]').fill('6');await page.waitForFunction(selector=>{const el=document.querySelector(selector),face=el?.querySelector('.control-glass-surface')||el,id=/url\(["']?#([^"')]+)/.exec(face?.style.backdropFilter)?.[1];return Number(document.getElementById(id)?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation'))===6;},preview);assert.equal((await optics(page)).blur,6,'small-control blur is not silently reduced');

@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
 async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{const pixels=async src=>{const img=new Image();img.src='data:image/png;base64,'+src;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return {data:ctx.getImageData(0,0,c.width,c.height).data,width:c.width};};const [first,second]=await Promise.all([pixels(a),pixels(b)]),x=first.data,y=second.data;let count=0;const rows=new Set();for(let i=0;i<x.length;i+=4)if(Math.max(Math.abs(x[i]-y[i]),Math.abs(x[i+1]-y[i+1]),Math.abs(x[i+2]-y[i+2]))>8){count++;rows.add(Math.floor(i/4/first.width));}return {count,rows:rows.size};},[a.toString('base64'),b.toString('base64')]);}
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true});try{
  const {page,context,errors}=await open(browser,server.url,{width:1440,height:900});
@@ -42,6 +42,6 @@ async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{con
   await page.waitForFunction(()=>!document.querySelector('[data-glow-nav="media"]').disabled&&!document.documentElement.classList.contains('sidebar-open')&&(!window.__railFocus||window.__railBlur));
  }
  await page.mouse.move(800,500);assert.equal(await page.locator('.glowme-nav').evaluate(el=>el.classList.contains('rail-pointer-tracking')),false);
- await page.emulateMedia({reducedMotion:'reduce'});await all.hover();assert.equal(await lens.isVisible(),false);await page.emulateMedia({reducedMotion:'no-preference'});await page.emulateMedia({forcedColors:'active'});assert.equal(await lens.isVisible(),false);
+ await revealRail(page);await page.emulateMedia({reducedMotion:'reduce'});await all.hover();assert.equal(await lens.isVisible(),false);await page.emulateMedia({reducedMotion:'no-preference'});await page.emulateMedia({forcedColors:'active'});assert.equal(await lens.isVisible(),false);
  assert.deepEqual(errors,[]);await context.close();console.log('Three themes: direct pointer optics, no spring/stretch/settling, actual glyph refraction/RGB separation, retained selection, one reused lens, routes/accessibility PASS');
 }finally{await browser.close();await server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

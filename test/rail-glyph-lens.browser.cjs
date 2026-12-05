@@ -1,12 +1,12 @@
 'use strict';
 // The supplied calendar clip is reference only; recording contains synthetic Viewer data.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,openRail}=require('./helpers/phase3-fixture.cjs');
 (async()=>{
  const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})}),out=process.env.CONVERSATION_DIR;
  const high={newContext:async options=>{const context=await browser.newContext({...options,...(out?{recordVideo:{dir:path.join(out,'rail-motion'),size:{width:1440,height:900}}}:{})});await context.addInitScript(()=>{Object.defineProperty(navigator,'deviceMemory',{get:()=>8});Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8})});return context}};
  try{for(const cfg of [{width:1440},{width:780,installed:true}]){
-  const {page,context,errors}=await open(high,server.url,cfg);await page.locator('#sidebar').hover({position:{x:20,y:20}});await page.waitForTimeout(350);
+  const {page,context,errors}=await open(high,server.url,cfg);await openRail(page);await page.waitForTimeout(350);
   const artist=await page.locator('.room.active').evaluate(e=>({background:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,outline:getComputedStyle(e.querySelector('.rail-avatar')).outline}));
   await page.locator('[data-glow-nav="sound"]').hover();await page.waitForFunction(()=>{const face=document.querySelector('.rail-lens-surface'),id=/url\(["']?#([^"')]+)/.exec(face?.style.backdropFilter)?.[1];return document.querySelector('.rail-pointer-light')?.dataset.controlOptics==='engine'&&document.getElementById(id)?.querySelector('feImage[result="specMap"]')});await page.waitForTimeout(350);
   const single=await page.evaluate(()=>{
@@ -49,7 +49,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   assert.deepEqual(await page.locator('.room.active').evaluate(e=>({background:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,outline:getComputedStyle(e.querySelector('.rail-avatar')).outline})),artist);
   await page.mouse.move(600,350);
   assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.glowme-nav .control-glass-surface')].filter(el=>getComputedStyle(el).visibility!=='hidden'&&Number(getComputedStyle(el).opacity)>0&&Number(getComputedStyle(el.parentElement).opacity)>0).length)<=1,'leave hands back to the selected face without a second fading lens');
-  await page.emulateMedia({reducedMotion:'reduce'});await page.locator('#sidebar').hover({position:{x:20,y:20}});await page.locator('[data-glow-nav="sound"]').hover();assert.equal(await page.locator('.rail-pointer-light').isVisible(),false);assert.deepEqual(errors,[]);
+  await page.emulateMedia({reducedMotion:'reduce'});await openRail(page);await page.locator('[data-glow-nav="sound"]').hover();assert.equal(await page.locator('.rail-pointer-light').isVisible(),false);assert.deepEqual(errors,[]);
   await context.close();console.log(`${cfg.width}${cfg.installed?' PWA simulation':''}: direct pointer tracking, no stretch/settle, real glyph refraction, one stable map, clickable routes, unchanged artists and reduced motion PASS`);
  }}finally{await browser.close();await server.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

@@ -1,7 +1,7 @@
 'use strict';
-// Same public route a person takes: on PC the header's LIVE/Channel links (Replay is
-// the last item of Channel's content menu); elsewhere the floating rail; the legacy
-// baseline uses its tabs.
+// Same public route a person takes: on PC LIVE/Channel are header links (Replay is the
+// last item of Channel's content menu) and the artist filters stay in the rail;
+// phones use the floating rail for all; the legacy baseline uses its tabs.
 async function headerLink(page,mode){
  const link=page.locator(`#pcViewSwitch [data-pc-view="${mode}"]`);
  await link.click();
@@ -20,7 +20,7 @@ async function pcRoute(page,mode){
  await page.waitForFunction(()=>state.live.centerMode==='replay'&&!window.FrommMorphMenus?.snapshot.open);
 }
 module.exports=async(page,mode)=>{
- if(await page.locator('#pcViewSwitch').isVisible())return pcRoute(page,mode);
+ if(['live','replay','channel'].includes(mode)&&await page.locator('#pcViewSwitch').isVisible())return pcRoute(page,mode);
  if(await page.locator('.glowme-phase3').count()){
   await page.locator('#sidebarToggleBtn').focus();
   if(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded')!=='true')await page.keyboard.press('Enter');

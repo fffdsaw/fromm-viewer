@@ -351,6 +351,7 @@
   }
   // Fit the actual artist count, including the ninth row. When the list is
   // longer than the viewport, reserve whole rows and expose its scrollbar.
+  let railFit=null;
   function fitArtistRail(){
     const rooms=$('#rooms'),rows=[...rooms.querySelectorAll('.room')],buttons=[...nav.querySelectorAll('button')].filter(button=>button.checkVisibility());
     if(!rows.length||!buttons.length)return;
@@ -363,6 +364,16 @@
     const total=(nav.getBoundingClientRect().height+artists.getBoundingClientRect().height)/scale;
     const navGaps=(parseFloat(navCSS.rowGap)||0)*(buttons.length-1)+buttons.reduce((sum,button)=>{const css=getComputedStyle(button);return sum+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);},0);
     let navHeight=nav.getBoundingClientRect().height/scale,rowHeight=44;
+    // PC: the open rail's foot is one row instead of a stack, so the artist area grows. Keep the
+    // closed rail's nav and row sizes (nothing moves while the rail opens); the list only shows more.
+    const open=document.documentElement.classList.contains('sidebar-open');
+    if(desktop&&open&&railFit?.count===count){
+      const held=railFit,room=Math.max(0,total-held.navHeight-inset-4);
+      const shown=Math.max(1,Math.min(count,Math.floor((room-padding+held.gap)/(held.rowHeight+held.gap))));
+      rooms.style.setProperty('--rail-rooms-height',(shown*held.rowHeight+(shown-1)*held.gap+padding)+'px');
+      sidebar.classList.toggle('rail-artists-scrollable',shown<count);
+      return;
+    }
     if(desktop){
       const needed=count*44+(count-1)*gap+padding+inset+4;
       const height=Math.max(34,Math.min(42,Math.floor((total-needed-navGaps)/buttons.length)));
@@ -382,6 +393,7 @@
     rooms.style.setProperty('--rail-room-gap',gap+'px');
     rooms.style.setProperty('--rail-rooms-height',height+'px');
     sidebar.classList.toggle('rail-artists-scrollable',visible<count);
+    railFit=desktop&&!open?{count,navHeight,rowHeight,gap}:null;
   }
   new ResizeObserver(fitArtistRail).observe(artists);
   new MutationObserver(decorateRooms).observe($('#rooms'),{childList:true});decorateRooms();
@@ -393,9 +405,9 @@
   // logout stay authoritative (and in place on phones); the foot mirrors them.
   const railFoot=document.createElement('div');railFoot.className='rail-foot';
   const railToken=document.createElement('div');railToken.className='rail-token';railToken.title='로그인 토큰 남은 유효시간';
-  railToken.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="glowme-sr">로그인 남은 시간 </span><span class="rail-token-text"></span>';
+  railToken.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="glowme-sr">로그인 남은 시간 </span><span class="rail-token-text"></span><span class="rail-token-left" aria-hidden="true">남음</span>';
   const railLogout=document.createElement('button');railLogout.type='button';railLogout.className='rail-logout';railLogout.title='로그아웃';railLogout.setAttribute('aria-label','로그아웃');
-  railLogout.innerHTML=($('#logoutMiniBtn svg')?.outerHTML||'')+'<span class="rail-foot-label">로그아웃</span>';
+  railLogout.innerHTML=$('#logoutMiniBtn svg')?.outerHTML||'';
   railLogout.onclick=()=>$('#logoutMiniBtn').click();
   railFoot.append(railToken,railLogout);sidebar.append(railFoot);
   const tokenWrap=$('#tokenLifeWrap'),tokenText=$('#tokenLifeText'),headerLogout=$('#logoutMiniBtn'),railTokenText=railToken.querySelector('.rail-token-text');
@@ -409,7 +421,6 @@
   function placeRailSettings(){
     const footer=sidebar.querySelector('.glass-settings-footer');if(!mediaPC.matches||!footer||footer.parentElement===railFoot)return;
     const focused=footer.contains(document.activeElement)?document.activeElement:null;
-    const trigger=footer.querySelector('#glassSettingsBtn');if(trigger&&!trigger.querySelector('.rail-foot-label'))trigger.insertAdjacentHTML('beforeend','<span class="rail-foot-label">설정</span>');
     railLogout.before(footer);focused?.focus({preventScroll:true});
   }
   new MutationObserver(placeRailSettings).observe(railHead,{childList:true});

@@ -425,7 +425,7 @@
    Login time, settings and logout sit at the bottom of the rail instead, and
    the rail drops LIVE/Replay/Channel (Replay is in Channel's content menu).
    Phones and tablets keep their header and rail as they are. */
-#pcViewSwitch,.rail-foot,.rail-foot-label,#timeline .replay-content-tabs{display:none}
+#pcViewSwitch,.rail-foot,#timeline .replay-content-tabs{display:none}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .glowme.glowme-phase3.pc-layout .topbar :is(#tokenLifeWrap,#logoutMiniBtn){display:none!important}
  .glowme.glowme-phase3.pc-layout .viewer-header .topbar .header-icon-cluster:has(#pcViewSwitch)::before{display:none!important}
@@ -450,31 +450,44 @@
  .glowme-live-broadcasting #pcViewSwitch .pc-view-dot{background:#e52f42;animation:pc-live-pulse 1.8s ease-out infinite}
  @keyframes pc-live-pulse{0%{box-shadow:0 0 0 0 #e52f4266}70%,100%{box-shadow:0 0 0 6px #e52f4200}}
 
- /* Rail: no LIVE/Replay/Channel; the foot keeps each row the same height narrow or open, so the artist list never jumps.
-    Its 32px rows leave room for nine artists without scrolling at 1536x838 (the reported desktop size). */
+ /* Rail: no LIVE/Replay/Channel. The foot follows the mock: narrow, the login time, settings and logout stack as plain icons
+    (32px rows leave room for nine artists without scrolling at 1536x838, the reported desktop size); open, one row with a
+    "time 남음" pill on the left and round settings/logout buttons on the right. */
  .glowme-phase3.pc-layout .glowme-nav :is([data-glow-nav="live"],[data-glow-nav="replay"],[data-glow-nav="channel"]){display:none!important}
  .glowme-phase3.pc-layout #sidebar .rail-foot{display:flex;flex-direction:column;gap:0;flex:none;padding-top:4px;border-top:1px solid color-mix(in srgb,var(--theme-line) 60%,transparent)}
  .glowme-phase3.pc-layout #sidebar .rail-foot [hidden]{display:none!important}
- .glowme-phase3.pc-layout #sidebar .rail-token{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:32px;margin-inline:-6px;color:var(--theme-text);font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+ .glowme-phase3.pc-layout #sidebar .rail-token{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;height:32px;margin-inline:-6px;color:var(--theme-text);font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
  .glowme-phase3.pc-layout #sidebar .rail-token svg{flex:none;width:16px;height:16px}
  .glowme-phase3.pc-layout #sidebar .rail-token-text{max-width:100%;overflow:hidden;text-overflow:ellipsis}
- .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token{flex-direction:row;justify-content:flex-start;gap:13px;margin-inline:0;padding:0 13px;font-size:13px}
- .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token svg{width:22px;height:22px}
+ .glowme-phase3.pc-layout #sidebar .rail-token-left{display:none}
  .glowme-phase3.pc-layout #sidebar .rail-foot .glass-settings-footer{position:static;display:block;width:auto;height:32px;min-height:0;margin:0}
  :root[data-fromm-theme].glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout){
-  display:flex;align-items:center;justify-content:flex-start;gap:13px;box-sizing:border-box;width:100%;height:32px;min-height:0;margin:0;padding:0 13px;
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;height:32px;min-width:0;min-height:0;margin:0;padding:0;
   border:1px solid transparent;border-color:transparent!important;border-radius:14px;background:transparent!important;box-shadow:none!important;
-  color:var(--theme-text)!important;font:inherit;font-size:14px;white-space:nowrap;overflow:hidden;cursor:pointer;
+  color:var(--theme-text)!important;cursor:pointer;
  }
+ .glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout) svg{flex:none;width:20px;height:20px}
+ /* Open: one row. */
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot{flex-direction:row;align-items:center;gap:6px;padding:8px 2px 0}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token{flex:0 1 auto;flex-direction:row;gap:7px;height:36px;min-width:0;margin:0;padding:0 14px;font-size:13px;
+  border:1px solid color-mix(in srgb,var(--theme-line) 75%,transparent);border-radius:999px;background:color-mix(in srgb,var(--theme-card) 62%,transparent)}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token svg{width:17px;height:17px}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token-left{display:inline}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot .glass-settings-footer{flex:none;width:36px;height:36px;margin-left:auto}
+ :root[data-fromm-theme].glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout){flex:none;width:36px;height:36px;border-radius:50%;
+  border-color:color-mix(in srgb,var(--theme-line) 75%,transparent)!important;background:color-mix(in srgb,var(--theme-card) 62%,transparent)!important}
+ /* Without the settings button (its module did not load), logout takes the right end. */
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot .rail-logout{margin-left:auto}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot .glass-settings-footer~.rail-logout{margin-left:0}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout) svg{width:18px;height:18px}
  :root[data-fromm-theme].glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout):is(:hover,:focus-visible){background:color-mix(in srgb,var(--theme-selected) 55%,transparent)!important}
  :root[data-fromm-theme].glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout):focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
- .glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout) svg{flex:none;width:22px;height:22px}
- /* Settings and logout are plain rows like the mock; the settings button's lens face stays out of the foot. */
+ /* The settings button's lens face stays out of the foot. */
  .glowme-phase3.pc-layout #sidebar .rail-foot #glassSettingsBtn>.control-glass-surface{display:none!important}
- .glowme-phase3.pc-layout #sidebar .rail-foot .rail-foot-label{display:inline;visibility:hidden}
- .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot .rail-foot-label{visibility:visible}
  :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout #sidebar[data-glass-scheme="dark"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){color:#f6fbf9!important}
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="dark"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#ffffff47!important;background:#ffffff1f!important}
  :root[data-fromm-theme="classic"].glass-light.pc-layout #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){color:#1b1d22!important}
+ :root[data-fromm-theme="classic"].glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#0000002e!important;background:#ffffff80!important}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
  .glowme-live-broadcasting #pcViewSwitch .pc-view-dot{animation:none}

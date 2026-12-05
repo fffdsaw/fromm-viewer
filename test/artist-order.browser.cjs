@@ -2,6 +2,7 @@
 // Synthetic subscriptions only. Artist order: name order by default, per-account custom order when ON (PC setting).
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {openSettings,pickArtist,artistNames}=require('./helpers/pc-header.cjs');
 const rooms=[['h','송하영'],['oh','쩡이 💙'],['x','다른 그룹 가수'],['j','박지원'],['a','아린']].map(([id,nick])=>({id:'fixture-'+id,hostChatRoomId:'host-'+id,host:{nick}}));
 const byName=['다른 그룹 가수','박지원','송하영','아린','쩡이 💙'];
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
@@ -16,7 +17,7 @@ try{
   assert.ok(await aligned(),'buttons and state.rooms share one order');
   assert.equal(await page.locator('#rooms .room.active').textContent(),'박지원','active room keeps its highlight after sorting');
 
-  await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="general"]').click();
+  await openSettings(page);await page.locator('[data-settings-tab="general"]').click();
   const toggle=page.getByRole('switch',{name:'아티스트 순서 직접 정하기',exact:true}),list=page.locator('#artistOrderList'),names=()=>list.locator('.artist-order-name').allTextContents();
   await toggle.scrollIntoViewIfNeeded();
   assert.equal(await toggle.getAttribute('aria-checked'),'false','custom order is OFF by default');
@@ -81,9 +82,9 @@ try{
   const stored=await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('fromm.artistOrder.v1:')).sort());
   assert.deepEqual(stored,['fromm.artistOrder.v1:first@example.test'],'only the account that changed its order stores one');
   assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('fromm.artistOrder.v1:first@example.test'))),{custom:true,order:['host-x','host-j','host-oh','host-h','host-a']},'only room IDs and the switch are stored');
-  // Clicking a reordered button opens that artist.
-  await page.evaluate(()=>FrommGlowME.setRailOpen(true));
-  await page.locator('#rooms .room',{hasText:'송하영'}).click();
+  // The PC artist list (name ⌄) shows the same order, and picking a reordered artist opens that artist.
+  if(await page.locator('#pcArtistPicker').isVisible())assert.deepEqual(await artistNames(page),custom,'the PC artist list follows the custom order');
+  await pickArtist(page,'송하영');
   assert.equal(await page.evaluate(()=>state.room.hostChatRoomId),'host-h');
   assert.deepEqual(errors,[]);await context.close();
   console.log(`${width}: name order default, custom ON/OFF, drag with push-aside motion, Alt+arrows, animated switch/list, sidebar/save-folder/member order, per-account storage PASS`);

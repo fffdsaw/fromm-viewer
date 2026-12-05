@@ -1,6 +1,7 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open,seed}=require('./helpers/phase3-fixture.cjs');
+const {openSettings}=require('./helpers/pc-header.cjs');
 const {seedCollection}=require('./helpers/collection-fixture.cjs');
 
 (async()=>{
@@ -44,8 +45,7 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
    await sheet.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
   }
   async function settings(){
-   await page.evaluate(()=>FrommGlowME.setRailOpen(true));
-   await page.locator('#glassSettingsBtn').click();
+   await openSettings(page);
   }
   await channelPhoto();await save(/저장 완료/);
   assert.deepEqual(await page.evaluate(()=>pickerCalls),[{mode:'readwrite',active:true}]);

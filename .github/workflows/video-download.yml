@@ -1,7 +1,7 @@
 name: Video download engine
 on:
   pull_request:
-    paths: ['index.html', 'web-video-download.js', 'test/video-download*', 'test/benchmarks/video-download.cjs', 'test/helpers/replay-download-runtime.cjs', 'test/helpers/phase3-fixture.cjs', '.github/workflows/video-download.yml']
+    paths: ['index.html', 'web-video-download.js', 'test/video-download*', 'test/benchmarks/video-download.cjs', 'test/helpers/replay-download-runtime.cjs', 'test/helpers/phase3-fixture.cjs', 'test/helpers/pc-header.cjs', '.github/workflows/video-download.yml']
 permissions:
   contents: read
 jobs:

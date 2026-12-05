@@ -2,6 +2,7 @@
 // Synthetic subscriptions and real isolated OPFS. No account or OS folders.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {serve,open,seed}=require('./helpers/phase3-fixture.cjs');
+const {openSettings}=require('./helpers/pc-header.cjs');
 async function waitForClearThumb(page,selector,direction,rest){
  const result=await page.waitForFunction(({selector,direction,rest})=>{
   const canvas=document.querySelector(selector);
@@ -35,7 +36,7 @@ try{
  const {page,context,errors}=await open(wrapper,server.url,{width:1440});
  const rooms=[['j','박지원'],['c','이채영'],['h','송하영'],['n','이나경'],['b','헌이'],['oh','쩡이 💙'],['y','😗️'],['s','승희클라미'],['m','친절한 곰돌씨'],['u','유빈'],['a','아린']].map(([id,nick])=>({id:'fixture-'+id,hostChatRoomId:'host-'+id,host:{nick}}));
  const roster=()=>page.evaluate(rooms=>{state.rooms=rooms;state.room=rooms.find(r=>r.hostChatRoomId==='host-h');},rooms);
- const show=async()=>{await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="general"]').click();};
+ const show=async()=>{await openSettings(page);await page.locator('[data-settings-tab="general"]').click();};
  const close=()=>page.locator('#glassSettingsDialog .glass-settings-done').click();
  await roster();await show();await page.getByRole('button',{name:'폴더 선택',exact:true}).click();
  const hayoung=page.locator('[data-artist-folder="host-h"]'),fromis=page.locator('[data-folder-group="fromis_9"]'),toggle=page.getByRole('switch',{name:'아티스트별 저장 폴더',exact:true});

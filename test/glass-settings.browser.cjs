@@ -1,6 +1,6 @@
 'use strict';
 const{chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const{serve,open,seed,openRail}=require('./helpers/phase3-fixture.cjs');
+const{serve,open,seed}=require('./helpers/phase3-fixture.cjs');const{openSettings}=require('./helpers/pc-header.cjs');
 const key='fromm.pcGlass.v1',out=process.env.GLASS_SETTINGS_DIR;
 const ready=p=>p.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('),null,{timeout:7000});
 const navFace='.rail-pointer-light .control-glass-surface',tunableFace='.glass-preview-lens .control-glass-surface';
@@ -10,10 +10,9 @@ function scale(p){return p.locator(tunableFace).evaluate(e=>{
 });}
 const geometry=p=>p.evaluate(()=>Object.fromEntries(['.viewer-header','#timeline','.media-card','.card-download','#sortBtn'].map(s=>[s,document.querySelector(s)?.getBoundingClientRect().toJSON()])));
 async function shot(p,name){if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,name+'.png'),animations:'disabled'});}}
+// PC has no rail: settings opens from the account row of the artist list (name ⌄).
 async function clickRailSettings(p){
- await openRail(p);
- await p.waitForFunction(()=>document.documentElement.classList.contains('sidebar-open'));
- await p.locator('#glassSettingsBtn').click();await p.locator('[data-settings-tab="glass"]').click();
+ await openSettings(p);await p.locator('[data-settings-tab="glass"]').click();
 }
 (async()=>{const s=await serve(),b=await chromium.launch(process.env.PUBLIC_SHA?{proxy:{server:process.env.HTTPS_PROXY||process.env.HTTP_PROXY}}:{}),url=process.env.PUBLIC_SHA?'https://fffdsaw.github.io/fromm-viewer/?deployment='+process.env.PUBLIC_SHA:s.url;
  const high={newContext:async options=>{const c=await b.newContext(options);await c.addInitScript(()=>{Object.defineProperty(navigator,'deviceMemory',{configurable:true,get:()=>8});Object.defineProperty(navigator,'hardwareConcurrency',{configurable:true,get:()=>8});});return c;}};
@@ -60,7 +59,7 @@ async function clickRailSettings(p){
   await p.locator('[name="refraction"]').dispatchEvent('change');
   assert.deepEqual(await geometry(p),before,'material changes do not move cards or tools');
   assert.equal(await p.locator('#glassSettingsDialog').evaluate(e=>e.matches(':modal')),false,'desktop live settings allow background interaction');await p.locator('#sortBtn').focus();assert.equal(await p.evaluate(()=>document.activeElement.id),'sortBtn','desktop preview leaves page controls focusable');
-  await p.keyboard.press('Escape');assert.equal(await p.locator('dialog[open]').count(),0);await p.waitForFunction(()=>document.activeElement.id==='glassSettingsBtn');assert.equal(await p.evaluate(()=>state.selected.size),1);
+  await p.keyboard.press('Escape');assert.equal(await p.locator('dialog[open]').count(),0);await p.waitForFunction(()=>document.activeElement.id==='pcArtistPicker');assert.equal(await p.evaluate(()=>state.selected.size),1);
   await p.reload();await seed(p);await p.evaluate(()=>setFilter('image'));await ready(p);assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),{enabled:true,...chosen},'sliders restore after reload');
   await clickRailSettings(p);await p.locator('#glassEnabled').uncheck();await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0);assert.equal(await p.locator('#glass-refraction').isDisabled(),true);assert.equal(await p.locator('.control-glass-surface').count(),0);
   await p.locator('.glass-settings-reset').click();await ready(p);assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),await p.evaluate(()=>FrommGlassSettings.defaults));

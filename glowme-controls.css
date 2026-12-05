@@ -452,9 +452,10 @@
 
  /* Rail: no LIVE/Replay/Channel. The foot follows the mock: narrow, the login time, settings and logout stack as plain icons
     (32px rows leave room for nine artists without scrolling at 1536x838, the reported desktop size); open, one row with a
-    "time 남음" pill on the left and round settings/logout buttons on the right. */
+    "time 남음" pill on the left and round settings/logout buttons on the right, centred in the closed foot's height
+    (set by setRailOpen), so the artist area keeps its size and nothing moves while the rail opens. */
  .glowme-phase3.pc-layout .glowme-nav :is([data-glow-nav="live"],[data-glow-nav="replay"],[data-glow-nav="channel"]){display:none!important}
- .glowme-phase3.pc-layout #sidebar .rail-foot{display:flex;flex-direction:column;gap:0;flex:none;padding-top:4px;border-top:1px solid color-mix(in srgb,var(--theme-line) 60%,transparent)}
+ .glowme-phase3.pc-layout #sidebar .rail-foot{display:flex;flex-direction:column;gap:0;flex:none;box-sizing:border-box;padding-top:4px;border-top:1px solid color-mix(in srgb,var(--theme-line) 60%,transparent)}
  .glowme-phase3.pc-layout #sidebar .rail-foot [hidden]{display:none!important}
  .glowme-phase3.pc-layout #sidebar .rail-token{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;height:32px;margin-inline:-6px;color:var(--theme-text);font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
  .glowme-phase3.pc-layout #sidebar .rail-token svg{flex:none;width:16px;height:16px}

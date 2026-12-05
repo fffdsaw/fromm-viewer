@@ -72,7 +72,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.match(await page.locator('#sidebar .rail-token-text').textContent(),/^325h \d+m$/);
   // Narrow rail: the three stack as icons. Open rail (the mock): one row, a "time 남음" pill then round settings and logout.
   const foot=()=>page.evaluate(()=>{const box=s=>{const r=document.querySelector('#sidebar .rail-foot '+s).getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)};};
-   return {token:box('.rail-token'),settings:box('#glassSettingsBtn'),logout:box('.rail-logout'),left:getComputedStyle(document.querySelector('#sidebar .rail-token-left')).display,
+   return {foot:Math.round(document.querySelector('#sidebar .rail-foot').getBoundingClientRect().height),token:box('.rail-token'),settings:box('#glassSettingsBtn'),logout:box('.rail-logout'),left:getComputedStyle(document.querySelector('#sidebar .rail-token-left')).display,
     avatars:[...document.querySelectorAll('#rooms .rail-avatar')].slice(0,8).map(a=>Math.round(a.getBoundingClientRect().top))};});
   const narrow=await foot();
   assert.ok(narrow.token.y<narrow.settings.y&&narrow.settings.y<narrow.logout.y,'narrow foot stacks time, settings and logout');
@@ -84,6 +84,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.ok(wide.token.x+wide.token.w<wide.settings.x&&wide.settings.x+wide.settings.w<=wide.logout.x,'pill, then settings, then logout');
   assert.deepEqual([wide.settings.w,wide.settings.h,wide.logout.w,wide.logout.h],[36,36,36,36],'round buttons');
   assert.equal(await page.locator('#sidebar .rail-logout').evaluate(e=>getComputedStyle(e).borderTopLeftRadius),'50%');
+  assert.equal(wide.foot,narrow.foot,'the open foot keeps the closed height, so the artist area keeps its size');
   assert.deepEqual(wide.avatars,narrow.avatars,'artists stay in place while the rail opens');
   await page.evaluate(()=>{window.logoutClicks=0;document.querySelector('#logoutMiniBtn').addEventListener('click',e=>{window.logoutClicks++;e.stopImmediatePropagation();},{capture:true});});
   await page.locator('#sidebar .rail-logout').click();

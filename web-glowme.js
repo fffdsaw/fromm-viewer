@@ -351,7 +351,6 @@
   }
   // Fit the actual artist count, including the ninth row. When the list is
   // longer than the viewport, reserve whole rows and expose its scrollbar.
-  let railFit=null;
   function fitArtistRail(){
     const rooms=$('#rooms'),rows=[...rooms.querySelectorAll('.room')],buttons=[...nav.querySelectorAll('button')].filter(button=>button.checkVisibility());
     if(!rows.length||!buttons.length)return;
@@ -364,16 +363,6 @@
     const total=(nav.getBoundingClientRect().height+artists.getBoundingClientRect().height)/scale;
     const navGaps=(parseFloat(navCSS.rowGap)||0)*(buttons.length-1)+buttons.reduce((sum,button)=>{const css=getComputedStyle(button);return sum+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);},0);
     let navHeight=nav.getBoundingClientRect().height/scale,rowHeight=44;
-    // PC: the open rail's foot is one row instead of a stack, so the artist area grows. Keep the
-    // closed rail's nav and row sizes (nothing moves while the rail opens); the list only shows more.
-    const open=document.documentElement.classList.contains('sidebar-open');
-    if(desktop&&open&&railFit?.count===count){
-      const held=railFit,room=Math.max(0,total-held.navHeight-inset-4);
-      const shown=Math.max(1,Math.min(count,Math.floor((room-padding+held.gap)/(held.rowHeight+held.gap))));
-      rooms.style.setProperty('--rail-rooms-height',(shown*held.rowHeight+(shown-1)*held.gap+padding)+'px');
-      sidebar.classList.toggle('rail-artists-scrollable',shown<count);
-      return;
-    }
     if(desktop){
       const needed=count*44+(count-1)*gap+padding+inset+4;
       const height=Math.max(34,Math.min(42,Math.floor((total-needed-navGaps)/buttons.length)));
@@ -393,7 +382,6 @@
     rooms.style.setProperty('--rail-room-gap',gap+'px');
     rooms.style.setProperty('--rail-rooms-height',height+'px');
     sidebar.classList.toggle('rail-artists-scrollable',visible<count);
-    railFit=desktop&&!open?{count,navHeight,rowHeight,gap}:null;
   }
   new ResizeObserver(fitArtistRail).observe(artists);
   new MutationObserver(decorateRooms).observe($('#rooms'),{childList:true});decorateRooms();
@@ -425,7 +413,11 @@
   }
   new MutationObserver(placeRailSettings).observe(railHead,{childList:true});
   function setRailOpen(open,{focus=false,restore=false}={}){
-    clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
+    clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;
+    // PC: the open foot is one row, shorter than the closed stack. Keep the closed height so the
+    // artist area keeps its size and nothing in the rail moves while it opens.
+    if(open&&!expanded)railFoot.style.minHeight=railFoot.offsetHeight?railFoot.offsetHeight+'px':'';else if(!open)railFoot.style.minHeight='';
+    expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
     if(!expanded){clearRailLight();clearTimeout(intentTimer);dropRailPeek();}
     sidebar.inert=false;sidebar.setAttribute('aria-hidden','false');
     toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-controls','sidebar');toggle.setAttribute('aria-label',expanded?'탐색 메뉴 접기':'탐색 메뉴 펼치기');toggle.title=expanded?'메뉴 접기':'메뉴 펼치기';

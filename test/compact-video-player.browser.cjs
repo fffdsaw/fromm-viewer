@@ -110,10 +110,11 @@ const fixture=path.join(fixtureDir,'compact.mp4');
   assert.deepEqual(errors,[]);
   await context.close();
   // A card with a poster stays preload="none", yet shows its length before the first play: visible cards
-  // read only the file's metadata on a detached element; cards far below are not requested.
+  // read only the file's metadata on a detached element; cards far below are not requested. A card with the
+  // server's runningTime (whole seconds) shows it at once, in the media tab and the conversation, with no request.
   {
-   const {page,context,errors}=await open(high,server.url,{width:1440,height:900}),requests={near:0,far:0};
-   for(const name of ['near','far'])await page.route(`**/${name}.mp4`,route=>{requests[name]++;return route.fulfill({contentType:'video/mp4',body:fs.readFileSync(fixture)});});
+   const {page,context,errors}=await open(high,server.url,{width:1440,height:900}),requests={near:0,far:0,known:0};
+   for(const name of ['near','far','known'])await page.route(`**/${name}.mp4`,route=>{requests[name]++;return route.fulfill({contentType:'video/mp4',body:fs.readFileSync(fixture)});});
    await page.route('**/poster.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#6b8099"/></svg>'}));
    await page.evaluate(()=>{
     const timeline=document.querySelector('#timeline'),card=name=>renderMediaCard({messageId:`length-${name}`,type:'video',content:`https://fixture.test/${name}.mp4`,thumbnail:'https://fixture.test/poster.svg',createdAt:1791534600000});
@@ -125,6 +126,16 @@ const fixture=path.join(fixtureDir,'compact.mp4');
    assert.deepEqual(await near.locator('video').evaluate(video=>[video.preload,video.readyState]),['none',0],'the card video itself is still not loaded');
    assert.equal(await page.evaluate(()=>FrommCompactPlayer.length('https://fixture.test/near.mp4')),12,'the length is remembered');
    assert.equal(requests.far,0,'a card far below the view reads nothing');
+   // Each new card is taller than half the view, so the two are checked one at a time at the top.
+   for(const [selector,make,label] of [
+    ['.media-card[data-message-id="length-known"]',()=>renderMediaCard({messageId:'length-known',type:'video',content:'https://fixture.test/known.mp4',thumbnail:'https://fixture.test/poster.svg',runningTime:20,createdAt:1791534600000}),'0:00 / 0:20'],
+    ['.msg[data-message-id="length-known-chat"]',()=>renderMessage({messageId:'length-known-chat',type:'video',content:'https://fixture.test/known.mp4',thumbnail:'https://fixture.test/poster.svg',runningTime:95,userType:'star',createdAt:1791534600001}),'0:00 / 1:35']]){
+    await page.evaluate(make=>{document.querySelector('#timeline').prepend((0,eval)(make)());scrollTo(0,0);},make.toString());
+    await page.waitForFunction(selector=>document.querySelector(selector+' .mvc-time'),selector);
+    assert.equal(await page.locator(selector+' .mvc-time').textContent(),label,'the server length shows at once in '+selector);
+   }
+   await page.waitForTimeout(300);
+   assert.equal(requests.known,0,'a card with the server length reads nothing');
    assert.deepEqual(errors,[]);await context.close();
   }
   const mobile=await open(browser,server.url,{width:390,height:844});

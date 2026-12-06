@@ -5,11 +5,14 @@
  const watched=new Set(),players=new Map();
  let removalObserver=null;
  // Cards keep preload="none" (no media requests while scrolling), so their length is unknown until played.
- // Visible ones read just the file's metadata, two at a time, on a separate detached element; each length
- // is kept for the session and shown as "0:00 / 0:34" before the first play.
+ // A card with the server's length (data-running-time, whole seconds) shows it at once with no request.
+ // Other visible ones read just the file's metadata, two at a time, on a separate detached element; each
+ // length is kept for the session and shown as "0:00 / 0:34" before the first play.
  const lengths=new Map(),lengthQueue=new Set(),lengthProbes=new Map();
  const lengthSource=video=>{const src=video.getAttribute('src')||'';return /^https?:/i.test(src)?src:'';};
- const needsLength=video=>video.isConnected&&video.preload==='none'&&video.readyState===0&&!!lengthSource(video)&&!lengths.has(lengthSource(video));
+ const serverLength=video=>{const n=Number(video.dataset.runningTime);return Number.isFinite(n)&&n>0?n:NaN;};
+ const knownLength=video=>{const n=serverLength(video);return Number.isFinite(n)?n:lengths.get(lengthSource(video));};
+ const needsLength=video=>video.isConnected&&video.preload==='none'&&video.readyState===0&&!Number.isFinite(serverLength(video))&&!!lengthSource(video)&&!lengths.has(lengthSource(video));
  function lengthDone(src,value){
   if(Number.isFinite(value)&&value>0)lengths.set(src,value);
   for(const [video,item] of players)if(lengthSource(video)===src)item.sync();
@@ -80,7 +83,7 @@
    const at=valid&&(video.ended||item.finished)?duration:video.currentTime;
    if(!item.dragging)seek.value=String(valid?Math.min(at,duration):0);
    const shown=item.dragging?Number(seek.value):at;
-   const label=`${format(shown)} / ${format(valid?duration:lengths.get(lengthSource(video)))}`;
+   const label=`${format(shown)} / ${format(valid?duration:knownLength(video))}`;
    seek.setAttribute('aria-valuetext',label);seek.style.setProperty('--played',`${valid?Math.min(100,Number(seek.value)/duration*100):0}%`);
    $('.mvc-time').textContent=label;
    const playing=!video.paused&&!video.ended;

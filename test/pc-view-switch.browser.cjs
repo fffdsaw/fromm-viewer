@@ -25,7 +25,8 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.deepEqual(await page.locator('.glowme-nav button').evaluateAll(es=>es.filter(e=>e.checkVisibility()).map(e=>e.dataset.glowNav)),['all','media','image','video','sound','vote'],'the rail keeps the artist filters only');
   // The card: below the header, kinds then artists then the account row, ending after its content.
   const card=await page.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();const rail=box('#sidebar'),header=box('.viewer-header');
-   return {left:rail.left,top:rail.top,bottom:rail.bottom,width:rail.width,gap:rail.top-header.bottom,headerLeft:header.left,timeline:box('#timeline').left,
+   const rooms=document.querySelector('#rooms'),step=document.querySelector('#rooms .room').getBoundingClientRect().height+(parseFloat(getComputedStyle(rooms).rowGap)||0);
+   return {step,left:rail.left,top:rail.top,bottom:rail.bottom,width:rail.width,gap:rail.top-header.bottom,headerLeft:header.left,timeline:box('#timeline').left,
     order:[box('.glowme-nav').bottom<=box('#sidebar .rail-artists').top,box('#sidebar .rail-artists').bottom<=box('#sidebar .rail-foot').top],
     foot:box('#sidebar .rail-foot').bottom,open:document.documentElement.classList.contains('sidebar-open'),head:document.querySelector('.rail-head').checkVisibility(),edge:!!document.querySelector('#railEdge'),
     counts:[...document.querySelectorAll('.glowme-nav button')].filter(b=>b.checkVisibility()).map(b=>b.querySelector('.rail-nav-count')?.textContent??null)};});
@@ -33,7 +34,8 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.equal(Math.round(card.gap),12,'12px below the header');
   assert.ok(card.timeline>=card.left+card.width+12,'the conversation sits right of the card');
   assert.deepEqual(card.order,[true,true],'kinds, then artists, then the account row');
-  assert.ok(Math.abs(card.bottom-(900-12))<=1&&card.bottom-card.foot<=10,'30 artists: the card stops 12px above the window bottom');
+  // The list shows whole rows, so the card ends within one row step of the 12px window margin.
+  assert.ok(card.bottom<=900-12+1&&card.bottom>900-12-card.step&&card.bottom-card.foot<=10,'30 artists: the card stops by the window bottom '+JSON.stringify(card));
   assert.equal(await page.locator('#rooms').evaluate(e=>e.scrollHeight>e.clientHeight+1),true,'only the artist list scrolls');
   // Six artists: the card ends after the last artist and the account row.
   await page.evaluate(()=>{[...document.querySelectorAll('#rooms .room')].slice(6).forEach(e=>e.remove());});

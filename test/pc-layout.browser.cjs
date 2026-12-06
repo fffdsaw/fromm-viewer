@@ -53,8 +53,10 @@ async function authTools(p,name,size){
    for(const name of ['all','image','replay','channel','live']){
     await mode(p,name);const g=await geometry();
     const shift=g['#sidebar'].top-baseline['#sidebar'].top;
-    // 30 artists: the card stops 12px above the window bottom, so only the artist list gives up height when it moves down.
-    assert.ok(Math.abs(g['#sidebar'].bottom-(900-12))<1,`${width} ${name}: card capped at the window`);
+    // 30 artists: the card stops by the 12px window margin, so only the artist list gives up height when it moves down.
+    // The list shows whole rows, so the card ends within one row step of that margin.
+    const step=await p.evaluate(()=>document.querySelector('#rooms .room').getBoundingClientRect().height+(parseFloat(getComputedStyle(document.querySelector('#rooms')).rowGap)||0));
+    assert.ok(g['#sidebar'].bottom<=900-12+1&&g['#sidebar'].bottom>900-12-step,`${width} ${name}: card capped at the window `+JSON.stringify({bottom:g['#sidebar'].bottom,step}));
     assert.ok(Math.abs(g['.glowme-nav'].height-baseline['.glowme-nav'].height)<1,`${width} ${name} stable kinds`);
     for(const sel of Object.keys(g)){assert.ok(Math.abs(g[sel].top-baseline[sel].top-shift)<1,`${width} ${name} ${sel} moves with the card`);}
     const h=await p.locator('.viewer-header').boundingBox();assert.ok(h.x===12&&Math.abs(h.y+h.height+12-g['#sidebar'].top)<1,`${width} ${name}: card 12px below the full-width header`);

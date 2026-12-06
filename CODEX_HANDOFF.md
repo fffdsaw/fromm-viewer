@@ -1,4 +1,19 @@
-## Scroll edge rides with the header during a trackpad bounce (PC) — 2026-12-06 Korea (latest)
+## Finished card videos return to 0:00 — 2026-12-07 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. Merging and deploying wait for the user's approval.
+- Request: "영상탭에서 영상보면 다시 재생바가 00:00으로 돌아가면좋겠어 음성탭도같이".
+  - Gallery audio already returned to the start (`small-player-layout` asserted it before), so audio is unchanged.
+  - Card and conversation videos (`web-compact-player.js`) used to keep a full bar after the rewind (PR #183, extra 4). Now the bar and time return to 0:00 when the video ends, like audio. The `item.finished` state is removed.
+  - The big players (Replay, Channel, the enlarged view) still show a full bar at the end. This keeps the user's earlier request for the enlarged view.
+- `web-compact-player.js` is now `?v=rewind-20261207`.
+- Tests changed for the requested behavior (the assertions are not weakened; they check the new behavior):
+  - `compact-video-player`: a finished video shows value 0, `--played` 0% and `0:00` (also for a stream that ends 0.437s before its reported length). This fails on the previous player.
+  - `small-player-layout`: both finished video and audio return their bar to 0 and keep a known length.
+- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium):
+  - Pass: `compact-video-player`, `small-player-layout`, `player-settings`, `media-preview-opening`, `conversation-rich-media-live`, `direct-selection`, `selection-gestures`, `conversation-audio`.
+  - Units 286/286 pass.
+
+## Scroll edge rides with the header during a trackpad bounce (PC) — 2026-12-06 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6`, PR #187. The user chose option 나: keep the bounce and attach the blur. Option 가 was to turn the bounce off with `overscroll-behavior-y`. All 10 checks passed on `973dabc`; merged as `29c5032` with the user's approval ("응"). "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - What the user saw: in a screen recording (Mac Chrome, a short Channel list at the page end), the blur under the header ("상단바 블러") stayed in place while the header moved away and back.

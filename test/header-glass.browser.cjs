@@ -40,7 +40,8 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    await page.evaluate(()=>setFilter('image'));
    await page.waitForFunction(()=>document.documentElement.classList.contains('glass-light'));
    const header=page.locator('.viewer-header'),sidebar=page.locator('#sidebar');
-   const light=await resolve(page,'color-mix(in srgb,#fff 60%,transparent)'),frost=await resolve(page,'color-mix(in srgb,#fff 78%,transparent)');
+   // One frost strength for page and photos (2026-12-06): the bars no longer thicken and thin as content passes.
+   const light=await resolve(page,'color-mix(in srgb,#fff 72%,transparent)'),frost=light;
    const ink=await resolve(page,'#193e34');
 
    // Top: only the page sits under the bars, so both are the same clear white glass with the usual text.
@@ -59,7 +60,7 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    const pageText=await page.evaluate(()=>['#artistTitle','#artistMediaStats','.glowme-nav button:not(.active)'].map(s=>getComputedStyle(document.querySelector(s)).color));
    for(const color of pageText)assert.ok(contrast(channels(color),over(light,[240,248,243]))>=4.5,'bar text stays readable on the light glass over the page');
 
-   // Scrolled: photo cells pass under the header; its frost thickens and stays colorless, text keeps its color.
+   // Scrolled: photo cells pass under the header; its frost keeps the same strength and stays colorless, text keeps its color.
    await photoUnderHeader(page);
    assert.equal((await header.boundingBox()).y,12);
    await waitFace(page,frost,'media');
@@ -95,7 +96,7 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    // (Hit tests skip pointer-events:none layers, so this panel takes the pointer.)
    await page.locator('#pane-fixture').evaluate(e=>{e.remove();const d=document.createElement('div');d.id='pane-fixture';
     Object.assign(d.style,{position:'fixed',inset:'0',zIndex:'300',background:'#101114'});document.querySelector('main').append(d);});
-   const dark=await resolve(page,'color-mix(in srgb,#16171b 66%,transparent)');
+   const dark=await resolve(page,'color-mix(in srgb,#16171b 75%,transparent)');
    await page.waitForFunction(dark=>['.viewer-header','#sidebar'].every(s=>document.querySelector(s).getAttribute('data-glass-scheme')==='dark')&&getComputedStyle(document.querySelector('.viewer-header'),'::after').backgroundColor===dark,dark);
    const night=await material(page);
    assert.deepEqual(night.rail,night.header,'dark glass is shared too');
@@ -125,9 +126,9 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
    assert.deepEqual(await page.evaluate(()=>[getComputedStyle(document.querySelector('.viewer-header'),'::after').transitionProperty,getComputedStyle(document.querySelector('#sidebar'),'::before').transitionProperty]),['none','none']);
    await page.emulateMedia({reducedMotion:'no-preference'});
 
-   // Classic (dark palette): the same neutral dark glass on both bars, thicker over photos, light text.
+   // Classic (dark palette): the same neutral dark glass on both bars, as strong over photos as over the page, light text.
    await page.evaluate(()=>FrommThemes.set('classic'));
-   const night84=await resolve(page,'color-mix(in srgb,#16171b 84%,transparent)');
+   const night84=dark;
    await waitFace(page,night84,'media');
    assert.equal(await page.locator('#artistTitle').evaluate(e=>getComputedStyle(e).color),'rgb(245, 246, 248)');
    const classicText=await page.evaluate(()=>['#artistTitle','#sortBtn','#artistMediaStats','#pcViewSwitch [data-pc-view="live"]','.pc-list-info'].map(s=>getComputedStyle(document.querySelector(s)).color));

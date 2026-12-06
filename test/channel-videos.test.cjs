@@ -36,7 +36,7 @@ function setup(overrides = {}) {
     setTimeout, clearTimeout, navigator: {userAgent: 'Windows'},
     document: {querySelector: () => null, body: {contains: () => true}},
     window: {addEventListener() {}, alert: message => alerts.push(message), crypto: webcrypto, scrollY: 172, scrollTo() {}},
-    $: () => null, currentAuth: () => auth, renderLiveView() {}, disposeVideoQualityPlayer() {}, safeErrorDetail: value => String(value),
+    $: () => null, currentAuth: () => auth, renderLiveView() {}, disposeVideoQualityPlayer() {}, endLightboxPip() {}, videoQualityPlayers: {replay: null, channel: null}, safeErrorDetail: value => String(value),
     FROMM_CHANNEL_API_BASE: 'https://channel-api.frommyarti.com',
     replayChannelName: c => c.channelName || c.name || 'Artist', normalizeMediaUrl: value => value,
     isHttpMediaUrl: value => /^https?:\/\//.test(value || ''),
@@ -100,7 +100,15 @@ test('Replay download and Native transport/auth contracts remain protected aroun
   // now has dedicated real HLS quality-switch and lifecycle tests.
   for (const name of names.filter(name => !['downloadReplayStream','renderReplayView', 'visibleReplayPosts', 'replayHasMore', 'createReplayDownloadSink', 'downloadReplayPost', 'ensureReplayChannels', 'fetchReplayPage', 'prefetchReplayPage', 'prefetchReplayPages', 'scheduleReplayPrefetch', 'runReplayBatches', 'loadReplayCenter', 'setReplayFilter', 'renderReplayPlayerView', 'stopReplayPlayback', 'replayVariantFromMaster', 'resolveReplayMediaPlaylist', 'attachReplayVideo', 'fetchReplayPostDetail'].includes(name))) {
     const previous=fn(name,baseline);
-    const expected=name==='replayDateLabel'?previous.replace('minute:"2-digit"','minute:"2-digit",hourCycle:"h23"'):previous;
+    // Leaving a Replay keeps one that is playing in PiP, and opening another ends any PiP (browser coverage: replay-player).
+    const expected=name==='replayDateLabel'?previous.replace('minute:"2-digit"','minute:"2-digit",hourCycle:"h23"'):
+      name==='returnToReplayList'?previous.replace('stopReplayPlayback();','stopReplayPlayback({keepPip:true});'):
+      name==='playReplay'?previous.replace('  stopReplayPlayback();\r\n  const playSeq=++state.live.replayPlaySeq;',
+        '  // The same Replay still playing in PiP comes back as it is.\r\n'+
+        '  const resume=parkedVideoPip("replay",found);\r\n'+
+        '  if(!resume){endOtherVideoPips("replay");stopReplayPlayback();}\r\n  const playSeq=resume ? state.live.replayPlaySeq : ++state.live.replayPlaySeq;')
+        .replace('  state.live.replaySelected={...found};',
+        '  if(resume){\r\n    state.live.replaySelected=resume;\r\n    state.live.replayPlayerError="";\r\n    renderLiveView();\r\n    return;\r\n  }\r\n  state.live.replaySelected={...found};'):previous;
     assert.equal(fn(name),expected,name);
   }
   const normalize=source=>source.replace(/\r\n/g,'\n');

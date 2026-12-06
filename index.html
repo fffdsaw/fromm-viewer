@@ -1211,25 +1211,25 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(max-width:600px){.mvc-popover label.mvc-mobile-volume{display:flex;margin-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.modern-video-controls,.modern-video-controls.mvc-hidden{transition:none}}
 </style>
-<link rel="stylesheet" href="glowme.css?v=rail-hover-20261206">
-<link rel="preload" as="script" href="web-glowme.js?v=rail-hover-20261206">
+<link rel="stylesheet" href="glowme.css?v=rail-top-20261206">
+<link rel="preload" as="script" href="web-glowme.js?v=rail-top-20261206">
 <link rel="preload" as="script" href="web-ui-a11y.js?v=list-polish-20261107">
 <link rel="preload" as="script" href="web-view-state.js?v=rich-media-live-20261125">
-<link rel="modulepreload" href="web-glass.js?v=rail-card-20261206" fetchpriority="low">
+<link rel="modulepreload" href="web-glass.js?v=header-ink-20261206" fetchpriority="low">
 <script src="web-video-download.js?v=pool-20261109"></script>
 <script src="web-save-folder.js?v=artist-folders-20261126"></script>
 <script src="web-artists.js?v=artist-order-20261203"></script>
 <link rel="stylesheet" href="conversation.css?v=chat-settings-shade-20261127">
 <link rel="stylesheet" href="compact-player.css?v=controls-live-20261116">
-<link rel="stylesheet" href="themes.css?v=accent-match-20261204">
+<link rel="stylesheet" href="themes.css?v=header-ink-20261206">
 <link rel="stylesheet" href="settings-panel.css?v=artist-order-drag-20261203">
 <link rel="stylesheet" href="channel-photos.css?v=channel-artist-20261119">
-<link rel="stylesheet" href="glowme-controls.css?v=rail-hover-20261206">
+<link rel="stylesheet" href="glowme-controls.css?v=rail-top-20261206">
 <script src="web-themes.js?v=controls-live-20261116"></script>
 <script src="web-conversation-core.js?v=composer-20261109"></script>
 <script src="web-conversation.js?v=glass-preferences-20261127"></script>
-<script src="web-small-player.js?v=unified-small-20261115"></script>
-<script src="web-chat-audio.js?v=ended-reset-20261116"></script>
+<script src="web-small-player.js?v=header-ink-20261206"></script>
+<script src="web-chat-audio.js?v=header-ink-20261206"></script>
 </head>
 <body>
 
@@ -1790,7 +1790,127 @@ function channelVideoSession() {
   };
 }
 
-function stopChannelVideoPlayback() {
+// A Replay or Channel video in browser PiP outlives app navigation: its stage
+// (video and controls) waits in a hidden host instead of being torn down, so the
+// PiP window keeps playing in other app tabs, browser tabs and sites. Reopening
+// that video puts the stage back; closing PiP, opening another video or signing
+// out ends it. Only moveBefore keeps a playing video's media while moving it, so
+// browsers without it stop as before.
+const videoPipParks={replay:null,channel:null};
+const videoPipKinds={
+  replay:{stage:".replay-page-stage",selected:()=>state.live.replaySelected,
+    take:()=>{const own={hls:state.live.replayHls,urls:state.live.replayBlobUrls || []};state.live.replayHls=null;state.live.replayBlobUrls=[];return own;},
+    give:own=>{state.live.replayHls=own.hls;state.live.replayBlobUrls=own.urls;},
+    revoke:own=>{for(const {url,owner} of own.urls) try{owner?.URL?.revokeObjectURL(url);}catch{}}},
+  channel:{stage:".channel-player-stage",selected:()=>channelVideoState.selected,
+    take:()=>{const s=channelVideoState,own={hls:s.hls,urls:s.blobUrls};s.hls=null;s.blobUrls=[];return own;},
+    give:own=>{channelVideoState.hls=own.hls;channelVideoState.blobUrls=own.urls;},
+    revoke:own=>{for(const url of own.urls) try{URL.revokeObjectURL(url);}catch{}}}
+};
+function videoPipKey(post){
+  return post ? `${post._channelId ?? ""}/${post.id}` : "";
+}
+// The parked post of this kind when it is the one asked for, else null.
+function parkedVideoPip(kind,post){
+  const park=videoPipParks[kind];
+  return park && park.key===videoPipKey(post) ? park.selected : null;
+}
+function parkVideoPip(kind){
+  const config=videoPipKinds[kind], player=videoQualityPlayers[kind], video=player?.video;
+  const stage=video?.closest(config.stage), selected=config.selected();
+  if(!selected || !stage || player.owner!==window || document.pictureInPictureElement!==video ||
+     typeof stage.moveBefore!=="function") return false;
+  const host=document.createElement("div");
+  host.hidden=true;
+  host.className="video-pip-park";
+  document.body.append(host);
+  host.moveBefore(stage,null);
+  const session=channelVideoSession();
+  const park={kind,key:videoPipKey(selected),selected,player,video,stage,host,own:config.take(),
+    saved:{current:player.current,onFatal:player.onFatal,onHls:player.onHls,refreshUrl:player.refreshUrl}};
+  // While hidden, the player recovers on its own and ends with its PiP window.
+  player.current=()=>videoPipParks[kind]===park && session() && document.body.contains(video);
+  player.onFatal=()=>endVideoPip(kind);
+  player.onHls=()=>{};
+  player.refreshUrl=null;
+  park.leave=()=>{
+    if(videoPipParks[kind]!==park) return;
+    videoPipLeft(video,()=>returnToVideoPip(kind,park),()=>{if(videoPipParks[kind]===park) endVideoPip(kind);});
+  };
+  video.addEventListener("leavepictureinpicture",park.leave);
+  videoQualityPlayers[kind]=null;
+  videoPipParks[kind]=park;
+  return true;
+}
+function releaseVideoPip(kind){
+  const park=videoPipParks[kind];
+  if(!park) return null;
+  videoPipParks[kind]=null;
+  park.video.removeEventListener("leavepictureinpicture",park.leave);
+  return park;
+}
+function endVideoPip(kind){
+  const park=releaseVideoPip(kind);
+  if(!park) return;
+  if(document.pictureInPictureElement===park.video) document.exitPictureInPicture().catch(()=>{});
+  disposeVideoQualityPlayer(kind,park.player);
+  try{park.video.pause();park.video.removeAttribute("src");park.video.load();}catch{}
+  videoPipKinds[kind].revoke(park.own);
+  park.host.remove();
+}
+// Chrome and Edge pause the video when PiP's close button is used, but not on
+// "back to tab", which also shows this tab. On PC that returns to the player;
+// anything else ends the kept video as before.
+function videoPipLeft(video,returnTo,end){
+  if(!pcMediaPresentation()){end();return;}
+  setTimeout(()=>{
+    if(video.paused || video.ended || document.visibilityState!=="visible"){end();return;}
+    Promise.resolve().then(returnTo).catch(end);
+  },300);
+}
+// Shows the parked video's player again, wherever the app is now. No history
+// entry: the player's list button then simply shows the list.
+async function returnToVideoPip(kind,park){
+  if(videoPipParks[kind]!==park) return;
+  if(state.filter!=="live"){state.live.centerMode=kind;await setFilter("live");}
+  else if(state.live.centerMode!==kind) await setLiveCenterMode(kind);
+  if(videoPipParks[kind]!==park || state.filter!=="live" || state.live.centerMode!==kind) return;
+  const post=park.selected;
+  if(kind==="replay"){
+    if(state.live.replayPosts.some(p=>String(p.id)===String(post.id)&&p._channelId===String(post._channelId))) await playReplay(post.id,post._channelId,{pushHistory:false});
+    if(videoPipParks.replay===park){state.live.replaySelected=post;state.live.replayPlayerError="";renderLiveView();}
+  }else{
+    if(channelVideoPage()?.posts.some(p=>String(p.id)===String(post.id)&&String(p._channelId)===String(post._channelId))) await playChannelVideo(post.id,{pushHistory:false});
+    if(videoPipParks.channel===park){channelVideoState.selected=post;channelVideoState.playerError="";renderLiveView();}
+  }
+  window.scrollTo(0,0);
+}
+// Starting a video ends any other video still playing in PiP.
+function endOtherVideoPips(kind){
+  for(const other of Object.keys(videoPipParks)) if(other!==kind) endVideoPip(other);
+  if(kind!=="lightbox") endLightboxPip();
+}
+// The parked stage takes the place of a freshly rendered one.
+function adoptVideoPip(kind,selected,stage){
+  if(!stage?.parentElement || !parkedVideoPip(kind,selected)) return false;
+  const park=releaseVideoPip(kind);
+  stage.parentElement.moveBefore(park.stage,stage);
+  stage.remove();
+  park.host.remove();
+  Object.assign(park.player,park.saved);
+  videoQualityPlayers[kind]=park.player;
+  videoPipKinds[kind].give(park.own);
+  return true;
+}
+
+function stopChannelVideoPlayback({keepPip=false}={}) {
+  // Navigation keeps a Channel video that is playing in PiP; nothing else is playing then.
+  if (keepPip && (videoPipParks.channel || parkVideoPip("channel"))) {
+    channelVideoState.selected = null;
+    channelVideoState.playerError = "";
+    return;
+  }
+  endVideoPip("channel");
   disposeVideoQualityPlayer("channel");
   const s = channelVideoState;
   s.playSeq++;
@@ -2018,7 +2138,7 @@ async function selectChannelVideos(channelId, {restoreHistory = false} = {}) {
   const requested=String(channelId || "");
   const focused=document.activeElement?.dataset?.channelVideoFilter===requested;
   const id=(state.live.channelsLoaded || state.live.channels.length) ? subscribedChannelSelection(requested) : requested;
-  stopChannelVideoPlayback();
+  stopChannelVideoPlayback({keepPip:true});
   const s = channelVideoState;
   s.requestSeq++;
   s.requestAbort?.abort();
@@ -2089,11 +2209,12 @@ function renderChannelVideosView() {
   if (!selected) bindVideoListAuto("channel", s.channelId);
   else disconnectVideoListAuto();
   const refreshButton = $("#channelRefresh");
-  if (refreshButton) refreshButton.onclick = () => { videoListAuto.paused = false; videoListAuto.emptyPages = 0; stopChannelVideoPlayback(); loadChannelVideos({refresh: true}); };
+  if (refreshButton) refreshButton.onclick = () => { videoListAuto.paused = false; videoListAuto.emptyPages = 0; stopChannelVideoPlayback({keepPip:true}); loadChannelVideos({refresh: true}); };
   $("#channelBackToList")?.addEventListener("click", returnToChannelList);
   bindPostDownloadFeedback($("#channelDownloadCurrent"),"channel",selected);
   $("#channelDownloadCurrent")?.addEventListener("click", e => downloadChannelVideo(selected, e.currentTarget));
   updateSelectedCount();
+  if (selected && adoptVideoPip("channel", selected, $("#timeline .channel-player-stage"))) return;
   if (selected?._streamUrl && !s.playerError) {
     const seq = s.playSeq;
     attachChannelVideo(selected._streamUrl, $("#channelVideo"), seq).catch(e => {
@@ -2166,7 +2287,7 @@ function returnToChannelList() {
   // Keep this fallback inside Viewer instead of navigating to Chrome's home tab.
   replaceChannelListHistory();
   const restoreY = s.listScrollY || 0;
-  stopChannelVideoPlayback();
+  stopChannelVideoPlayback({keepPip:true});
   renderLiveView();
   requestAnimationFrame(() => { if (!s.selected) window.scrollTo({top: restoreY, behavior: "auto"}); });
 }
@@ -2176,7 +2297,7 @@ async function restoreChannelHistory(route) {
   const s = channelVideoState;
   const type=route.mediaType || (s.mediaType === "image" ? "all" : s.mediaType);
   if(s.mediaType !== type) await selectChannelMediaType(type,{restoreHistory:true});
-  stopChannelVideoPlayback();
+  stopChannelVideoPlayback({keepPip:true});
   const current = () => {
     const now = history.state;
     return navigation === channelHistoryNavigation && state.filter === "live" &&
@@ -2226,6 +2347,15 @@ async function playChannelVideo(postId, {pushHistory = true} = {}) {
     if (replacePlayer) history.replaceState(player, "", channelHistoryUrl(postId, post._channelId));
     else history.pushState(player, "", channelHistoryUrl(postId, post._channelId));
   }
+  // The same video still playing in PiP comes back as it is.
+  const resume = parkedVideoPip("channel", post);
+  if (resume) {
+    s.selected = resume;
+    s.playerError = "";
+    renderLiveView();
+    return;
+  }
+  endOtherVideoPips("channel");
   stopChannelVideoPlayback();
   const seq = s.playSeq;
   s.selected = {...post};
@@ -4184,13 +4314,13 @@ async function setLiveCenterMode(mode){
     if(mode==="channel" && !channelVideoPage()?.loaded) await loadChannelVideos();
     return;
   }
-  stopChannelVideoPlayback();
+  stopChannelVideoPlayback({keepPip:true});
   const keepLive=mode!=="live" && window.FrommLivePip?.parkStage();
   state.live.centerMode=mode;
   if(mode==="channel"){
     state.live.requestSeq++;
     state.live.loading=false;
-    stopReplayPlayback();
+    stopReplayPlayback({keepPip:true});
     if(!keepLive) await stopLivePlayback();
     if(state.live.centerMode!==mode || state.filter!=="live") return;
     renderLiveView();
@@ -4202,11 +4332,18 @@ async function setLiveCenterMode(mode){
     renderLiveView();
     await loadReplayCenter();
   }else{
-    stopReplayPlayback();
+    stopReplayPlayback({keepPip:true});
     renderLiveView();
     if(!window.FrommLivePip?.keepsStage()) await refreshLiveStatus({force:true,autoplay:true});
   }
 }
+
+// LIVE's "back to tab" (web-live-pip.js) shows the LIVE player again.
+window.returnToLivePip=async()=>{
+  if(state.filter!=="live"){state.live.centerMode="live";await setFilter("live");}
+  else if(state.live.centerMode!=="live") await setLiveCenterMode("live");
+  window.scrollTo(0,0);
+};
 
 function liveHeadingText(){
   const live=state.live;
@@ -4677,7 +4814,7 @@ function returnToReplayList(){
   }
 
   const restoreY=state.live.replayListScrollY || 0;
-  stopReplayPlayback();
+  stopReplayPlayback({keepPip:true});
   renderLiveView();
   requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"auto"}));
 }
@@ -4741,6 +4878,7 @@ function renderReplayPlayerView(){
 
   requestAnimationFrame(()=>fitReplayPlayerViewport({scrollIntoPlace:true}));
 
+  if(adoptVideoPip("replay",selected,tl.querySelector(".replay-page-stage"))) return;
   if(selected._streamUrl && !state.live.replayPlayerError){
     const video=$("#replayVideo"), seq=state.live.replayPlaySeq;
     attachReplayVideo(selected._streamUrl,window,video).catch(e=>{
@@ -4818,7 +4956,14 @@ function renderReplayView(){
   updateSelectedCount();
 }
 
-function stopReplayPlayback(){
+function stopReplayPlayback({keepPip=false}={}){
+  // Navigation keeps a Replay that is playing in PiP; nothing else is playing then.
+  if(keepPip && (videoPipParks.replay || parkVideoPip("replay"))){
+    state.live.replaySelected=null;
+    state.live.replayPlayerError="";
+    return;
+  }
+  endVideoPip("replay");
   disposeVideoQualityPlayer("replay");
   state.live.replayPlaySeq++;
 
@@ -4986,7 +5131,7 @@ function installModernVideoControls(player) {
   if(!stage || !doc.createElement) return ()=>{};
   const directPreview=player.kind==="lightbox";
   const icon=path=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
-  const icons={play:'m8 5 11 7-11 7z',pause:'M8 5v14M16 5v14',sound:'M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',muted:'M11 4 6 8H3v8h3l5 4zM16 9l5 6m0-6-5 6',settings:'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1zM9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0',full:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',pip:'M20 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6M15 14h6v6h-6z',left:'M3 11a9 9 0 1 1 2.7 6.4M3 4v7h7',right:'M21 11a9 9 0 1 0-2.7 6.4M21 4v7h-7'};
+  const icons={play:'m8 5 11 7-11 7z',pause:'M8 5v14M16 5v14',sound:'M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',muted:'M11 4 6 8H3v8h3l5 4zM16 9l5 6m0-6-5 6',settings:matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)').matches?'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0':'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1zM9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0',full:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',pip:'M20 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6M15 14h6v6h-6z',left:'M3 11a9 9 0 1 1 2.7 6.4M3 4v7h7',right:'M21 11a9 9 0 1 0-2.7 6.4M21 4v7h-7'};
   const paintIcon=(button,markup)=>{const old=button.querySelector(':scope > svg');if(old)old.outerHTML=markup;else button.insertAdjacentHTML('beforeend',markup);};
   const button=(name,label)=>`<button class="mvc-button" data-mvc="${name}" type="button" aria-label="${label}" title="${label}">${icon(icons[name]||icons.full)}</button>`;
   const controls=doc.createElement('div');controls.className='modern-video-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','영상 재생 컨트롤');
@@ -5017,8 +5162,10 @@ function installModernVideoControls(player) {
     const duration=video.duration,valid=Number.isFinite(duration)&&duration>0;
     seek.disabled=!valid;
     if(valid)seek.max=String(duration);
-    if(!dragging)seek.value=String(valid?Math.min(video.currentTime,duration):0);
-    const shown=dragging?Number(seek.value):video.currentTime;
+    // A finished video fills the bar: streams can end a little before their reported duration.
+    const at=valid&&video.ended?duration:video.currentTime;
+    if(!dragging)seek.value=String(valid?Math.min(at,duration):0);
+    const shown=dragging?Number(seek.value):at;
     seek.setAttribute('aria-valuetext',`${time(shown)} / ${time(duration)}`);
     seek.style.setProperty('--played',`${valid?Math.min(100,Number(seek.value)/duration*100):0}%`);
     $('.mvc-time').textContent=`${time(shown)} / ${time(duration)}`;
@@ -5119,7 +5266,7 @@ function installModernVideoControls(player) {
       else if(event.key==='f')void fullscreen();else handled=false;
       if(handled){event.preventDefault();reveal();}
     });
-    for(const event of ['timeupdate','durationchange','loadedmetadata','volumechange','ratechange','progress'])listen(video,event,sync);
+    for(const event of ['timeupdate','durationchange','loadedmetadata','volumechange','ratechange','progress','ended'])listen(video,event,sync);
     for(const event of ['play','pause','waiting','playing','ended','seeking','seeked'])listen(video,event,()=>{sync();reveal();});
     listen(doc,'fullscreenchange',()=>{const active=doc.fullscreenElement===stage;placeSettings();$('[data-mvc="full"]').setAttribute('aria-label',active?'전체 화면 종료':'전체 화면');reveal();});
     video.controls=false;sync();reveal();
@@ -5264,8 +5411,7 @@ function updateVideoQualityUi(player,message="",{loading,failed=false}={}) {
   if(typeof loading==='boolean')try{player.controlsSetLoading?.(loading,failed);}catch{}
   if(status) status.textContent=message;
 }
-function disposeVideoQualityPlayer(kind) {
-  const player=videoQualityPlayers[kind];
+function disposeVideoQualityPlayer(kind,player=videoQualityPlayers[kind]) {
   if(!player) return;
   player.disposed=true;player.requestSeq++;player.engineSeq++;player.abort?.abort();
   try{player.controlsCleanup?.();}catch{}
@@ -5919,14 +6065,22 @@ async function playReplay(postId,channelId,{pushHistory=true}={}){
   const found=state.live.replayPosts.find(p=>String(p.id)===String(postId)&&p._channelId===String(channelId));
   if(!found) return;
 
-  stopReplayPlayback();
-  const playSeq=++state.live.replayPlaySeq;
+  // The same Replay still playing in PiP comes back as it is.
+  const resume=parkedVideoPip("replay",found);
+  if(!resume){endOtherVideoPips("replay");stopReplayPlayback();}
+  const playSeq=resume ? state.live.replayPlaySeq : ++state.live.replayPlaySeq;
 
   if(pushHistory){
     state.live.replayListScrollY=window.scrollY;
     history.pushState({frommReplay:true,postId:String(postId),channelId:String(channelId)},"",replayHistoryUrl(postId,channelId));
   }
 
+  if(resume){
+    state.live.replaySelected=resume;
+    state.live.replayPlayerError="";
+    renderLiveView();
+    return;
+  }
   state.live.replaySelected={...found};
   state.live.replayPlayerError="";
   renderLiveView();
@@ -7739,8 +7893,8 @@ function selectRoom(i, btn,{restoreHistoryPosition=false}={}){
     state.live.loading = false;
 
     // Replay cleanup is synchronous, so clear it immediately.
-    stopChannelVideoPlayback();
-    stopReplayPlayback();
+    stopChannelVideoPlayback({keepPip:true});
+    stopReplayPlayback({keepPip:true});
 
     // Leave outside the navigation path unless an open PiP owns the video.
     if(!window.FrommLivePip?.parkStage()) stopLivePlayback().catch(()=>{});
@@ -9563,6 +9717,9 @@ function pcMediaPresentation(){
 let lightboxControlsCleanup=null,lightboxPlaylistCleanup=null,lightboxPreviewGeneration=0,lightboxAttachFrame=0,lightboxAttachTimer=0;
 function openVideoLightbox(src,caption="",poster=""){
   closeImageLightbox();
+  // This element now plays the new video (in PiP too, when it was kept there).
+  lightboxPipKept=false;
+  endOtherVideoPips("lightbox");
   for(const video of document.querySelectorAll('#timeline video')) video.pause();
   const box=$("#imageLightbox"), video=$("#lightboxVideo");
   video.poster=poster;
@@ -9588,9 +9745,35 @@ function closeImageLightbox(){
   box.classList.remove("open","video-preview","preview-loading","lightbox-shared-player");
   box.setAttribute("aria-hidden","true");
   $("#lightboxImage").onload=null;$("#lightboxImage").onerror=null;$("#lightboxImage").removeAttribute("src");$("#lightboxPlaceholder").removeAttribute("src");
-  const video=$("#lightboxVideo");if(video.hasAttribute("src")){video.pause();video.removeAttribute("src");video.load();}video.removeAttribute("poster");
+  const video=$("#lightboxVideo");
+  // A video playing in PiP keeps playing after the enlarged view closes.
+  if(document.pictureInPictureElement===video && video.hasAttribute("src")) lightboxPipKept=true;
+  else if(video.hasAttribute("src")){video.pause();video.removeAttribute("src");video.load();}
+  if(!lightboxPipKept)video.removeAttribute("poster");
   document.documentElement.classList.remove("image-lightbox-open");
 }
+// The kept video ends with its PiP window, or when another video starts.
+let lightboxPipKept=false;
+function endLightboxPip(){
+  if(!lightboxPipKept) return;
+  lightboxPipKept=false;
+  const video=$("#lightboxVideo");
+  if(document.pictureInPictureElement===video) document.exitPictureInPicture().catch(()=>{});
+  try{video.pause();video.removeAttribute("src");video.load();video.removeAttribute("poster");}catch{}
+}
+// "Back to tab" opens the enlarged view again over the current tab.
+function reopenLightboxPip(){
+  if(!lightboxPipKept) return;
+  const box=$("#imageLightbox"), video=$("#lightboxVideo");
+  if(box.classList.contains("open")){endLightboxPip();return;}
+  lightboxPipKept=false;
+  box.classList.add("open","video-preview","lightbox-shared-player");box.setAttribute("aria-hidden","false");
+  lightboxControlsCleanup=installModernVideoControls({kind:"lightbox",video,owner:window});
+  document.documentElement.classList.add("image-lightbox-open");
+}
+document.getElementById("lightboxVideo")?.addEventListener("leavepictureinpicture",event=>{
+  if(lightboxPipKept) videoPipLeft(event.currentTarget,reopenLightboxPip,endLightboxPip);
+});
 
 function cleanupImageBlobUrl(img){
   const old = img?.dataset?.blobUrl;
@@ -10581,9 +10764,9 @@ async function setFilter(f, options={}){
   if(was === "live" && f !== "live"){
     state.live.requestSeq++;
     state.live.loading=false;
-    stopChannelVideoPlayback();
+    stopChannelVideoPlayback({keepPip:true});
     if(!window.FrommLivePip?.parkStage()) await stopLivePlayback();
-    stopReplayPlayback();
+    stopReplayPlayback({keepPip:true});
     restoreArtistHeaderAfterLive();
     // Keep lightweight LIVE discovery running in the background.
     startLivePolling();
@@ -12033,7 +12216,7 @@ $("#scanBtn").onclick=async ()=>{
   if(state.filter==="vote"){await loadVotes({refresh:true});return;}
   if(state.filter === "live"){
     if(state.live.centerMode==="replay") await loadReplayCenter({refresh:true});
-    else if(state.live.centerMode==="channel"){ stopChannelVideoPlayback(); await loadChannelVideos({refresh:true}); }
+    else if(state.live.centerMode==="channel"){ stopChannelVideoPlayback({keepPip:true}); await loadChannelVideos({refresh:true}); }
     else await refreshLiveStatus({force:true,autoplay:true});
     return;
   }
@@ -12219,7 +12402,7 @@ window.addEventListener("popstate",event=>{
   }
   if(channelVideoState.selected){
     const restoreY=channelVideoState.listScrollY || 0;
-    stopChannelVideoPlayback();
+    stopChannelVideoPlayback({keepPip:true});
     if(channelVideosActive()){
       renderLiveView();
       requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"auto"}));
@@ -12227,7 +12410,7 @@ window.addEventListener("popstate",event=>{
   }
   if(state.live.replaySelected){
     const restoreY=state.live.replayListScrollY || 0;
-    stopReplayPlayback();
+    stopReplayPlayback({keepPip:true});
     if(state.filter==="live" && state.live.centerMode==="replay"){
       renderLiveView();
       requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"auto"}));
@@ -12295,16 +12478,16 @@ autoConnectSaved();
 
 <script src="web-ui-a11y.js?v=list-polish-20261107"></script>
 <script src="web-view-state.js?v=rich-media-live-20261125"></script>
-<script src="web-glowme.js?v=rail-hover-20261206" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
+<script src="web-glowme.js?v=rail-top-20261206" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="web-unread.js?v=multi-room-20261110"></script>
 <script src="web-native-live.js?v=live-pip-instant-comments-20261128"></script>
-<script src="web-live-pip.js?v=live-pip-instant-comments-20261128"></script>
+<script src="web-live-pip.js?v=header-ink-20261206"></script>
 <script src="web-live-chat-probe.js?v=live-pip-instant-comments-20261128"></script>
-<script src="web-live-controls.js?v=live-controls-bottom-20261128"></script>
+<script src="web-live-controls.js?v=header-ink-20261206"></script>
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">
 <script src="web-video-playlist.js?v=glass-preferences-20261127"></script>
-<script src="web-compact-player.js?v=ended-reset-20261116"></script>
-<script src="web-channel-photos.js?v=saved-file-20261204"></script>
+<script src="web-compact-player.js?v=header-ink-20261206"></script>
+<script src="web-channel-photos.js?v=header-ink-20261206"></script>
 <script>
 (function () {
   // The background-sync experiment belongs to mobile devices only.
@@ -12317,6 +12500,6 @@ autoConnectSaved();
 })();
 </script>
 <script src="web-pwa.js"></script>
-<script type="module" src="web-glass.js?v=rail-card-20261206"></script>
+<script type="module" src="web-glass.js?v=header-ink-20261206"></script>
 </body>
 </html>

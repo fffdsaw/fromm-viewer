@@ -181,6 +181,8 @@ async function sendFrame(page, sequence) {
       await checkControlsFade(page,page.locator('.live-player-controls'),page.locator('.live-stage'),{touch:true,outsideQuiet:true});
       await page.locator('[data-live-control="sound"]').click();assert.equal(await page.evaluate(()=>fixtureVolumes.at(-1)),0);
       await page.locator('.live-player-controls .mvc-volume').evaluate(el=>{el.value='.4';el.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await page.evaluate(()=>fixtureVolumes.at(-1)),40);
+      // The bar fills only up to the level (the theme fill reads --volume).
+      assert.equal(await page.locator('.live-player-controls .mvc-volume').evaluate(el=>el.style.getPropertyValue('--volume')),'40%');
       await page.evaluate(()=>state.live.client.connectionState='RECONNECTING');await page.locator('#livePlayerLoading').waitFor({state:'visible'});
       await page.evaluate(()=>state.live.client.connectionState='CONNECTED');await page.locator('#livePlayerLoading').waitFor({state:'hidden'});
       await page.evaluate(()=>{state.live.client.connectionState='DISCONNECTED';liveStatusText('합성 연결 오류',true);});assert.equal(await page.locator('#livePlayerLoading').isVisible(),false);assert.equal(await page.locator('.live-foot').isVisible(),true);await page.locator('.live-player-error').waitFor({state:'visible'});await page.locator('#liveVideoGrid').hover({force:true});await page.locator('[data-live-control="full"]').click();await page.waitForFunction(()=>!!document.fullscreenElement);assert.equal(await page.locator('.live-player-error').isVisible(),true,'terminal errors remain visible inside fullscreen');await page.evaluate(()=>document.exitFullscreen());
@@ -282,7 +284,17 @@ async function sendFrame(page, sequence) {
       await sendFrame(page, 19);
       await page.locator('#livePipBtn').click();
       await page.waitForFunction(() => !!document.pictureInPictureElement);
-      await page.evaluate(async () => { await setFilter('all'); await document.exitPictureInPicture(); });
+      // PiP's "back to tab" (left while still playing) from another app tab shows the same LIVE player again.
+      await page.evaluate(async () => { window.liveFixtureClient = state.live.client; await setFilter('all'); await document.exitPictureInPicture(); });
+      await page.waitForFunction(() => state.filter === 'live' && !!document.querySelector('#timeline #nativeLiveVideo') && !document.getElementById('livePipVideo'));
+      assert.deepEqual(await page.evaluate(() => ({mode: state.live.centerMode, sameClient: state.live.client === window.liveFixtureClient, parked: FrommLivePip.isParked(), pip: !!document.pictureInPictureElement})),
+        {mode: 'live', sameClient: true, parked: false, pip: false}, 'back to tab restores the parked LIVE stage without reconnecting');
+      await sendFrame(page, 20);
+      await page.waitForFunction(() => !document.querySelector('#livePipBtn').disabled);
+      await page.locator('#livePipBtn').click();
+      await page.waitForFunction(() => !!document.pictureInPictureElement);
+      // Chrome's PiP close button pauses before leaving PiP; away from LIVE that ends the connection.
+      await page.evaluate(async () => { await setFilter('all'); document.pictureInPictureElement.pause(); await document.exitPictureInPicture(); });
       await page.waitForFunction(() => !document.pictureInPictureElement && !document.getElementById('livePipVideo'));
       await page.waitForFunction(() => !state.live.client && !document.getElementById('nativeLiveVideo'));
       assert.deepEqual(errors, []);

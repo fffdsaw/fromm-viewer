@@ -11,7 +11,7 @@ const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
  await page.waitForFunction(()=>document.querySelector('.rail-avatar img')?.naturalWidth>0);
  assert.equal(await page.locator('#rooms .room').count(),30);
  assert.equal(await page.locator('#sidebar .rail-artists > strong').count(),0,'artist section label is removed while retaining aria-label on the room list');
- // PC: the rail is a card below the header that the left edge brings in (no toggle); elsewhere the toggle opens it on the current item.
+ // PC: the rail is a card from the window top that the left edge brings in (no toggle); elsewhere the toggle opens it on the current item.
  const card=await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'));
  if(card){
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sidebar-open')&&document.querySelector('#sidebar').getBoundingClientRect().right<=0),true,'PC card keeps its open form out of view at rest');
@@ -44,7 +44,7 @@ const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
  if(process.env.PHASE3_SCREENSHOT_DIR){fs.mkdirSync(process.env.PHASE3_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.PHASE3_SCREENSHOT_DIR,`rail-${viewport.width}${viewport.installed?'-pwa':''}.png`)});}
  await page.keyboard.press('Escape');
  if(await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'))){
-  // The card sits below the header and under it in the stack (header menus open over it); pointing
+  // The card starts at the window top, over the header in the stack; pointing
   // into it changes nothing: same width, same rows, the aimed artist stays the click target.
   await page.locator('#rooms').evaluate(el=>{el.scrollTop=0;});await revealRail(page);
   const artistTarget=page.locator('#rooms .room').nth(2),before=await artistTarget.boundingBox(),railBefore=await page.locator('#sidebar').boundingBox();
@@ -55,9 +55,10 @@ const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
   assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('#rooms .room')?.getAttribute('aria-label')||null,aim),await artistTarget.getAttribute('aria-label'));
   await page.mouse.move(900,400);await page.waitForTimeout(310);
   const layers=await page.evaluate(()=>{const rail=document.querySelector('#sidebar'),header=document.querySelector('.viewer-header');
-   return {rail:Number(getComputedStyle(rail).zIndex),header:Number(getComputedStyle(header).zIndex),gap:rail.getBoundingClientRect().top-header.getBoundingClientRect().bottom};});
-  assert.ok(layers.rail<layers.header&&Math.round(layers.gap)===12,'card below the header: '+JSON.stringify(layers));
-  console.log('PC rail card stays put under the pointer, below the header PASS');
+   return {rail:Number(getComputedStyle(rail).zIndex),header:Number(getComputedStyle(header).zIndex),top:rail.getBoundingClientRect().top};});
+  // The card starts at the window top, over the header's left end (it no longer follows the header's rows).
+  assert.ok(layers.rail>layers.header&&Math.round(layers.top)===12,'card from the top, over the header: '+JSON.stringify(layers));
+  console.log('PC rail card stays put under the pointer, from the window top PASS');
  }
  if(!viewport.installed){await page.locator('#chatToolsBtn').click();assert.equal(await page.locator('#chatToolsPanel').getAttribute('aria-hidden'),'false');
  if(!card)await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().width<=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-width'))+1);

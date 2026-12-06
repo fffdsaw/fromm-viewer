@@ -16,9 +16,9 @@ const {serve,open,seed,openRail}=require('./helpers/phase3-fixture.cjs');
  assert.equal(await sidebar.evaluate(el=>getComputedStyle(el).backdropFilter),'none','expanding rail never uses a pane lens');
  await page.waitForFunction(()=>!FrommGlowME.railAnimating);
  // The open rail shows the shared colorless glass layer (one CSS blur, no SVG map); without glass it keeps the solid mint face.
- // (Page or photo frost: white at 60% or 78%.)
+ // (Page and photo frost: white at 72%.)
  assert.deepEqual(await sidebar.evaluate(el=>{const glass=document.documentElement.classList.contains('glass-light'),pane=getComputedStyle(el,'::before');
-  return glass?[getComputedStyle(el).backgroundColor,/^color\(srgb 1 1 1 \/ 0\.(6|78)\)$/.test(pane.backgroundColor),pane.backdropFilter]:[getComputedStyle(el).backgroundColor];}),
+  return glass?[getComputedStyle(el).backgroundColor,/^color\(srgb 1 1 1 \/ 0\.72\)$/.test(pane.backgroundColor),pane.backdropFilter]:[getComputedStyle(el).backgroundColor];}),
   await page.evaluate(()=>document.documentElement.classList.contains('glass-light'))?['rgba(0, 0, 0, 0)',true,'blur(20px)']:['rgb(224, 241, 233)']);
  assert.ok(await page.evaluate(()=>FrommControlGlass.snapshot.limit===null&&FrommControlGlass.snapshot.live<=FrommControlGlass.snapshot.count));
  await page.evaluate(()=>showLoginGate());await page.waitForFunction(()=>FrommControlGlass.snapshot.live===0);

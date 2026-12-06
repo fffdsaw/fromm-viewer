@@ -2,7 +2,7 @@
 (() => {
   let pipWindow = null, mirror = null, source = null, pending = false, version = 0, failed = false;
   let canvasPlayer = null, presentationMask = -1, presentationSequence = -1;
-  let owner = null, parked = null;
+  let owner = null, parked = null, returning = false;
   const readySources = new WeakMap();
   const assignedSources = new WeakMap();
   const timeline = document.getElementById('timeline');
@@ -63,7 +63,7 @@
     const player = {image, canvas, stream, video};
     canvasPlayer = player;
     video.addEventListener('leavepictureinpicture', () => {
-      if (canvasPlayer === player) { close(); sync(); }
+      if (canvasPlayer === player) leftPip(video, () => { if (canvasPlayer === player) close(); sync(); });
     });
     document.body.append(video); video.srcObject = stream;
     const ready = new Promise((resolve, reject) => {
@@ -191,9 +191,18 @@
     if (video && document.pictureInPictureElement === video) document.exitPictureInPicture().catch(() => {});
     clearParked();
   }
+  // Away from LIVE, PiP's "back to tab" shows the parked LIVE player again
+  // (index.html videoPipLeft tells it from the close button); otherwise it ends.
+  function leftPip(video, done) {
+    if (!parked || typeof window.videoPipLeft !== 'function' || typeof window.returnToLivePip !== 'function') { done(); return; }
+    returning = true;
+    const finish = () => { returning = false; done(); };
+    window.videoPipLeft(video, () => window.returnToLivePip().finally(finish), finish);
+  }
   function keepsStage() {
     if (!owner || !(isLive() || parked) || !state.live.config?.isStreaming || state.live.config.mock || state.live.status === 'error' ||
         owner.sequence !== state.live.connectionSeq || owner.room !== state.live.currentLiveRoomId) return false;
+    if (returning) return true;
     if (pipWindow && !pipWindow.closed) return source === nativeSource();
     const video = document.pictureInPictureElement;
     return !!video && (canvasPlayer ? canvasPlayer.video === video && canvasPlayer.image === nativeSource() : webSource() === video);
@@ -249,6 +258,7 @@
     sync();
   });
   function onMedia(event) {
+    if (event.type === 'leavepictureinpicture' && parked && !returning && event.target === webSource()) { leftPip(event.target, sync); return; }
     if (event.type === 'load' && event.target.id === 'nativeLiveVideo' && event.target.naturalWidth > 0 &&
         assignedSources.get(event.target) === state.live.connectionSeq) {
       readySources.set(event.target, state.live.connectionSeq);

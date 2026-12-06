@@ -44,8 +44,11 @@
   const sync=()=>{
    const duration=video.duration,valid=Number.isFinite(duration)&&duration>0;
    seek.disabled=!valid;if(valid)seek.max=String(duration);
-   if(!item.dragging)seek.value=String(valid?Math.min(video.currentTime,duration):0);
-   const shown=item.dragging?Number(seek.value):video.currentTime;
+   // A finished video fills the bar (streams can end a little before their reported duration) and keeps it
+   // full after the rewind below, until playback or a seek starts again.
+   const at=valid&&(video.ended||item.finished)?duration:video.currentTime;
+   if(!item.dragging)seek.value=String(valid?Math.min(at,duration):0);
+   const shown=item.dragging?Number(seek.value):at;
    const label=`${format(shown)} / ${format(duration)}`;
    seek.setAttribute('aria-valuetext',label);seek.style.setProperty('--played',`${valid?Math.min(100,Number(seek.value)/duration*100):0}%`);
    $('.mvc-time').textContent=label;
@@ -64,10 +67,10 @@
   players.set(video,item);
   listen(controls,'click',event=>event.stopPropagation());
   listen(play,'click',toggle);
-  window.FrommSmallPlayer.bindVolume(controls,{signal:events.signal,onChange:reveal});
+  window.FrommSmallPlayer.bindVolume(controls,{signal:events.signal,onChange:reveal,media:video});
   listen(volume,'input',()=>{video.volume=Number(volume.value);video.muted=false;sync();});
   listen(seek,'pointerdown',()=>{item.dragging=true;reveal();});
-  listen(seek,'input',()=>{if(!seek.disabled)video.currentTime=Number(seek.value);item.dragging=true;sync();reveal();});
+  listen(seek,'input',()=>{item.finished=false;if(!seek.disabled)video.currentTime=Number(seek.value);item.dragging=true;sync();reveal();});
   listen(seek,'change',()=>{item.dragging=false;sync();reveal();});
   listen(doc,'pointerup',()=>{if(item.dragging){item.dragging=false;sync();reveal();}});
   // Keep picture click/double-click owned by the existing selection and
@@ -95,10 +98,11 @@
    else if(event.key==='ArrowUp'){event.preventDefault();video.volume=Math.min(1,video.volume+.05);video.muted=false;sync();reveal();}
    else if(event.key==='ArrowDown'){event.preventDefault();video.volume=Math.max(0,video.volume-.05);video.muted=false;sync();reveal();}
   });
-  for(const type of ['loadedmetadata','durationchange','timeupdate','seeking','seeked','play','playing','volumechange','emptied'])listen(video,type,sync);
+  for(const type of ['loadedmetadata','durationchange','timeupdate','seeking','seeked','play','playing','volumechange','emptied','ended'])listen(video,type,sync);
   for(const type of ['loadedmetadata','seeking','seeked','play','playing','pause','volumechange','emptied'])listen(video,type,reveal);
   listen(video,'pause',()=>{sync();reveal();if(!item.visible)dispose(video,item);});
-  listen(video,'ended',()=>{video.pause();item.dragging=false;video.currentTime=0;sync();reveal();if(!item.visible)dispose(video,item);});
+  listen(video,'ended',()=>{item.finished=true;video.pause();item.dragging=false;video.currentTime=0;sync();reveal();if(!item.visible)dispose(video,item);});
+  listen(video,'play',()=>{if(item.finished){item.finished=false;sync();}});
   listen(doc,'fullscreenchange',reveal);
   sync();
  }

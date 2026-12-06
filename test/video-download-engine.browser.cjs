@@ -115,6 +115,8 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
     await page.waitForFunction(()=>document.querySelector('#saveSelectedBtn').dataset.downloadPhase==='done');
     await page.waitForFunction(()=>document.querySelector('.capsule-save-control').dataset.saveState==='complete');
     await page.waitForTimeout(260);
+    // The check morph can still be moving on a slow runner; wait for it to settle (2s at most).
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.selection-save-icon .save-icon-morph')).d==='path("M 6 12 L 10 16 L 18 7")',null,{timeout:2000}).catch(()=>{});
     assert.equal(await page.locator('.selection-save-complete').textContent(),'저장 완료');
     assert.equal(await page.locator('.selection-save-icon').evaluate(e=>getComputedStyle(e.querySelector('.save-icon-morph')).d),'path("M 6 12 L 10 16 L 18 7")');
     assert.equal(await page.evaluate(()=>state.postSelected.size),0);

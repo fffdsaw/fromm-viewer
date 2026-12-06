@@ -66,9 +66,9 @@ async function press(p,selector){
   // PC: the card is always open, so its width never moves; elsewhere it widens.
   if(await p.evaluate(()=>document.documentElement.classList.contains('pc-layout')))assert.equal(new Set(expanding.map(x=>x.width)).size,1,'the PC card keeps its width');
   else assert.ok(new Set(expanding.map(x=>x.width)).size>1);
-  // Colorless white at 60-78%; mid-transition values are reported in oklab.
+  // Colorless white at 72% (one strength over page and photos); mid-transition values are reported in oklab.
   const frost=face=>{const srgb=/^color\(srgb 1 1 1 \/ ([\d.]+)\)$/.exec(face),lab=/^oklab\(([\d.]+) (-?[\d.e-]+) (-?[\d.e-]+) \/ ([\d.]+)\)$/.exec(face);
-   const alpha=srgb?+srgb[1]:lab&&+lab[1]>.999&&Math.abs(+lab[2])<.001&&Math.abs(+lab[3])<.001?+lab[4]:NaN;return alpha>=.6&&alpha<=.78;};
+   const alpha=srgb?+srgb[1]:lab&&+lab[1]>.999&&Math.abs(+lab[2])<.001&&Math.abs(+lab[3])<.001?+lab[4]:NaN;return Math.abs(alpha-.72)<.005;};
   assert.ok(expanding.every(x=>x.glass?x.fill==='rgba(0, 0, 0, 0)'&&x.filter==='none'&&x.paneFilter==='blur(20px)'&&frost(x.face):x.fill==='rgb(224, 241, 233)'&&x.filter==='none'),'rail keeps one steady face while the selection lens moves');
   await p.locator('[data-glow-nav="sound"]').hover();await p.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));await lens(p,'.rail-pointer-light');
   const light=await p.locator('.rail-pointer-light').boundingBox(),row=await p.locator('[data-glow-nav="sound"]').boundingBox();assert.ok(Math.abs(light.y-row.y)<1);await shot(p,label+'-sidebar');

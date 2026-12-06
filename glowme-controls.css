@@ -425,7 +425,7 @@
    Login time, settings and logout sit at the bottom of the rail instead, and
    the rail drops LIVE/Replay/Channel (Replay is in Channel's content menu).
    Phones and tablets keep their header and rail as they are. */
-#pcViewSwitch,.rail-foot,#timeline .replay-content-tabs{display:none}
+#pcViewSwitch,.rail-foot,#timeline .replay-content-tabs,#channelRefresh>.pc-reload-glyph{display:none}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .glowme.glowme-phase3.pc-layout .topbar :is(#tokenLifeWrap,#logoutMiniBtn){display:none!important}
  .glowme.glowme-phase3.pc-layout .viewer-header .topbar .header-icon-cluster:has(#pcViewSwitch)::before{display:none!important}
@@ -440,11 +440,26 @@
  /* On the glass schemes the links (and so the underline) keep the scheme's text colour; :is(…,*) outranks the accent rule. */
  :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-glass-scheme="dark"] #pcViewSwitch>button:not(#pc-view-flat):is(.active[aria-current="page"][data-pc-view],*){color:#f6fbf9!important}
  :root[data-fromm-theme="classic"].glass-light.pc-layout .viewer-header[data-glass-scheme="light"] #pcViewSwitch>button:not(#pc-view-flat):is(.active[aria-current="page"][data-pc-view],*){color:#1b1d22!important}
- /* The underline follows the text colour, so it stays readable on the dark and light glass schemes too. */
- :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcViewSwitch>button.active[aria-current="page"]:not(#pc-view-flat){box-shadow:inset 0 -2.5px 0 currentColor!important}
+ /* One moving underline (web-glowme.js places it under the current link) in the current link's colour,
+    so it stays readable on the dark and light glass schemes too. */
+ #pcViewSwitch{position:relative}
+ #pcViewSwitch>.pc-view-ink{position:absolute;left:0;top:0;width:var(--ink-w,0);height:2.5px;margin-top:-2.5px;background:var(--theme-accent);pointer-events:none;opacity:0;
+  transform:translate(var(--ink-x,0),var(--ink-y,0)) scaleX(0);transition:transform .25s cubic-bezier(.2,.8,.2,1),width .25s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+ #pcViewSwitch>.pc-view-ink.on{opacity:1;transform:translate(var(--ink-x,0),var(--ink-y,0)) scaleX(1)}
+ #pcViewSwitch>.pc-view-ink.jump{transition:none}
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-glass-scheme="dark"] #pcViewSwitch>.pc-view-ink{background:#f6fbf9}
+ :root[data-fromm-theme="classic"].glass-light.pc-layout .viewer-header[data-glass-scheme="light"] #pcViewSwitch>.pc-view-ink{background:#1b1d22}
  :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcViewSwitch>button:focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
  /* Text links: no droplet sheen (it reads as a separate pill on dark palettes). */
  #pcViewSwitch>button::before{display:none}
+ /* Player settings: a gear (index.html / web-live-controls.js on PC) that turns while its menu opens and back when it closes. */
+ .mvc-settings>summary svg{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+ .mvc-settings[open]>summary svg{transform:rotate(90deg)}
+ /* A thin divider between the links and the refresh droplet. */
+ #pcViewSwitch::after{content:"";flex:none;align-self:center;width:1px;height:22px;margin-left:8px;background:currentColor;opacity:.16}
+ /* Channel refresh wears the chat refresh's ↻ glyph, so the droplet looks the same in every view. */
+ .glowme.glowme-phase3.pc-layout .viewer-header #channelRefresh>svg{display:none!important}
+ .glowme.glowme-phase3.pc-layout .viewer-header #channelRefresh>.pc-reload-glyph,.glowme.glowme-phase3.pc-layout.pc-video-list .viewer-header #scanBtn>.reload-icon{display:grid!important;place-items:center;width:20px!important;height:20px!important;margin:0;padding:0;font-size:22px!important;line-height:20px!important;transform:none}
  #pcViewSwitch svg{flex:none;width:17px;height:17px}
  #pcViewSwitch .pc-view-dot{flex:none;width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--theme-muted) 55%,transparent)}
  .glowme-live-broadcasting #pcViewSwitch .pc-view-dot{background:#e52f42;animation:pc-live-pulse 1.8s ease-out infinite}
@@ -473,7 +488,8 @@
  .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token{flex:0 1 auto;flex-direction:row;gap:5px;height:36px;min-width:0;margin:0;padding:0 11px;font-size:13px;
   border:1px solid color-mix(in srgb,var(--theme-line) 75%,transparent);border-radius:999px;background:color-mix(in srgb,var(--theme-card) 62%,transparent)}
  .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token svg{width:17px;height:17px}
- .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token-left{display:inline}
+ /* The pill shows the time only ("314h 39m", no "남음"), so three-digit hours fit without an ellipsis;
+    screen readers still hear "로그인 남은 시간". */
  .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot .glass-settings-footer{flex:none;width:36px;height:36px;margin-left:auto}
  :root[data-fromm-theme].glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout){flex:none;width:36px;height:36px;border-radius:50%;
   border-color:color-mix(in srgb,var(--theme-line) 75%,transparent)!important;background:color-mix(in srgb,var(--theme-card) 62%,transparent)!important}
@@ -489,14 +505,14 @@
  :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="dark"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#ffffff47!important;background:#ffffff1f!important}
  :root[data-fromm-theme="classic"].glass-light.pc-layout #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){color:#1b1d22!important}
  :root[data-fromm-theme="classic"].glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#0000002e!important;background:#ffffff80!important}
- /* The rail is a card below the header (setRailOpen keeps its open form on PC): conversation kinds with
-    their counts, the artists, then the account row. Its height follows the content; only a list of artists taller
-    than the window scrolls. It rests out of view until .pc-rail-shown (left edge, keyboard focus). */
+ /* The rail is a card from the top of the window, over the header's left end (setRailOpen keeps its open form
+    on PC): conversation kinds with their counts, the artists, then the account row. It does not follow the
+    header's one or two rows. Its height follows the content; only a list of artists taller than the window
+    scrolls. It rests out of view until .pc-rail-shown (left edge, keyboard focus). */
  .glowme-phase3.pc-layout #sidebar,.glowme-phase3.pc-layout[data-glow-layout="pinned"] #sidebar{
-  inset:var(--pc-rail-top,104px) auto auto 12px!important;width:var(--pc-rail-card)!important;height:auto!important;
-  max-height:calc(100dvh - var(--pc-rail-top,104px) - 12px)!important;padding:8px;gap:0;transform:none!important;z-index:470;
-  /* It follows the header, which grows by the media row in galleries and lists: a short glide, not a jump. */
-  transition:top .16s cubic-bezier(.2,.8,.2,1),max-height .16s cubic-bezier(.2,.8,.2,1),transform .24s cubic-bezier(.2,.8,.2,1)!important
+  inset:12px auto auto 12px!important;width:var(--pc-rail-card)!important;height:auto!important;
+  max-height:calc(100dvh - 24px)!important;padding:8px;gap:0;transform:none!important;z-index:490;
+  transition:transform .24s cubic-bezier(.2,.8,.2,1)!important
  }
  /* Out of view, shadow included; it slides in over the content. */
  :root.glowme-phase3.pc-layout:not(.pc-rail-shown) #sidebar{transform:translateX(calc(-100% - 64px))!important}
@@ -520,9 +536,12 @@
 .rail-nav-count{display:none}
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
  .glowme-live-broadcasting #pcViewSwitch .pc-view-dot{animation:none}
+ #pcViewSwitch>.pc-view-ink{transition:none}
+ .mvc-settings>summary svg{transition:none}
 }
 @media(forced-colors:active){
  #pcViewSwitch .pc-view-dot{background:CanvasText}
+ #pcViewSwitch>.pc-view-ink{display:none}
  .glowme-live-broadcasting #pcViewSwitch .pc-view-dot{background:Highlight}
  :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcViewSwitch>button.active[aria-current="page"]{background-color:Highlight!important;color:HighlightText!important}
 }

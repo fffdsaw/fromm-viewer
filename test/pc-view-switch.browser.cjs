@@ -1,6 +1,6 @@
 'use strict';
 // PC header LIVE/Channel links, Replay as a Channel content kind, and the rail as a card
-// below the header that rests out of view until the pointer reaches the left edge: conversation
+// from the window top that rests out of view until the pointer reaches the left edge: conversation
 // kinds (with counts), artists, then the account row (login time, settings, logout).
 // Phones keep the rail items and header controls.
 const {chromium}=require('playwright');
@@ -31,7 +31,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await page.mouse.move(400,450);await page.mouse.move(4,450);await page.mouse.move(400,450);await page.waitForTimeout(400);
   assert.equal(await page.evaluate(()=>FrommGlowME.cardShown),false,'a quick pass leaves the card out of view');
   await revealRail(page);
-  // The card: below the header, kinds then artists then the account row, ending after its content.
+  // The card: from the window top (over the header's left end), kinds then artists then the account row, ending after its content.
   const card=await page.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();const rail=box('#sidebar'),header=box('.viewer-header');
    const rooms=document.querySelector('#rooms'),step=document.querySelector('#rooms .room').getBoundingClientRect().height+(parseFloat(getComputedStyle(rooms).rowGap)||0);
    return {step,left:rail.left,top:rail.top,bottom:rail.bottom,width:rail.width,gap:rail.top-header.bottom,headerLeft:header.left,timeline:box('#timeline').left,
@@ -39,7 +39,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
     foot:box('#sidebar .rail-foot').bottom,open:document.documentElement.classList.contains('sidebar-open'),head:document.querySelector('.rail-head').checkVisibility(),edge:!!document.querySelector('#railEdge'),
     counts:[...document.querySelectorAll('.glowme-nav button')].filter(b=>b.checkVisibility()).map(b=>b.querySelector('.rail-nav-count')?.textContent??null)};});
   assert.equal(card.left,12);assert.equal(card.headerLeft,12,'the header spans the window above the card');
-  assert.equal(Math.round(card.gap),12,'12px below the header');
+  assert.equal(Math.round(card.top),12,'12px from the window top, whatever the header height');
   assert.equal(card.timeline,rest.timeline,'the card comes in over the content, which does not move');
   assert.deepEqual(card.order,[true,true],'kinds, then artists, then the account row');
   // The list shows whole rows, so the card ends within one row step of the 12px window margin.
@@ -69,11 +69,38 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   // Text links (option 다): no fill or rim, the current view is underlined.
   const look=()=>page.locator('#pcViewSwitch [data-pc-view="channel"]').evaluate(e=>{const s=getComputedStyle(e);return {fill:s.backgroundColor,image:s.backgroundImage,border:s.borderTopWidth,shadow:s.boxShadow};});
   assert.deepEqual(await look(),{fill:'rgba(0, 0, 0, 0)',image:'none',border:'0px',shadow:'none'});
+  // One moving underline (.pc-view-ink): with no current link (an artist view) it has shrunk away.
+  const ink=()=>page.evaluate(()=>{const ink=document.querySelector('#pcViewSwitch>.pc-view-ink'),cur=document.querySelector('#pcViewSwitch>button[aria-current="page"]'),r=ink.getBoundingClientRect(),b=cur?.getBoundingClientRect(),s=getComputedStyle(ink);
+   return {on:ink.classList.contains('on'),opacity:+s.opacity,settled:!ink.getAnimations().length,width:r.width,dx:b?Math.abs(r.left-b.left)+Math.abs(r.right-b.right):null,dy:b?Math.abs(r.bottom-b.bottom):null,color:s.backgroundColor,text:cur?getComputedStyle(cur).color:null,motion:s.transitionProperty};});
+  await page.waitForFunction(()=>{const ink=document.querySelector('#pcViewSwitch>.pc-view-ink');return !ink.getAnimations().length&&getComputedStyle(ink).opacity==='0';});
+  assert.equal((await ink()).on,false,'no underline without a current link');
+  // A thin divider sits between the links and the refresh droplet.
+  assert.deepEqual(await page.evaluate(()=>{const d=getComputedStyle(document.querySelector('#pcViewSwitch'),'::after');return [d.width,d.height,+d.opacity>0];}),['1px','22px',true]);
+  const chatGlyph=await page.locator('.viewer-header #scanBtn .reload-icon').evaluate(e=>[e.textContent.trim(),getComputedStyle(e).fontSize]);
 
+  // A fractional start (fonts differ between machines) must not round the underline off its link.
+  await page.evaluate(()=>{document.querySelector('#pcViewSwitch').style.paddingLeft='.4px';});
   await page.locator('#pcViewSwitch [data-pc-view="channel"]').click();
   await page.waitForFunction(()=>state.filter==='live'&&state.live.centerMode==='channel'&&document.querySelector('.viewer-header [data-channel-content-menu]')?.checkVisibility());
   assert.equal(await page.locator('#pcViewSwitch [data-pc-view="channel"]').getAttribute('aria-current'),'page');
-  assert.match((await look()).shadow,/0px -2\.5px 0px 0px inset$/,'the current view is underlined');
+  // The underline grows in under Channel in Channel's colour; the buttons themselves carry no underline shadow.
+  await page.waitForFunction(()=>{const ink=document.querySelector('#pcViewSwitch>.pc-view-ink');return !ink.getAnimations().length&&getComputedStyle(ink).opacity==='1';});
+  let line=await ink();
+  assert.ok(line.on&&line.dx<.5&&line.dy<.5,'the underline sits under the current view: '+JSON.stringify(line));
+  assert.equal(line.color,line.text,'the underline takes the current link colour');
+  assert.match(line.motion,/transform/,'the underline moves with a transition');
+  assert.equal((await look()).shadow,'none');
+  // The Channel refresh shows the chat refresh's ↻ glyph at the same size; its arrow icon is hidden.
+  assert.deepEqual(await page.locator('.viewer-header #channelRefresh').evaluate(e=>{const g=e.querySelector('.pc-reload-glyph');return [g.checkVisibility(),g.textContent.trim(),getComputedStyle(g).fontSize,e.querySelector('svg').checkVisibility()];}),[true,...chatGlyph,false]);
+  // LIVE: the same underline slides over (it stays on while it moves) and settles under LIVE.
+  await page.locator('#pcViewSwitch [data-pc-view="live"]').click();
+  await page.waitForFunction(()=>document.querySelector('#pcViewSwitch [data-pc-view="live"]').getAttribute('aria-current')==='page');
+  assert.equal((await ink()).on,true,'the underline stays visible while it slides');
+  await page.waitForFunction(()=>!document.querySelector('#pcViewSwitch>.pc-view-ink').getAnimations().length);
+  line=await ink();assert.ok(line.dx<.5&&line.dy<.5&&line.opacity===1,'the underline settles under LIVE');
+  await page.locator('#pcViewSwitch [data-pc-view="channel"]').click();
+  await page.waitForFunction(()=>state.live.centerMode==='channel'&&document.querySelector('.viewer-header [data-channel-content-menu]')?.checkVisibility());
+  await page.waitForFunction(()=>!document.querySelector('#pcViewSwitch>.pc-view-ink').getAnimations().length);
   assert.equal((await look()).fill,'rgba(0, 0, 0, 0)','no pill behind the current view');
   assert.equal(await page.locator('.pc-mode-title').textContent(),'Channel');
 
@@ -119,11 +146,12 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await revealRail(page);
   assert.deepEqual(await page.locator('#sidebar .rail-foot>*').evaluateAll(es=>es.map(e=>e.classList[0])),['rail-token','glass-settings-footer','rail-logout']);
   assert.match(await page.locator('#sidebar .rail-token-text').textContent(),/^325h \d+m$/);
-  // One row (the mock): a "time 남음" pill, then round settings and logout.
+  // One row: a time-only pill ("325h 56m", no "남음"), then round settings and logout.
   const wide=await page.evaluate(()=>{const box=s=>{const r=document.querySelector('#sidebar .rail-foot '+s).getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)};};
    return {token:box('.rail-token'),settings:box('#glassSettingsBtn'),logout:box('.rail-logout'),left:getComputedStyle(document.querySelector('#sidebar .rail-token-left')).display};});
-  assert.notEqual(wide.left,'none','the foot reads "time 남음"');
-  assert.equal(await page.locator('#sidebar .rail-token').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'the whole "325h 56m 남음" fits');
+  assert.equal(wide.left,'none','the foot shows the time only, without "남음"');
+  assert.match(await page.locator('#sidebar .rail-token').evaluate(e=>e.textContent),/로그인 남은 시간/,'screen readers still hear what the time is');
+  assert.equal(await page.locator('#sidebar .rail-token').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'the whole "325h 56m" fits, no ellipsis');
   assert.ok(Math.abs((wide.token.y+wide.token.h/2)-(wide.settings.y+wide.settings.h/2))<1&&Math.abs(wide.settings.y-wide.logout.y)<1,'one row');
   assert.ok(wide.token.x+wide.token.w<wide.settings.x&&wide.settings.x+wide.settings.w<=wide.logout.x,'pill, then settings, then logout');
   assert.deepEqual([wide.settings.w,wide.settings.h,wide.logout.w,wide.logout.h],[36,36,36,36],'round buttons');

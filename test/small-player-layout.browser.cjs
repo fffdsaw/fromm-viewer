@@ -43,6 +43,13 @@ async function volumeUI(p,root,media,{touch=false}={}){
  assert.equal(await popup.innerText(),'','no percentage text');
  const style=await popup.evaluate(el=>{const css=getComputedStyle(el),slider=el.querySelector('input'),button=el.parentElement.querySelector('button');return{border:css.borderWidth,background:css.backgroundColor,shadow:css.boxShadow,direction:getComputedStyle(slider).writingMode,top:el.getBoundingClientRect().bottom,buttonTop:button.getBoundingClientRect().top};});
  assert.deepEqual([style.border,style.background,style.shadow],['0px','rgba(0, 0, 0, 0)','none']);assert.equal(style.direction,'vertical-lr');assert.ok(style.top<=style.buttonTop+1,'volume rises above the speaker');
+ if(!touch&&await p.evaluate(()=>matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)').matches)){
+  // PC: clicking the speaker mutes and unmutes; the hovered level stays open.
+  const volumeBefore=await media.evaluate(el=>el.volume);
+  await button.click();assert.equal(await media.evaluate(el=>el.muted),true,'click mutes');assert.equal(await popup.isVisible(),true,'level stays open on click');
+  await slider.evaluate(el=>new Promise(resolve=>{const check=()=>el.value==='0'?resolve():requestAnimationFrame(check);check();}));
+  await button.click();assert.deepEqual(await media.evaluate(el=>[el.muted,el.volume]),[false,volumeBefore],'second click restores the same volume');
+ }
  const hit=await slider.boundingBox(),position={x:hit.width/2,y:hit.height*.75};if(touch)await slider.tap({position});else await slider.click({position});assert.ok((await media.evaluate(el=>el.volume))>.1&&(await media.evaluate(el=>el.volume))<.4,'the exposed vertical track accepts pointer/touch input');
  await slider.fill('0.4');assert.ok(Math.abs(await media.evaluate(el=>el.volume)-.4)<.01);assert.equal(await slider.evaluate(el=>el.style.getPropertyValue('--small-player-progress')),'40%');
  assert.ok(await paintedThemeFill(p,slider),'actual volume track paints its theme-colored filled segment');
@@ -92,14 +99,19 @@ async function volumeUI(p,root,media,{touch=false}={}){
     if(type==='audio'&&(width===1440||width===390)){for(const theme of ['glow','aqua','sky','lavender','neutral','classic']){await p.evaluate(theme=>FrommThemes.set(theme),theme);assert.ok((await root.locator('.small-player-button,output').evaluateAll(es=>es.map(el=>getComputedStyle(el).color))).every(color=>color==='rgb(255, 255, 255)'),theme+' keeps gallery glyphs/time white against the dark cover');assert.ok(await paintedThemeFill(p,root.locator('.small-player-seek')),theme+' keeps the gallery seek fill visible');await volumeUI(p,root,media,{touch:width<700});}await p.evaluate(()=>FrommThemes.set('glow'));}
     await volumeUI(p,root,media,{touch:width<700});
     if(out&&(width===1440||width===390)){fs.mkdirSync(out,{recursive:true});await card.screenshot({path:path.join(out,`gallery-${type}-${width}.png`)});}
-    // Finish real decoded video/audio. Both reset to zero and stay paused;
-    // the metadata and volume survive, so replay remains immediately usable.
+    // Finish real decoded video/audio. Both rewind to zero and stay paused;
+    // a finished video's seek bar shows its full length until the next play,
+    // and audio returns its bar to the start. The metadata and volume survive,
+    // so replay remains immediately usable.
     const keptVolume=await media.evaluate(el=>el.volume);
     await media.evaluate(el=>{el.addEventListener('ended',()=>el.dataset.finished='true',{once:true});el.currentTime=el.duration-.15;el.playbackRate=8;});
     await root.locator('[data-small="play"]').click();
     await p.waitForFunction(id=>{const el=document.querySelector(`[data-message-id="${id}"] video,[data-message-id="${id}"] audio`);return el.dataset.finished==='true'&&el.paused&&el.currentTime===0;},id);
-    assert.equal(await root.locator('.small-player-seek').inputValue(),'0');
-    assert.equal(parseFloat(await root.locator('.small-player-seek').evaluate(el=>el.style.getPropertyValue('--small-player-progress'))),0);
+    const finished=await root.locator('.small-player-seek').evaluate(el=>({value:Number(el.value),max:Number(el.max),progress:parseFloat(el.style.getPropertyValue('--small-player-progress'))}));
+    if(type==='video'){
+     assert.ok(finished.max>0&&finished.value===finished.max,'finished video seek bar reaches the end');
+     assert.equal(finished.progress,100);
+    }else assert.deepEqual([finished.value,finished.progress],[0,0]);
     await p.waitForTimeout(150);assert.equal(await media.evaluate(el=>el.paused&&el.currentTime===0),true,'completion does not repeat');
     assert.equal(await media.evaluate(el=>el.volume),keptVolume);
    }

@@ -1215,7 +1215,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <link rel="preload" as="script" href="web-glowme.js?v=rail-top-20261206">
 <link rel="preload" as="script" href="web-ui-a11y.js?v=list-polish-20261107">
 <link rel="preload" as="script" href="web-view-state.js?v=rich-media-live-20261125">
-<link rel="modulepreload" href="web-glass.js?v=header-ink-20261206" fetchpriority="low">
+<link rel="modulepreload" href="web-glass.js?v=channel-group-20261206" fetchpriority="low">
 <script src="web-video-download.js?v=pool-20261109"></script>
 <script src="web-save-folder.js?v=artist-folders-20261126"></script>
 <script src="web-artists.js?v=artist-order-20261203"></script>
@@ -1228,7 +1228,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <script src="web-themes.js?v=controls-live-20261116"></script>
 <script src="web-conversation-core.js?v=composer-20261109"></script>
 <script src="web-conversation.js?v=glass-preferences-20261127"></script>
-<script src="web-small-player.js?v=header-ink-20261206"></script>
+<script src="web-small-player.js?v=seek-length-20261206"></script>
 <script src="web-chat-audio.js?v=header-ink-20261206"></script>
 </head>
 <body>
@@ -5135,7 +5135,7 @@ function installModernVideoControls(player) {
   const paintIcon=(button,markup)=>{const old=button.querySelector(':scope > svg');if(old)old.outerHTML=markup;else button.insertAdjacentHTML('beforeend',markup);};
   const button=(name,label)=>`<button class="mvc-button" data-mvc="${name}" type="button" aria-label="${label}" title="${label}">${icon(icons[name]||icons.full)}</button>`;
   const controls=doc.createElement('div');controls.className='modern-video-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','영상 재생 컨트롤');
-  controls.innerHTML=`<div class="mvc-panel"><input class="mvc-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="재생 위치" disabled><div class="mvc-row"><div class="mvc-left">${button('play','재생')}<span class="mvc-time" aria-live="off">0:00 / —</span></div><div class="mvc-right">${button('sound','음소거')}<input class="mvc-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="음량"><details class="mvc-settings"><summary class="mvc-button" aria-label="재생 설정" title="재생 설정">${icon(icons.settings)}</summary><div class="mvc-popover"><div class="mvc-section mvc-rotation-row"><div class="mvc-rotation-title">${icon(icons.right)}<span>회전</span><span class="mvc-angle" aria-live="polite">0°</span></div><div class="mvc-rotation-actions">${button('left','왼쪽으로 90도 회전')}${button('right','오른쪽으로 90도 회전')}</div></div><div class="mvc-section"><label class="mvc-mobile-volume">음량 <input class="mvc-volume-extra" type="range" min="0" max="1" step="0.05" value="1" aria-label="설정 음량"></label><label>재생 속도 <select class="mvc-rate" aria-label="재생 속도">${[.5,.75,1,1.25,1.5,1.75,2].map(v=>`<option value="${v}" ${v===1?'selected':''}>${v}×</option>`).join('')}</select></label></div><div class="mvc-section"${directPreview?" hidden":""}><div class="mvc-setting-heading">화질</div>${videoQualityControls(player.kind)}<div class="mvc-quality-options" role="radiogroup" aria-label="재생 화질"></div></div></div></details><button class="mvc-button mvc-pip" type="button" aria-label="화면 속 화면 (PiP)" aria-pressed="false" title="화면 속 화면 (PiP)">${icon(icons.pip)}</button>${button('full','전체 화면')}</div></div></div>`;
+  controls.innerHTML=`<div class="mvc-panel"><input class="mvc-seek" type="range" min="0" max="100" step="any" value="0" aria-label="재생 위치" disabled><div class="mvc-row"><div class="mvc-left">${button('play','재생')}<span class="mvc-time" aria-live="off">0:00 / —</span></div><div class="mvc-right">${button('sound','음소거')}<input class="mvc-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="음량"><details class="mvc-settings"><summary class="mvc-button" aria-label="재생 설정" title="재생 설정">${icon(icons.settings)}</summary><div class="mvc-popover"><div class="mvc-section mvc-rotation-row"><div class="mvc-rotation-title">${icon(icons.right)}<span>회전</span><span class="mvc-angle" aria-live="polite">0°</span></div><div class="mvc-rotation-actions">${button('left','왼쪽으로 90도 회전')}${button('right','오른쪽으로 90도 회전')}</div></div><div class="mvc-section"><label class="mvc-mobile-volume">음량 <input class="mvc-volume-extra" type="range" min="0" max="1" step="0.05" value="1" aria-label="설정 음량"></label><label>재생 속도 <select class="mvc-rate" aria-label="재생 속도">${[.5,.75,1,1.25,1.5,1.75,2].map(v=>`<option value="${v}" ${v===1?'selected':''}>${v}×</option>`).join('')}</select></label></div><div class="mvc-section"${directPreview?" hidden":""}><div class="mvc-setting-heading">화질</div>${videoQualityControls(player.kind)}<div class="mvc-quality-options" role="radiogroup" aria-label="재생 화질"></div></div></div></details><button class="mvc-button mvc-pip" type="button" aria-label="화면 속 화면 (PiP)" aria-pressed="false" title="화면 속 화면 (PiP)">${icon(icons.pip)}</button>${button('full','전체 화면')}</div></div></div>`;
   const loadingWrapper=doc.createElement('div');loadingWrapper.innerHTML=videoLoadingIndicator();const loader=loadingWrapper.firstElementChild;
   const removers=[];let timer=null,loadingTimer=null,dragging=false,dead=false,keyboardMode=false,rotation=0,preparing=!directPreview,hasFrame=video.readyState>=2,waiting=false,failed=false,controlHovered=false,controlActive=false;
   const $=selector=>controls.querySelector(selector), seek=$('.mvc-seek'), volume=$('.mvc-volume'), play=$('[data-mvc="play"]'), sound=$('[data-mvc="sound"]'), settings=$('details');
@@ -12486,7 +12486,7 @@ autoConnectSaved();
 <script src="web-live-controls.js?v=header-ink-20261206"></script>
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">
 <script src="web-video-playlist.js?v=glass-preferences-20261127"></script>
-<script src="web-compact-player.js?v=header-ink-20261206"></script>
+<script src="web-compact-player.js?v=seek-length-20261206"></script>
 <script src="web-channel-photos.js?v=header-ink-20261206"></script>
 <script>
 (function () {
@@ -12500,6 +12500,6 @@ autoConnectSaved();
 })();
 </script>
 <script src="web-pwa.js"></script>
-<script type="module" src="web-glass.js?v=header-ink-20261206"></script>
+<script type="module" src="web-glass.js?v=channel-group-20261206"></script>
 </body>
 </html>

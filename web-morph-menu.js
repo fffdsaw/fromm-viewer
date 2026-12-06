@@ -102,9 +102,14 @@ function openChannel(trigger){
 // the live center mode, so the rest of each view (lists, paging, saves) is unchanged.
 async function selectChannelContent(value){
  const refocus=()=>{if(!document.activeElement||document.activeElement===document.body)document.querySelector('[data-channel-content-menu]')?.focus({preventScroll:true});};
- if(value==='replay'){if(state.live.centerMode!=='replay'){await setLiveCenterMode('replay');refocus();}return;}
+ // Both views show the group picked in the other one (a group picked in Channel stays in Replay and back).
+ if(value==='replay'){if(state.live.centerMode!=='replay'){
+  const id=channelVideoState.channelId;
+  if(id&&id!==state.live.replayFilter){cancelReplayListRequests();state.live.replayLoading=false;state.live.replayFilter=id;}
+  await setLiveCenterMode('replay');refocus();}return;}
  if(state.live.centerMode==='replay'){
-  const s=channelVideoState;
+  const s=channelVideoState,id=state.live.replayFilter;
+  if(id&&id!==s.channelId){channelHistoryNavigation++;s.requestSeq++;s.requestAbort?.abort();s.loading=false;s.error='';s.notice='';s.artistMember=null;s.channelId=id;}
   // As selectChannelMediaType does: a request for the previous kind must not fill the new one.
   if(Object.hasOwn(CHANNEL_MEDIA_LABELS,value)&&s.mediaType!==value){s.requestSeq++;s.requestAbort?.abort();s.loading=false;s.error='';s.notice='';s.mediaType=value;state.selectionAnchor=null;}
   await setLiveCenterMode('channel');refocus();return;

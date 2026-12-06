@@ -1790,7 +1790,97 @@ function channelVideoSession() {
   };
 }
 
-function stopChannelVideoPlayback() {
+// A Replay or Channel video in browser PiP outlives app navigation: its stage
+// (video and controls) waits in a hidden host instead of being torn down, so the
+// PiP window keeps playing in other app tabs, browser tabs and sites. Reopening
+// that video puts the stage back; closing PiP, opening another video or signing
+// out ends it. Only moveBefore keeps a playing video's media while moving it, so
+// browsers without it stop as before.
+const videoPipParks={replay:null,channel:null};
+const videoPipKinds={
+  replay:{stage:".replay-page-stage",selected:()=>state.live.replaySelected,
+    take:()=>{const own={hls:state.live.replayHls,urls:state.live.replayBlobUrls || []};state.live.replayHls=null;state.live.replayBlobUrls=[];return own;},
+    give:own=>{state.live.replayHls=own.hls;state.live.replayBlobUrls=own.urls;},
+    revoke:own=>{for(const {url,owner} of own.urls) try{owner?.URL?.revokeObjectURL(url);}catch{}}},
+  channel:{stage:".channel-player-stage",selected:()=>channelVideoState.selected,
+    take:()=>{const s=channelVideoState,own={hls:s.hls,urls:s.blobUrls};s.hls=null;s.blobUrls=[];return own;},
+    give:own=>{channelVideoState.hls=own.hls;channelVideoState.blobUrls=own.urls;},
+    revoke:own=>{for(const url of own.urls) try{URL.revokeObjectURL(url);}catch{}}}
+};
+function videoPipKey(post){
+  return post ? `${post._channelId ?? ""}/${post.id}` : "";
+}
+// The parked post of this kind when it is the one asked for, else null.
+function parkedVideoPip(kind,post){
+  const park=videoPipParks[kind];
+  return park && park.key===videoPipKey(post) ? park.selected : null;
+}
+function parkVideoPip(kind){
+  const config=videoPipKinds[kind], player=videoQualityPlayers[kind], video=player?.video;
+  const stage=video?.closest(config.stage), selected=config.selected();
+  if(!selected || !stage || player.owner!==window || document.pictureInPictureElement!==video ||
+     typeof stage.moveBefore!=="function") return false;
+  const host=document.createElement("div");
+  host.hidden=true;
+  host.className="video-pip-park";
+  document.body.append(host);
+  host.moveBefore(stage,null);
+  const session=channelVideoSession();
+  const park={kind,key:videoPipKey(selected),selected,player,video,stage,host,own:config.take(),
+    saved:{current:player.current,onFatal:player.onFatal,onHls:player.onHls,refreshUrl:player.refreshUrl}};
+  // While hidden, the player recovers on its own and ends with its PiP window.
+  player.current=()=>videoPipParks[kind]===park && session() && document.body.contains(video);
+  player.onFatal=()=>endVideoPip(kind);
+  player.onHls=()=>{};
+  player.refreshUrl=null;
+  park.leave=()=>{if(videoPipParks[kind]===park) endVideoPip(kind);};
+  video.addEventListener("leavepictureinpicture",park.leave);
+  videoQualityPlayers[kind]=null;
+  videoPipParks[kind]=park;
+  return true;
+}
+function releaseVideoPip(kind){
+  const park=videoPipParks[kind];
+  if(!park) return null;
+  videoPipParks[kind]=null;
+  park.video.removeEventListener("leavepictureinpicture",park.leave);
+  return park;
+}
+function endVideoPip(kind){
+  const park=releaseVideoPip(kind);
+  if(!park) return;
+  if(document.pictureInPictureElement===park.video) document.exitPictureInPicture().catch(()=>{});
+  disposeVideoQualityPlayer(kind,park.player);
+  try{park.video.pause();park.video.removeAttribute("src");park.video.load();}catch{}
+  videoPipKinds[kind].revoke(park.own);
+  park.host.remove();
+}
+// Starting a video ends any other video still playing in PiP.
+function endOtherVideoPips(kind){
+  for(const other of Object.keys(videoPipParks)) if(other!==kind) endVideoPip(other);
+  if(kind!=="lightbox") endLightboxPip();
+}
+// The parked stage takes the place of a freshly rendered one.
+function adoptVideoPip(kind,selected,stage){
+  if(!stage?.parentElement || !parkedVideoPip(kind,selected)) return false;
+  const park=releaseVideoPip(kind);
+  stage.parentElement.moveBefore(park.stage,stage);
+  stage.remove();
+  park.host.remove();
+  Object.assign(park.player,park.saved);
+  videoQualityPlayers[kind]=park.player;
+  videoPipKinds[kind].give(park.own);
+  return true;
+}
+
+function stopChannelVideoPlayback({keepPip=false}={}) {
+  // Navigation keeps a Channel video that is playing in PiP; nothing else is playing then.
+  if (keepPip && (videoPipParks.channel || parkVideoPip("channel"))) {
+    channelVideoState.selected = null;
+    channelVideoState.playerError = "";
+    return;
+  }
+  endVideoPip("channel");
   disposeVideoQualityPlayer("channel");
   const s = channelVideoState;
   s.playSeq++;
@@ -2018,7 +2108,7 @@ async function selectChannelVideos(channelId, {restoreHistory = false} = {}) {
   const requested=String(channelId || "");
   const focused=document.activeElement?.dataset?.channelVideoFilter===requested;
   const id=(state.live.channelsLoaded || state.live.channels.length) ? subscribedChannelSelection(requested) : requested;
-  stopChannelVideoPlayback();
+  stopChannelVideoPlayback({keepPip:true});
   const s = channelVideoState;
   s.requestSeq++;
   s.requestAbort?.abort();
@@ -2089,11 +2179,12 @@ function renderChannelVideosView() {
   if (!selected) bindVideoListAuto("channel", s.channelId);
   else disconnectVideoListAuto();
   const refreshButton = $("#channelRefresh");
-  if (refreshButton) refreshButton.onclick = () => { videoListAuto.paused = false; videoListAuto.emptyPages = 0; stopChannelVideoPlayback(); loadChannelVideos({refresh: true}); };
+  if (refreshButton) refreshButton.onclick = () => { videoListAuto.paused = false; videoListAuto.emptyPages = 0; stopChannelVideoPlayback({keepPip:true}); loadChannelVideos({refresh: true}); };
   $("#channelBackToList")?.addEventListener("click", returnToChannelList);
   bindPostDownloadFeedback($("#channelDownloadCurrent"),"channel",selected);
   $("#channelDownloadCurrent")?.addEventListener("click", e => downloadChannelVideo(selected, e.currentTarget));
   updateSelectedCount();
+  if (selected && adoptVideoPip("channel", selected, $("#timeline .channel-player-stage"))) return;
   if (selected?._streamUrl && !s.playerError) {
     const seq = s.playSeq;
     attachChannelVideo(selected._streamUrl, $("#channelVideo"), seq).catch(e => {
@@ -2166,7 +2257,7 @@ function returnToChannelList() {
   // Keep this fallback inside Viewer instead of navigating to Chrome's home tab.
   replaceChannelListHistory();
   const restoreY = s.listScrollY || 0;
-  stopChannelVideoPlayback();
+  stopChannelVideoPlayback({keepPip:true});
   renderLiveView();
   requestAnimationFrame(() => { if (!s.selected) window.scrollTo({top: restoreY, behavior: "auto"}); });
 }
@@ -2176,7 +2267,7 @@ async function restoreChannelHistory(route) {
   const s = channelVideoState;
   const type=route.mediaType || (s.mediaType === "image" ? "all" : s.mediaType);
   if(s.mediaType !== type) await selectChannelMediaType(type,{restoreHistory:true});
-  stopChannelVideoPlayback();
+  stopChannelVideoPlayback({keepPip:true});
   const current = () => {
     const now = history.state;
     return navigation === channelHistoryNavigation && state.filter === "live" &&
@@ -2210,8 +2301,6 @@ async function playChannelVideo(postId, {pushHistory = true} = {}) {
   const s = channelVideoState;
   const post = channelVideoPage()?.posts.find(p => String(p.id) === String(postId));
   if (!post) return;
-  // Opening a channel video ends a Replay still playing in PiP.
-  endReplayPip();
   if (pushHistory) {
     channelHistoryNavigation++;
     const route = history.state;
@@ -2228,6 +2317,15 @@ async function playChannelVideo(postId, {pushHistory = true} = {}) {
     if (replacePlayer) history.replaceState(player, "", channelHistoryUrl(postId, post._channelId));
     else history.pushState(player, "", channelHistoryUrl(postId, post._channelId));
   }
+  // The same video still playing in PiP comes back as it is.
+  const resume = parkedVideoPip("channel", post);
+  if (resume) {
+    s.selected = resume;
+    s.playerError = "";
+    renderLiveView();
+    return;
+  }
+  endOtherVideoPips("channel");
   stopChannelVideoPlayback();
   const seq = s.playSeq;
   s.selected = {...post};
@@ -4186,7 +4284,7 @@ async function setLiveCenterMode(mode){
     if(mode==="channel" && !channelVideoPage()?.loaded) await loadChannelVideos();
     return;
   }
-  stopChannelVideoPlayback();
+  stopChannelVideoPlayback({keepPip:true});
   const keepLive=mode!=="live" && window.FrommLivePip?.parkStage();
   state.live.centerMode=mode;
   if(mode==="channel"){
@@ -4743,7 +4841,7 @@ function renderReplayPlayerView(){
 
   requestAnimationFrame(()=>fitReplayPlayerViewport({scrollIntoPlace:true}));
 
-  if(adoptReplayPip(selected,tl.querySelector(".replay-page-stage"))) return;
+  if(adoptVideoPip("replay",selected,tl.querySelector(".replay-page-stage"))) return;
   if(selected._streamUrl && !state.live.replayPlayerError){
     const video=$("#replayVideo"), seq=state.live.replayPlaySeq;
     attachReplayVideo(selected._streamUrl,window,video).catch(e=>{
@@ -4821,79 +4919,14 @@ function renderReplayView(){
   updateSelectedCount();
 }
 
-// A Replay in browser PiP outlives app navigation: its stage (video and controls)
-// waits in a hidden host instead of being torn down, so the PiP window keeps
-// playing in other app tabs, browser tabs and sites. Reopening that Replay puts
-// the stage back; closing PiP, opening another Replay or signing out ends it.
-// Only moveBefore keeps a playing video's media while moving it, so browsers
-// without it stop as before.
-let parkedReplayPip=null;
-function replayPipKey(post){
-  return post ? `${post._channelId ?? ""}/${post.id}` : "";
-}
-function parkReplayPip(){
-  const player=videoQualityPlayers.replay, video=player?.video, stage=video?.closest(".replay-page-stage");
-  const selected=state.live.replaySelected, host=document.createElement("div");
-  if(!selected || !stage || player.owner!==window || document.pictureInPictureElement!==video ||
-     typeof host.moveBefore!=="function") return false;
-  host.hidden=true;
-  host.className="replay-pip-park";
-  document.body.append(host);
-  host.moveBefore(stage,null);
-  const session=channelVideoSession();
-  const park={key:replayPipKey(selected),selected,player,video,stage,host,hls:state.live.replayHls,
-    blobUrls:state.live.replayBlobUrls || [],
-    own:{current:player.current,onFatal:player.onFatal,onHls:player.onHls,refreshUrl:player.refreshUrl}};
-  // While hidden, the player recovers on its own and ends with its PiP window.
-  player.current=()=>parkedReplayPip===park && session() && document.body.contains(video);
-  player.onFatal=()=>endReplayPip();
-  player.onHls=()=>{};
-  player.refreshUrl=null;
-  park.leave=()=>{if(parkedReplayPip===park) endReplayPip();};
-  video.addEventListener("leavepictureinpicture",park.leave);
-  videoQualityPlayers.replay=null;
-  state.live.replayHls=null;
-  state.live.replayBlobUrls=[];
-  parkedReplayPip=park;
-  return true;
-}
-function releaseReplayPip(){
-  const park=parkedReplayPip;
-  if(!park) return null;
-  parkedReplayPip=null;
-  park.video.removeEventListener("leavepictureinpicture",park.leave);
-  return park;
-}
-function endReplayPip(){
-  const park=releaseReplayPip();
-  if(!park) return;
-  disposeVideoQualityPlayer("replay",park.player);
-  try{park.video.pause();park.video.removeAttribute("src");park.video.load();}catch{}
-  for(const {url,owner} of park.blobUrls) try{owner?.URL?.revokeObjectURL(url);}catch{}
-  park.host.remove();
-}
-// The parked Replay's stage takes the place of a freshly rendered one.
-function adoptReplayPip(selected,stage){
-  if(!parkedReplayPip || !stage?.parentElement || parkedReplayPip.key!==replayPipKey(selected)) return false;
-  const park=releaseReplayPip();
-  stage.parentElement.moveBefore(park.stage,stage);
-  stage.remove();
-  park.host.remove();
-  Object.assign(park.player,park.own);
-  videoQualityPlayers.replay=park.player;
-  state.live.replayHls=park.hls;
-  state.live.replayBlobUrls=park.blobUrls;
-  return true;
-}
-
 function stopReplayPlayback({keepPip=false}={}){
   // Navigation keeps a Replay that is playing in PiP; nothing else is playing then.
-  if(keepPip && (parkedReplayPip || parkReplayPip())){
+  if(keepPip && (videoPipParks.replay || parkVideoPip("replay"))){
     state.live.replaySelected=null;
     state.live.replayPlayerError="";
     return;
   }
-  endReplayPip();
+  endVideoPip("replay");
   disposeVideoQualityPlayer("replay");
   state.live.replayPlaySeq++;
 
@@ -5996,8 +6029,8 @@ async function playReplay(postId,channelId,{pushHistory=true}={}){
   if(!found) return;
 
   // The same Replay still playing in PiP comes back as it is.
-  const resume=parkedReplayPip?.key===replayPipKey(found) ? parkedReplayPip.selected : null;
-  if(!resume) stopReplayPlayback();
+  const resume=parkedVideoPip("replay",found);
+  if(!resume){endOtherVideoPips("replay");stopReplayPlayback();}
   const playSeq=resume ? state.live.replayPlaySeq : ++state.live.replayPlaySeq;
 
   if(pushHistory){
@@ -7823,7 +7856,7 @@ function selectRoom(i, btn,{restoreHistoryPosition=false}={}){
     state.live.loading = false;
 
     // Replay cleanup is synchronous, so clear it immediately.
-    stopChannelVideoPlayback();
+    stopChannelVideoPlayback({keepPip:true});
     stopReplayPlayback({keepPip:true});
 
     // Leave outside the navigation path unless an open PiP owns the video.
@@ -9647,6 +9680,9 @@ function pcMediaPresentation(){
 let lightboxControlsCleanup=null,lightboxPlaylistCleanup=null,lightboxPreviewGeneration=0,lightboxAttachFrame=0,lightboxAttachTimer=0;
 function openVideoLightbox(src,caption="",poster=""){
   closeImageLightbox();
+  // This element now plays the new video (in PiP too, when it was kept there).
+  lightboxPipKept=false;
+  endOtherVideoPips("lightbox");
   for(const video of document.querySelectorAll('#timeline video')) video.pause();
   const box=$("#imageLightbox"), video=$("#lightboxVideo");
   video.poster=poster;
@@ -9672,9 +9708,23 @@ function closeImageLightbox(){
   box.classList.remove("open","video-preview","preview-loading","lightbox-shared-player");
   box.setAttribute("aria-hidden","true");
   $("#lightboxImage").onload=null;$("#lightboxImage").onerror=null;$("#lightboxImage").removeAttribute("src");$("#lightboxPlaceholder").removeAttribute("src");
-  const video=$("#lightboxVideo");if(video.hasAttribute("src")){video.pause();video.removeAttribute("src");video.load();}video.removeAttribute("poster");
+  const video=$("#lightboxVideo");
+  // A video playing in PiP keeps playing after the enlarged view closes.
+  if(document.pictureInPictureElement===video && video.hasAttribute("src")) lightboxPipKept=true;
+  else if(video.hasAttribute("src")){video.pause();video.removeAttribute("src");video.load();}
+  if(!lightboxPipKept)video.removeAttribute("poster");
   document.documentElement.classList.remove("image-lightbox-open");
 }
+// The kept video ends with its PiP window, or when another video starts.
+let lightboxPipKept=false;
+function endLightboxPip(){
+  if(!lightboxPipKept) return;
+  lightboxPipKept=false;
+  const video=$("#lightboxVideo");
+  if(document.pictureInPictureElement===video) document.exitPictureInPicture().catch(()=>{});
+  try{video.pause();video.removeAttribute("src");video.load();video.removeAttribute("poster");}catch{}
+}
+document.getElementById("lightboxVideo")?.addEventListener("leavepictureinpicture",endLightboxPip);
 
 function cleanupImageBlobUrl(img){
   const old = img?.dataset?.blobUrl;
@@ -10665,7 +10715,7 @@ async function setFilter(f, options={}){
   if(was === "live" && f !== "live"){
     state.live.requestSeq++;
     state.live.loading=false;
-    stopChannelVideoPlayback();
+    stopChannelVideoPlayback({keepPip:true});
     if(!window.FrommLivePip?.parkStage()) await stopLivePlayback();
     stopReplayPlayback({keepPip:true});
     restoreArtistHeaderAfterLive();
@@ -12117,7 +12167,7 @@ $("#scanBtn").onclick=async ()=>{
   if(state.filter==="vote"){await loadVotes({refresh:true});return;}
   if(state.filter === "live"){
     if(state.live.centerMode==="replay") await loadReplayCenter({refresh:true});
-    else if(state.live.centerMode==="channel"){ stopChannelVideoPlayback(); await loadChannelVideos({refresh:true}); }
+    else if(state.live.centerMode==="channel"){ stopChannelVideoPlayback({keepPip:true}); await loadChannelVideos({refresh:true}); }
     else await refreshLiveStatus({force:true,autoplay:true});
     return;
   }
@@ -12303,7 +12353,7 @@ window.addEventListener("popstate",event=>{
   }
   if(channelVideoState.selected){
     const restoreY=channelVideoState.listScrollY || 0;
-    stopChannelVideoPlayback();
+    stopChannelVideoPlayback({keepPip:true});
     if(channelVideosActive()){
       renderLiveView();
       requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"auto"}));
@@ -12388,7 +12438,7 @@ autoConnectSaved();
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">
 <script src="web-video-playlist.js?v=glass-preferences-20261127"></script>
 <script src="web-compact-player.js?v=header-ink-20261206"></script>
-<script src="web-channel-photos.js?v=saved-file-20261204"></script>
+<script src="web-channel-photos.js?v=header-ink-20261206"></script>
 <script>
 (function () {
   // The background-sync experiment belongs to mobile devices only.

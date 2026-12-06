@@ -8,7 +8,7 @@ async function selectChannelMediaType(type,{restoreHistory=false}={}) {
   flushDownloadClick();downloadClickGesture=null;
   window.FrommChannelPhotos.close();
   if(!restoreHistory)channelHistoryNavigation++;
-  stopChannelVideoPlayback();disconnectVideoListAuto();
+  stopChannelVideoPlayback({keepPip:true});disconnectVideoListAuto();
   s.requestSeq++;s.requestAbort?.abort();s.loading=false;s.error='';s.notice='';
   s.mediaScrolls.set(JSON.stringify([s.channelId,s.mediaType]),scrollY);
   s.mediaType=type;state.selectionAnchor=null;

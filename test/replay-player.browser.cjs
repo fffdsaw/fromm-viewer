@@ -176,7 +176,7 @@ async function assertScrollLocked(page, label) {
           const back = await page.evaluate(() => {
             const video = document.querySelector('#timeline #replayVideo');
             return {same: !!video && document.pictureInPictureElement === video, count: document.querySelectorAll('#replayVideo').length,
-              controls: document.querySelectorAll('.modern-video-controls').length, paused: video?.paused, parks: document.querySelectorAll('.replay-pip-park').length};
+              controls: document.querySelectorAll('.modern-video-controls').length, paused: video?.paused, parks: document.querySelectorAll('.video-pip-park').length};
           });
           assert.deepEqual(back, {same: true, count: 1, controls: 1, paused: false, parks: 0}, 'reopening the Replay puts the PiP player back');
           // Leaving again and closing PiP ends that player.
@@ -185,7 +185,7 @@ async function assertScrollLocked(page, label) {
             await setFilter('all');
             await document.exitPictureInPicture();
             await new Promise(resolve => setTimeout(resolve, 100));
-            return {connected: video.isConnected, paused: video.paused, parks: document.querySelectorAll('.replay-pip-park').length};
+            return {connected: video.isConnected, paused: video.paused, parks: document.querySelectorAll('.video-pip-park').length};
           });
           assert.deepEqual(closed, {connected: false, paused: true, parks: 0}, 'closing PiP away from Replay stops it');
           await page.evaluate(() => setFilter('live'));

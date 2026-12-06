@@ -1,6 +1,23 @@
-## Card video length from the server's runningTime — 2026-12-06 Korea (latest)
+## Scroll edge rides with the header during a trackpad bounce (PC) — 2026-12-06 Korea (latest)
 
-- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. The user approved merging and deploying ("응 수정하고 병합배포까지 해줘").
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #187. The user chose option 나: keep the bounce and attach the blur. Option 가 was to turn the bounce off with `overscroll-behavior-y`. Merging and deploying wait for the user's approval.
+- What the user saw: in a screen recording (Mac Chrome, a short Channel list at the page end), the blur under the header ("상단바 블러") stayed in place while the header moved away and back.
+- Cause: the trackpad bounce (elastic overscroll) moves the page content, including the sticky header, but not `position:fixed` layers. The scroll edge was fixed under `body`, as was the ↑ button, which also did not move in the recording. PR #183's fix only covered a header changing height.
+- Fix:
+  - `web-glass-light.js` puts `.pc-scroll-edge` right before `.viewer-header` in `main`. It sets its sticky `top` to the header's sticky top plus the header height minus 1 (sticky top equals the natural top in every PC view checked: 12px). The opacity fade is unchanged.
+  - `themes.css` makes it `position:sticky`, 24px tall with `margin:0 -12px -24px`, so it takes no room and still spans the header plus 12px gutters. The z-index stays 459, below the search dock (460) and the header (480). This is not inside the header, because inside the header it covered the chat search dock (the attempt reverted in PR #183).
+  - Versions: `themes.css` and `web-glass.js` are now `?v=edge-sticky-20261206`, and `web-glass.js` imports `web-glass-light.js?v=edge-sticky-20261206`.
+- Test: `glass-light`.
+  - With `main` translated by -40px as a stand-in for the bounce, the edge still starts at the header bottom. The old code fails this with a 40px gap.
+  - The first CI run used -120px and failed: CI's header is one row (74px), so -120px put it off screen, where the edge is hidden on purpose. 40px keeps it on screen.
+  - Showing the edge does not move `#timeline`.
+- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium):
+  - Pass: `glass-light`, `header-glass`, `glowme-search-dock`, `pc-view-switch`, `pc-layout`, `conversation-header-rail`, `glass-controls`, `desktop-startup-reply-lists`, `collection-header`, `settings-themes`, `glowme-phase3`, `glowme-phase3-review`, `media-action-dock`, `reply-anchor-context`, `chat-loading-latest`.
+  - Headless Chromium has no real trackpad bounce, so the user should check it on the Mac.
+
+## Card video length from the server's runningTime — 2026-12-06 Korea
+
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #186 (all 10 checks passed). Merged as `acdec5b` with the user's approval ("응 수정하고 병합배포까지 해줘"). "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - What the user found: chat video messages carry `runningTime`, a number.
   - The user checked this with a console snippet that printed only field names and types.
   - A second snippet compared it with the real file lengths: 6 / 6.2s, 2 / 2.98s, 7 / 7.73s, 31 / 31s, 20 / 20.54s.

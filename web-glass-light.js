@@ -71,10 +71,13 @@ function scrollEdge(on){
  // Shown only while content actually sits under the header.
  const y=document.scrollingElement?.scrollTop||0,show=!!r&&r.height>0&&r.bottom>0&&y>0;
  if(!show){if(edge&&!edge.hidden){edge.hidden=true;edgeState='';}return;}
- if(!edge){edge=document.createElement('div');edge.className='pc-scroll-edge';edge.setAttribute('aria-hidden','true');edge.hidden=true;document.body.append(edge);}
- const left=Math.max(0,Math.round(r.left-12)),right=Math.min(root.clientWidth,Math.round(r.right+12)),fade=Math.min(1,y/24);
- const next=`${Math.round(r.bottom-1)}|${left}|${right-left}|${fade.toFixed(2)}`;
- if(next!==edgeState){edgeState=next;Object.assign(edge.style,{top:Math.round(r.bottom-1)+'px',left:left+'px',width:right-left+'px',opacity:fade.toFixed(2)});}
+ // The edge sticks right before the header in the same scroller (it takes no room: themes.css), so a
+ // trackpad bounce at the page end moves both together; a fixed edge stayed behind while the header moved.
+ if(!edge){edge=document.createElement('div');edge.className='pc-scroll-edge';edge.setAttribute('aria-hidden','true');edge.hidden=true;}
+ if(edge.nextElementSibling!==header)header.before(edge);
+ const top=Math.round((parseFloat(getComputedStyle(header).top)||0)+r.height-1),fade=Math.min(1,y/24);
+ const next=`${top}|${fade.toFixed(2)}`;
+ if(next!==edgeState){edgeState=next;Object.assign(edge.style,{top:top+'px',opacity:fade.toFixed(2)});}
  edge.hidden=false;
 }
 // Brightness of a solid CSS background (the engine's Rec. 709 weights), or null

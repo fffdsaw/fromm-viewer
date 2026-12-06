@@ -78,13 +78,15 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.deepEqual(await page.evaluate(()=>{const d=getComputedStyle(document.querySelector('#pcViewSwitch'),'::after');return [d.width,d.height,+d.opacity>0];}),['1px','22px',true]);
   const chatGlyph=await page.locator('.viewer-header #scanBtn .reload-icon').evaluate(e=>[e.textContent.trim(),getComputedStyle(e).fontSize]);
 
+  // A fractional start (fonts differ between machines) must not round the underline off its link.
+  await page.evaluate(()=>{document.querySelector('#pcViewSwitch').style.paddingLeft='.4px';});
   await page.locator('#pcViewSwitch [data-pc-view="channel"]').click();
   await page.waitForFunction(()=>state.filter==='live'&&state.live.centerMode==='channel'&&document.querySelector('.viewer-header [data-channel-content-menu]')?.checkVisibility());
   assert.equal(await page.locator('#pcViewSwitch [data-pc-view="channel"]').getAttribute('aria-current'),'page');
   // The underline grows in under Channel in Channel's colour; the buttons themselves carry no underline shadow.
   await page.waitForFunction(()=>{const ink=document.querySelector('#pcViewSwitch>.pc-view-ink');return !ink.getAnimations().length&&getComputedStyle(ink).opacity==='1';});
   let line=await ink();
-  assert.ok(line.on&&line.dx<1&&line.dy<1,'the underline sits under the current view: '+JSON.stringify(line));
+  assert.ok(line.on&&line.dx<.5&&line.dy<.5,'the underline sits under the current view: '+JSON.stringify(line));
   assert.equal(line.color,line.text,'the underline takes the current link colour');
   assert.match(line.motion,/transform/,'the underline moves with a transition');
   assert.equal((await look()).shadow,'none');
@@ -95,7 +97,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await page.waitForFunction(()=>document.querySelector('#pcViewSwitch [data-pc-view="live"]').getAttribute('aria-current')==='page');
   assert.equal((await ink()).on,true,'the underline stays visible while it slides');
   await page.waitForFunction(()=>!document.querySelector('#pcViewSwitch>.pc-view-ink').getAnimations().length);
-  line=await ink();assert.ok(line.dx<1&&line.dy<1&&line.opacity===1,'the underline settles under LIVE');
+  line=await ink();assert.ok(line.dx<.5&&line.dy<.5&&line.opacity===1,'the underline settles under LIVE');
   await page.locator('#pcViewSwitch [data-pc-view="channel"]').click();
   await page.waitForFunction(()=>state.live.centerMode==='channel'&&document.querySelector('.viewer-header [data-channel-content-menu]')?.checkVisibility());
   await page.waitForFunction(()=>!document.querySelector('#pcViewSwitch>.pc-view-ink').getAnimations().length);

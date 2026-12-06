@@ -1,11 +1,11 @@
 ## Header divider, sliding ink, fixed frost, gear, Replay PiP, finished seek bar — 2026-12-06 Korea (latest)
 
-Branch `claude/fromweb-security-audit-owlkv6`. PR #182 was merged and deployed earlier ("응 병합 배포해"). This work goes in a new PR to `main`; it is not merged or deployed. Commits: `4a2ed68` (header, glass, gear, seek bar and volume track) and the following commit (Replay PiP, test updates, this entry).
+Branch `claude/fromweb-security-audit-owlkv6`. PR #182 was merged and deployed earlier ("응 병합 배포해"). This work is PR #183 to `main`; it is not merged or deployed. Commits: `4a2ed68` (header, glass, gear, seek bar and volume track), `a695912` (Replay PiP, test updates, this entry) and the underline fix after it.
 
 The user reviewed six issues with mockups, then added four more:
 - 1 (done): a 1px x 22px divider between the LIVE · Channel links and the refresh button (`#pcViewSwitch::after`). On PC, the Channel and LIVE-list refresh buttons show the conversation's ↻ glyph at the same size (`.pc-reload-glyph`; the svg is hidden on PC).
 - 2 (done): the scroll edge under the header no longer lags when the header grows. `web-glass-light.js` places it inside its ResizeObserver callback, which runs before paint. Moving the edge inside the header was tried and reverted, because it covered the chat search dock.
-- 3 (done): the LIVE · Channel underline is one `.pc-view-ink` element. It slides between the links, shrinks away when neither is current, and grows back in. Reduced motion turns the transition off; forced colors hide it.
+- 3 (done): the LIVE · Channel underline is one `.pc-view-ink` element. It slides between the links, shrinks away when neither is current, and grows back in. Reduced motion turns the transition off; forced colors hide it. Its place comes from `getBoundingClientRect`, because `offsetLeft`/`offsetWidth` round to whole pixels: CI's fonts put a link at a fractional x, and the first CI run on PR #183 failed `pc-view-switch` by 1px. The test now starts the links at a fractional x (0.4px padding) and allows under 0.5px; the old placement fails it.
 - 4 and 5 (done, option A): fixed frost density. `--bar-page` and `--bar-media` are both 72% (light) and 75% (dark), so the rail looks the same over the conversation and media and no longer changes after it first appears.
 - 6 (on hold): the header changing between 1 and 2 rows across tabs. The user wants to think about it more; nothing was changed.
 - Extra 1 (done): the account row shows only the time ("23h 40m"), without "남음" or "…". Screen readers still hear "로그인 남은 시간".

@@ -54,7 +54,8 @@
     inkView=view;
     // No current link, or a hidden layout (phones, tablets) with no box to follow: the ink shrinks away.
     if(!button||!button.offsetWidth){viewInk.classList.remove('on');return;}
-    const place=()=>{viewInk.style.setProperty('--ink-x',button.offsetLeft+'px');viewInk.style.setProperty('--ink-w',button.offsetWidth+'px');viewInk.style.setProperty('--ink-y',button.offsetTop+button.offsetHeight+'px');};
+    // Box geometry keeps fractional pixels (offsetLeft/offsetWidth round to whole ones).
+    const place=()=>{const s=viewSwitch.getBoundingClientRect(),b=button.getBoundingClientRect();viewInk.style.setProperty('--ink-x',b.left-s.left-viewSwitch.clientLeft+'px');viewInk.style.setProperty('--ink-w',b.width+'px');viewInk.style.setProperty('--ink-y',b.bottom-s.top-viewSwitch.clientTop+'px');};
     if(!viewInk.classList.contains('on')){viewInk.classList.add('jump');place();viewInk.getBoundingClientRect();viewInk.classList.remove('jump');}
     place();viewInk.classList.add('on');inkView=view;
   }

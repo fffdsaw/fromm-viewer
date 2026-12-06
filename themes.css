@@ -235,8 +235,9 @@
    inset calc(var(--edge-x,-.6)*1px) calc(var(--edge-y,-.8)*1px) 1px -.25px rgb(255 255 255/calc(var(--edge-a,.6)*.6*var(--edge-gain,1))),
    inset 0 -2px 3px #00000012,0 2px 4px #00000014!important;
  }
+ /* Sticky just before the header: as tall as its negative bottom margin, so nothing below moves. */
  :root.glass-light.pc-layout .pc-scroll-edge:not([hidden]){
-  display:block;position:fixed;z-index:459;height:24px;pointer-events:none;
+  display:block;position:sticky;z-index:459;height:24px;margin:0 -12px -24px;pointer-events:none;
   background:linear-gradient(var(--edge-color),color-mix(in srgb,var(--edge-color) 70%,transparent) 25%,transparent 65%);
   backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
   -webkit-mask-image:linear-gradient(#000 25%,transparent);mask-image:linear-gradient(#000 25%,transparent);

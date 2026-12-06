@@ -30,6 +30,13 @@ try{
   requestAnimationFrame(()=>{const gap=Math.abs(document.querySelector('.pc-scroll-edge').getBoundingClientRect().top-(h.getBoundingClientRect().bottom-1));row.remove();done(gap);});});}));
  assert.ok(lag<=1,'the edge follows a resized header in the same frame ('+lag+'px)');
  await page.waitForFunction(()=>{const e=document.querySelector('.pc-scroll-edge').getBoundingClientRect(),h=document.querySelector('.viewer-header').getBoundingClientRect();return Math.abs(e.top-(h.bottom-1))<=1;});
+ // A trackpad bounce at the page end moves the page content, sticky header included, but not fixed layers:
+ // the edge rides with the header (a translated main stands in for the bounce), and it takes no room.
+ const bounce=await page.evaluate(()=>new Promise(done=>{const main=document.querySelector('main'),e=document.querySelector('.pc-scroll-edge'),h=document.querySelector('.viewer-header');
+  main.style.transform='translateY(-120px)';requestAnimationFrame(()=>{const gap=Math.abs(e.getBoundingClientRect().top-(h.getBoundingClientRect().bottom-1)),moved=h.getBoundingClientRect().top;main.style.transform='';done({gap,moved});});}));
+ assert.ok(bounce.moved<0&&bounce.gap<=1,'the edge moves with the header during a bounce '+JSON.stringify(bounce));
+ const room=await page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge'),t=()=>document.querySelector('#timeline').getBoundingClientRect().top,shown=t();e.hidden=true;const hidden=t();e.hidden=false;return shown-hidden;});
+ assert.equal(room,0,'showing the edge moves nothing below the header');
  // The PC rail card comes in from the window top over the header; both stay above the edge.
  assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.z<geo.sidebar&&geo.sidebar>geo.header,'search dock, header and sidebar card stay above the edge; the card over the header');
 

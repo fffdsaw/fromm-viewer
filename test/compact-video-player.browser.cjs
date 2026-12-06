@@ -67,6 +67,19 @@ const fixture=path.join(fixtureDir,'compact.mp4');
   assert.ok(Math.abs(await gallery.evaluate(video=>video.volume)-.35)<.02,'volume slider updates the video');
   assert.equal(await gallery.evaluate(video=>video.muted),false,'volume adjustment restores sound');
   assert.equal(await page.locator('.mvc-compact-controls .control-glass-surface').count(),0,'timeupdates/seek/volume keep the compact controls free of optics');
+  // The vertical level fills from the bottom up to the volume only; above it the track keeps the rest colour
+  // (the big players' horizontal theme fill used to paint the whole track).
+  const level=page.locator('.mvc-compact-controls .small-player-level');await level.waitFor({state:'visible'});
+  const [above,below]=await page.evaluate(async png=>{const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+png)).blob()),canvas=new OffscreenCanvas(image.width,image.height),ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+   const px=y=>[...ctx.getImageData(Math.floor(image.width/2),Math.floor(y*image.height),1,1).data].slice(0,3).join(',');return [px(.1),px(.9)];},(await level.screenshot()).toString('base64'));
+  assert.notEqual(above,below,'the level is not filled above the current volume');
+  // A stream that ends a little before its reported duration still fills the bar, and the bar stays full after the rewind.
+  await gallery.evaluate(video=>{const real=video.duration;Object.defineProperty(video,'duration',{configurable:true,get:()=>real+.4});video.muted=true;video.playbackRate=8;return video.play();});
+  await page.waitForFunction(()=>{const video=document.querySelector('.media-card[data-message-id="compact-gallery"] video');return video.paused&&video.currentTime===0;},null,{timeout:10000});
+  assert.deepEqual(await page.locator('.mvc-compact-controls .mvc-seek').evaluate(seek=>[seek.value===seek.max,seek.style.getPropertyValue('--played')]),[true,'100%'],'the finished video shows a full bar');
+  // Playing again starts from the beginning with the bar back at the start; the steps below continue with it playing.
+  await gallery.evaluate(video=>{delete video.duration;video.playbackRate=1;video.muted=false;return video.play();});
+  await page.waitForFunction(()=>{const seek=document.querySelector('.mvc-compact-controls .mvc-seek');return parseFloat(seek.style.getPropertyValue('--played'))<50;});
   assert.equal(await page.locator('.mvc-compact-controls [data-compact="full"]').count(),0,'approved compact row omits the fullscreen icon');
   await page.locator('.media-card[data-message-id="compact-gallery"] .thumb').focus();await page.keyboard.press('f');
   await page.waitForFunction(()=>document.fullscreenElement?.classList.contains('mvc-compact-stage'));

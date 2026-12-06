@@ -8,8 +8,8 @@
  *    beneath them by hit-testing a small grid of points per bar. Positions and
  *    CSS colors only: no pixel is read.
  *    - data-backdrop="media" (one value for both bars): photo/video cells cover
- *      enough of either bar, so the rail thickens its frost with the header
- *      even though content never scrolls under the rail (user request 2026-12-04).
+ *      enough of either bar. The frost strength no longer depends on it
+ *      (themes.css, user request 2026-12-06); it lifts secondary header text.
  *    - data-glass-scheme="light"|"dark" (one value for both bars, so they always
  *      match): the mean brightness of the solid CSS backgrounds beneath, with
  *      the glass engine's thresholds (vendor/meapri/liquid-glass.js
@@ -160,7 +160,9 @@ addEventListener('scroll',changed,{passive:true});addEventListener('resize',chan
 document.addEventListener('visibilitychange',changed);
 for(const query of[glassPC,motion,opaque,contrast])query.addEventListener('change',changed);
 glassPreferences.subscribe(changed);
-if(typeof ResizeObserver==='function'){const sizes=new ResizeObserver(changed);for(const {el} of bars)sizes.observe(el);}
+// Resize callbacks run before paint: the scroll edge follows a header that grows or shrinks
+// (a view with a second header row) in the same frame instead of one frame later.
+if(typeof ResizeObserver==='function'){const sizes=new ResizeObserver(()=>{scrollEdge(enabled());changed();});for(const {el} of bars)sizes.observe(el);}
 new MutationObserver(changed).observe(root,{attributes:true,attributeFilter:['class','data-fromm-theme']});
 const login=document.querySelector('#loginGate');if(login)new MutationObserver(changed).observe(login,{attributes:true,attributeFilter:['class']});
 // New cards or a switched view can change what sits under the bars without a scroll.

@@ -143,8 +143,9 @@
 }
 /* Phase 3 paints native range tracks rather than the input background. */
 :root[data-fromm-theme] .mvc-panel :is(input.mvc-volume,input.mvc-volume-extra){background:transparent!important}
-:root[data-fromm-theme] .mvc-panel :is(input.mvc-volume,input.mvc-volume-extra)::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--theme-accent) var(--volume,100%),#ffffff40 var(--volume,100%))}
-:root[data-fromm-theme] .mvc-panel :is(input.mvc-volume,input.mvc-volume-extra)::-moz-range-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--theme-accent) var(--volume,100%),#ffffff40 var(--volume,100%))}
+/* The small players' vertical level (.small-player-level, also .mvc-volume) keeps its own bottom-up fill (compact-player.css). */
+:root[data-fromm-theme] .mvc-panel :is(input.mvc-volume,input.mvc-volume-extra):not(.small-player-level)::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--theme-accent) var(--volume,100%),#ffffff40 var(--volume,100%))}
+:root[data-fromm-theme] .mvc-panel :is(input.mvc-volume,input.mvc-volume-extra):not(.small-player-level)::-moz-range-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--theme-accent) var(--volume,100%),#ffffff40 var(--volume,100%))}
 :root[data-fromm-theme] .mvc-panel :is(input.mvc-volume,input.mvc-volume-extra)::-webkit-slider-thumb{margin-top:-3.5px}
 
 /* Palette belongs to the base controls; optical layers stay colorless. */
@@ -254,9 +255,11 @@
      Until it is known each palette uses its own default (Classic dark). Text
      flips only when the scheme differs from the palette; dark glass also
      deepens the shadow.
-   - data-backdrop="media" (shared by both bars): photo/video beneath either bar
-     thickens the frost of both, so text stays readable without any color change
-     and the rail changes with the header (content never scrolls under the rail).
+   - data-backdrop="media" (shared by both bars): photo/video beneath either bar.
+     Since 2026-12-06 the frost keeps one strength for page and media (light 72%,
+     dark 75%; --bar-page = --bar-media), so it no longer thickens and thins while
+     content scrolls, between views, or while the rail slides in over content
+     (user request); the attribute only lifts secondary header text over media.
    The page-colored gutter around the header keeps a hole shaped like the header
    (inset 11px/12px, 24px corners), so content stays hidden above and beside it.
    The rail glass is its ::before layer, so the rail lens inside still sees the
@@ -265,11 +268,11 @@
    opaque bars. */
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  :root[data-fromm-theme].glass-light.pc-layout :is(.viewer-header,#sidebar){
-  --bar-tint:#fff;--bar-page:60%;--bar-media:78%;--bar-fill:var(--bar-page);--bar-rim:#ffffffa6;--edge-gain:1;--bar-control-line:transparent;
+  --bar-tint:#fff;--bar-page:72%;--bar-media:72%;--bar-fill:var(--bar-page);--bar-rim:#ffffffa6;--edge-gain:1;--bar-control-line:transparent;
   --bar-shadow:0 10px 24px -14px #0000002e,0 2px 6px #0000000d;
  }
  :root[data-fromm-theme="classic"].glass-light.pc-layout :is(.viewer-header,#sidebar):not([data-glass-scheme="light"]),:root[data-fromm-theme].glass-light.pc-layout :is(.viewer-header,#sidebar)[data-glass-scheme="dark"]{
-  --bar-tint:#16171b;--bar-page:66%;--bar-media:84%;--bar-rim:#ffffff26;--edge-gain:.55;--bar-control-line:#ffffff99;
+  --bar-tint:#16171b;--bar-page:75%;--bar-media:75%;--bar-rim:#ffffff26;--edge-gain:.55;--bar-control-line:#ffffff99;
   --bar-shadow:0 10px 24px -14px #00000080,0 2px 6px #00000024;
  }
  :root[data-fromm-theme].glass-light.pc-layout :is(.viewer-header,#sidebar)[data-backdrop="media"]{--bar-fill:var(--bar-media)}

@@ -181,6 +181,8 @@ async function sendFrame(page, sequence) {
       await checkControlsFade(page,page.locator('.live-player-controls'),page.locator('.live-stage'),{touch:true,outsideQuiet:true});
       await page.locator('[data-live-control="sound"]').click();assert.equal(await page.evaluate(()=>fixtureVolumes.at(-1)),0);
       await page.locator('.live-player-controls .mvc-volume').evaluate(el=>{el.value='.4';el.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await page.evaluate(()=>fixtureVolumes.at(-1)),40);
+      // The bar fills only up to the level (the theme fill reads --volume).
+      assert.equal(await page.locator('.live-player-controls .mvc-volume').evaluate(el=>el.style.getPropertyValue('--volume')),'40%');
       await page.evaluate(()=>state.live.client.connectionState='RECONNECTING');await page.locator('#livePlayerLoading').waitFor({state:'visible'});
       await page.evaluate(()=>state.live.client.connectionState='CONNECTED');await page.locator('#livePlayerLoading').waitFor({state:'hidden'});
       await page.evaluate(()=>{state.live.client.connectionState='DISCONNECTED';liveStatusText('합성 연결 오류',true);});assert.equal(await page.locator('#livePlayerLoading').isVisible(),false);assert.equal(await page.locator('.live-foot').isVisible(),true);await page.locator('.live-player-error').waitFor({state:'visible'});await page.locator('#liveVideoGrid').hover({force:true});await page.locator('[data-live-control="full"]').click();await page.waitForFunction(()=>!!document.fullscreenElement);assert.equal(await page.locator('.live-player-error').isVisible(),true,'terminal errors remain visible inside fullscreen');await page.evaluate(()=>document.exitFullscreen());

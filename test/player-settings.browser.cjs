@@ -33,6 +33,18 @@ const media=fs.readFileSync(path.join(temp,'fixture.mp4'));
    },{kind,height:viewport.height});
    const video=page.locator('#menuTestVideo'),settings=page.locator('.mvc-settings'),summary=settings.locator('summary');
    await video.evaluate(async v=>{await v.play();});await page.waitForFunction(()=>document.querySelector('#menuTestVideo').readyState>=2);
+   if(!mobile){
+    // PC: the settings button is a gear that turns while its menu opens and back when it closes.
+    assert.match(await summary.locator('svg path').getAttribute('d'),/^M12\.22 2h/,'settings shows a gear');
+    const turn=()=>page.waitForFunction(()=>{const svg=document.querySelector('.mvc-settings>summary svg');return !svg.getAnimations().length;}).then(()=>summary.locator('svg').evaluate(svg=>getComputedStyle(svg).transform));
+    await summary.click();assert.match(await turn(),/^matrix\((0|6\.\d+e-17), 1, -1, (0|6\.\d+e-17), 0, 0\)$/,'the gear turns a quarter while the menu opens');
+    await summary.click();assert.equal(await turn(),'none','and turns back when it closes');
+    // A video that ends a little before its reported duration (streams) still fills the bar to the end.
+    await video.evaluate(v=>{const real=v.duration;v.loop=false;Object.defineProperty(v,'duration',{configurable:true,get:()=>real+.4});v.playbackRate=8;});
+    await page.waitForFunction(()=>document.querySelector('#menuTestVideo').ended,null,{timeout:15000});
+    assert.deepEqual(await page.locator('.mvc-seek').evaluate(s=>[s.value===s.max,s.style.getPropertyValue('--played')]),[true,'100%'],'the finished video shows a full bar');
+    await video.evaluate(async v=>{delete v.duration;v.loop=true;v.playbackRate=1;v.currentTime=0;await v.play();});
+   }
    const volumeSelector=viewport.width<700?'.mvc-volume-extra':'.mvc-volume';
    if(viewport.width<700)await summary.click();
    for(const theme of ['glow','sky','classic','lavender']){

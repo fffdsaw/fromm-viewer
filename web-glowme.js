@@ -45,6 +45,20 @@
     });viewSwitch.append(button);
   }
   $('.header-icon-cluster').prepend(viewSwitch);
+  // One underline for the current link: it slides between LIVE and Channel, shrinks to its
+  // middle when another view opens, and grows from the link's middle when one is chosen again.
+  const viewInk=document.createElement('span');viewInk.className='pc-view-ink';viewInk.setAttribute('aria-hidden','true');viewSwitch.append(viewInk);
+  let inkView='';
+  function placeViewInk(view){
+    const button=view&&viewSwitch.querySelector(`[data-pc-view="${view}"]`);
+    inkView=view;
+    // No current link, or a hidden layout (phones, tablets) with no box to follow: the ink shrinks away.
+    if(!button||!button.offsetWidth){viewInk.classList.remove('on');return;}
+    const place=()=>{viewInk.style.setProperty('--ink-x',button.offsetLeft+'px');viewInk.style.setProperty('--ink-w',button.offsetWidth+'px');viewInk.style.setProperty('--ink-y',button.offsetTop+button.offsetHeight+'px');};
+    if(!viewInk.classList.contains('on')){viewInk.classList.add('jump');place();viewInk.getBoundingClientRect();viewInk.classList.remove('jump');}
+    place();viewInk.classList.add('on');inkView=view;
+  }
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>placeViewInk(inkView)).observe(viewSwitch);
   // A single decoration follows the pointer independently of the optional lens.
   const railLight=document.createElement('span');railLight.className='rail-pointer-light';railLight.dataset.phase='idle';railLight.setAttribute('aria-hidden','true');nav.append(railLight);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');let lightFrame=0,lightPoint=null;
@@ -244,7 +258,8 @@
       const refresh=candidate.querySelector('#channelRefresh')||pcRefresh;
       if(refresh){
         refresh.title='Channel 새로고침';refresh.setAttribute('aria-label','Channel 새로고침');
-        if(!refresh.querySelector('svg'))refresh.innerHTML=svg('M20 7v5h-5 M20 12a8 8 0 1 0-2 5 M20 12l-5-5');
+        // PC shows the chat refresh's ↻ glyph (one look in every view); other layouts keep the arrow icon.
+        if(!refresh.querySelector('svg'))refresh.innerHTML=svg('M20 7v5h-5 M20 12a8 8 0 1 0-2 5 M20 12l-5-5')+'<span class="reload-icon pc-reload-glyph" aria-hidden="true">↻</span>';
         if(!pcRefresh){pcRefresh=refresh;pcRefreshHome=document.createComment('Collection refresh home');refresh.before(pcRefreshHome);}
         const cluster=$('.header-icon-cluster');if(refresh.parentElement!==cluster)cluster.append(refresh);
       }
@@ -619,6 +634,7 @@
     for(const button of nav.querySelectorAll('button')){const selected=button.dataset.glowNav===key;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
     const view=state.filter!=='live'?'':state.live.centerMode==='live'?'live':'channel';
     for(const button of viewSwitch.querySelectorAll('button')){const selected=button.dataset.pcView===view;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
+    placeViewInk(view);
     fields.disabled=!all;search.hidden=!all||pinned;panel.hidden=!all;
     document.documentElement.classList.toggle('chat-search-available',all&&!pinned);
     document.documentElement.dataset.glowLayout=pinned?'pinned':'web';

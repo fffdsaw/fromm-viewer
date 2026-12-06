@@ -24,6 +24,12 @@ try{
  assert.ok(Math.abs(geo.top-(geo.bottom-1))<=1,'the edge starts at the header bottom');
  assert.ok(Math.abs(geo.left-(geo.hLeft-12))<=1&&Math.abs(geo.right-(geo.hRight+12))<=1,'the edge spans the header and its gutters');
  assert.equal(geo.height,24);assert.match(geo.blur,/blur\(/);assert.match(geo.mask,/gradient/);assert.equal(geo.events,'none');
+ // A header that grows (a view with a second row) carries the edge along before that frame paints,
+ // so the edge is already in place when the next frame starts (not one frame late).
+ const lag=await page.evaluate(()=>new Promise(done=>{const h=document.querySelector('.viewer-header');const row=document.createElement('div');row.style.height='30px';requestAnimationFrame(()=>{h.append(row);
+  requestAnimationFrame(()=>{const gap=Math.abs(document.querySelector('.pc-scroll-edge').getBoundingClientRect().top-(h.getBoundingClientRect().bottom-1));row.remove();done(gap);});});}));
+ assert.ok(lag<=1,'the edge follows a resized header in the same frame ('+lag+'px)');
+ await page.waitForFunction(()=>{const e=document.querySelector('.pc-scroll-edge').getBoundingClientRect(),h=document.querySelector('.viewer-header').getBoundingClientRect();return Math.abs(e.top-(h.bottom-1))<=1;});
  // The PC rail card sits below the header (header menus open over it), still above the edge.
  assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.z<geo.sidebar&&geo.sidebar<geo.header,'search dock, header and sidebar card stay above the edge');
 
@@ -126,10 +132,10 @@ try{
   img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
   Object.assign(img.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'10'});document.querySelector('main').append(img);});
  await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='media');
- // Content never scrolls under the rail, so the rail thickens its frost with the header (user request 2026-12-04).
+ // The rail shares the header's backdrop tone (user request 2026-12-04).
  assert.equal(await page.locator('#sidebar').getAttribute('data-backdrop'),'media','the rail follows the header frost');
- // Same frost once the 0.3s fill transition ends.
- await page.waitForFunction(()=>{const fill=(s,layer)=>getComputedStyle(document.querySelector(s),layer).backgroundColor;return fill('#sidebar','::before')===fill('.viewer-header','::after')&&/0\.78\)$/.test(fill('#sidebar','::before'));});
+ // Same frost, and since 2026-12-06 the same strength over photos as over the page (white 72%).
+ await page.waitForFunction(()=>{const fill=(s,layer)=>getComputedStyle(document.querySelector(s),layer).backgroundColor;return fill('#sidebar','::before')===fill('.viewer-header','::after')&&/ 0\.72\)$/.test(fill('#sidebar','::before'));});
  // An opaque layer between the header and the photo hides it.
  await page.evaluate(()=>{const h=document.querySelector('.viewer-header').getBoundingClientRect(),d=document.createElement('div');d.id='tone-cover';
   Object.assign(d.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'20',background:'#fff'});document.querySelector('main').append(d);});

@@ -23,7 +23,7 @@ async function clickRailSettings(p){
   assert.equal(await p.evaluate(()=>FrommGlass.count),0);
   assert.equal(await p.locator('.header-glass-surface,.sidebar-glass-surface').count(),0);
   // The PC header and rail share one colorless glass over the page (one CSS blur each, no SVG pane).
-  await p.waitForFunction(()=>{const i=document.createElement('i');i.style.color='color-mix(in srgb,#fff 60%,transparent)';document.body.append(i);const want=getComputedStyle(i).color;i.remove();
+  await p.waitForFunction(()=>{const i=document.createElement('i');i.style.color='color-mix(in srgb,#fff 72%,transparent)';document.body.append(i);const want=getComputedStyle(i).color;i.remove();
    const faces=[getComputedStyle(document.querySelector('.viewer-header'),'::after'),getComputedStyle(document.querySelector('#sidebar'),'::before')];
    return faces.every(face=>face.backgroundColor===want&&face.backdropFilter==='blur(20px)');});
   // The rail keeps a single pane: no mint face of its own under the shared glass layer and no second glass overlay.

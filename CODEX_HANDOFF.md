@@ -1,6 +1,24 @@
-## Finished bar on short videos, card lengths before play, group kept between Channel and Replay — 2026-12-06 Korea (latest)
+## Card video length from the server's runningTime — 2026-12-06 Korea (latest)
 
-Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. The user approved merging and deploying once checks pass ("응 수정하고 병합배포까지해줘").
+- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. The user approved merging and deploying ("응 수정하고 병합배포까지 해줘").
+- What the user found: chat video messages carry `runningTime`, a number.
+  - The user checked this with a console snippet that printed only field names and types.
+  - A second snippet compared it with the real file lengths: 6 / 6.2s, 2 / 2.98s, 7 / 7.73s, 31 / 31s, 20 / 20.54s.
+  - So it is the length in whole seconds, rounded down. The card label also rounds down, so the shown time is the same.
+- Change:
+  - `videoRunningTimeAttr(m)` in `index.html` adds `data-running-time` to the media tab card video and the conversation video when `runningTime` is a positive number.
+  - `web-compact-player.js` shows that length before the file is loaded and does not probe that card.
+  - Cards without it (for example Channel artist posts, whose API shape is different) still use the metadata probe from PR #185.
+  - `web-compact-player.js` is now `?v=running-time-20261206`.
+- Test: `compact-video-player` checks that a media card with `runningTime:20` shows `0:00 / 0:20` and a conversation video with `runningTime:95` shows `0:00 / 1:35` as soon as their controls appear, and that neither file is requested. This fails on the previous code.
+- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium):
+  - Pass: `compact-video-player`, `small-player-layout`, `media-preview-opening`, `player-settings`, `direct-selection`, `selection-gestures`, `conversation-rich-media-live`, `video-playlist`.
+  - Units 286/286 pass.
+- Unknown: whether Channel artist post media has a similar field. It was not checked.
+
+## Finished bar on short videos, card lengths before play, group kept between Channel and Replay — 2026-12-06 Korea
+
+Branch `claude/fromweb-security-audit-owlkv6`, PR #185 (all 10 checks passed, including `channel-photos` and `votes`). Merged into `main` as `38648aa` with the user's approval ("응 수정하고 병합배포까지해줘"). "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 
 1. Seek bar stops short of the end on a finished video (the user saw it in the media tab's enlarged view).
    - Cause: the seek bars used `step="0.1"`, so a length such as 3.067s snapped to 3.0. The PR #183 fix already set the value to the duration on `ended`, but the snap undid it. In Chromium, `ended` itself fired for every test file tried (audio longer or shorter than video, fragmented MP4, an offset start).

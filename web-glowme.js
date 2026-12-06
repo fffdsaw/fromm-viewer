@@ -32,18 +32,16 @@
     });nav.append(button);
   }
   railHead.after(nav);
-  // PC header: 대화, LIVE and Channel as text links beside the refresh button. Replay
+  // PC header: LIVE and Channel as text links beside the refresh button. Replay
   // is a kind of Channel content there, so the rail drops these three items on PC.
-  // 대화 returns to the artist's conversation in its last kind.
-  let chatFilter='all';
-  const viewSwitch=document.createElement('div');viewSwitch.id='pcViewSwitch';viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','대화 · LIVE · Channel');
-  for(const key of ['chat','live','channel']){
+  const viewSwitch=document.createElement('div');viewSwitch.id='pcViewSwitch';viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','LIVE · Channel');
+  for(const key of ['live','channel']){
     const button=document.createElement('button');button.type='button';button.dataset.pcView=key;button.setAttribute('aria-current','false');
-    button.innerHTML=(key==='live'?'<span class="pc-view-dot" aria-hidden="true"></span>':svg(paths[key==='chat'?'all':'channel']))+`<span>${key==='chat'?'대화':labels[key]}</span>`;
+    button.innerHTML=(key==='live'?'<span class="pc-view-dot" aria-hidden="true"></span>':svg(paths.channel))+`<span>${labels[key]}</span>`;
     button.addEventListener('click',async()=>{
-      if(button.dataset.busy||key==='chat'&&state.filter!=='live')return;button.dataset.busy='true';
+      if(button.dataset.busy)return;button.dataset.busy='true';
       // The mode changes before the list loads; show the new selection at once.
-      try{const done=key==='chat'?setFilter(chatFilter):showCollection(key);syncNavigation();await done;}finally{delete button.dataset.busy;syncNavigation();}
+      try{const done=showCollection(key);syncNavigation();await done;}finally{delete button.dataset.busy;syncNavigation();}
     });viewSwitch.append(button);
   }
   $('.header-icon-cluster').prepend(viewSwitch);
@@ -338,7 +336,7 @@
   }
   new MutationObserver(()=>syncMediaDock()).observe($('#saveSelectedBtn'),{attributes:true,attributeFilter:['disabled']});
   window.addEventListener('fromm-glass-enabled',syncMediaDock);
-  mediaPC.addEventListener('change',()=>{setRailOpen(mediaPC.matches);fitArtistRail();if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
+  mediaPC.addEventListener('change',()=>{setRailOpen(false);fitArtistRail();if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
 
   const artists=sidebar.querySelector('.card');artists.classList.add('rail-artists');
   $('#rooms').setAttribute('aria-label','아티스트 목록');
@@ -442,8 +440,8 @@
   }
   new MutationObserver(placeRailSettings).observe(railHead,{childList:true});
   function setRailOpen(open,{focus=false,restore=false}={}){
-    // PC shows the rail as an always-open card below the header.
-    if(mediaPC.matches)open=true;
+    // PC keeps the rail in its open (card) form; opening and closing slide the card in and out.
+    if(mediaPC.matches){showCard(open);open=true;}
     clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;
     // PC: the open foot is one row, shorter than the closed stack. Keep the closed height so the
     // artist area keeps its size and nothing in the rail moves while it opens.
@@ -457,13 +455,30 @@
     window.FrommGlass?.sync();
   }
   toggle.onclick=event=>setRailOpen(!expanded,{focus:event.detail===0,restore:expanded});
-  let intentTimer=0;
-  sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(intentTimer);setRailOpen(true);});
-  sidebar.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
+  // PC: the card rests out of view. Real pointer movement on the left edge (below the header) for a
+  // moment brings it in; leaving the card hides it again. Keyboard focus also brings it in.
+  let intentTimer=0,cardShown=false,cardTimer=0;
+  const railEdge=document.createElement('div');railEdge.id='railEdge';railEdge.setAttribute('aria-hidden','true');document.body.append(railEdge);
+  function showCard(on){
+    clearTimeout(cardTimer);on=!!on&&mediaPC.matches;
+    // Bringing the card in cancels a pending hide from focus that just left it (Escape, then the edge);
+    // a late hide of a card already out of view keeps a pending edge reveal.
+    if(on)clearTimeout(blurTimer);if(cardShown===on)return;
+    clearTimeout(intentTimer);intentTimer=0;
+    cardShown=on;document.documentElement.classList.toggle('pc-rail-shown',on);if(!on)clearRailLight();window.FrommGlass?.sync();
+  }
+  const keyboardInside=()=>keyboardFocus&&sidebar.contains(document.activeElement);
+  const hideCardSoon=delay=>{clearTimeout(cardTimer);cardTimer=setTimeout(()=>{if(!sidebar.matches(':hover')&&!railEdge.matches(':hover')&&!keyboardInside())showCard(false);},delay);};
+  // Only real movement counts: Chromium sends still pointer moves at the last position after layout changes (0,0 after a load).
+  railEdge.addEventListener('pointermove',event=>{if(cardShown){clearTimeout(cardTimer);return;}if(mediaPC.matches&&event.pointerType==='mouse'&&(event.movementX||event.movementY)&&!intentTimer)intentTimer=setTimeout(()=>{intentTimer=0;if(railEdge.matches(':hover'))showCard(true);},120);});
+  railEdge.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);intentTimer=0;if(cardShown)hideCardSoon(260);});
+  railEdge.addEventListener('click',()=>showCard(true));
+  sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(cardTimer);if(!mediaPC.matches)setRailOpen(true);});
+  sidebar.addEventListener('pointerleave',()=>{if(mediaPC.matches){if(cardShown)hideCardSoon(260);return;}if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
   // Restoring an old item focus after selection must not reopen the rail.
   document.addEventListener('keydown',()=>{keyboardFocus=true;document.documentElement.classList.add('rail-keyboard-entry');},true);
   document.addEventListener('pointerdown',()=>{keyboardFocus=false;document.documentElement.classList.remove('rail-keyboard-entry');},{capture:true,passive:true});
-  sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
+  sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(mediaPC.matches){if(keyboardFocus)showCard(true);}else if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
   // Its own timer: the pointer-leave timer must not overwrite it, or opening the rail could not cancel it.
   sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover'))setRailOpen(false);},160);});
   document.addEventListener('keydown',event=>{
@@ -472,13 +487,16 @@
     event.frommSelectionOverlay=!!document.fullscreenElement||!!event.target.closest('input,textarea,select,[contenteditable="true"]')||!!document.querySelector('#imageLightbox.open,#saveResultModal.open,dialog[open],details[open]');
     if(panel.contains(document.activeElement)&&panel.classList.contains('open')&&!isSearchPinned()){
       event.stopImmediatePropagation();closeChatToolsPanel();search.focus({preventScroll:true});
+    }else if(mediaPC.matches&&cardShown){
+      // The card hides; focus inside it leaves with it.
+      event.stopImmediatePropagation();const inside=sidebar.contains(document.activeElement);showCard(false);if(inside)document.activeElement.blur();
     }else if(expanded&&!mediaPC.matches){event.stopImmediatePropagation();setRailOpen(false,{restore:true});}
   },true);
   // Existing modal and marquee Escape handlers run first and retain priority.
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!event.defaultPrevented&&!event.frommSelectionOverlay&&mediaDockActive()&&selectionCount>0){event.preventDefault();clearDownloadSelection();(state.filter==='live'?document.querySelector('.replay-filter.active,#channelRefresh'):$('#sortBtn'))?.focus({preventScroll:true});}
   });
-  document.addEventListener('pointerdown',event=>{if(expanded&&!sidebar.contains(event.target))setRailOpen(false);});
+  document.addEventListener('pointerdown',event=>{if(!sidebar.contains(event.target)&&event.target!==railEdge){if(expanded||cardShown)setRailOpen(false);}});
   const context=document.createElement('div');context.id='viewContext';$('.artist-copy').prepend(context);
   const stats=document.createElement('div');stats.id='artistMediaStats';stats.setAttribute('role','status');stats.setAttribute('aria-live','polite');$('#artistTitle').after(stats);
   const loadStatus=document.createElement('div');loadStatus.id='artistLoadStatus';loadStatus.setAttribute('role','status');stats.after(loadStatus);
@@ -599,8 +617,7 @@
     window.syncHeaderLiveIndicator?.();
     const key=state.filter==='live'?state.live.centerMode:state.filter,all=state.filter==='all',pinned=isSearchPinned();
     for(const button of nav.querySelectorAll('button')){const selected=button.dataset.glowNav===key;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
-    if(state.filter!=='live')chatFilter=state.filter;
-    const view=state.filter!=='live'?'chat':state.live.centerMode==='live'?'live':'channel';
+    const view=state.filter!=='live'?'':state.live.centerMode==='live'?'live':'channel';
     for(const button of viewSwitch.querySelectorAll('button')){const selected=button.dataset.pcView===view;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
     fields.disabled=!all;search.hidden=!all||pinned;panel.hidden=!all;
     document.documentElement.classList.toggle('chat-search-available',all&&!pinned);
@@ -613,7 +630,7 @@
     if(searchWasOpen&&!panel.classList.contains('open')&&panel.contains(document.activeElement)&&all)search.focus({preventScroll:true});searchWasOpen=panel.classList.contains('open');
     syncHeader();syncMediaDock();fitPanel();syncMatchNav();window.FrommGlass?.sync();
   }
-  window.FrommGlowME=Object.freeze({saveCheckSettled,get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,setBulkSaveUnits,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
+  window.FrommGlowME=Object.freeze({saveCheckSettled,get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get cardShown(){return cardShown;},showCard,get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,setBulkSaveUnits,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
   installed.addEventListener('change',()=>{if(installed.matches)appWindow=true;syncNavigation();});wide.addEventListener('change',syncNavigation);
   window.addEventListener('resize',fitPanel,{passive:true});let frame=0;
   window.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;fitPanel();});},{passive:true});

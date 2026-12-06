@@ -17,7 +17,7 @@ const material=page=>page.evaluate(()=>{const h=document.querySelector('.viewer-
 const controlLines=page=>page.evaluate(()=>['#scanBtn'].map(s=>getComputedStyle(document.querySelector(s)).borderTopColor));
 const controlLift=page=>page.evaluate(()=>['#scanBtn'].map(s=>/0px 4px 12px -4px/.test(getComputedStyle(document.querySelector(s)).boxShadow)));
 // 대화 · LIVE · Channel: no rim or fill; only the current view (대화 on the artist feed) carries its underline.
-const flatLinks=page=>page.locator('#pcViewSwitch>button').evaluateAll(es=>es.length===3&&es.every(e=>{const s=getComputedStyle(e);return s.borderTopWidth==='0px'&&(e.getAttribute('aria-current')==='page'||s.boxShadow==='none')&&s.backgroundColor==='rgba(0, 0, 0, 0)';}));
+const flatLinks=page=>page.locator('#pcViewSwitch>button').evaluateAll(es=>es.length===2&&es.every(e=>{const s=getComputedStyle(e);return s.borderTopWidth==='0px'&&(e.getAttribute('aria-current')==='page'||s.boxShadow==='none')&&s.backgroundColor==='rgba(0, 0, 0, 0)';}));
 const sidebarStyle=page=>page.locator('#sidebar').evaluate(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e,'::before').backdropFilter]);
 // The browser resolves expected colors itself, so the test does not depend on color serialization.
 const resolve=(page,value)=>page.evaluate(v=>{const i=document.createElement('i');i.style.color=v;document.body.append(i);const c=getComputedStyle(i).color;i.remove();return c;},value);
@@ -79,6 +79,8 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
     Object.assign(backdrop.style,{position:'fixed',inset:'0',zIndex:'300',pointerEvents:'none',background:'#aa174e'});
     document.body.append(backdrop);
    });
+   // PC: bring the card in (it rests out of view) so the rail sample lies on screen.
+   await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForFunction(()=>{const rail=document.querySelector('#sidebar');return rail.getBoundingClientRect().left>=0&&!rail.getAnimations().some(a=>a.playState==='running');});
    const h=await header.boundingBox(),s=await sidebar.boundingBox();
    const clips={face:{x:Math.round(h.x+h.width/2),y:Math.round(h.y+h.height-14),width:40,height:6},gutter:{x:Math.round(h.x+h.width/2),y:2,width:40,height:6},sidebar:{x:Math.ceil(s.x+16),y:Math.ceil(s.y+14),width:40,height:12}};
    const shoot=async()=>{const shots={};for(const [name,clip] of Object.entries(clips))shots[name]=await page.screenshot({clip,animations:'disabled'});return shots;};

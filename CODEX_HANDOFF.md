@@ -1,3 +1,34 @@
+## PC rail card hidden until the left edge; 대화 link removed — 2026-12-06 Korea (later)
+
+Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or deployed). The user asked whether the sidebar still appears on hover like before, chose option 2 (hidden at rest, the left edge brings the card in), declined the small edge handle ("굳이? 빼고"), and asked to remove the 대화 link left of LIVE. A mockup was shown first.
+- PC only. The card keeps its shape, contents and order (kinds, artists, account row). On PC `setRailOpen` still keeps the rail in its open (card) form. A separate state, `html.pc-rail-shown` (`showCard` in `web-glowme.js`), slides the card in and out. This way no closed/narrow rail styles apply to the card.
+- At rest the card is out of view (`translateX(calc(-100% - 64px))`). `.main` has no left margin and the header spans the full width. When the card comes in, it lies over the content, which does not move. It has a deeper shadow while in.
+- `#railEdge` (20px strip on the left, below the header at `--pc-rail-top`):
+  - Real mouse movement there for 120ms brings the card in. A quick pass does nothing. A click brings it in at once.
+  - z 475 (above the card's 470, under the header's 480), so a card sliding out cannot take the pointer off the strip.
+  - While the card is in, the strip only covers the card's 8px padding and counts as part of the card (it cancels the hide).
+- Hiding:
+  - Leaving the card (and the strip) hides it after 260ms.
+  - Escape hides it, and keyboard focus inside leaves with it (blur).
+  - A click outside also hides it.
+- Keyboard: real Tab navigation into the card brings it in. A restored or programmatic focus does not. Choosing a kind by keyboard keeps focus on it, and the card stays while the keyboard is inside.
+- `FrommGlowME.setRailOpen(true/false)` on PC shows or hides the card, as the tests' existing calls expect. `FrommGlowME.cardShown` and `showCard` are exposed for tests.
+- Races fixed during testing:
+  - A pending focus-out hide is cancelled when the card is brought in (Escape, then the edge).
+  - A late hide of a card already out of view no longer cancels a pending edge reveal.
+- Header: only LIVE · Channel again (the `대화` link and its `chatFilter` memory are removed). From LIVE or Channel, the card's kinds or artists return to the conversation.
+- Account row: the "time 남음" pill fits the full text ("23h 40m 남음"; before, it was cut to "23h … 남음"). The pill padding is 0 11px with a 5px gap; the row gap is 4px.
+- Versions: `glowme.css`, `glowme-controls.css`, `web-glowme.js` at `?v=rail-hover-20261206`.
+- Tests:
+  - The helpers bring the card in from the edge (`revealRail` now waits for `.pc-rail-shown`; `center-navigation` reveals before clicking a kind).
+  - `pc-view-switch`: two links, out of view at rest, quick pass, edge reveal, content does not move, stays under the pointer, leaves after it, Escape, outside click, Tab, the whole time text fits.
+  - `pc-layout`: out of view at rest, then the card follows the header; full-width content; no current header link on artist views.
+  - `conversation-header-rail`, `rail-focus`, `glowme-phase3`: edge reveal, Tab, Escape and the hide when the pointer leaves.
+  - `header-glass`, `glass-light`: bring the card in before sampling it; two links.
+- RESULTS_HOVER_PLACEHOLDER
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs`. Not merged; merging and deploying need the user's approval.
+
+
 ## PC rail as an always-open card below the header (kinds, artists, account row) — 2026-12-06 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or deployed). After trying option 가 (no rail; artist ⌄ and conversation-kind ⌄ in the header: `6684716`..`4370912`), the user asked for a sidebar again with only 6 or so artists. Four sidebar mockups were shown (name card, narrow avatar column, card with the kinds, narrow + short). The user picked the card with the conversation kinds, with kinds on top and artists below ("이형태로 사이드바 되돌리자 근데 아티랑 다른탭들 순서바꿔서"). The swapped mock was sent first.

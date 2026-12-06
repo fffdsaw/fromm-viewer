@@ -1,10 +1,11 @@
 'use strict';
-// PC header 대화/LIVE/Channel links, Replay as a Channel content kind, and the rail as an
-// always-open card below the header: conversation kinds (with counts), artists, then the
-// account row (login time, settings, logout). Phones keep the rail items and header controls.
+// PC header LIVE/Channel links, Replay as a Channel content kind, and the rail as a card
+// below the header that rests out of view until the pointer reaches the left edge: conversation
+// kinds (with counts), artists, then the account row (login time, settings, logout).
+// Phones keep the rail items and header controls.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
 const mode=page=>page.evaluate(()=>state.filter==='live'?state.live.centerMode:state.filter);
 const menuValues=page=>page.locator('.morph-menu-content [role="menuitemradio"]').evaluateAll(es=>es.map(e=>[e.dataset.morphValue,e.textContent.trim(),e.getAttribute('aria-checked')]));
 async function openContentMenu(page){
@@ -18,11 +19,18 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   const {page,context,errors}=await open(browser,server.url,{width:1440,height:900});
   await page.evaluate(()=>{localStorage.setItem(AUTH_EXPIRY_KEY,String(Date.now()+(325*60+56)*60000));syncTokenCountdown();});
   const views=page.locator('#pcViewSwitch>button');
-  assert.deepEqual(await views.evaluateAll(es=>es.map(e=>[e.dataset.pcView,e.textContent.trim(),e.getAttribute('aria-current')])),[['chat','대화','page'],['live','LIVE','false'],['channel','Channel','false']],'three header links, 대화 current on the artist feed');
+  assert.deepEqual(await views.evaluateAll(es=>es.map(e=>[e.dataset.pcView,e.textContent.trim(),e.getAttribute('aria-current')])),[['live','LIVE','false'],['channel','Channel','false']],'two header links (no 대화), none current on the artist feed');
   const refresh=await page.locator('#scanBtn').boundingBox(),links=await page.locator('#pcViewSwitch').boundingBox();
   assert.ok(links.x+links.width<=refresh.x,'LIVE/Channel sit before refresh');
   for(const selector of ['#tokenLifeWrap','#logoutMiniBtn'])assert.equal(await page.locator(selector).isVisible(),false,selector+' leaves the PC header');
   assert.deepEqual(await page.locator('.glowme-nav button').evaluateAll(es=>es.filter(e=>e.checkVisibility()).map(e=>e.dataset.glowNav)),['all','media','image','video','sound','vote'],'the rail keeps the artist filters only');
+  // At rest the card is out of view and the conversation keeps the full width.
+  const rest=await page.evaluate(()=>({right:document.querySelector('#sidebar').getBoundingClientRect().right,shown:FrommGlowME.cardShown,timeline:document.querySelector('#timeline').getBoundingClientRect().left,margin:getComputedStyle(document.querySelector('.main')).marginLeft}));
+  assert.ok(rest.right<=0&&!rest.shown&&rest.margin==='0px','the card rests out of view, the content keeps the full width '+JSON.stringify(rest));
+  // A quick pass over the edge does not bring it in; real movement that stays a moment does.
+  await page.mouse.move(400,450);await page.mouse.move(4,450);await page.mouse.move(400,450);await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(()=>FrommGlowME.cardShown),false,'a quick pass leaves the card out of view');
+  await revealRail(page);
   // The card: below the header, kinds then artists then the account row, ending after its content.
   const card=await page.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();const rail=box('#sidebar'),header=box('.viewer-header');
    const rooms=document.querySelector('#rooms'),step=document.querySelector('#rooms .room').getBoundingClientRect().height+(parseFloat(getComputedStyle(rooms).rowGap)||0);
@@ -32,7 +40,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
     counts:[...document.querySelectorAll('.glowme-nav button')].filter(b=>b.checkVisibility()).map(b=>b.querySelector('.rail-nav-count')?.textContent??null)};});
   assert.equal(card.left,12);assert.equal(card.headerLeft,12,'the header spans the window above the card');
   assert.equal(Math.round(card.gap),12,'12px below the header');
-  assert.ok(card.timeline>=card.left+card.width+12,'the conversation sits right of the card');
+  assert.equal(card.timeline,rest.timeline,'the card comes in over the content, which does not move');
   assert.deepEqual(card.order,[true,true],'kinds, then artists, then the account row');
   // The list shows whole rows, so the card ends within one row step of the 12px window margin.
   assert.ok(card.bottom<=900-12+1&&card.bottom>900-12-card.step&&card.bottom-card.foot<=10,'30 artists: the card stops by the window bottom '+JSON.stringify(card));
@@ -41,16 +49,23 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await page.evaluate(()=>{[...document.querySelectorAll('#rooms .room')].slice(6).forEach(e=>e.remove());});
   await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().bottom<800);
   assert.deepEqual(await page.evaluate(()=>{const rail=document.querySelector('#sidebar').getBoundingClientRect(),rows=document.querySelectorAll('#rooms .room');return [rows.length,Math.round(rail.bottom-document.querySelector('#sidebar .rail-foot').getBoundingClientRect().bottom)<=10,document.querySelector('#rooms').scrollHeight<=document.querySelector('#rooms').clientHeight+1];}),[6,true,true],'six artists fit without scrolling');
-  assert.deepEqual([card.open,card.head,card.edge],[true,false,false],'always open, no toggle or logo, no edge reveal');
+  assert.deepEqual([card.open,card.head,card.edge],[true,false,true],'its open form, no toggle or logo, revealed from the left edge');
   const shown=await page.evaluate(()=>{let image=0,video=0,sound=0;for(const m of state.messages)if(isArtist(m)&&isMedia(m)){const t=normType(m.type);if(t==='image')image++;else if(t==='video')video++;else if(t==='sound')sound++;}return [null,String(image+video+sound),String(image),String(video),String(sound),null];});
   assert.deepEqual(card.counts,shown,'media counts beside the kinds');
-  // It stays open: a click outside and Escape leave it in place.
-  await page.mouse.click(1300,600);await page.keyboard.press('Escape');await page.waitForTimeout(400);
-  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sidebar-open')&&document.querySelector('#sidebar').getBoundingClientRect().left),12);
+  // It stays while the pointer is on it and leaves after the pointer does.
+  await page.mouse.move(120,300,{steps:4});await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(()=>FrommGlowME.cardShown&&document.querySelector('#sidebar').getBoundingClientRect().left),12,'stays under the pointer');
+  await page.mouse.move(900,450,{steps:4});await page.waitForFunction(()=>!FrommGlowME.cardShown&&document.querySelector('#sidebar').getBoundingClientRect().right<=0);
+  // Escape and a click outside also put it away.
+  await revealRail(page);await page.keyboard.press('Escape');await page.waitForFunction(()=>!FrommGlowME.cardShown);
+  await revealRail(page);await page.mouse.click(1300,600);await page.waitForFunction(()=>!FrommGlowME.cardShown);
+  // Keyboard: Tab into the card brings it in.
+  await page.locator('#sidebar [data-glow-nav="media"]').focus();await page.keyboard.press('Shift+Tab');
+  await page.waitForFunction(()=>FrommGlowME.cardShown&&document.querySelector('#sidebar').contains(document.activeElement));
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!FrommGlowME.cardShown&&!document.querySelector('#sidebar').contains(document.activeElement));
   // The current artist: a filled row, no lens.
   assert.equal(await page.locator('#rooms .room.active').evaluate(e=>getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'&&!e.querySelector('.control-glass-surface')),true);
-  // A kind is kept for 대화: pick 사진 before leaving for Channel.
-  await page.locator('.glowme-nav [data-glow-nav="image"]').click();await page.waitForFunction(()=>state.filter==='image');
+  await revealRail(page);await page.locator('.glowme-nav [data-glow-nav="image"]').click();await page.waitForFunction(()=>state.filter==='image');
   // Text links (option 다): no fill or rim, the current view is underlined.
   const look=()=>page.locator('#pcViewSwitch [data-pc-view="channel"]').evaluate(e=>{const s=getComputedStyle(e);return {fill:s.backgroundColor,image:s.backgroundImage,border:s.borderTopWidth,shadow:s.boxShadow};});
   assert.deepEqual(await look(),{fill:'rgba(0, 0, 0, 0)',image:'none',border:'0px',shadow:'none'});
@@ -84,17 +99,14 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.deepEqual((await menuValues(page)).filter(([,,checked])=>checked==='true').map(([value])=>value),['video']);
   await closeMenu(page);
 
-  // 대화 returns to the artist's conversation in the kind it had (사진), then back to Channel.
-  await page.locator('#pcViewSwitch [data-pc-view="chat"]').click();
-  await page.waitForFunction(()=>state.filter==='image');
-  assert.deepEqual(await views.evaluateAll(es=>es.map(e=>e.getAttribute('aria-current'))),['page','false','false']);
-  assert.equal(await page.locator('.glowme-nav [data-glow-nav="image"]').getAttribute('aria-current'),'page');
-  await page.locator('.glowme-nav [data-glow-nav="all"]').click();await page.waitForFunction(()=>state.filter==='all');
+  // The card's kinds return to the artist's conversation.
+  await revealRail(page);await page.locator('.glowme-nav [data-glow-nav="all"]').click();await page.waitForFunction(()=>state.filter==='all');
+  assert.deepEqual(await views.evaluateAll(es=>es.map(e=>e.getAttribute('aria-current'))),['false','false']);
 
   // LIVE shows the current broadcast only.
   await page.locator('#pcViewSwitch [data-pc-view="live"]').click();
   await page.waitForFunction(()=>state.live.centerMode==='live');
-  assert.deepEqual(await views.evaluateAll(es=>es.map(e=>e.getAttribute('aria-current'))),['false','page','false']);
+  assert.deepEqual(await views.evaluateAll(es=>es.map(e=>e.getAttribute('aria-current'))),['page','false']);
   assert.equal(await page.locator('.pc-mode-title').textContent(),'LIVE');
   assert.equal(await page.locator('[data-live-center-mode="replay"]:visible,[data-glow-nav="replay"]:visible').count(),0,'no Replay switch on the LIVE view');
   // Keyboard: the links are ordinary buttons in the header order.
@@ -104,12 +116,14 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await page.locator('#pcViewSwitch [data-pc-view="live"]').click();await page.waitForFunction(()=>state.live.centerMode==='live');
 
   // Rail foot: login time, settings, logout (the header's own logout handler).
+  await revealRail(page);
   assert.deepEqual(await page.locator('#sidebar .rail-foot>*').evaluateAll(es=>es.map(e=>e.classList[0])),['rail-token','glass-settings-footer','rail-logout']);
   assert.match(await page.locator('#sidebar .rail-token-text').textContent(),/^325h \d+m$/);
   // One row (the mock): a "time 남음" pill, then round settings and logout.
   const wide=await page.evaluate(()=>{const box=s=>{const r=document.querySelector('#sidebar .rail-foot '+s).getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)};};
    return {token:box('.rail-token'),settings:box('#glassSettingsBtn'),logout:box('.rail-logout'),left:getComputedStyle(document.querySelector('#sidebar .rail-token-left')).display};});
   assert.notEqual(wide.left,'none','the foot reads "time 남음"');
+  assert.equal(await page.locator('#sidebar .rail-token').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'the whole "325h 56m 남음" fits');
   assert.ok(Math.abs((wide.token.y+wide.token.h/2)-(wide.settings.y+wide.settings.h/2))<1&&Math.abs(wide.settings.y-wide.logout.y)<1,'one row');
   assert.ok(wide.token.x+wide.token.w<wide.settings.x&&wide.settings.x+wide.settings.w<=wide.logout.x,'pill, then settings, then logout');
   assert.deepEqual([wide.settings.w,wide.settings.h,wide.logout.w,wide.logout.h],[36,36,36,36],'round buttons');
@@ -126,7 +140,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await page.evaluate(()=>{state.live.entrances=[{id:'live-fixture'}];state.live.config=null;syncHeaderLiveIndicator();});
   assert.equal(await page.locator('#pcViewSwitch .pc-view-dot').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(229, 47, 66)');
   assert.deepEqual(errors,[]);await context.close();
-  console.log('PC: 대화/LIVE/Channel header links, the always-open card (kinds with counts, artists, account row), Replay in the Channel menu, LIVE alone PASS');
+  console.log('PC: LIVE/Channel header links, the card from the left edge (kinds with counts, artists, account row), Replay in the Channel menu, LIVE alone PASS');
 
   // Phones: the rail keeps LIVE/Replay/Channel, the header keeps its controls, and the menu has no Replay.
   const phone=await open(browser,server.url,{width:390,height:844});

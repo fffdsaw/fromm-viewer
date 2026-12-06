@@ -1,7 +1,8 @@
 'use strict';
+const {revealRail}=require('./phase3-fixture.cjs');
 // Same public route a person takes: on PC LIVE/Channel are header links (Replay is the
 // last item of Channel's content menu) and the artist filters stay in the rail, an
-// always-open card below the header;
+// card below the header that the left edge brings in;
 // phones use the floating rail for all; the legacy baseline uses its tabs.
 async function headerLink(page,mode){
  const link=page.locator(`#pcViewSwitch [data-pc-view="${mode}"]`);
@@ -24,7 +25,8 @@ module.exports=async(page,mode)=>{
  if(['live','replay','channel'].includes(mode)&&await page.locator('#pcViewSwitch').isVisible())return pcRoute(page,mode);
  if(await page.locator('.glowme-phase3').count()){
   const card=await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'));
-  if(!card){
+  if(card)await revealRail(page);
+  else{
    await page.locator('#sidebarToggleBtn').focus();
    if(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded')!=='true')await page.keyboard.press('Enter');
   }

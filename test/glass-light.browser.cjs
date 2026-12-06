@@ -69,8 +69,8 @@ try{
  await page.mouse.move(box.x+box.width/2,box.y+box.height+40,{steps:4});
  await page.waitForFunction(()=>+document.querySelector('#scanBtn').style.getPropertyValue('--edge-y')>.8);
  assert.ok(await page.evaluate(()=>+document.querySelector('.viewer-header>.glass-edge-light').style.getPropertyValue('--edge-a')>.6),'the header rim brightens near the pointer');
- // The rail's glass carries the same rim light. On PC the rail rests out of view; keyboard focus on its menu button keeps the narrow rail in.
- await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Shift');await page.locator('#sidebarToggleBtn').focus();
+ // The rail's glass carries the same rim light. On PC the card rests out of view; bring it in.
+ await page.evaluate(()=>{document.activeElement?.blur();FrommGlowME.setRailOpen(true);});
  await page.waitForFunction(()=>{const rail=document.querySelector('#sidebar');return Math.abs(rail.getBoundingClientRect().left-12)<0.5&&!rail.getAnimations().some(a=>a.playState==='running');});
  const railRest=await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').boxShadow);
  assert.match(railRest,/inset/);
@@ -176,6 +176,8 @@ try{
  await waitSchemes('dark');
  await page.evaluate(()=>FrommThemes.set('glow'));await waitSchemes('light');
  // Photo/video under either bar thickens the frost of both (one frost, like the scheme).
+ // PC: the card must be in view to have something beneath it.
+ await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForFunction(()=>{const rail=document.querySelector('#sidebar');return rail.getBoundingClientRect().left>=0&&!rail.getAnimations().some(a=>a.playState==='running');});
  await page.evaluate(()=>{const r=document.querySelector('#sidebar').getBoundingClientRect(),img=document.createElement('img');img.id='rail-photo';
   img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
   Object.assign(img.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',zIndex:'10'});document.querySelector('main').append(img);});

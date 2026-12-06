@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
 (async()=>{const server=await serve(),browser=await chromium.launch(),results=[];try{
  for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:1440,height:900},{width:1440,height:900,installed:true}]){
  const{page,context,errors}=await open(browser,server.url,viewport);
@@ -11,10 +11,11 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
  await page.waitForFunction(()=>document.querySelector('.rail-avatar img')?.naturalWidth>0);
  assert.equal(await page.locator('#rooms .room').count(),30);
  assert.equal(await page.locator('#sidebar .rail-artists > strong').count(),0,'artist section label is removed while retaining aria-label on the room list');
- // PC: the rail is an always-open card below the header (no toggle); elsewhere the toggle opens it on the current item.
+ // PC: the rail is a card below the header that the left edge brings in (no toggle); elsewhere the toggle opens it on the current item.
  const card=await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'));
  if(card){
-  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sidebar-open')),true,'PC card is open from the start');
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sidebar-open')&&document.querySelector('#sidebar').getBoundingClientRect().right<=0),true,'PC card keeps its open form out of view at rest');
+  await revealRail(page);
   assert.equal(await page.locator('#sidebarToggleBtn').isVisible(),false,'no rail toggle on PC');
   await page.locator('.glowme-nav [data-glow-nav="all"]').focus();
  }else{await page.locator('#sidebarToggleBtn').focus();await page.keyboard.press('Enter');await page.waitForTimeout(230);}
@@ -28,10 +29,11 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
  assert.equal((await page.locator('.glowme-nav').boundingBox()).y,navY,'nine navigation entries remain fixed');
  const scroll=await page.evaluate(()=>{const e=document.querySelector('#rooms');e.scrollTop=200;return e.scrollTop;});assert.ok(scroll>0);
  if(card){
-  // Escape leaves the card and the focused item in place.
-  await page.keyboard.press('Escape');await page.waitForTimeout(230);
-  assert.equal(await page.evaluate(()=>document.activeElement.dataset.glowNav),'all');
+  // Escape puts the card away (its open form stays) and the focus leaves with it.
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!FrommGlowME.cardShown&&document.querySelector('#sidebar').getBoundingClientRect().right<=0);
+  assert.equal(await page.evaluate(()=>document.querySelector('#sidebar').contains(document.activeElement)),false);
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sidebar-open')),true);
+  await revealRail(page);
  }else{
   await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>document.activeElement.id),'sidebarToggleBtn');
   await page.keyboard.press('Enter');await page.waitForTimeout(230);
@@ -44,7 +46,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
  if(await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'))){
   // The card sits below the header and under it in the stack (header menus open over it); pointing
   // into it changes nothing: same width, same rows, the aimed artist stays the click target.
-  await page.locator('#rooms').evaluate(el=>{el.scrollTop=0;});await page.mouse.move(900,400);await page.waitForTimeout(240);
+  await page.locator('#rooms').evaluate(el=>{el.scrollTop=0;});await revealRail(page);
   const artistTarget=page.locator('#rooms .room').nth(2),before=await artistTarget.boundingBox(),railBefore=await page.locator('#sidebar').boundingBox();
   const aim={x:before.x+Math.min(24,before.width/2),y:before.y+before.height/2};
   await page.mouse.move(aim.x,aim.y,{steps:4});await page.waitForTimeout(400);

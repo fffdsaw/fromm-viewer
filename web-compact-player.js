@@ -67,7 +67,7 @@
   players.set(video,item);
   listen(controls,'click',event=>event.stopPropagation());
   listen(play,'click',toggle);
-  window.FrommSmallPlayer.bindVolume(controls,{signal:events.signal,onChange:reveal});
+  window.FrommSmallPlayer.bindVolume(controls,{signal:events.signal,onChange:reveal,media:video});
   listen(volume,'input',()=>{video.volume=Number(volume.value);video.muted=false;sync();});
   listen(seek,'pointerdown',()=>{item.dragging=true;reveal();});
   listen(seek,'input',()=>{item.finished=false;if(!seek.disabled)video.currentTime=Number(seek.value);item.dragging=true;sync();reveal();});

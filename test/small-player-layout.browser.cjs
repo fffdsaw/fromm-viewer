@@ -43,6 +43,13 @@ async function volumeUI(p,root,media,{touch=false}={}){
  assert.equal(await popup.innerText(),'','no percentage text');
  const style=await popup.evaluate(el=>{const css=getComputedStyle(el),slider=el.querySelector('input'),button=el.parentElement.querySelector('button');return{border:css.borderWidth,background:css.backgroundColor,shadow:css.boxShadow,direction:getComputedStyle(slider).writingMode,top:el.getBoundingClientRect().bottom,buttonTop:button.getBoundingClientRect().top};});
  assert.deepEqual([style.border,style.background,style.shadow],['0px','rgba(0, 0, 0, 0)','none']);assert.equal(style.direction,'vertical-lr');assert.ok(style.top<=style.buttonTop+1,'volume rises above the speaker');
+ if(!touch&&await p.evaluate(()=>matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)').matches)){
+  // PC: clicking the speaker mutes and unmutes; the hovered level stays open.
+  const volumeBefore=await media.evaluate(el=>el.volume);
+  await button.click();assert.equal(await media.evaluate(el=>el.muted),true,'click mutes');assert.equal(await popup.isVisible(),true,'level stays open on click');
+  await slider.evaluate(el=>new Promise(resolve=>{const check=()=>el.value==='0'?resolve():requestAnimationFrame(check);check();}));
+  await button.click();assert.deepEqual(await media.evaluate(el=>[el.muted,el.volume]),[false,volumeBefore],'second click restores the same volume');
+ }
  const hit=await slider.boundingBox(),position={x:hit.width/2,y:hit.height*.75};if(touch)await slider.tap({position});else await slider.click({position});assert.ok((await media.evaluate(el=>el.volume))>.1&&(await media.evaluate(el=>el.volume))<.4,'the exposed vertical track accepts pointer/touch input');
  await slider.fill('0.4');assert.ok(Math.abs(await media.evaluate(el=>el.volume)-.4)<.01);assert.equal(await slider.evaluate(el=>el.style.getPropertyValue('--small-player-progress')),'40%');
  assert.ok(await paintedThemeFill(p,slider),'actual volume track paints its theme-colored filled segment');

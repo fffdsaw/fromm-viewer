@@ -84,7 +84,7 @@
   items.set(audio,item);roots.set(root,item);watchRemoval();
   const on=(el,name,handler)=>el.addEventListener(name,handler,{signal:item.events.signal});
   const notice=text=>{item.error.textContent=text;item.error.hidden=!text;};
-  if(gallery)window.FrommSmallPlayer.bindVolume(root,{signal:item.events.signal});
+  if(gallery)window.FrommSmallPlayer.bindVolume(root,{signal:item.events.signal,media:audio});
   on(root,'click',event=>event.stopPropagation());
   on(root,'keydown',event=>{if(event.key.toLowerCase()==='m'&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&event.target.tagName!=='INPUT'){event.preventDefault();audio.muted=!audio.muted;paint(item);}});
   on(audio,'loadedmetadata',()=>{

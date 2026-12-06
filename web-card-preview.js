@@ -84,19 +84,26 @@
     active=a;
     a.timer=setTimeout(()=>{if(active===a&&card.isConnected&&card.matches(':hover'))begin(a);else if(active===a)stop();},DWELL);
   }
-  document.addEventListener('pointerover',event=>{
-    if(!pc.matches||event.pointerType!=='mouse')return;
+  // Only real pointer movement arms a preview. A card that slides under a still pointer
+  // (scrolling, coming back from the player, a re-render) does not start one, so scrolling
+  // through the list loads nothing.
+  let lastX=NaN,lastY=NaN;
+  document.addEventListener('pointermove',event=>{
+    if(event.pointerType!=='mouse')return;
+    const moved=event.clientX!==lastX||event.clientY!==lastY;
+    lastX=event.clientX;lastY=event.clientY;
+    if(!moved||!pc.matches)return;
     if(active&&!active.card.isConnected)stop();
     const card=event.target.closest?.(CARDS);
     if(card&&card.querySelector('.replay-thumb'))enter(card);
-    else if(active&&!active.card.contains(event.target))stop();
+    else if(active)stop();
   },{passive:true});
   document.addEventListener('pointerout',event=>{
     if(active&&active.card.contains(event.target)&&!active.card.contains(event.relatedTarget))stop();
   },{passive:true});
-  // Opening the video (its play button or a double click) ends the preview first; a single
-  // click only selects the card for saving, so the preview keeps playing.
-  document.addEventListener('pointerdown',event=>{if(active&&active.card.contains(event.target)&&event.target.closest('.replay-play'))stop();},{capture:true,passive:true});
+  // Pressing a button on the card (play, download, select) or double clicking it ends the
+  // preview; a single click on the card itself only selects it for saving and keeps it.
+  document.addEventListener('pointerdown',event=>{if(active&&active.card.contains(event.target)&&event.target.closest('button'))stop();},{capture:true,passive:true});
   document.addEventListener('dblclick',event=>{if(active&&active.card.contains(event.target))stop();},{capture:true,passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
   pc.addEventListener?.('change',()=>{if(!pc.matches)stop();});

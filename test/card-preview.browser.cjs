@@ -138,6 +138,18 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    await page.waitForSelector('#replayVideo');
    assert.equal(await page.locator('.card-preview-video').count(),0,'opening the video ends the preview');
    assert.equal(await page.evaluate(()=>FrommCardPreview.active),null);
+   // Coming back to the list under a still pointer starts nothing; a real move does.
+   await page.mouse.move(first.x+first.width/2,first.y+first.height/3);
+   const beforeReturn=media.length;
+   await page.evaluate(()=>returnToReplayList());
+   await card(page,'replay-1').waitFor();
+   assert.equal(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('[data-replay-post="replay-1"]'),[first.x+first.width/2,first.y+first.height/3]),true,'the list came back with a card under the pointer');
+   await page.waitForTimeout(900);
+   assert.deepEqual([await page.locator('.card-preview-video').count(),media.length],[0,beforeReturn],'a card under a still pointer does not preview');
+   await page.mouse.move(first.x+first.width/2+2,first.y+first.height/3);await previewing(page,'replay-1');
+   // Pressing a button on the card (here download) ends the preview.
+   await card(page,'replay-1').locator('.replay-download').dispatchEvent('pointerdown',{pointerType:'mouse',isPrimary:true});
+   await page.waitForFunction(()=>!document.querySelector('.card-preview-video')&&!FrommCardPreview.active);
    // Channel uploads (direct MP4) preview the same way.
    await require('./helpers/center-navigation.cjs')(page,'channel');
    await card(page,'clip').waitFor();
@@ -165,6 +177,6 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    assert.deepEqual(errors,[]);
    await context.close();
   }
-  console.log('Card hover preview: quick pass loads nothing; rest plays the lowest quality muted with current/length and a progress line; leaving keeps the length; one card at a time; click opens the player; Channel MP4 too; phones unchanged');
+  console.log('Card hover preview: quick pass loads nothing; a still pointer never arms it; rest plays the lowest quality muted with current/length and a progress line; leaving keeps the length; one card at a time; click opens the player; Channel MP4 too; phones unchanged');
  }finally{await browser.close();fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

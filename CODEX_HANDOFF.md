@@ -20,7 +20,13 @@
   - Each Channel preview asks the API for a fresh signed address (as opening the player does); Replay reuses its detail cache.
   - Lengths are remembered in memory only, so after a reload cards show no length until previewed again. Showing the length before any preview needs a length field in the list response; that is not confirmed.
   - Headless Chromium checks the behavior; the feel on the user's Mac is not measured.
-- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium): `card-preview` passes. The full local run is in progress; results follow in the next commit.
+- Only real pointer movement arms a preview (fix after the first CI run on `406c579`):
+  - CI failed `video-download-engine` ("Unexpected rendition /low.m3u8") and `video-startup` ("default must never request low rendition"). The pointer stayed on a card after pressing its download button, or a card re-rendered under a still pointer after "back to list", so the preview loaded the low rendition.
+  - Now a preview is armed only by a `pointermove` whose coordinates changed. A card that slides under a still pointer (scrolling, returning from the player, a re-render) previews nothing until the mouse moves. Pressing any button on the card (play, download, select) or double clicking ends the preview.
+  - `card-preview` checks both cases. The still-pointer check fails on `406c579`'s preview code.
+- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium):
+  - Full local run on `406c579`: 88 of 91 pass, and units pass 286/286. `channel-photos` and `votes` are the known container-only failures (the download is named `download`; they also fail on the base code). `video-startup` failed as in CI and is fixed above.
+  - Rerun with the fix: in progress; results follow in the next commit.
 
 ## Finished card videos return to 0:00 — 2026-12-07 Korea
 

@@ -49,7 +49,19 @@ Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or depl
   - `header-glass`, `glass-light`: the 대화 link is underlined when current; the card sits under the header but over the scroll edge.
   - `desktop-startup-reply-lists`, `media-action-dock`: open width is 236px or more; no logo row.
   - `helpers/center-navigation`: clicks kinds directly in the card.
-- Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium 158, axe-core 4.14.0 from the scratchpad): units 286 passed; whitespace check clean. Every suite changed above passes alone. Full browser set (93 CI lines + 6 download suites): run in progress at this commit; results follow in the next commit.
+- Follow-up fixes after the first full runs:
+  - `281e3f2` `fitArtistRail` refit: the whole-row list height was refit only when the artist area resized. After a taller header (galleries, Channel) went back to a shorter one (LIVE), the card ended short of the window. It now refits when the header size changes, on window resize, and after the `top`/`max-height` glide (`transitionend`).
+  - Test expectations:
+    - `pc-view-switch`, `pc-layout`: a capped card ends within one row step of the 12px margin, because the list shows whole rows.
+    - `desktop-startup-reply-lists`: the PC reply jump also clears the open search dock. With the card, the column sits further right, so at 1440 the dock overlaps the reply's right edge by about 60px. The app's existing inset logic then places the reply below the dock.
+    - `settings-themes`: 1px divider in the PC card.
+    - `my-replies` (`045526c`): the ordinary date jump is measured once the date heading stops moving. The settle loop can need a few more frames; the position checks are unchanged, and the end position is header bottom + 12px.
+- Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium 158, axe-core 4.14.0 from the scratchpad):
+  - Units: 286 passed; the whitespace check is clean.
+  - Full browser set on `281e3f2`: 93 CI lines + 6 download suites, 4 lanes in parallel. 91 passed and 8 failed.
+    - 5 fail only in this container, as before: `channel-photos`, `votes`, `video-quality`, `video-startup` (the hls.js CDN returns 403), and the `CHANNEL_HISTORY_UI=1` run of `channel-videos` (no `xdotool`).
+    - 3 failed under parallel load and passed alone right after: `artist-order`, `desktop-member-latest`, `glowme-search-dock`.
+  - Passed alone after the earlier full runs: `pc-view-switch`, `pc-layout`, `desktop-startup-reply-lists`, `my-replies`, `settings-themes`, `menu-settings-queue`, `header-glass`, `glass-settings`, `glass-controls`, `artist-order`. An earlier full run overlapped temporary bisect edits, so its failures were rerun alone.
 - Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs` (Playwright on `NODE_PATH`). Not merged; merging and deploying need the user's approval.
 
 

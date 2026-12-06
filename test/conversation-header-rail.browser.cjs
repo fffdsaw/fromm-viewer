@@ -9,8 +9,8 @@ const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
   const content=await page.locator('#timeline').boundingBox();
   await revealRail(page);
   const shape=await page.evaluate(()=>{const h=document.querySelector('.viewer-header').getBoundingClientRect(),s=document.querySelector('#sidebar').getBoundingClientRect();return{toggleWidth:document.querySelector('#sidebarToggleBtn').getBoundingClientRect().width,client:document.body.getBoundingClientRect().right,left:h.left,right:h.right,rail:s.top,railRight:s.right,header:h.bottom,overflow:document.documentElement.scrollWidth>innerWidth,arrow:getComputedStyle(document.querySelector('.rail-toggle svg')).display};});
-  // The card sits 12px below the full-width header, over the content.
-  assert.ok(Math.abs(shape.left-12)<1&&shape.right<=shape.client-11&&Math.abs(shape.rail-(shape.header+12))<1&&shape.railRight===248,JSON.stringify(shape));assert.equal(shape.arrow,'none');assert.ok(shape.toggleWidth<=1.1,'no rail toggle');assert.equal(shape.overflow,false);
+  // The card starts 12px from the window top, over the full-width header's left end and the content.
+  assert.ok(Math.abs(shape.left-12)<1&&shape.right<=shape.client-11&&Math.abs(shape.rail-12)<1&&shape.railRight===248,JSON.stringify(shape));assert.equal(shape.arrow,'none');assert.ok(shape.toggleWidth<=1.1,'no rail toggle');assert.equal(shape.overflow,false);
   assert.deepEqual(await page.locator('#timeline').boundingBox(),content,'the content does not move when the card comes in');
   const video=page.locator('[data-glow-nav="video"]'),box=await video.boundingBox();await page.mouse.move(box.x+25,box.y+14);
   await page.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));
@@ -28,7 +28,7 @@ const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!FrommGlowME.cardShown&&!document.querySelector('#sidebar').contains(document.activeElement));
   await revealRail(page);await video.hover();await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.rail-pointer-light').evaluate(e=>getComputedStyle(e).display),'none');
   await page.emulateMedia({reducedMotion:'no-preference'});
-  assert.deepEqual(errors,[]);await context.close();console.log(`PC1440${viewport.installed?'-PWA':''}: full-width header, card from the left edge below it, no arrow, pointer tracking and keyboard/reduced motion PASS`);
+  assert.deepEqual(errors,[]);await context.close();console.log(`PC1440${viewport.installed?'-PWA':''}: full-width header, card from the left edge and the window top, no arrow, pointer tracking and keyboard/reduced motion PASS`);
  }
  // Minimum touch-layout smoke only; no mobile redesign or broad mobile matrix.
  const mobile=await open(browser,server.url,{width:390,height:844});await mobile.page.locator('#sidebarToggleBtn').click();assert.equal(await mobile.page.locator('#sidebarToggleBtn').getAttribute('aria-expanded'),'true');await mobile.page.keyboard.press('Escape');await mobile.page.locator('#chatToolsBtn').click();assert.equal(await mobile.page.locator('#chatContextBtn').count(),0);assert.equal(await mobile.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(mobile.errors,[]);await mobile.context.close();console.log('390 touch: existing rail/search usable, no overflow PASS');

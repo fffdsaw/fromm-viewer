@@ -55,9 +55,10 @@ const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
   assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('#rooms .room')?.getAttribute('aria-label')||null,aim),await artistTarget.getAttribute('aria-label'));
   await page.mouse.move(900,400);await page.waitForTimeout(310);
   const layers=await page.evaluate(()=>{const rail=document.querySelector('#sidebar'),header=document.querySelector('.viewer-header');
-   return {rail:Number(getComputedStyle(rail).zIndex),header:Number(getComputedStyle(header).zIndex),gap:rail.getBoundingClientRect().top-header.getBoundingClientRect().bottom};});
-  assert.ok(layers.rail<layers.header&&Math.round(layers.gap)===12,'card below the header: '+JSON.stringify(layers));
-  console.log('PC rail card stays put under the pointer, below the header PASS');
+   return {rail:Number(getComputedStyle(rail).zIndex),header:Number(getComputedStyle(header).zIndex),top:rail.getBoundingClientRect().top};});
+  // The card starts at the window top, over the header's left end (it no longer follows the header's rows).
+  assert.ok(layers.rail>layers.header&&Math.round(layers.top)===12,'card from the top, over the header: '+JSON.stringify(layers));
+  console.log('PC rail card stays put under the pointer, from the window top PASS');
  }
  if(!viewport.installed){await page.locator('#chatToolsBtn').click();assert.equal(await page.locator('#chatToolsPanel').getAttribute('aria-hidden'),'false');
  if(!card)await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().width<=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-width'))+1);

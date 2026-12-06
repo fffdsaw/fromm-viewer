@@ -1,6 +1,6 @@
 'use strict';
 // PC header LIVE/Channel links, Replay as a Channel content kind, and the rail as a card
-// below the header that rests out of view until the pointer reaches the left edge: conversation
+// from the window top that rests out of view until the pointer reaches the left edge: conversation
 // kinds (with counts), artists, then the account row (login time, settings, logout).
 // Phones keep the rail items and header controls.
 const {chromium}=require('playwright');
@@ -31,7 +31,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await page.mouse.move(400,450);await page.mouse.move(4,450);await page.mouse.move(400,450);await page.waitForTimeout(400);
   assert.equal(await page.evaluate(()=>FrommGlowME.cardShown),false,'a quick pass leaves the card out of view');
   await revealRail(page);
-  // The card: below the header, kinds then artists then the account row, ending after its content.
+  // The card: from the window top (over the header's left end), kinds then artists then the account row, ending after its content.
   const card=await page.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();const rail=box('#sidebar'),header=box('.viewer-header');
    const rooms=document.querySelector('#rooms'),step=document.querySelector('#rooms .room').getBoundingClientRect().height+(parseFloat(getComputedStyle(rooms).rowGap)||0);
    return {step,left:rail.left,top:rail.top,bottom:rail.bottom,width:rail.width,gap:rail.top-header.bottom,headerLeft:header.left,timeline:box('#timeline').left,
@@ -39,7 +39,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
     foot:box('#sidebar .rail-foot').bottom,open:document.documentElement.classList.contains('sidebar-open'),head:document.querySelector('.rail-head').checkVisibility(),edge:!!document.querySelector('#railEdge'),
     counts:[...document.querySelectorAll('.glowme-nav button')].filter(b=>b.checkVisibility()).map(b=>b.querySelector('.rail-nav-count')?.textContent??null)};});
   assert.equal(card.left,12);assert.equal(card.headerLeft,12,'the header spans the window above the card');
-  assert.equal(Math.round(card.gap),12,'12px below the header');
+  assert.equal(Math.round(card.top),12,'12px from the window top, whatever the header height');
   assert.equal(card.timeline,rest.timeline,'the card comes in over the content, which does not move');
   assert.deepEqual(card.order,[true,true],'kinds, then artists, then the account row');
   // The list shows whole rows, so the card ends within one row step of the 12px window margin.

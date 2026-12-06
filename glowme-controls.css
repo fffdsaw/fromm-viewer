@@ -505,14 +505,14 @@
  :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="dark"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#ffffff47!important;background:#ffffff1f!important}
  :root[data-fromm-theme="classic"].glass-light.pc-layout #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){color:#1b1d22!important}
  :root[data-fromm-theme="classic"].glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#0000002e!important;background:#ffffff80!important}
- /* The rail is a card below the header (setRailOpen keeps its open form on PC): conversation kinds with
-    their counts, the artists, then the account row. Its height follows the content; only a list of artists taller
-    than the window scrolls. It rests out of view until .pc-rail-shown (left edge, keyboard focus). */
+ /* The rail is a card from the top of the window, over the header's left end (setRailOpen keeps its open form
+    on PC): conversation kinds with their counts, the artists, then the account row. It does not follow the
+    header's one or two rows. Its height follows the content; only a list of artists taller than the window
+    scrolls. It rests out of view until .pc-rail-shown (left edge, keyboard focus). */
  .glowme-phase3.pc-layout #sidebar,.glowme-phase3.pc-layout[data-glow-layout="pinned"] #sidebar{
-  inset:var(--pc-rail-top,104px) auto auto 12px!important;width:var(--pc-rail-card)!important;height:auto!important;
-  max-height:calc(100dvh - var(--pc-rail-top,104px) - 12px)!important;padding:8px;gap:0;transform:none!important;z-index:470;
-  /* It follows the header, which grows by the media row in galleries and lists: a short glide, not a jump. */
-  transition:top .16s cubic-bezier(.2,.8,.2,1),max-height .16s cubic-bezier(.2,.8,.2,1),transform .24s cubic-bezier(.2,.8,.2,1)!important
+  inset:12px auto auto 12px!important;width:var(--pc-rail-card)!important;height:auto!important;
+  max-height:calc(100dvh - 24px)!important;padding:8px;gap:0;transform:none!important;z-index:490;
+  transition:transform .24s cubic-bezier(.2,.8,.2,1)!important
  }
  /* Out of view, shadow included; it slides in over the content. */
  :root.glowme-phase3.pc-layout:not(.pc-rail-shown) #sidebar{transform:translateX(calc(-100% - 64px))!important}

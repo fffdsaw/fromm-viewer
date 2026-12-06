@@ -1,4 +1,13 @@
-## PC sidebar card from the window top, no logo — 2026-12-06 Korea (latest)
+## Channel refresh ↻ centred in its round button (PC) — 2026-12-06 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main` (PR #183 is already merged). Not merged or deployed yet.
+- Cause: `#channelRefresh` was a block box, so its ↻ glyph sat about 10px left of centre, while the chat refresh `#scanBtn` is a grid and was centred. Both buttons share the same position and size (42x42, 15px from the right).
+- Fix: `glowme-controls.css` makes `#channelRefresh` in the PC header `display:grid; place-items:center`. `index.html` bumps it to `glowme-controls.css?v=refresh-center-20261206`. Mobile is unchanged.
+- Test: `test/pc-view-switch.browser.cjs` checks that the Channel glyph centre is within 0.5px of the button centre. It fails on the old CSS and passes with the fix.
+- Runs (Node 22.23.5, Playwright 1.63.0, bundled Chromium): `pc-view-switch`, `collection-header`, `glass-controls`, `glass-controls-clear`, `header-glass`, `settings-themes`, `pc-layout` all pass; `node --test test/*.test.cjs` 286/286 pass.
+- Still on hold: header 1↔2 rows and the sort-control design (the user asked to keep the header as it is).
+
+## PC sidebar card from the window top, no logo — 2026-12-06 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6`, PR #183 (merged as `a3b17fb` and deployed with the user's approval, "응 상단바 구성은 그대로 두고 병합배포만"; all 10 checks passed on `cad6f8d`, and on the merge commit `pages build and deployment` and `Verify GitHub Pages` succeeded). Header mockups showed the sidebar card moving with the header's one or two rows. The user chose: the card comes in from the very top like the old logo rail, but without the logo; it appears when the pointer reaches the left edge and leaves when it goes away (the existing reveal/hide behavior).
 

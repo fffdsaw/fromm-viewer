@@ -1,6 +1,6 @@
 ## Channel refresh ↻ centred in its round button (PC) — 2026-12-06 Korea (latest)
 
-- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main` (PR #183 is already merged). Not merged or deployed yet.
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #184 (all 10 checks passed). Merged into `main` as `db3004e` with the user's approval. "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - Cause: `#channelRefresh` was a block box, so its ↻ glyph sat about 10px left of centre, while the chat refresh `#scanBtn` is a grid and was centred. Both buttons share the same position and size (42x42, 15px from the right).
 - Fix: `glowme-controls.css` makes `#channelRefresh` in the PC header `display:grid; place-items:center`. `index.html` bumps it to `glowme-controls.css?v=refresh-center-20261206`. Mobile is unchanged.
 - Test: `test/pc-view-switch.browser.cjs` checks that the Channel glyph centre is within 0.5px of the button centre. It fails on the old CSS and passes with the fix.

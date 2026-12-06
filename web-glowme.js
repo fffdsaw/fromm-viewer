@@ -480,7 +480,7 @@
   document.addEventListener('pointerdown',()=>{keyboardFocus=false;document.documentElement.classList.remove('rail-keyboard-entry');},{capture:true,passive:true});
   sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(mediaPC.matches){if(keyboardFocus)showCard(true);}else if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
   // Its own timer: the pointer-leave timer must not overwrite it, or opening the rail could not cancel it.
-  sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover'))setRailOpen(false);},160);});
+  sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover')&&!railEdge.matches(':hover'))setRailOpen(false);},160);});
   document.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
     if(document.querySelector('#glassSettingsDialog[open]'))return;

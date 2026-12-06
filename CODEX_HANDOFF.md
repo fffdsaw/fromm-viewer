@@ -1,6 +1,6 @@
 ## PC rail card hidden until the left edge; 대화 link removed — 2026-12-06 Korea (later)
 
-Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or deployed). The user asked whether the sidebar still appears on hover like before, chose option 2 (hidden at rest, the left edge brings the card in), declined the small edge handle ("굳이? 빼고"), and asked to remove the 대화 link left of LIVE. A mockup was shown first.
+Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (merged as `155c3da` and deployed with the user's approval, "응 병합 배포해"). The user asked whether the sidebar still appears on hover like before, chose option 2 (hidden at rest, the left edge brings the card in), declined the small edge handle ("굳이? 빼고"), and asked to remove the 대화 link left of LIVE. A mockup was shown first.
 - PC only. The card keeps its shape, contents and order (kinds, artists, account row). On PC `setRailOpen` still keeps the rail in its open (card) form. A separate state, `html.pc-rail-shown` (`showCard` in `web-glowme.js`), slides the card in and out. This way no closed/narrow rail styles apply to the card.
 - At rest the card is out of view (`translateX(calc(-100% - 64px))`). `.main` has no left margin and the header spans the full width. When the card comes in, it lies over the content, which does not move. It has a deeper shadow while in.
 - `#railEdge` (20px strip on the left, below the header at `--pc-rail-top`):
@@ -38,7 +38,7 @@ Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or depl
     - `artist-order` is timing-sensitive under load and passed alone.
     - `rail-glyph-lens` was a test race, fixed in `1ca0fb5`, and passed alone.
     - `pc-layout` timed out taking a screenshot under load and passed alone with screenshots.
-- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs`. Not merged; merging and deploying need the user's approval.
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs`. Merged and deployed: all 10 checks passed on `df9356d`; on the merge commit `155c3da`, `pages build and deployment` and `Verify GitHub Pages` (deployed files' hashes match the commit) succeeded. The live site cannot be fetched from this container, so the deploy check relies on that workflow.
 
 
 ## PC rail as an always-open card below the header (kinds, artists, account row) — 2026-12-06 Korea

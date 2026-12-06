@@ -155,6 +155,45 @@ async function assertScrollLocked(page, label) {
           await page.evaluate(async () => {const v = document.querySelector('#replayVideo'); v.currentTime = 1; await v.play();});
           await page.waitForFunction(() => document.querySelector('#replayVideo').currentTime > 1.1);
         }
+        if (!baseline && viewport.width === 1440 && id === 'landscape') {
+          // PiP keeps playing while the app shows another tab, and reopening that Replay returns the same player.
+          await page.locator('.modern-video-controls .mvc-pip').click({force: true});
+          await page.waitForFunction(() => document.pictureInPictureElement?.id === 'replayVideo');
+          const away = await page.evaluate(async () => {
+            const video = document.pictureInPictureElement, time = video.currentTime;
+            await setFilter('all');
+            await new Promise(resolve => setTimeout(resolve, 400));
+            return {same: document.pictureInPictureElement === video, connected: video.isConnected,
+              hidden: !!video.closest('[hidden]'), inTimeline: !!document.querySelector('#timeline')?.contains(video),
+              paused: video.paused, advanced: video.currentTime > time, filter: state.filter};
+          });
+          assert.deepEqual(away, {same: true, connected: true, hidden: true, inTimeline: false, paused: false, advanced: true, filter: 'all'}, 'Replay PiP keeps playing in another app tab');
+          await page.evaluate(() => setFilter('live'));
+          await page.locator('[data-replay-post="landscape"][data-replay-channel="a"] .replay-play').waitFor();
+          assert.equal(await page.evaluate(() => document.pictureInPictureElement?.id), 'replayVideo', 'Replay list leaves the PiP video playing');
+          // Reopen without a second history entry so the Back check below still returns to the list.
+          await page.evaluate(() => playReplay('landscape', 'a', {pushHistory: false}));
+          const back = await page.evaluate(() => {
+            const video = document.querySelector('#timeline #replayVideo');
+            return {same: !!video && document.pictureInPictureElement === video, count: document.querySelectorAll('#replayVideo').length,
+              controls: document.querySelectorAll('.modern-video-controls').length, paused: video?.paused, parks: document.querySelectorAll('.replay-pip-park').length};
+          });
+          assert.deepEqual(back, {same: true, count: 1, controls: 1, paused: false, parks: 0}, 'reopening the Replay puts the PiP player back');
+          // Leaving again and closing PiP ends that player.
+          const closed = await page.evaluate(async () => {
+            const video = document.pictureInPictureElement;
+            await setFilter('all');
+            await document.exitPictureInPicture();
+            await new Promise(resolve => setTimeout(resolve, 100));
+            return {connected: video.isConnected, paused: video.paused, parks: document.querySelectorAll('.replay-pip-park').length};
+          });
+          assert.deepEqual(closed, {connected: false, paused: true, parks: 0}, 'closing PiP away from Replay stops it');
+          await page.evaluate(() => setFilter('live'));
+          await page.locator(`[data-replay-post="${id}"][data-replay-channel="a"] .replay-play`).waitFor();
+          await page.evaluate(() => playReplay('landscape', 'a', {pushHistory: false}));
+          await page.waitForFunction(() => document.querySelector('#replayVideo')?.readyState >= 2);
+          await page.evaluate(async () => {const v = document.querySelector('#replayVideo'); v.muted = true; await v.play();});
+        }
         await page.locator('#replayBackToList').click();
         // Replay now scopes its list to the selected subscribed channel.
         assert.equal(await page.locator('[data-replay-post]').count(), 2, 'only selected-channel videos are listed after Back');

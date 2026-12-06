@@ -1,3 +1,37 @@
+## Header divider, sliding ink, fixed frost, gear, Replay PiP, finished seek bar — 2026-12-06 Korea (latest)
+
+Branch `claude/fromweb-security-audit-owlkv6`. PR #182 was merged and deployed earlier ("응 병합 배포해"). This work goes in a new PR to `main`; it is not merged or deployed. Commits: `4a2ed68` (header, glass, gear, seek bar and volume track) and the following commit (Replay PiP, test updates, this entry).
+
+The user reviewed six issues with mockups, then added four more:
+- 1 (done): a 1px x 22px divider between the LIVE · Channel links and the refresh button (`#pcViewSwitch::after`). On PC, the Channel and LIVE-list refresh buttons show the conversation's ↻ glyph at the same size (`.pc-reload-glyph`; the svg is hidden on PC).
+- 2 (done): the scroll edge under the header no longer lags when the header grows. `web-glass-light.js` places it inside its ResizeObserver callback, which runs before paint. Moving the edge inside the header was tried and reverted, because it covered the chat search dock.
+- 3 (done): the LIVE · Channel underline is one `.pc-view-ink` element. It slides between the links, shrinks away when neither is current, and grows back in. Reduced motion turns the transition off; forced colors hide it.
+- 4 and 5 (done, option A): fixed frost density. `--bar-page` and `--bar-media` are both 72% (light) and 75% (dark), so the rail looks the same over the conversation and media and no longer changes after it first appears.
+- 6 (on hold): the header changing between 1 and 2 rows across tabs. The user wants to think about it more; nothing was changed.
+- Extra 1 (done): the account row shows only the time ("23h 40m"), without "남음" or "…". Screen readers still hear "로그인 남은 시간".
+- Extra 2 (done): every big player's settings button is a gear on PC (Replay, Channel, media-tab big view, LIVE). It turns 90° while its menu is open. Phones keep the old icon.
+- Extra 3 (done): Replay in PiP keeps playing when the app moves to another tab, artist, Channel or LIVE, and in another browser tab or site.
+  - `stopReplayPlayback({keepPip:true})` is used on navigation (filter change, artist change, center mode, popstate, the in-page Back). When the Replay video is the PiP element and `moveBefore` exists, its stage (video and controls) moves into a hidden `.replay-pip-park` host instead of being torn down. Its player stays alive but leaves the `replay` registry, and its HLS and playlist URLs go with it.
+  - Opening the same Replay again puts that stage back (`adoptReplayPip`), playing in PiP without a restart. Closing PiP away from Replay, opening another Replay or a channel video, or signing out disposes it.
+  - Browsers without `moveBefore` stop as before. LIVE already parked its stage (`FrommLivePip`). Channel videos are not parked.
+- Extra 4 (done): when a video ends, the seek bar of the big players and compact video players reaches the end (the compact player still rewinds to 0 and shows the full bar until it plays again). The compact vertical volume level no longer paints the theme color above the level. Gallery audio still returns its bar to the start. These fixes apply on phones too.
+- Versions: `web-glowme.js`, `glowme-controls.css`, `themes.css`, `web-glass.js`, `web-glass-light.js`, `web-live-controls.js`, `web-compact-player.js` at `?v=header-ink-20261206`.
+- Tests (Node 22.23.5, Playwright 1.63.0, headless Chromium, axe-core 4.14.0 from the scratchpad):
+  - Units: 286 passed; the whitespace check is clean.
+    - `channel-videos.test`: the protected Replay contract now expects exactly the `keepPip` change in `returnToReplayList` and the resume lines in `playReplay`. The rest is compared with the baseline as before.
+    - `channel-history.test` and `channel-videos.test` sandboxes gained an `endReplayPip` stub.
+    - `web-live-controls.js` checks that `matchMedia` exists, for the `live-ui-pip.test` sandbox.
+  - `replay-player` (all viewports): new PiP check at 1440x900. PiP survives `setFilter('all')` (same element, hidden, still advancing), survives the Replay list, and reopening the Replay returns the same PiP video with one set of controls. Closing PiP away from Replay disposes it. It fails on `4a2ed68`'s `index.html`.
+  - `small-player-layout`: a finished gallery video now expects a full seek bar (value = max, progress 100). Audio still expects 0.
+  - Earlier checks for this work: `pc-view-switch` (ink, divider, glyph, time-only token), `header-glass`, `settings-themes`, `glass-controls`, `glass-settings`, `rail-startup`, `glass-light` (the edge follows a grown header in the same frame), `compact-video-player` (volume level paint, finished bar), `player-settings` (gear path and rotation, finished bar) and `live-ui-pip` (`--volume`).
+  - Passed after the PiP change: `replay-player`, `video-playlist`, `live-ui-pip`, `direct-selection`, `selection-gestures`, `channel-player`, `player-settings`, `compact-video-player`, `channel-videos`, `small-player-layout`.
+  - Full browser set on `4a2ed68` (4 lanes in parallel):
+    - The usual container-only failures: `channel-photos`, `votes`, `video-quality`, `video-startup`, and `channel-videos` with `CHANNEL_HISTORY_UI=1`.
+    - `conversation` (sync status under load) and `artist-order` failed in the lanes and passed alone.
+    - `small-player-layout` failed on the old "rewind bar to 0" expectation, and was updated for extra 4 as above.
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs`, `node test/replay-player.browser.cjs` and `node test/pc-view-switch.browser.cjs`.
+
+
 ## PC rail card hidden until the left edge; 대화 link removed — 2026-12-06 Korea (later)
 
 Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (merged as `155c3da` and deployed with the user's approval, "응 병합 배포해"). The user asked whether the sidebar still appears on hover like before, chose option 2 (hidden at rest, the left edge brings the card in), declined the small edge handle ("굳이? 빼고"), and asked to remove the 대화 link left of LIVE. A mockup was shown first.

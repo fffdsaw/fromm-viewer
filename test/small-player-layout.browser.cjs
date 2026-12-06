@@ -92,14 +92,19 @@ async function volumeUI(p,root,media,{touch=false}={}){
     if(type==='audio'&&(width===1440||width===390)){for(const theme of ['glow','aqua','sky','lavender','neutral','classic']){await p.evaluate(theme=>FrommThemes.set(theme),theme);assert.ok((await root.locator('.small-player-button,output').evaluateAll(es=>es.map(el=>getComputedStyle(el).color))).every(color=>color==='rgb(255, 255, 255)'),theme+' keeps gallery glyphs/time white against the dark cover');assert.ok(await paintedThemeFill(p,root.locator('.small-player-seek')),theme+' keeps the gallery seek fill visible');await volumeUI(p,root,media,{touch:width<700});}await p.evaluate(()=>FrommThemes.set('glow'));}
     await volumeUI(p,root,media,{touch:width<700});
     if(out&&(width===1440||width===390)){fs.mkdirSync(out,{recursive:true});await card.screenshot({path:path.join(out,`gallery-${type}-${width}.png`)});}
-    // Finish real decoded video/audio. Both reset to zero and stay paused;
-    // the metadata and volume survive, so replay remains immediately usable.
+    // Finish real decoded video/audio. Both rewind to zero and stay paused;
+    // a finished video's seek bar shows its full length until the next play,
+    // and audio returns its bar to the start. The metadata and volume survive,
+    // so replay remains immediately usable.
     const keptVolume=await media.evaluate(el=>el.volume);
     await media.evaluate(el=>{el.addEventListener('ended',()=>el.dataset.finished='true',{once:true});el.currentTime=el.duration-.15;el.playbackRate=8;});
     await root.locator('[data-small="play"]').click();
     await p.waitForFunction(id=>{const el=document.querySelector(`[data-message-id="${id}"] video,[data-message-id="${id}"] audio`);return el.dataset.finished==='true'&&el.paused&&el.currentTime===0;},id);
-    assert.equal(await root.locator('.small-player-seek').inputValue(),'0');
-    assert.equal(parseFloat(await root.locator('.small-player-seek').evaluate(el=>el.style.getPropertyValue('--small-player-progress'))),0);
+    const finished=await root.locator('.small-player-seek').evaluate(el=>({value:Number(el.value),max:Number(el.max),progress:parseFloat(el.style.getPropertyValue('--small-player-progress'))}));
+    if(type==='video'){
+     assert.ok(finished.max>0&&finished.value===finished.max,'finished video seek bar reaches the end');
+     assert.equal(finished.progress,100);
+    }else assert.deepEqual([finished.value,finished.progress],[0,0]);
     await p.waitForTimeout(150);assert.equal(await media.evaluate(el=>el.paused&&el.currentTime===0),true,'completion does not repeat');
     assert.equal(await media.evaluate(el=>el.volume),keptVolume);
    }

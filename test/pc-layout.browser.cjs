@@ -32,14 +32,14 @@ async function authTools(p,name,size){
   assert.deepEqual([logout.width,logout.height],[size,size]);
   return;
  }
- // PC: LIVE and Channel sit just before refresh; the countdown and logout moved to the foot of the rail.
+ // PC: 대화, LIVE and Channel sit just before refresh; the countdown and logout moved to the foot of the rail.
  for(const selector of ['#tokenLifeWrap','#logoutMiniBtn'])assert.equal(await p.locator(selector).isVisible(),false,`${name}: ${selector} leaves the PC header`);
  const views=await p.locator('#pcViewSwitch').boundingBox();
  assert.ok(views.x+views.width<=refresh.x&&Math.abs((views.y+views.height/2)-(refresh.y+refresh.height/2))<2,`${name}: LIVE/Channel share the refresh row`);
  assert.match(await p.locator('#sidebar .rail-foot .rail-token-text').textContent(),/^325h \d+m$/,`${name}: rail countdown`);
  assert.deepEqual(await p.locator('#sidebar .rail-foot>*').evaluateAll(es=>es.map(e=>e.classList[0])),['rail-token','glass-settings-footer','rail-logout'],`${name}: rail foot order`);
  const current=await p.locator('#pcViewSwitch [aria-current="page"]').evaluateAll(es=>es.map(e=>e.dataset.pcView));
- assert.deepEqual(current,name==='live'?['live']:['replay','channel'].includes(name)?['channel']:[],`${name}: header marks the current view`);
+ assert.deepEqual(current,name==='live'?['live']:['replay','channel'].includes(name)?['channel']:['chat'],`${name}: header marks the current view`);
 }
 (async()=>{
  const server=await serve(),browser=await chromium.launch();
@@ -48,11 +48,17 @@ async function authTools(p,name,size){
    const {page:p,context,errors}=await open(browser,server.url,{width,height:900});
    await p.evaluate(()=>{localStorage.setItem(AUTH_EXPIRY_KEY,String(Date.now()+(325*60+56)*60000));syncTokenCountdown();});
    const geometry=()=>p.evaluate(()=>Object.fromEntries(['#sidebar','.glowme-nav','#rooms'].map(s=>[s,document.querySelector(s).getBoundingClientRect().toJSON()])));
-   const baseline=await geometry();assert.equal(baseline['#sidebar'].top,12);
+   // The rail is an always-open card 12px below the full-width header; it follows the header's height (taller with the media row).
+   const baseline=await geometry();assert.equal(baseline['#sidebar'].left,12);
    for(const name of ['all','image','replay','channel','live']){
     await mode(p,name);const g=await geometry();
-    for(const sel of Object.keys(g))for(const key of ['top','height'])assert.ok(Math.abs(g[sel][key]-baseline[sel][key])<1,`${width} ${name} stable ${sel} ${key}`);
-    const h=await p.locator('.viewer-header').boundingBox();assert.ok(h.x>=g['#sidebar'].right+10,'header starts beside rail');
+    const shift=g['#sidebar'].top-baseline['#sidebar'].top;
+    // 30 artists: the card stops 12px above the window bottom, so only the artist list gives up height when it moves down.
+    assert.ok(Math.abs(g['#sidebar'].bottom-(900-12))<1,`${width} ${name}: card capped at the window`);
+    assert.ok(Math.abs(g['.glowme-nav'].height-baseline['.glowme-nav'].height)<1,`${width} ${name} stable kinds`);
+    for(const sel of Object.keys(g)){assert.ok(Math.abs(g[sel].top-baseline[sel].top-shift)<1,`${width} ${name} ${sel} moves with the card`);}
+    const h=await p.locator('.viewer-header').boundingBox();assert.ok(h.x===12&&Math.abs(h.y+h.height+12-g['#sidebar'].top)<1,`${width} ${name}: card 12px below the full-width header`);
+    assert.ok((await p.locator('#timeline').boundingBox()).x>=g['#sidebar'].right+12,`${width} ${name}: content right of the card`);
     const bar=await p.locator('.topbar').boundingBox();assert.ok(bar.height>=70&&bar.height<=74,'all PC tabs use the media header height');
     if(!['live','replay','channel'].includes(name)){
      const artist=await p.locator('#artistTitle').boundingBox(),stats=await p.locator('#artistMediaStats').boundingBox(),auth=await p.locator('.top-auth-controls').boundingBox();

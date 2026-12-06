@@ -39,7 +39,10 @@ async function press(p,selector){
  const high={newContext:async options=>{const c=await b.newContext({...options,...(out&&options.viewport.width===1440?{recordVideo:{dir:path.join(out,'recording'),size:{width:1440,height:900}}}:{})});await c.addInitScript(()=>{Object.defineProperty(navigator,'deviceMemory',{get:()=>8});Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8});});return c;}};
  try{
  for(const opt of [{width:1440,height:900},{width:760,height:900},{width:900,height:700,installed:true}]){
-  const{page:p,context,errors}=await open(high,url,opt);await p.evaluate(()=>setFilter('image'));await ready(p);await lens(p,'.card-download');assert.equal(await p.locator('.glowme-nav button.active .control-glass-surface').count(),0,'selected navigation stays flat');assert.equal(await p.locator('.room.active>.control-glass-surface').count(),0,'collapsed artist has only its outline');await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForTimeout(300);await lens(p,'.room.active');await p.evaluate(()=>FrommGlowME.setRailOpen(false));await p.waitForTimeout(300);
+  const{page:p,context,errors}=await open(high,url,opt);await p.evaluate(()=>setFilter('image'));await ready(p);await lens(p,'.card-download');assert.equal(await p.locator('.glowme-nav button.active .control-glass-surface').count(),0,'selected navigation stays flat');if(await p.evaluate(()=>document.documentElement.classList.contains('pc-layout'))){
+   // PC: the always-open card marks the artist with a filled row, like the current kind: no lens.
+   await p.waitForTimeout(300);assert.equal(await p.locator('.room.active>.control-glass-surface').count(),0,'the card artist row stays flat');
+  }else{assert.equal(await p.locator('.room.active>.control-glass-surface').count(),0,'collapsed artist has only its outline');await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForTimeout(300);await lens(p,'.room.active');await p.evaluate(()=>FrommGlowME.setRailOpen(false));await p.waitForTimeout(300);}
   const label=opt.width+(opt.installed?'-standalone':'');await shot(p,label+'-media');
   if(opt.width===1440){
    // Pixel evidence: a real SVG lens bends a diagnostic pattern under the
@@ -60,7 +63,9 @@ async function press(p,selector){
    return rows;
   });
   assert.ok(expanding.length>5);
-  assert.ok(new Set(expanding.map(x=>x.width)).size>1);
+  // PC: the card is always open, so its width never moves; elsewhere it widens.
+  if(await p.evaluate(()=>document.documentElement.classList.contains('pc-layout')))assert.equal(new Set(expanding.map(x=>x.width)).size,1,'the PC card keeps its width');
+  else assert.ok(new Set(expanding.map(x=>x.width)).size>1);
   // Colorless white at 60-78%; mid-transition values are reported in oklab.
   const frost=face=>{const srgb=/^color\(srgb 1 1 1 \/ ([\d.]+)\)$/.exec(face),lab=/^oklab\(([\d.]+) (-?[\d.e-]+) (-?[\d.e-]+) \/ ([\d.]+)\)$/.exec(face);
    const alpha=srgb?+srgb[1]:lab&&+lab[1]>.999&&Math.abs(+lab[2])<.001&&Math.abs(+lab[3])<.001?+lab[4]:NaN;return alpha>=.6&&alpha<=.78;};

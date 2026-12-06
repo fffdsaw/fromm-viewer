@@ -1,6 +1,7 @@
 'use strict';
 // Same public route a person takes: on PC LIVE/Channel are header links (Replay is the
-// last item of Channel's content menu) and the artist filters stay in the rail;
+// last item of Channel's content menu) and the artist filters stay in the rail, an
+// always-open card below the header;
 // phones use the floating rail for all; the legacy baseline uses its tabs.
 async function headerLink(page,mode){
  const link=page.locator(`#pcViewSwitch [data-pc-view="${mode}"]`);
@@ -22,17 +23,21 @@ async function pcRoute(page,mode){
 module.exports=async(page,mode)=>{
  if(['live','replay','channel'].includes(mode)&&await page.locator('#pcViewSwitch').isVisible())return pcRoute(page,mode);
  if(await page.locator('.glowme-phase3').count()){
-  await page.locator('#sidebarToggleBtn').focus();
-  if(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded')!=='true')await page.keyboard.press('Enter');
+  const card=await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'));
+  if(!card){
+   await page.locator('#sidebarToggleBtn').focus();
+   if(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded')!=='true')await page.keyboard.press('Enter');
+  }
   const target=page.locator(`[data-glow-nav="${mode}"]`);
   if(await page.evaluate(()=>matchMedia('(pointer:coarse)').matches))await target.tap();
   else await target.click();
   // Route data can render before the async navigation handler's finally block.
   // Wait for the real close animation before inspecting/clicking the new page.
   await target.waitFor({state:'visible'});
-  await page.waitForFunction(mode=>{
+  await page.waitForFunction(([mode,card])=>{
    const button=document.querySelector(`[data-glow-nav="${mode}"]`),sidebar=document.querySelector('#sidebar');
+   if(card)return !button.disabled;
    return !button.disabled&&document.querySelector('#sidebarToggleBtn').getAttribute('aria-expanded')==='false'&&sidebar.getBoundingClientRect().width<=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-width'))+1;
-  },mode);
+  },[mode,card]);
  }else await page.locator(`[data-live-center-mode="${mode}"]`).click();
 };

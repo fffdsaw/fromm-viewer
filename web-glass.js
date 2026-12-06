@@ -1,6 +1,6 @@
 import './web-morph-menu.js?v=channel-replay-20261205';
 import './web-clear-controls.js?v=edge-light-20261203';
-import './web-glass-controls.js?v=rail-hold-20261204';
+import './web-glass-controls.js?v=rail-card-20261206';
 import './web-glass-light.js?v=bar-frost-20261204';
 import {glassPC,glassPreferences,mountGlassSettings} from './web-glass-settings.js?v=artist-order-drag-20261203';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';

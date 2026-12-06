@@ -22,23 +22,28 @@
   for(const [key,label] of Object.entries(labels)){
     const button=document.createElement('button');button.type='button';button.dataset.glowNav=key;button.className='pill';
     if(!['live','replay','channel'].includes(key))button.dataset.filter=key;
-    button.title=label;button.setAttribute('aria-label',label);button.innerHTML=svg(paths[key])+`<span>${label}</span>`;
+    button.title=label;button.setAttribute('aria-label',label);button.innerHTML=svg(paths[key])+`<span>${label}</span>`+(['media','image','video','sound'].includes(key)?'<b class="rail-nav-count" aria-hidden="true"></b>':'');
     button.addEventListener('click',async()=>{
       if(button.disabled)return;clearRailLight();button.disabled=true;
-      try{if(['live','replay','channel'].includes(key))await showCollection(key);else await setFilter(key);}finally{button.disabled=false;syncNavigation();setRailOpen(false);if(!mediaPC.matches||keyboardFocus)toggle.focus({preventScroll:true});else if(document.activeElement===button)button.blur();}
+      try{if(['live','replay','channel'].includes(key))await showCollection(key);else await setFilter(key);}finally{button.disabled=false;syncNavigation();
+        // PC keeps the card open: keyboard focus stays on the item it chose.
+        if(mediaPC.matches){if(keyboardFocus)button.focus({preventScroll:true});else if(document.activeElement===button)button.blur();}
+        else{setRailOpen(false);toggle.focus({preventScroll:true});}}
     });nav.append(button);
   }
   railHead.after(nav);
-  // PC header: LIVE and Channel as text links beside the refresh button. Replay
+  // PC header: 대화, LIVE and Channel as text links beside the refresh button. Replay
   // is a kind of Channel content there, so the rail drops these three items on PC.
-  const viewSwitch=document.createElement('div');viewSwitch.id='pcViewSwitch';viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','LIVE · Channel');
-  for(const key of ['live','channel']){
+  // 대화 returns to the artist's conversation in its last kind.
+  let chatFilter='all';
+  const viewSwitch=document.createElement('div');viewSwitch.id='pcViewSwitch';viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','대화 · LIVE · Channel');
+  for(const key of ['chat','live','channel']){
     const button=document.createElement('button');button.type='button';button.dataset.pcView=key;button.setAttribute('aria-current','false');
-    button.innerHTML=(key==='live'?'<span class="pc-view-dot" aria-hidden="true"></span>':svg(paths.channel))+`<span>${labels[key]}</span>`;
+    button.innerHTML=(key==='live'?'<span class="pc-view-dot" aria-hidden="true"></span>':svg(paths[key==='chat'?'all':'channel']))+`<span>${key==='chat'?'대화':labels[key]}</span>`;
     button.addEventListener('click',async()=>{
-      if(button.dataset.busy)return;button.dataset.busy='true';
+      if(button.dataset.busy||key==='chat'&&state.filter!=='live')return;button.dataset.busy='true';
       // The mode changes before the list loads; show the new selection at once.
-      try{const done=showCollection(key);syncNavigation();await done;}finally{delete button.dataset.busy;syncNavigation();}
+      try{const done=key==='chat'?setFilter(chatFilter):showCollection(key);syncNavigation();await done;}finally{delete button.dataset.busy;syncNavigation();}
     });viewSwitch.append(button);
   }
   $('.header-icon-cluster').prepend(viewSwitch);
@@ -333,7 +338,7 @@
   }
   new MutationObserver(()=>syncMediaDock()).observe($('#saveSelectedBtn'),{attributes:true,attributeFilter:['disabled']});
   window.addEventListener('fromm-glass-enabled',syncMediaDock);
-  mediaPC.addEventListener('change',()=>{if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
+  mediaPC.addEventListener('change',()=>{setRailOpen(mediaPC.matches);fitArtistRail();if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
 
   const artists=sidebar.querySelector('.card');artists.classList.add('rail-artists');
   $('#rooms').setAttribute('aria-label','아티스트 목록');
@@ -354,6 +359,25 @@
   function fitArtistRail(){
     const rooms=$('#rooms'),rows=[...rooms.querySelectorAll('.room')],buttons=[...nav.querySelectorAll('button')].filter(button=>button.checkVisibility());
     if(!rows.length||!buttons.length)return;
+    // PC card: rows keep their own height; the card ends after the last artist, and
+    // only a list taller than the window scrolls (the card's height is capped in CSS).
+    rooms.style.removeProperty('height');
+    if(mediaPC.matches){
+      for(const name of ['--rail-nav-height','--rail-room-height','--pc-nav-height','--pc-room-height'])sidebar.style.removeProperty(name);
+      for(const name of ['--rail-room-gap','--rail-rooms-height'])rooms.style.removeProperty(name);
+      // Too tall for the window: artist rows give up to 6px each (46 -> 40), then the kinds up to 4px (40 -> 36),
+      // so nine artists still fit at 1536x838; past that the list scrolls and shows whole rows only.
+      let deficit=rooms.scrollHeight-rooms.clientHeight;
+      if(deficit>1){
+        const room=Math.max(40,46-Math.ceil(deficit/rows.length));sidebar.style.setProperty('--pc-room-height',room+'px');deficit-=(46-room)*rows.length;
+        if(deficit>1)sidebar.style.setProperty('--pc-nav-height',Math.max(36,40-Math.ceil(deficit/buttons.length))+'px');
+        if(rooms.scrollHeight>rooms.clientHeight+1){
+          const css=getComputedStyle(rooms),gap=parseFloat(css.rowGap)||0,padding=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom),row=rows[0].getBoundingClientRect().height;
+          const fit=Math.max(1,Math.floor((rooms.clientHeight-padding+gap)/(row+gap)));rooms.style.height=fit*row+(fit-1)*gap+padding+'px';
+        }
+      }
+      sidebar.classList.toggle('rail-artists-scrollable',rooms.scrollHeight>rooms.clientHeight+1);return;
+    }
     const roomCSS=getComputedStyle(rooms),artistCSS=getComputedStyle(artists),navCSS=getComputedStyle(nav);
     const desktop=mediaPC.matches&&innerHeight>600,count=rows.length,baseGap=desktop&&count>=9?2:3;
     let gap=baseGap;
@@ -384,6 +408,8 @@
     sidebar.classList.toggle('rail-artists-scrollable',visible<count);
   }
   new ResizeObserver(fitArtistRail).observe(artists);
+  // The PC card starts 12px below the header (sticky at 12px), whose height changes with the view.
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--pc-rail-top',12+$('.viewer-header').offsetHeight+12+'px')).observe($('.viewer-header'));
   new MutationObserver(decorateRooms).observe($('#rooms'),{childList:true});decorateRooms();
   const installButton=document.createElement('button');installButton.type='button';installButton.id='installAppBtn';installButton.className='btn glowme-install';installButton.textContent='앱으로 설치';installButton.hidden=true;sidebar.append(installButton);
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;installButton.hidden=appWindow;});
@@ -413,12 +439,14 @@
   }
   new MutationObserver(placeRailSettings).observe(railHead,{childList:true});
   function setRailOpen(open,{focus=false,restore=false}={}){
+    // PC shows the rail as an always-open card below the header.
+    if(mediaPC.matches)open=true;
     clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;
     // PC: the open foot is one row, shorter than the closed stack. Keep the closed height so the
     // artist area keeps its size and nothing in the rail moves while it opens.
     if(open&&!expanded)railFoot.style.minHeight=railFoot.offsetHeight?railFoot.offsetHeight+'px':'';else if(!open)railFoot.style.minHeight='';
     expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
-    if(!expanded){clearRailLight();clearTimeout(intentTimer);dropRailPeek();}
+    if(!expanded){clearRailLight();clearTimeout(intentTimer);}
     sidebar.inert=false;sidebar.setAttribute('aria-hidden','false');
     toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-controls','sidebar');toggle.setAttribute('aria-label',expanded?'탐색 메뉴 접기':'탐색 메뉴 펼치기');toggle.title=expanded?'메뉴 접기':'메뉴 펼치기';
     if(focus&&expanded){const shown=[...nav.querySelectorAll('button')].filter(button=>button.checkVisibility());(shown.find(button=>button.getAttribute('aria-current')==='page')||shown[0])?.focus({preventScroll:true});}
@@ -426,31 +454,22 @@
     window.FrommGlass?.sync();
   }
   toggle.onclick=event=>setRailOpen(!expanded,{focus:event.detail===0,restore:expanded});
-  // PC: the rail stays out of view. The left edge shows the narrow rail; moving into it opens the full rail.
-  const railEdge=document.createElement('div');railEdge.id='railEdge';railEdge.setAttribute('aria-hidden','true');document.body.append(railEdge);
-  let peekTimer=0,intentTimer=0;
-  const setRailPeek=on=>{clearTimeout(peekTimer);document.documentElement.classList.toggle('rail-peek',!!on);};
-  const dropRailPeek=()=>{clearTimeout(peekTimer);peekTimer=setTimeout(()=>{if(!expanded&&!railEdge.matches(':hover')&&!sidebar.matches(':hover')&&!(document.documentElement.classList.contains('rail-keyboard-entry')&&sidebar.contains(document.activeElement)))setRailPeek(false);},220);};
-  // Only real movement counts: Chromium sends still pointer moves at the last position after layout changes (0,0 after a load).
-  railEdge.addEventListener('pointermove',event=>{if(mediaPC.matches&&event.pointerType==='mouse'&&(event.movementX||event.movementY)&&!document.documentElement.classList.contains('rail-peek'))setRailPeek(true);});
-  railEdge.addEventListener('pointerleave',dropRailPeek);
-  railEdge.addEventListener('click',()=>{setRailPeek(true);setRailOpen(true);});
-  // A short pause keeps a pointer that only passes over the narrow rail from opening it.
-  sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(peekTimer);clearTimeout(intentTimer);if(mediaPC.matches&&!expanded)intentTimer=setTimeout(()=>setRailOpen(true),120);else setRailOpen(true);});
-  sidebar.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);if(mediaPC.matches)dropRailPeek();if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
+  let intentTimer=0;
+  sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(intentTimer);setRailOpen(true);});
+  sidebar.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
   // Restoring an old item focus after selection must not reopen the rail.
   document.addEventListener('keydown',()=>{keyboardFocus=true;document.documentElement.classList.add('rail-keyboard-entry');},true);
   document.addEventListener('pointerdown',()=>{keyboardFocus=false;document.documentElement.classList.remove('rail-keyboard-entry');},{capture:true,passive:true});
-  sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(keyboardFocus&&mediaPC.matches)setRailPeek(true);if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
+  sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
   // Its own timer: the pointer-leave timer must not overwrite it, or opening the rail could not cancel it.
-  sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover'))setRailOpen(false);if(mediaPC.matches)dropRailPeek();},160);});
+  sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover'))setRailOpen(false);},160);});
   document.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
     if(document.querySelector('#glassSettingsDialog[open]'))return;
     event.frommSelectionOverlay=!!document.fullscreenElement||!!event.target.closest('input,textarea,select,[contenteditable="true"]')||!!document.querySelector('#imageLightbox.open,#saveResultModal.open,dialog[open],details[open]');
     if(panel.contains(document.activeElement)&&panel.classList.contains('open')&&!isSearchPinned()){
       event.stopImmediatePropagation();closeChatToolsPanel();search.focus({preventScroll:true});
-    }else if(expanded){event.stopImmediatePropagation();setRailOpen(false,{restore:true});}
+    }else if(expanded&&!mediaPC.matches){event.stopImmediatePropagation();setRailOpen(false,{restore:true});}
   },true);
   // Existing modal and marquee Escape handlers run first and retain priority.
   document.addEventListener('keydown',event=>{
@@ -474,6 +493,9 @@
     if(signature!==headerKey||headerMessages!==state.messages){headerKey=signature;headerMessages=state.messages;const counts={image:0,video:0,sound:0};
       for(const message of state.messages)if(isArtist(message)&&isMedia(message)){const type=normType(message.type);if(type in counts)counts[type]++;}
       const total=counts.image+counts.video+counts.sound,fmt=n=>n.toLocaleString();
+      // PC card: the same counts beside the conversation kinds.
+      const shown=state.room&&!(state.loadingMessages&&!state.messages.length),navCounts={media:total,image:counts.image,video:counts.video,sound:counts.sound};
+      for(const count of nav.querySelectorAll('.rail-nav-count')){const text=shown?fmt(navCounts[count.parentElement.dataset.glowNav]):'';if(count.textContent!==text)count.textContent=text;}
       setText(stats,!state.room?'아티스트 선택 후 미디어 통계를 표시합니다.':state.loadingMessages&&!state.messages.length?'미디어 통계 불러오는 중…':`${state.hasMoreMessages?'현재 ':''}미디어 ${fmt(total)} · 사진 ${fmt(counts.image)} · 영상 ${fmt(counts.video)} · 음성 ${fmt(counts.sound)}`);
       stats.title=state.historyError?'기록 준비가 일시 중지되어 불러온 항목만 집계했습니다.':state.hasMoreMessages?'불러온 기록 기준 · 나머지 기록 준비 중':'불러온 전체 기록 기준';
     }
@@ -574,7 +596,8 @@
     window.syncHeaderLiveIndicator?.();
     const key=state.filter==='live'?state.live.centerMode:state.filter,all=state.filter==='all',pinned=isSearchPinned();
     for(const button of nav.querySelectorAll('button')){const selected=button.dataset.glowNav===key;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
-    const view=state.filter!=='live'?'':state.live.centerMode==='live'?'live':'channel';
+    if(state.filter!=='live')chatFilter=state.filter;
+    const view=state.filter!=='live'?'chat':state.live.centerMode==='live'?'live':'channel';
     for(const button of viewSwitch.querySelectorAll('button')){const selected=button.dataset.pcView===view;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
     fields.disabled=!all;search.hidden=!all||pinned;panel.hidden=!all;
     document.documentElement.classList.toggle('chat-search-available',all&&!pinned);

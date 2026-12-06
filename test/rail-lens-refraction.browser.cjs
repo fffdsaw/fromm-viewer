@@ -39,7 +39,7 @@ async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{con
   // which arms the rail's 160ms focus-leave close. Let all of that happen before the next theme reopens the rail.
   await page.evaluate(()=>{const rail=document.querySelector('#sidebar');window.__railFocus=window.__railBlur=false;rail.addEventListener('focusin',()=>window.__railFocus=true,{once:true});rail.addEventListener('focusout',()=>window.__railBlur=true,{once:true});});
   await media.click();assert.equal(await page.evaluate(()=>state.filter),'media');
-  await page.waitForFunction(()=>!document.querySelector('[data-glow-nav="media"]').disabled&&!document.documentElement.classList.contains('sidebar-open')&&(!window.__railFocus||window.__railBlur));
+  await page.waitForFunction(()=>!document.querySelector('[data-glow-nav="media"]').disabled&&(!document.documentElement.classList.contains('sidebar-open')||document.documentElement.classList.contains('pc-layout'))&&(!window.__railFocus||window.__railBlur));
  }
  await page.mouse.move(800,500);assert.equal(await page.locator('.glowme-nav').evaluate(el=>el.classList.contains('rail-pointer-tracking')),false);
  await revealRail(page);await page.emulateMedia({reducedMotion:'reduce'});await all.hover();assert.equal(await lens.isVisible(),false);await page.emulateMedia({reducedMotion:'no-preference'});await page.emulateMedia({forcedColors:'active'});assert.equal(await lens.isVisible(),false);

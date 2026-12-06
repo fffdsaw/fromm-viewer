@@ -27,6 +27,10 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
      FrommGlowME.setRailOpen(false);
     });
     const button=page.locator('#rooms .room').nth(1),badge=button.locator('.rail-unread');
+    // PC: the rail is an always-open card, so there is no collapsed dot there.
+    const card=viewport.width>700;
+    if(card)assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sidebar-open')),true,'PC card stays open');
+    else{
     const collapsed=await badge.evaluate(el=>{
      const cs=getComputedStyle(el),r=el.getBoundingClientRect(),a=el.parentElement.querySelector('.rail-avatar').getBoundingClientRect();
      return{color:cs.backgroundColor,font:cs.fontSize,width:r.width,height:r.height,left:r.left,avatarLeft:a.left,display:cs.display};
@@ -36,6 +40,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
     assert.ok(collapsed.width>=10&&collapsed.width<=12&&collapsed.height>=10&&collapsed.height<=12,'collapsed badge is a small dot');
     assert.ok(collapsed.left>collapsed.avatarLeft+18,'dot overlays upper-right of avatar');
     assert.notEqual(collapsed.display,'none');
+    }
     await page.evaluate(()=>FrommGlowME.setRailOpen(true));
     const expanded=await badge.evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();return{font:cs.fontSize,width:r.width,text:el.textContent,color:cs.backgroundColor};});
     assert.equal(expanded.text,'3','expanded badge retains unread count');
@@ -48,7 +53,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
     await badge.evaluate(el=>{el.hidden=true;});
     assert.equal(await badge.evaluate(el=>getComputedStyle(el).display),'none','no unread hides indicator');
     assert.deepEqual(errors,[]);
-    console.log(viewport.width+': artist text card and collapsed dot / expanded red count PASS');
+    console.log(viewport.width+': artist text card and '+(card?'':'collapsed dot / ')+'expanded red count PASS');
    }finally{await context.close();}
   }
  }finally{await browser.close();await server.close();}

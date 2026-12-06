@@ -16,7 +16,8 @@ const material=page=>page.evaluate(()=>{const h=document.querySelector('.viewer-
 // (The login time and logout moved to the rail foot; LIVE/Channel beside refresh are plain text links.)
 const controlLines=page=>page.evaluate(()=>['#scanBtn'].map(s=>getComputedStyle(document.querySelector(s)).borderTopColor));
 const controlLift=page=>page.evaluate(()=>['#scanBtn'].map(s=>/0px 4px 12px -4px/.test(getComputedStyle(document.querySelector(s)).boxShadow)));
-const flatLinks=page=>page.locator('#pcViewSwitch>button').evaluateAll(es=>es.length===2&&es.every(e=>{const s=getComputedStyle(e);return s.borderTopWidth==='0px'&&s.boxShadow==='none'&&s.backgroundColor==='rgba(0, 0, 0, 0)';}));
+// 대화 · LIVE · Channel: no rim or fill; only the current view (대화 on the artist feed) carries its underline.
+const flatLinks=page=>page.locator('#pcViewSwitch>button').evaluateAll(es=>es.length===3&&es.every(e=>{const s=getComputedStyle(e);return s.borderTopWidth==='0px'&&(e.getAttribute('aria-current')==='page'||s.boxShadow==='none')&&s.backgroundColor==='rgba(0, 0, 0, 0)';}));
 const sidebarStyle=page=>page.locator('#sidebar').evaluate(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e,'::before').backdropFilter]);
 // The browser resolves expected colors itself, so the test does not depend on color serialization.
 const resolve=(page,value)=>page.evaluate(v=>{const i=document.createElement('i');i.style.color=v;document.body.append(i);const c=getComputedStyle(i).color;i.remove();return c;},value);

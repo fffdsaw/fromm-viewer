@@ -1,3 +1,58 @@
+## PC rail as an always-open card below the header (kinds, artists, account row) — 2026-12-06 Korea
+
+Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or deployed). After trying option 가 (no rail; artist ⌄ and conversation-kind ⌄ in the header: `6684716`..`4370912`), the user asked for a sidebar again with only 6 or so artists. Four sidebar mockups were shown (name card, narrow avatar column, card with the kinds, narrow + short). The user picked the card with the conversation kinds, with kinds on top and artists below ("이형태로 사이드바 되돌리자 근데 아티랑 다른탭들 순서바꿔서"). The swapped mock was sent first.
+- `5b52e48` reverts the five option-가 commits with `git revert`, back to the `a48bb94` tree (hidden rail with edge peek). No history was rewritten.
+- PC only, under `(min-width:701px) and (hover:hover) and (pointer:fine)`. Phones and tablets are unchanged.
+- `web-glowme.js`:
+  - `setRailOpen` forces `open=true` on PC, so the rail is always open there. `mediaPC` changes call `setRailOpen(mediaPC.matches)`.
+  - The left-edge reveal (`#railEdge`, `rail-peek`) is removed. Escape is no longer captured to close the rail on PC.
+  - Choosing a kind on PC keeps keyboard focus on that item. Elsewhere it closes the rail and focuses the toggle, as before.
+  - The kinds carry media counts (`.rail-nav-count`, set where the header statistics are counted).
+  - `--pc-rail-top` is the header height + 24px (ResizeObserver on `.viewer-header`).
+  - `fitArtistRail` on PC: rows keep their own height. If the card would pass the window, artist rows shrink up to 6px (46 to 40px), then the kinds up to 4px (40 to 36px), so nine artists fit at 1536x838. Past that, the list scrolls and shows whole rows only.
+  - The header has 대화 · LIVE · Channel again. 대화 returns from LIVE/Channel to the last conversation kind (`chatFilter`).
+- `glowme.css`:
+  - The PC `.main` has a left margin of card width + 12px, so the content sits right of the card.
+  - The header gets a negative margin and spans the window from the 12px gutter.
+  - The old edge-peek block is replaced.
+- `glowme-controls.css`:
+  - The card: `left:12px`, `top:var(--pc-rail-top)`, width 236px, content height, `max-height` = window − top − 12px. z-index 470, below the header's 480, so header menus open over it.
+  - When the header grows by the media row (galleries, Channel/Replay lists), `top` glides over 160ms (no motion with reduced motion).
+  - No logo/toggle row or install button.
+  - Kinds are 40px tall at weight 600 (the current kind 700), with counts at the right.
+  - One 1px line between kinds and artists in every palette, like the line above the account row.
+  - The current artist is a filled `--theme-selected` row in the accent colour (no side bar, avatar ring or lens).
+  - The red unread pill stays as it was; the mock's green badge was only a drawing approximation.
+  - Account row unchanged (one row: time pill, round settings, round logout).
+- `web-glass-controls.js` (`?v=rail-card-20261206` from `web-glass.js`):
+  - The selected-artist lens is only for `:root.sidebar-open:not(.pc-layout)`. `.sidebar-open` is also on `body`, hence `:root`.
+  - The engine re-discovers controls when `sidebar-open` or `pc-layout` changes.
+- Versions: `glowme.css`, `glowme-controls.css`, `web-glowme.js`, `web-glass.js` are at `?v=rail-card-20261206`.
+- Tests updated for the card (edge peek, collapse/expand and width motion no longer exist on PC; the touch branches are unchanged):
+  - `pc-view-switch` checks:
+    - three header links;
+    - card geometry and order;
+    - counts;
+    - 30 artists capped at the window, with only the list scrolling;
+    - six artists fit;
+    - stays open after an outside click or Escape;
+    - flat filled artist row;
+    - 대화 returns to 사진;
+    - one-row account row.
+  - `pc-layout`: the card follows the header, the kinds keep their height, the content sits right of the card, and 대화 is current on artist views.
+  - `conversation-header-rail`, `rail-focus`, `glowme-phase3`, `rail-startup`, `glass-settings-startup`: open card, Escape/Tab/Enter keep focus, no toggle or edge, card below the header in the stack.
+    - The "rail lenses rebuild after the width motion" check was dropped on PC, because there is no motion.
+    - `rail-focus` 844 uses a viewport screenshot (a full-page one drops the touch emulation).
+  - `glass-controls`, `glass-scroll-reuse`, `rail-glyph-lens`, `rail-lens-refraction`: no artist lens in the card, constant width, and the rail is not expected to close after a click.
+  - `conversation-unread-rail`: no collapsed dot on PC.
+  - `uiux-review`: the card has the 1px divider.
+  - `header-glass`, `glass-light`: the 대화 link is underlined when current; the card sits under the header but over the scroll edge.
+  - `desktop-startup-reply-lists`, `media-action-dock`: open width is 236px or more; no logo row.
+  - `helpers/center-navigation`: clicks kinds directly in the card.
+- Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium 158, axe-core 4.14.0 from the scratchpad): units 286 passed; whitespace check clean. Every suite changed above passes alone. Full browser set (93 CI lines + 6 download suites): run in progress at this commit; results follow in the next commit.
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs` (Playwright on `NODE_PATH`). Not merged; merging and deploying need the user's approval.
+
+
 ## PC header LIVE/Channel links (option 다), Replay in the Channel menu, rail foot — 2026-12-05 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6` after PR #181 (`d3eba19`). PC only; phones and tablets keep their header and rail. Mockups first (header group 가/나/다, Replay merged into Channel, rail foot); the user approved the Channel-menu mock without the "지난 LIVE" subtitle and the divider above Replay ("리플레이 옆에 지난라이브 는지우고 사이선도지우고"), then chose header option 다 instead of one capsule ("저렇게 1개로합치지말구 사진에있는 다안으로").

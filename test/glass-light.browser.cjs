@@ -24,7 +24,8 @@ try{
  assert.ok(Math.abs(geo.top-(geo.bottom-1))<=1,'the edge starts at the header bottom');
  assert.ok(Math.abs(geo.left-(geo.hLeft-12))<=1&&Math.abs(geo.right-(geo.hRight+12))<=1,'the edge spans the header and its gutters');
  assert.equal(geo.height,24);assert.match(geo.blur,/blur\(/);assert.match(geo.mask,/gradient/);assert.equal(geo.events,'none');
- assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.header<geo.sidebar,'search dock, header and sidebar stay above the edge');
+ // The PC rail card sits below the header (header menus open over it), still above the edge.
+ assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.z<geo.sidebar&&geo.sidebar<geo.header,'search dock, header and sidebar card stay above the edge');
 
  // Content under the band fades toward the page; below the band it is untouched.
  const probe=async()=>{
@@ -52,8 +53,8 @@ try{
  const topRight=await page.evaluate(()=>{const css=s=>getComputedStyle(document.querySelector(s));
   const colors=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].map(m=>m[1].split(',').slice(0,3).map(Number));
   return {neutral:['#scanBtn'].every(s=>colors(css(s).boxShadow).every(([r,g,b])=>r===g&&g===b)),
-   rims:['#scanBtn'].map(s=>css(s).borderTopColor),links:[...document.querySelectorAll('#pcViewSwitch>button')].map(e=>getComputedStyle(e).boxShadow)};});
- assert.deepEqual(topRight,{neutral:true,rims:['rgba(0, 0, 0, 0)'],links:['none','none']},'refresh carries no theme color and floats on a neutral shadow on light glass; LIVE/Channel stay plain text');
+   rims:['#scanBtn'].map(s=>css(s).borderTopColor),links:[...document.querySelectorAll('#pcViewSwitch>button:not([aria-current="page"])')].map(e=>getComputedStyle(e).boxShadow)};});
+ assert.deepEqual(topRight,{neutral:true,rims:['rgba(0, 0, 0, 0)'],links:['none','none']},'refresh carries no theme color and floats on a neutral shadow on light glass; LIVE/Channel stay plain text (대화, the current view, is underlined)');
 
  // Rest: no pointer nearby, so no inline light and the top-left rest highlight.
  const refresh=page.locator('#scanBtn'),box=await refresh.boundingBox();

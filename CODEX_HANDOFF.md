@@ -1,6 +1,6 @@
 ## Scroll edge rides with the header during a trackpad bounce (PC) — 2026-12-06 Korea (latest)
 
-- Branch `claude/fromweb-security-audit-owlkv6`, PR #187. The user chose option 나: keep the bounce and attach the blur. Option 가 was to turn the bounce off with `overscroll-behavior-y`. Merging and deploying wait for the user's approval.
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #187. The user chose option 나: keep the bounce and attach the blur. Option 가 was to turn the bounce off with `overscroll-behavior-y`. All 10 checks passed on `973dabc`; merged as `29c5032` with the user's approval ("응"). "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - What the user saw: in a screen recording (Mac Chrome, a short Channel list at the page end), the blur under the header ("상단바 블러") stayed in place while the header moved away and back.
 - Cause: the trackpad bounce (elastic overscroll) moves the page content, including the sticky header, but not `position:fixed` layers. The scroll edge was fixed under `body`, as was the ↑ button, which also did not move in the recording. PR #183's fix only covered a header changing height.
 - Fix:

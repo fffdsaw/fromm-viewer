@@ -133,7 +133,9 @@ async function measure(page, label) {
         }
         await page.locator('#channelBackToList').click();
         assert.equal(await page.locator('.channel-video-card').count(), 2);
-        assert.equal(await page.locator('.glowme-nav').isVisible(), true, 'Back restores LIVE → Replay → Channel tabs');
+        // PC moved LIVE/Channel to the header (Replay is in Channel's menu); phones keep them in the rail.
+        if (await page.locator('#pcViewSwitch').isVisible()) assert.equal(await page.locator('#pcViewSwitch [data-pc-view="channel"]').getAttribute('aria-current'), 'page', 'Back restores the LIVE/Channel header links');
+        else assert.equal(await page.locator('.glowme-nav').isVisible(), true, 'Back restores LIVE → Replay → Channel tabs');
         assert.equal(await page.locator('.replay-toolbar').isVisible(), true, 'Back restores channel filters/count/refresh');
         assert.equal(await page.locator('.main').evaluate(e => getComputedStyle(e).display), 'block', 'list returns to its ordinary scrolling layout');
       }

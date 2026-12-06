@@ -24,7 +24,8 @@ try{
  assert.ok(Math.abs(geo.top-(geo.bottom-1))<=1,'the edge starts at the header bottom');
  assert.ok(Math.abs(geo.left-(geo.hLeft-12))<=1&&Math.abs(geo.right-(geo.hRight+12))<=1,'the edge spans the header and its gutters');
  assert.equal(geo.height,24);assert.match(geo.blur,/blur\(/);assert.match(geo.mask,/gradient/);assert.equal(geo.events,'none');
- assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.header<geo.sidebar,'search dock, header and sidebar stay above the edge');
+ // The PC rail card sits below the header (header menus open over it), still above the edge.
+ assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.z<geo.sidebar&&geo.sidebar<geo.header,'search dock, header and sidebar card stay above the edge');
 
  // Content under the band fades toward the page; below the band it is untouched.
  const probe=async()=>{
@@ -48,29 +49,28 @@ try{
  assert.equal(await page.locator('.glass-edge-light').evaluateAll(els=>els.every(el=>getComputedStyle(el).pointerEvents==='none')),true);
 
  // Top-right header glass is colorless: on light glass no rim (it vanished on the frost) but a soft neutral drop shadow, no saturation boost.
- await page.waitForFunction(()=>document.querySelector('#tokenLifeWrap>.fixed-glass-surface'));
+ // (PC moved the login time and logout to the rail foot; refresh stays a header droplet, LIVE/Channel are plain text beside it.)
  const topRight=await page.evaluate(()=>{const css=s=>getComputedStyle(document.querySelector(s));
   const colors=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].map(m=>m[1].split(',').slice(0,3).map(Number));
-  return {token:css('#tokenLifeWrap').borderTopColor,face:css('#tokenLifeWrap>.fixed-glass-surface').backdropFilter,
-   neutral:['#tokenLifeWrap','#tokenLifeWrap>.fixed-glass-surface','#logoutMiniBtn','#scanBtn'].every(s=>colors(css(s).boxShadow).every(([r,g,b])=>r===g&&g===b)),
-   rims:['#logoutMiniBtn','#scanBtn'].map(s=>css(s).borderTopColor)};});
- assert.deepEqual(topRight,{token:'rgba(0, 0, 0, 0)',face:'blur(0.4px)',neutral:true,rims:['rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)']},'token/logout/refresh carry no theme color and float on a neutral shadow on light glass');
+  return {neutral:['#scanBtn'].every(s=>colors(css(s).boxShadow).every(([r,g,b])=>r===g&&g===b)),
+   rims:['#scanBtn'].map(s=>css(s).borderTopColor),links:[...document.querySelectorAll('#pcViewSwitch>button:not([aria-current="page"])')].map(e=>getComputedStyle(e).boxShadow)};});
+ assert.deepEqual(topRight,{neutral:true,rims:['rgba(0, 0, 0, 0)'],links:['none','none']},'refresh carries no theme color and floats on a neutral shadow on light glass; LIVE/Channel stay plain text (대화, the current view, is underlined)');
 
  // Rest: no pointer nearby, so no inline light and the top-left rest highlight.
- const logout=page.locator('#logoutMiniBtn'),box=await logout.boundingBox();
+ const refresh=page.locator('#scanBtn'),box=await refresh.boundingBox();
  await page.mouse.move(700,820,{steps:3});
- await page.waitForFunction(()=>!document.querySelector('#logoutMiniBtn').style.getPropertyValue('--edge-x'));
- const restShadow=await logout.evaluate(el=>getComputedStyle(el).boxShadow);
+ await page.waitForFunction(()=>!document.querySelector('#scanBtn').style.getPropertyValue('--edge-x'));
+ const restShadow=await refresh.evaluate(el=>getComputedStyle(el).boxShadow);
  assert.match(restShadow,/inset/);
  // A pointer to the right lights the right rim; below lights the bottom rim.
  await page.mouse.move(box.x+box.width+30,box.y+box.height/2,{steps:4});
- await page.waitForFunction(()=>{const [x,,a]=['--edge-x','--edge-y','--edge-a'].map(n=>+document.querySelector('#logoutMiniBtn').style.getPropertyValue(n));return x>.8&&a>.8;});
- assert.notEqual(await logout.evaluate(el=>getComputedStyle(el).boxShadow),restShadow,'the rim follows the pointer');
+ await page.waitForFunction(()=>{const [x,,a]=['--edge-x','--edge-y','--edge-a'].map(n=>+document.querySelector('#scanBtn').style.getPropertyValue(n));return x>.8&&a>.8;});
+ assert.notEqual(await refresh.evaluate(el=>getComputedStyle(el).boxShadow),restShadow,'the rim follows the pointer');
  await page.mouse.move(box.x+box.width/2,box.y+box.height+40,{steps:4});
- await page.waitForFunction(()=>+document.querySelector('#logoutMiniBtn').style.getPropertyValue('--edge-y')>.8);
+ await page.waitForFunction(()=>+document.querySelector('#scanBtn').style.getPropertyValue('--edge-y')>.8);
  assert.ok(await page.evaluate(()=>+document.querySelector('.viewer-header>.glass-edge-light').style.getPropertyValue('--edge-a')>.6),'the header rim brightens near the pointer');
- // The rail's glass carries the same rim light. On PC the rail rests out of view; keyboard focus on its menu button keeps the narrow rail in.
- await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Shift');await page.locator('#sidebarToggleBtn').focus();
+ // The rail's glass carries the same rim light. On PC the card rests out of view; bring it in.
+ await page.evaluate(()=>{document.activeElement?.blur();FrommGlowME.setRailOpen(true);});
  await page.waitForFunction(()=>{const rail=document.querySelector('#sidebar');return Math.abs(rail.getBoundingClientRect().left-12)<0.5&&!rail.getAnimations().some(a=>a.playState==='running');});
  const railRest=await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').boxShadow);
  assert.match(railRest,/inset/);
@@ -78,7 +78,7 @@ try{
  await page.waitForFunction(()=>+document.querySelector('#sidebar').style.getPropertyValue('--edge-a')>.8);
  assert.notEqual(await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').boxShadow),railRest,'the rail rim follows the pointer');
  // Hit boxes are unchanged: the real button still receives the pointer.
- assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('#logoutMiniBtn')?.id,[box.x+box.width/2,box.y+box.height/2]),'logoutMiniBtn');
+ assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('#scanBtn')?.id,[box.x+box.width/2,box.y+box.height/2]),'scanBtn');
  // Leaving the window returns every rim to rest.
  await page.mouse.move(700,820,{steps:3});await page.evaluate(()=>document.documentElement.dispatchEvent(new MouseEvent('mouseleave')));
  await page.waitForFunction(()=>[...document.querySelectorAll('.glass-edge-light,.viewer-header button,#sidebar')].every(el=>!el.style.getPropertyValue('--edge-x')));
@@ -86,7 +86,7 @@ try{
  // Reduced motion keeps the rest light still.
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.mouse.move(box.x+box.width+30,box.y+box.height/2,{steps:4});await page.waitForTimeout(300);
- assert.deepEqual(await logout.evaluate(edgeVars),['','',''],'no pointer tracking with reduced motion');
+ assert.deepEqual(await refresh.evaluate(edgeVars),['','',''],'no pointer tracking with reduced motion');
  assert.equal(await page.locator('.viewer-header>.glass-edge-light').evaluate(el=>getComputedStyle(el).display),'block','the rest rim remains');
  await page.emulateMedia({reducedMotion:'no-preference'});
 
@@ -176,6 +176,8 @@ try{
  await waitSchemes('dark');
  await page.evaluate(()=>FrommThemes.set('glow'));await waitSchemes('light');
  // Photo/video under either bar thickens the frost of both (one frost, like the scheme).
+ // PC: the card must be in view to have something beneath it.
+ await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForFunction(()=>{const rail=document.querySelector('#sidebar');return rail.getBoundingClientRect().left>=0&&!rail.getAnimations().some(a=>a.playState==='running');});
  await page.evaluate(()=>{const r=document.querySelector('#sidebar').getBoundingClientRect(),img=document.createElement('img');img.id='rail-photo';
   img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#123"/></svg>');
   Object.assign(img.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',zIndex:'10'});document.querySelector('main').append(img);});

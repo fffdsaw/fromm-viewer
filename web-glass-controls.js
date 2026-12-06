@@ -7,7 +7,8 @@ import {glassPC,glassPreferences} from './web-glass-settings.js?v=artist-order-d
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';
 const edgeLight=()=>Object.assign(document.createElement('span'),{className:'glass-edge-light'});
 const controls='.card-download,.replay-download,.chat-media-download,.chat-audio-play:not(.small-player-button),.chat-sound-download,.replay-play,#conversationNew,#chatToolsBtn,#chatMatchPrev,#chatMatchNext,#tokenLifeWrap,#scanBtn,#logoutMiniBtn,#channelRefresh,#scrollTopBtn,#sortBtn,#selectAllBtn,#saveSelectedBtn,#clearSelectionBtn,.live-mini-btn,.replay-page-back,.replay-page-download,#glassSettingsBtn,.glass-switch-thumb:not(#glassSettingsDialog *),.glass-preview-lens';
-const selected='.sidebar-open #rooms .room.active';
+// The PC card marks the current artist with a plain filled row, like the current kind: no lens there.
+const selected=':root.sidebar-open:not(.pc-layout) #rooms .room.active';
 const sidebarPreset=Object.freeze({refraction:80,thickness:60,blur:0,saturation:80,chromatic:88,opacity:60,specular:28});
 // Scroll-to-top keeps its clear native look elsewhere, but on PC it takes a
 // gentle engine lens: half the user's refraction so photos and videos passing
@@ -171,7 +172,9 @@ new MutationObserver(records=>{
   }
  }
 }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['class','hidden','aria-current','disabled','open']});
-new MutationObserver(records=>{if(records.some(r=>(r.oldValue||'').includes('sidebar-open')!==document.documentElement.classList.contains('sidebar-open')))invalidate();}).observe(document.documentElement,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
+// The selected-artist lens depends on both classes (the open rail, and not the PC card).
+const railKey=list=>['sidebar-open','pc-layout'].map(name=>list.includes(name)).join();
+new MutationObserver(records=>{if(records.some(r=>railKey((r.oldValue||'').split(/\s+/))!==railKey([...document.documentElement.classList])))invalidate();}).observe(document.documentElement,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
 for(const query of [glassPC,motion,opaque,contrast])query.addEventListener('change',()=>{clearPress();invalidate();});
 glassPreferences.subscribe(()=>{settings=glassPreferences.value;schedule();});
 // The SDK's update path refreshes tint but can reuse a specular map baked for

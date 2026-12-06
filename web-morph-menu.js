@@ -90,11 +90,26 @@ function nativeMenu(trigger,skin,offset){
 }
 function openChannel(trigger){
  if(!window.FrommChannelPhotos)return;
- const current=channelVideoState.mediaType;
+ const pc=!!window.pcMediaPresentation?.(),replay=state.live.centerMode==='replay',current=replay?'replay':channelVideoState.mediaType;
  const items=Object.entries(CHANNEL_MEDIA_LABELS)
-  .filter(([value])=>value!=='artist'||current==='artist'||window.pcMediaPresentation?.())
+  .filter(([value])=>value!=='artist'||current==='artist'||pc)
   .map(([value,label])=>({value,label,selected:current===value}));
- open(trigger,{label:'채널 콘텐츠 종류',items,onSelect:value=>selectChannelMediaType(value)});
+ // PC: past LIVE broadcasts are one more kind of Channel content.
+ if(pc)items.push({value:'replay',label:'Replay',selected:replay});
+ open(trigger,{label:'채널 콘텐츠 종류',items,onSelect:selectChannelContent});
+}
+// Replay and Channel share the channel posts API; switching between them changes
+// the live center mode, so the rest of each view (lists, paging, saves) is unchanged.
+async function selectChannelContent(value){
+ const refocus=()=>{if(!document.activeElement||document.activeElement===document.body)document.querySelector('[data-channel-content-menu]')?.focus({preventScroll:true});};
+ if(value==='replay'){if(state.live.centerMode!=='replay'){await setLiveCenterMode('replay');refocus();}return;}
+ if(state.live.centerMode==='replay'){
+  const s=channelVideoState;
+  // As selectChannelMediaType does: a request for the previous kind must not fill the new one.
+  if(Object.hasOwn(CHANNEL_MEDIA_LABELS,value)&&s.mediaType!==value){s.requestSeq++;s.requestAbort?.abort();s.loading=false;s.error='';s.notice='';s.mediaType=value;state.selectionAnchor=null;}
+  await setLiveCenterMode('channel');refocus();return;
+ }
+ return selectChannelMediaType(value);
 }
 function openChannelMember(trigger){
  const member=channelVideoState.artistMember;

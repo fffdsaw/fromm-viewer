@@ -21,13 +21,25 @@ async function mode(p,name){
 async function boxes(p,selector){return p.locator(selector).evaluateAll(es=>es.filter(e=>e.getClientRects().length).map(e=>({id:e.id||e.classList[0],...e.getBoundingClientRect().toJSON()})));}
 function separate(a,b){return a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;}
 async function authTools(p,name,size){
- assert.equal(await p.locator('#tokenLifeWrap').isVisible(),true,`${name} shows countdown`);
- assert.match(await p.locator('#tokenLifeText').textContent(),/^325h \d+m$/);
- const token=await p.locator('#tokenLifeWrap').boundingBox();
- const logout=await p.locator('#logoutMiniBtn').boundingBox();
  const refresh=await p.locator(name==='channel'?'#channelRefresh':'#scanBtn').boundingBox();
- assert.ok(token.x+token.width<=logout.x&&logout.x+logout.width<=refresh.x,`${name} uses the existing auth order`);
- for(const control of [logout,refresh])assert.deepEqual([control.width,control.height],[size,size]);
+ assert.deepEqual([refresh.width,refresh.height],[size,size],`${name} refresh size`);
+ if(!await p.evaluate(()=>document.documentElement.classList.contains('pc-layout'))){
+  assert.equal(await p.locator('#tokenLifeWrap').isVisible(),true,`${name} shows countdown`);
+  assert.match(await p.locator('#tokenLifeText').textContent(),/^325h \d+m$/);
+  const token=await p.locator('#tokenLifeWrap').boundingBox();
+  const logout=await p.locator('#logoutMiniBtn').boundingBox();
+  assert.ok(token.x+token.width<=logout.x&&logout.x+logout.width<=refresh.x,`${name} uses the existing auth order`);
+  assert.deepEqual([logout.width,logout.height],[size,size]);
+  return;
+ }
+ // PC: LIVE and Channel sit just before refresh; the countdown and logout moved to the foot of the rail.
+ for(const selector of ['#tokenLifeWrap','#logoutMiniBtn'])assert.equal(await p.locator(selector).isVisible(),false,`${name}: ${selector} leaves the PC header`);
+ const views=await p.locator('#pcViewSwitch').boundingBox();
+ assert.ok(views.x+views.width<=refresh.x&&Math.abs((views.y+views.height/2)-(refresh.y+refresh.height/2))<2,`${name}: LIVE/Channel share the refresh row`);
+ assert.match(await p.locator('#sidebar .rail-foot .rail-token-text').textContent(),/^325h \d+m$/,`${name}: rail countdown`);
+ assert.deepEqual(await p.locator('#sidebar .rail-foot>*').evaluateAll(es=>es.map(e=>e.classList[0])),['rail-token','glass-settings-footer','rail-logout'],`${name}: rail foot order`);
+ const current=await p.locator('#pcViewSwitch [aria-current="page"]').evaluateAll(es=>es.map(e=>e.dataset.pcView));
+ assert.deepEqual(current,name==='live'?['live']:['replay','channel'].includes(name)?['channel']:[],`${name}: header marks the current view (none on artist views)`);
 }
 (async()=>{
  const server=await serve(),browser=await chromium.launch();
@@ -36,11 +48,22 @@ async function authTools(p,name,size){
    const {page:p,context,errors}=await open(browser,server.url,{width,height:900});
    await p.evaluate(()=>{localStorage.setItem(AUTH_EXPIRY_KEY,String(Date.now()+(325*60+56)*60000));syncTokenCountdown();});
    const geometry=()=>p.evaluate(()=>Object.fromEntries(['#sidebar','.glowme-nav','#rooms'].map(s=>[s,document.querySelector(s).getBoundingClientRect().toJSON()])));
-   const baseline=await geometry();assert.equal(baseline['#sidebar'].top,12);
+   // The rail is a card 12px below the full-width header; it follows the header's height (taller with the media row).
+   // At rest it is out of view; brought in (as from the left edge), it lies over the content, which keeps the full width.
+   assert.ok((await geometry())['#sidebar'].right<=0,`${width}: the card rests out of view`);
+   await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForFunction(()=>{const rail=document.querySelector('#sidebar');return rail.getBoundingClientRect().left===12&&!rail.getAnimations().some(a=>a.playState==='running');});
+   const baseline=await geometry();assert.equal(baseline['#sidebar'].left,12);
    for(const name of ['all','image','replay','channel','live']){
     await mode(p,name);const g=await geometry();
-    for(const sel of Object.keys(g))for(const key of ['top','height'])assert.ok(Math.abs(g[sel][key]-baseline[sel][key])<1,`${width} ${name} stable ${sel} ${key}`);
-    const h=await p.locator('.viewer-header').boundingBox();assert.ok(h.x>=g['#sidebar'].right+10,'header starts beside rail');
+    const shift=g['#sidebar'].top-baseline['#sidebar'].top;
+    // 30 artists: the card stops by the 12px window margin, so only the artist list gives up height when it moves down.
+    // The list shows whole rows, so the card ends within one row step of that margin.
+    const step=await p.evaluate(()=>document.querySelector('#rooms .room').getBoundingClientRect().height+(parseFloat(getComputedStyle(document.querySelector('#rooms')).rowGap)||0));
+    assert.ok(g['#sidebar'].bottom<=900-12+1&&g['#sidebar'].bottom>900-12-step,`${width} ${name}: card capped at the window `+JSON.stringify({bottom:g['#sidebar'].bottom,step}));
+    assert.ok(Math.abs(g['.glowme-nav'].height-baseline['.glowme-nav'].height)<1,`${width} ${name} stable kinds`);
+    for(const sel of Object.keys(g)){assert.ok(Math.abs(g[sel].top-baseline[sel].top-shift)<1,`${width} ${name} ${sel} moves with the card`);}
+    const h=await p.locator('.viewer-header').boundingBox();assert.ok(h.x===12&&Math.abs(h.y+h.height+12-g['#sidebar'].top)<1,`${width} ${name}: card 12px below the full-width header`);
+    assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.main')).marginLeft),'0px',`${width} ${name}: the content keeps the full width under the card`);
     const bar=await p.locator('.topbar').boundingBox();assert.ok(bar.height>=70&&bar.height<=74,'all PC tabs use the media header height');
     if(!['live','replay','channel'].includes(name)){
      const artist=await p.locator('#artistTitle').boundingBox(),stats=await p.locator('#artistMediaStats').boundingBox(),auth=await p.locator('.top-auth-controls').boundingBox();
@@ -111,17 +134,19 @@ async function authTools(p,name,size){
     assert.ok(stats.width>0 && stats.x>=artist.x+artist.width-1,`${width} ${name}: single-row artist statistics`);
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${width} ${name}: no overflow`);
    }
-   // LIVE is accessible only from the sidebar; the status appears red
-   // when a broadcast is known and disappears when it ends.
+   // On PC, LIVE is the header link beside Channel (the rail drops LIVE/Replay/Channel);
+   // its dot turns red when a broadcast is known and goes back when it ends.
    assert.equal(await p.locator('.header-live-btn').count(),0,`${width}: no duplicate header LIVE button`);
-   const liveNav=p.locator('.glowme-nav [data-glow-nav="live"]');
-   assert.equal(await liveNav.count(),1);
+   assert.deepEqual(await p.locator('.glowme-nav button').evaluateAll(es=>es.filter(e=>e.checkVisibility()).map(e=>e.dataset.glowNav)),['all','media','image','video','sound','vote'],`${width}: rail keeps the artist filters only`);
+   const liveNav=p.locator('#pcViewSwitch [data-pc-view="live"]'),dot=()=>liveNav.locator('.pc-view-dot').evaluate(e=>getComputedStyle(e).backgroundColor);
+   assert.equal(await liveNav.count(),1);assert.equal(await liveNav.isVisible(),true);
+   const idle=await dot();
    await p.evaluate(()=>{state.live.entrances=[{id:'live-fixture'}];state.live.config=null;syncHeaderLiveIndicator();});
    assert.equal(await liveNav.getAttribute('aria-label'),'LIVE 방송 중');
-   assert.equal(await liveNav.evaluate(e=>getComputedStyle(e,'::after').display),'block',`${width}: red status dot visible`);
-   assert.equal(await liveNav.evaluate(e=>getComputedStyle(e).color),'rgb(188, 38, 52)',`${width}: LIVE label red`);
+   assert.equal(await p.locator('.glowme-nav [data-glow-nav="live"]').getAttribute('aria-label'),'LIVE 방송 중','the phone rail item keeps the same state');
+   assert.equal(await dot(),'rgb(229, 47, 66)',`${width}: red status dot visible`);
    await p.evaluate(()=>{state.live.entrances=[];state.live.config=null;syncHeaderLiveIndicator();});
-   assert.equal(await liveNav.getAttribute('aria-label'),'LIVE');
+   assert.equal(await liveNav.getAttribute('aria-label'),'LIVE');assert.equal(await dot(),idle);
    assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('glowme-live-broadcasting')),false);
    await mode(p,'image');const header=await p.locator('.viewer-header').boundingBox(),auth=await boxes(p,'.top-auth-controls');
    await p.evaluate(()=>{state.loadingMessages=true;state.hasMoreMessages=true;FrommGlowME.syncHeader();});

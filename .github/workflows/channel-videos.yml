@@ -71,6 +71,7 @@ jobs:
           node test/media-action-dock.browser.cjs
           node test/unified-actions.browser.cjs
           PC_LAYOUT_SCREENSHOT_DIR=screenshots/pc-layout node test/pc-layout.browser.cjs
+          node test/pc-view-switch.browser.cjs
           CHAT_DOWNLOAD_DIR=screenshots/chat-download node test/chat-download-selection.browser.cjs
           COLLECTION_HEADER_DIR=screenshots/collection-header node test/collection-header.browser.cjs
           CAPSULE_STATES_DIR=screenshots/capsule-states node test/capsule-states.browser.cjs

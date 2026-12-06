@@ -214,6 +214,9 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
    for(const height of [1000,500]){
     await page.setViewportSize({width,height});await page.evaluate(()=>jumpToDate('2026-01-02'));
     await page.waitForTimeout(150);
+    // The jump re-aligns over a few frames while nearby rows settle; measure once the date heading has stopped moving.
+    await page.evaluate(()=>new Promise(resolve=>{const top=()=>document.querySelector('.date-sep[data-date="2026-01-02"]')?.getBoundingClientRect().top,end=performance.now()+1500;let last=top(),still=0;
+     const tick=()=>{const now=top();still=Math.abs(now-last)<.5?still+1:0;last=now;if(still>=6||performance.now()>end)resolve();else requestAnimationFrame(tick);};requestAnimationFrame(tick);}));
     const position=await page.evaluate(()=>{
      const header=document.querySelector('.viewer-header'), sticky=getComputedStyle(header).position==='sticky';
      const date=document.querySelector('.date-sep[data-date="2026-01-02"]');

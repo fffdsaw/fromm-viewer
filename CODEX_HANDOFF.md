@@ -1,4 +1,131 @@
+## PC rail card hidden until the left edge; 대화 link removed — 2026-12-06 Korea (later)
+
+Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or deployed). The user asked whether the sidebar still appears on hover like before, chose option 2 (hidden at rest, the left edge brings the card in), declined the small edge handle ("굳이? 빼고"), and asked to remove the 대화 link left of LIVE. A mockup was shown first.
+- PC only. The card keeps its shape, contents and order (kinds, artists, account row). On PC `setRailOpen` still keeps the rail in its open (card) form. A separate state, `html.pc-rail-shown` (`showCard` in `web-glowme.js`), slides the card in and out. This way no closed/narrow rail styles apply to the card.
+- At rest the card is out of view (`translateX(calc(-100% - 64px))`). `.main` has no left margin and the header spans the full width. When the card comes in, it lies over the content, which does not move. It has a deeper shadow while in.
+- `#railEdge` (20px strip on the left, below the header at `--pc-rail-top`):
+  - Real mouse movement there for 120ms brings the card in. A quick pass does nothing. A click brings it in at once.
+  - z 475 (above the card's 470, under the header's 480), so a card sliding out cannot take the pointer off the strip.
+  - While the card is in, the strip only covers the card's 8px padding and counts as part of the card (it cancels the hide).
+- Hiding:
+  - Leaving the card (and the strip) hides it after 260ms.
+  - Escape hides it, and keyboard focus inside leaves with it (blur).
+  - A click outside also hides it.
+- Keyboard: real Tab navigation into the card brings it in. A restored or programmatic focus does not. Choosing a kind by keyboard keeps focus on it, and the card stays while the keyboard is inside.
+- `FrommGlowME.setRailOpen(true/false)` on PC shows or hides the card, as the tests' existing calls expect. `FrommGlowME.cardShown` and `showCard` are exposed for tests.
+- Races fixed during testing:
+  - A pending focus-out hide is cancelled when the card is brought in (Escape, then the edge).
+  - A late hide of a card already out of view no longer cancels a pending edge reveal.
+- Header: only LIVE · Channel again (the `대화` link and its `chatFilter` memory are removed). From LIVE or Channel, the card's kinds or artists return to the conversation.
+- Account row: the "time 남음" pill fits the full text ("23h 40m 남음"; before, it was cut to "23h … 남음"). The pill padding is 0 11px with a 5px gap; the row gap is 4px.
+- Versions: `glowme.css`, `glowme-controls.css`, `web-glowme.js` at `?v=rail-hover-20261206`.
+- Tests:
+  - The helpers bring the card in from the edge (`revealRail` now waits for `.pc-rail-shown`; `center-navigation` reveals before clicking a kind).
+  - `pc-view-switch`: two links, out of view at rest, quick pass, edge reveal, content does not move, stays under the pointer, leaves after it, Escape, outside click, Tab, the whole time text fits.
+  - `pc-layout`: out of view at rest, then the card follows the header; full-width content; no current header link on artist views.
+  - `conversation-header-rail`, `rail-focus`, `glowme-phase3`: edge reveal, Tab, Escape and the hide when the pointer leaves.
+  - `header-glass`, `glass-light`: bring the card in before sampling it; two links.
+- More races fixed during testing:
+  - The focus-out hide (after an item is chosen) waits while the pointer is on the left edge (`00adf09`).
+  - `rail-glyph-lens` brings the card back from the edge before clicking a kind (`1ca0fb5`).
+- Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium 158, axe-core 4.14.0 from the scratchpad):
+  - Units: 286 passed; the whitespace check is clean.
+  - The rail-using suites listed above pass alone. Also passing: `artist-folder-settings`, `artist-save-folders`, `glass-controls-clear`, `glowme`, `media-bulk-save-folder`, `startup-navigation`, `unified-actions`, `video-download-engine`, `channel-player`.
+  - `my-replies` passed three times in parallel after the focus-out fix.
+  - `liquid-glass.browser.cjs` is not run in CI. It fails at once on a missing `FrommGlowME.syncSelection` (an older API) and is unrelated to this change.
+  - Full browser set on `00adf09`: 93 CI lines + 6 download suites, 4 lanes in parallel. 91 passed and 8 failed.
+    - 5 fail only in this container, as before: `channel-photos`, `votes`, `video-quality`, `video-startup`, and `channel-videos` with `CHANNEL_HISTORY_UI=1`.
+    - `artist-order` is timing-sensitive under load and passed alone.
+    - `rail-glyph-lens` was a test race, fixed in `1ca0fb5`, and passed alone.
+    - `pc-layout` timed out taking a screenshot under load and passed alone with screenshots.
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs`. Not merged; merging and deploying need the user's approval.
+
+
+## PC rail as an always-open card below the header (kinds, artists, account row) — 2026-12-06 Korea
+
+Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or deployed). After trying option 가 (no rail; artist ⌄ and conversation-kind ⌄ in the header: `6684716`..`4370912`), the user asked for a sidebar again with only 6 or so artists. Four sidebar mockups were shown (name card, narrow avatar column, card with the kinds, narrow + short). The user picked the card with the conversation kinds, with kinds on top and artists below ("이형태로 사이드바 되돌리자 근데 아티랑 다른탭들 순서바꿔서"). The swapped mock was sent first.
+- `5b52e48` reverts the five option-가 commits with `git revert`, back to the `a48bb94` tree (hidden rail with edge peek). No history was rewritten.
+- PC only, under `(min-width:701px) and (hover:hover) and (pointer:fine)`. Phones and tablets are unchanged.
+- `web-glowme.js`:
+  - `setRailOpen` forces `open=true` on PC, so the rail is always open there. `mediaPC` changes call `setRailOpen(mediaPC.matches)`.
+  - The left-edge reveal (`#railEdge`, `rail-peek`) is removed. Escape is no longer captured to close the rail on PC.
+  - Choosing a kind on PC keeps keyboard focus on that item. Elsewhere it closes the rail and focuses the toggle, as before.
+  - The kinds carry media counts (`.rail-nav-count`, set where the header statistics are counted).
+  - `--pc-rail-top` is the header height + 24px (ResizeObserver on `.viewer-header`).
+  - `fitArtistRail` on PC: rows keep their own height. If the card would pass the window, artist rows shrink up to 6px (46 to 40px), then the kinds up to 4px (40 to 36px), so nine artists fit at 1536x838. Past that, the list scrolls and shows whole rows only.
+  - The header has 대화 · LIVE · Channel again. 대화 returns from LIVE/Channel to the last conversation kind (`chatFilter`).
+- `glowme.css`:
+  - The PC `.main` has a left margin of card width + 12px, so the content sits right of the card.
+  - The header gets a negative margin and spans the window from the 12px gutter.
+  - The old edge-peek block is replaced.
+- `glowme-controls.css`:
+  - The card: `left:12px`, `top:var(--pc-rail-top)`, width 236px, content height, `max-height` = window − top − 12px. z-index 470, below the header's 480, so header menus open over it.
+  - When the header grows by the media row (galleries, Channel/Replay lists), `top` glides over 160ms (no motion with reduced motion).
+  - No logo/toggle row or install button.
+  - Kinds are 40px tall at weight 600 (the current kind 700), with counts at the right.
+  - One 1px line between kinds and artists in every palette, like the line above the account row.
+  - The current artist is a filled `--theme-selected` row in the accent colour (no side bar, avatar ring or lens).
+  - The red unread pill stays as it was; the mock's green badge was only a drawing approximation.
+  - Account row unchanged (one row: time pill, round settings, round logout).
+- `web-glass-controls.js` (`?v=rail-card-20261206` from `web-glass.js`):
+  - The selected-artist lens is only for `:root.sidebar-open:not(.pc-layout)`. `.sidebar-open` is also on `body`, hence `:root`.
+  - The engine re-discovers controls when `sidebar-open` or `pc-layout` changes.
+- Versions: `glowme.css`, `glowme-controls.css`, `web-glowme.js`, `web-glass.js` are at `?v=rail-card-20261206`.
+- Tests updated for the card (edge peek, collapse/expand and width motion no longer exist on PC; the touch branches are unchanged):
+  - `pc-view-switch` checks:
+    - three header links;
+    - card geometry and order;
+    - counts;
+    - 30 artists capped at the window, with only the list scrolling;
+    - six artists fit;
+    - stays open after an outside click or Escape;
+    - flat filled artist row;
+    - 대화 returns to 사진;
+    - one-row account row.
+  - `pc-layout`: the card follows the header, the kinds keep their height, the content sits right of the card, and 대화 is current on artist views.
+  - `conversation-header-rail`, `rail-focus`, `glowme-phase3`, `rail-startup`, `glass-settings-startup`: open card, Escape/Tab/Enter keep focus, no toggle or edge, card below the header in the stack.
+    - The "rail lenses rebuild after the width motion" check was dropped on PC, because there is no motion.
+    - `rail-focus` 844 uses a viewport screenshot (a full-page one drops the touch emulation).
+  - `glass-controls`, `glass-scroll-reuse`, `rail-glyph-lens`, `rail-lens-refraction`: no artist lens in the card, constant width, and the rail is not expected to close after a click.
+  - `conversation-unread-rail`: no collapsed dot on PC.
+  - `uiux-review`: the card has the 1px divider.
+  - `header-glass`, `glass-light`: the 대화 link is underlined when current; the card sits under the header but over the scroll edge.
+  - `desktop-startup-reply-lists`, `media-action-dock`: open width is 236px or more; no logo row.
+  - `helpers/center-navigation`: clicks kinds directly in the card.
+- Follow-up fixes after the first full runs:
+  - `281e3f2` `fitArtistRail` refit: the whole-row list height was refit only when the artist area resized. After a taller header (galleries, Channel) went back to a shorter one (LIVE), the card ended short of the window. It now refits when the header size changes, on window resize, and after the `top`/`max-height` glide (`transitionend`).
+  - Test expectations:
+    - `pc-view-switch`, `pc-layout`: a capped card ends within one row step of the 12px margin, because the list shows whole rows.
+    - `desktop-startup-reply-lists`: the PC reply jump also clears the open search dock. With the card, the column sits further right, so at 1440 the dock overlaps the reply's right edge by about 60px. The app's existing inset logic then places the reply below the dock.
+    - `settings-themes`: 1px divider in the PC card.
+    - `my-replies` (`045526c`): the ordinary date jump is measured once the date heading stops moving. The settle loop can need a few more frames; the position checks are unchanged, and the end position is header bottom + 12px.
+- Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium 158, axe-core 4.14.0 from the scratchpad):
+  - Units: 286 passed; the whitespace check is clean.
+  - Full browser set on `281e3f2`: 93 CI lines + 6 download suites, 4 lanes in parallel. 91 passed and 8 failed.
+    - 5 fail only in this container, as before: `channel-photos`, `votes`, `video-quality`, `video-startup` (the hls.js CDN returns 403), and the `CHANNEL_HISTORY_UI=1` run of `channel-videos` (no `xdotool`).
+    - 3 failed under parallel load and passed alone right after: `artist-order`, `desktop-member-latest`, `glowme-search-dock`.
+  - Passed alone after the earlier full runs: `pc-view-switch`, `pc-layout`, `desktop-startup-reply-lists`, `my-replies`, `settings-themes`, `menu-settings-queue`, `header-glass`, `glass-settings`, `glass-controls`, `artist-order`. An earlier full run overlapped temporary bisect edits, so its failures were rerun alone.
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs` (Playwright on `NODE_PATH`). Not merged; merging and deploying need the user's approval.
+
+
+## PC header LIVE/Channel links (option 다), Replay in the Channel menu, rail foot — 2026-12-05 Korea
+
+Branch `claude/fromweb-security-audit-owlkv6` after PR #181 (`d3eba19`). PC only; phones and tablets keep their header and rail. Mockups first (header group 가/나/다, Replay merged into Channel, rail foot); the user approved the Channel-menu mock without the "지난 LIVE" subtitle and the divider above Replay ("리플레이 옆에 지난라이브 는지우고 사이선도지우고"), then chose header option 다 instead of one capsule ("저렇게 1개로합치지말구 사진에있는 다안으로").
+- Header (`web-glowme.js`, `glowme-controls.css`): `#pcViewSwitch` (LIVE with a status dot, Channel with the house icon) is prepended to `.header-icon-cluster`, before the refresh droplet. Option 다: plain text links, no fill/rim/shadow; the current view gets the theme accent and a 2.5px underline in the text color (white on dark glass, #1b1d22 on Classic light glass); the cluster's left divider is hidden. LIVE/Channel call the same `setLiveCenterMode`/`setFilter('live')` route as the rail (`showCollection`). `syncNavigation` sets `aria-current` (Replay counts as Channel). `syncHeaderLiveIndicator` (`index.html`) updates the header LIVE link as well as the rail item; its dot turns red (`#e52f42`, pulse unless reduced motion) while broadcasting.
+- `#tokenLifeWrap` and `#logoutMiniBtn` are hidden in the PC header. `.rail-foot` at the end of `#sidebar`: login time (`.rail-token`, mirrors `#tokenLifeText` and the inline display of `#tokenLifeWrap`), the settings button (`.glass-settings-footer` moved from `.rail-head` on PC), logout (`.rail-logout`, calls `#logoutMiniBtn.click()`, hidden when it is; accessible name "로그아웃"). Follow-up after the user pointed at the mock's open rail ("응? 이렇게 가로로들어가는거아니였어?"): the foot now matches the mock. Narrow rail: the three stack as plain icons in 32px rows (the time under the clock; 32px, not 36px, keeps nine artists without scrolling at 1536x838). Open rail: one row, a rimmed "🕐 time 남음" pill on the left (`.rail-token-left`, `aria-hidden`; the screen reader text stays "로그인 남은 시간 …") and 36px round settings and logout buttons with rims on the right (logout takes the right end if settings is missing). The visible "설정"/"로그아웃" row labels are gone. The single row is shorter than the stack, so `setRailOpen` (`web-glowme.js`) gives the open foot the closed foot's measured height (`min-height`, cleared on close) and the row sits centred in it. The artist area keeps its size, `fitArtistRail` does not re-run, and nothing in the rail moves while it opens (measured: same nav/artist/foot boxes at 1920x1080, 1536x838 and 1440x900 with 9 artists; same avatar tops with 30). A first version instead held `fitArtistRail`'s closed sizes and let the open list grow; with nine artists that left an empty band under the list and `small-player-layout` ("profiles fill the artist area down to its breathing rim") failed, so it was replaced before review.
+- Rail: LIVE/Replay/Channel nav items are hidden on PC; `fitArtistRail` and the rail focus use visible nav buttons only.
+- Replay (`web-morph-menu.js`): on PC the Channel content menu gets a plain last item "Replay" (`selectChannelContent`): it switches the center mode to `replay`; choosing a media kind from there returns to `channel` with that kind (an in-flight request for the previous kind is cancelled like `selectChannelMediaType`). `renderReplayView` adds a "Replay ▾" content trigger; `syncPCLayout` shows Replay with the Channel title, the artist tabs and that trigger. LIVE shows only the current broadcast.
+- Versions: `glowme.css`, `glowme-controls.css`, `web-glowme.js`, `web-glass.js` `?v=view-links-20261205`; `web-glass.js` imports `web-morph-menu.js?v=channel-replay-20261205`.
+- Known gaps: Replay on PC is reached through the Channel content menu, which (like the settings button and the media-kind menu) comes from the `web-glass.js` module; if that module fails to load, PC has no route to Replay. On PC screens 600px tall or less the closed rail shows only the current nav item, so it shows none in LIVE/Channel/Replay (the header link shows the view; opening the rail shows all six filters).
+- Tests: new `test/pc-view-switch.browser.cjs` (added to `channel-videos.yml`): header links and their look, Channel menu with a plain last Replay item, Replay keeps the Channel title, back to a media kind, LIVE alone, keyboard order, rail foot (countdown; narrow stack; open single row: pill, then 36px round settings and logout; the foot keeps its closed height and the artists keep their positions while the rail opens; settings dialog; logout reuses the header handler), red LIVE dot; 390px keeps the rail items, the header controls and a Channel menu without Replay. Changed to the new locations (assertions moved, not dropped): `pc-layout` (PC auth tools: header links before refresh, countdown/logout in the rail foot, current view; LIVE state on the header link), `header-glass`/`glass-light`/`glowme-phase3-review` (PC header checks use refresh, the remaining header droplet; the links stay flat; their text is part of the AA check), `glass-controls` (PC header lens list without token/logout; rail foot rows are plain; the token press check uses the rail token), `glowme-integration` (PC menu rows include Replay; End/ArrowUp order), `channel-player` (Back restores the header links on PC), rail hover targets `channel` -> `vote` in `glass-settings-startup`, `media-action-dock`, `menu-settings-queue`, `rail-lens-spinner`, `glass-controls`. `test/helpers/center-navigation.cjs` takes the PC public route (header link; Replay through the Channel menu, waiting for the switch it starts). `test/helpers/shell-assets.cjs` now serves `web-glass-light.js`, which `web-glass.js` imports: without it the whole glass module failed to load in those suites (no menu, no settings).
+- Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium 158, axe-core 4.14.0 from the scratchpad): units `node --test test/*.test.cjs` 286 passed. Full browser set after the updates (93 suites from `conversation.yml` and `channel-videos.yml`, including the synthetic 50,000-message `chat-history-scale`, 3 in parallel): 87 passed. `rail-focus` failed because the first helper version sent the "all" filter to the header; the helper now sends only LIVE/Channel/Replay there (`dd54988`) and `rail-focus` passed alone. The other 5 fail only in this container, as in earlier entries: `channel-photos` and `votes` (the download is named `download`), `video-quality` and `video-startup` (the hls.js CDN returns 403), and the `CHANNEL_HISTORY_UI=1` run of `channel-videos` (`xdotool` is not installed here; CI installs it). `artist-order` passed in this run (it is timing-sensitive under load, on main too). Before the updates the first full run had 72 passes; those failures were the old header/rail locations.
+- Rail foot follow-up (one row in the open rail): units 286 passed; `git -c core.whitespace=cr-at-eol diff --check` clean. Full browser set on the first version (`7708bbb`, held `fitArtistRail` sizes): 87 of 93 passed; `small-player-layout` failed (empty band under nine artists in the open rail, see above) and the same 5 container-only failures as before. CI on `7708bbb` failed in the Channel videos `browser` job with the same `small-player-layout` assertion. Second version (`9cdee10`: the open foot keeps the closed height, the hold is removed): 24 rail-related suites passed here (`pc-view-switch`, `small-player-layout`, `pc-layout`, `glass-controls`, `rail-focus`, `conversation-header-rail`, `rail-startup`, `uiux-cards-sidebar`, `settings-themes`, `glowme-phase3-a11y` (axe), `glowme-phase3`, `glowme-phase3-review`, `glowme-phase3-visual`, `artist-order`, `header-glass`, `glass-light`, `rail-lens-spinner`, `rail-lens-refraction`, `rail-glyph-lens`, `media-action-dock`, `menu-settings-queue`, `glass-settings-startup`, `glass-settings`, `conversation-unread-rail`). CI on `9cdee10` was still running when this was written; check the PR for its result.
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs` (Playwright on `NODE_PATH`). PR #182 (open). Not merged; merging and deploying need the user's approval.
+
+
 ## PC rail hidden until the left edge (peek, then open) — 2026-12-05 Korea
+
+PR #181 merged as `d22cc33` with the user's approval after all 10 checks passed on `3a7ef21`; `pages build and deployment` and `Verify GitHub Pages` (deployed `index.html` hash matches the commit) succeeded. The live site cannot be fetched from this container, so the deploy check relies on that workflow. CI history on the PR: on `8a8145c` the Channel videos `browser` job failed in `votes` (vote tab in the hidden rail, fixed in `3a7ef21`); on `3a7ef21` the same job failed once in `search-calendar-panel` ("opening unfolds the panel and its rows in order", frame timing) and passed on its single re-run. The app code was identical to `8a8145c`, where that check passed, and a scratch probe of the same fold/unfold check passed 40/40 under 4x parallel load on both this branch and main.
 
 User request after a series of mockups (PC only, mobile unchanged): keep the current layout and tabs, remove nothing else, but hide the sidebar; touching the left edge makes the narrow rail pop out a little, moving into it opens the full rail. ("배치는 지금 앱 그대로 두고 숨기기만 넣어줘".)
 - `glowme.css` (PC media query only): `.main` drops the rail margin (the header and content start at the 12px gutter); the rail rests at `translateX(calc(-100% - 40px))` unless `html.rail-peek` or `.sidebar-open`; slide in 280ms with a slight overshoot, out 220ms; no transition for reduced motion. `#railEdge` is a fixed 20px strip from `top:96px` (below the header, so a pointer coming down from the browser toolbar at the corner does not pop the rail) to the bottom, above the rail (z 501) and inert while the rail is open.
@@ -8,7 +135,7 @@ User request after a series of mockups (PC only, mobile unchanged): keep the cur
 - Tests: `test/helpers/phase3-fixture.cjs` gets `revealRail(page,y)` (pointer to the left edge, wait until the rail is in place; no-op off PC and on builds without `#railEdge`) and `openRail(page)` (edge, then into the rail, wait for `sidebar-open`). Suites that hovered/clicked rail items directly now bring the rail in first: `chat-loading-latest`, `conversation-header-rail` (also asserts the rail rests out of view, the full-width header, and the narrow rail at the edge), `desktop-startup-reply-lists`, `glass-light` (keyboard focus keeps the narrow rail in for the rim check), `glass-settings`, `glass-settings-startup`, `glowme-phase3`, `live-optics-settings`, `media-action-dock`, `menu-settings-queue`, `my-replies`, `rail-glyph-lens`, `rail-lens-refraction`, `rail-lens-spinner` (waits for the rail width to settle before measuring hit boxes), `rail-startup`, `startup-timing`, `votes` (missed here because it stops earlier on the env-only download name; caught by CI on PR #181, fixed in the next commit and checked with a scratch copy that skips only the two download-name asserts: 2/2 passed), `rail-startup-performance` (not in CI); `small-player-layout` waits for the rail's slide-in to end before measuring avatar sizes (mid-slide it read 31.999998px instead of 32). `rail-focus` covers the new behaviour: rest out of view, the header corner does not trigger, edge = narrow rail only, moving in opens, leaving hides, a pass over the edge and rail does not open. `header-glass` scrolled a fixed 400px to put photos under the header; with the wider content the photo rows are taller and 400px lands on the caption gap, so it now scrolls the first photo row under the header (the updated test also passes on the previous build).
 - Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium 158.0.8127.36, axe-core 4.14.0 from the scratchpad): units `node --test test/*.test.cjs` 286 passed. Full CI browser set (96 suites from `conversation.yml` and `channel-videos.yml`, 3 in parallel): 89 passed before the `small-player-layout` wait was added; the 20 changed suites then passed twice in a row. Not passing here, same on main in this container: `channel-photos` and `votes` (the download is named `download`), `video-quality` and `video-startup` (CDN 403), `run-background-check` (not a file in `test/`). `video-download-engine` failed once under parallel load and passed 2/2 alone; `artist-order` is flaky under load on main as well.
 - Checked by hand in a recorded demo (synthetic fixture): rest = rail out of view and full-width header; edge = narrow rail only; moving in = full rail; leaving = hidden; a quick pass over the edge does not open it.
-- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/rail-focus.browser.cjs` (with Playwright on `NODE_PATH`). PR to `main` is open; merging and deploying need the user's approval.
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/rail-focus.browser.cjs` (with Playwright on `NODE_PATH`). Merged and deployed (see above).
 
 ## PC header and rail share one frost (option 가) — 2026-12-04 Korea
 

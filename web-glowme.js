@@ -18,18 +18,33 @@
   toggle.className='rail-toggle';toggle.innerHTML=svg('m9 6 6 6-6 6');toggle.removeAttribute('style');
   const railHead=document.createElement('div');railHead.className='rail-head';sidebar.prepend(railHead);railHead.append(toggle,brand);
   const nav=document.createElement('nav');nav.className='glowme-nav';nav.setAttribute('aria-label','주요 화면');
+  const showCollection=key=>state.filter==='live'?setLiveCenterMode(key):(state.live.centerMode=key,setFilter('live'));
   for(const [key,label] of Object.entries(labels)){
     const button=document.createElement('button');button.type='button';button.dataset.glowNav=key;button.className='pill';
     if(!['live','replay','channel'].includes(key))button.dataset.filter=key;
-    button.title=label;button.setAttribute('aria-label',label);button.innerHTML=svg(paths[key])+`<span>${label}</span>`;
+    button.title=label;button.setAttribute('aria-label',label);button.innerHTML=svg(paths[key])+`<span>${label}</span>`+(['media','image','video','sound'].includes(key)?'<b class="rail-nav-count" aria-hidden="true"></b>':'');
     button.addEventListener('click',async()=>{
       if(button.disabled)return;clearRailLight();button.disabled=true;
-      try{if(['live','replay','channel'].includes(key)){
-        if(state.filter==='live')await setLiveCenterMode(key);else{state.live.centerMode=key;await setFilter('live');}
-      }else await setFilter(key);}finally{button.disabled=false;syncNavigation();setRailOpen(false);if(!mediaPC.matches||keyboardFocus)toggle.focus({preventScroll:true});else if(document.activeElement===button)button.blur();}
+      try{if(['live','replay','channel'].includes(key))await showCollection(key);else await setFilter(key);}finally{button.disabled=false;syncNavigation();
+        // PC keeps the card open: keyboard focus stays on the item it chose.
+        if(mediaPC.matches){if(keyboardFocus)button.focus({preventScroll:true});else if(document.activeElement===button)button.blur();}
+        else{setRailOpen(false);toggle.focus({preventScroll:true});}}
     });nav.append(button);
   }
   railHead.after(nav);
+  // PC header: LIVE and Channel as text links beside the refresh button. Replay
+  // is a kind of Channel content there, so the rail drops these three items on PC.
+  const viewSwitch=document.createElement('div');viewSwitch.id='pcViewSwitch';viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','LIVE · Channel');
+  for(const key of ['live','channel']){
+    const button=document.createElement('button');button.type='button';button.dataset.pcView=key;button.setAttribute('aria-current','false');
+    button.innerHTML=(key==='live'?'<span class="pc-view-dot" aria-hidden="true"></span>':svg(paths.channel))+`<span>${labels[key]}</span>`;
+    button.addEventListener('click',async()=>{
+      if(button.dataset.busy)return;button.dataset.busy='true';
+      // The mode changes before the list loads; show the new selection at once.
+      try{const done=showCollection(key);syncNavigation();await done;}finally{delete button.dataset.busy;syncNavigation();}
+    });viewSwitch.append(button);
+  }
+  $('.header-icon-cluster').prepend(viewSwitch);
   // A single decoration follows the pointer independently of the optional lens.
   const railLight=document.createElement('span');railLight.className='rail-pointer-light';railLight.dataset.phase='idle';railLight.setAttribute('aria-hidden','true');nav.append(railLight);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');let lightFrame=0,lightPoint=null;
@@ -207,6 +222,8 @@
   function syncPCLayout(){
     if(pcRenderDepth)return;
     const pc=mediaPC.matches,active=mediaDockActive(),collection=state.filter==='live',list=active&&collection,channelList=list&&state.live.centerMode==='channel';
+    // PC presents Replay as Channel content: the Channel title and the same content menu.
+    const replayAsChannel=pc&&collection&&state.live.centerMode==='replay',contentList=channelList||replayAsChannel&&list;
     document.documentElement.classList.toggle('pc-layout',pc);
     document.documentElement.classList.toggle('pc-collection',pc&&collection);
     document.documentElement.classList.toggle('collection-list',active);
@@ -214,9 +231,9 @@
     document.documentElement.dataset.collectionKind=list?state.live.centerMode:state.filter;
     document.documentElement.dataset.pcMode=collection?state.live.centerMode:'';
     document.documentElement.classList.toggle('pc-video-list',pc&&list);
-    document.documentElement.classList.toggle('pc-channel-list',pc&&channelList);
+    document.documentElement.classList.toggle('pc-channel-list',pc&&contentList);
     pcHeading.hidden=!(list||pc&&collection);pcModeCount.hidden=!list;pcModeTitle.hidden=pcHeading.hidden;
-    pcModeTitle.textContent=collection?labels[state.live.centerMode]||'LIVE':'';
+    pcModeTitle.textContent=collection?labels[replayAsChannel?'channel':state.live.centerMode]||'LIVE':'';
     let mounted=null;
     const candidate=list?document.querySelector('#timeline .replay-toolbar')||pcToolbar:null;
     if(!candidate)restorePCToolbar();
@@ -240,7 +257,7 @@
     pcMediaRow.hidden=!active;pcListInfo.hidden=list;
     const countParent=pc&&list?pcMediaRow:pcHeading;
     if(pcModeCount.parentElement!==countParent)countParent.prepend(pcModeCount);
-    if(channelList){
+    if(contentList){
       const tabs=document.querySelector('#timeline .channel-media-tabs')||pcChannelTabs;
       if(tabs&&tabs!==pcChannelTabs){restoreChannelTabs();pcChannelTabs=tabs;pcChannelTabsHome=document.createComment('Channel content filter home');tabs.before(pcChannelTabsHome);}
       if(pcChannelTabs&&pcChannelTabs.parentElement!==pcMediaRow){
@@ -319,7 +336,7 @@
   }
   new MutationObserver(()=>syncMediaDock()).observe($('#saveSelectedBtn'),{attributes:true,attributeFilter:['disabled']});
   window.addEventListener('fromm-glass-enabled',syncMediaDock);
-  mediaPC.addEventListener('change',()=>{if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
+  mediaPC.addEventListener('change',()=>{setRailOpen(false);fitArtistRail();if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
 
   const artists=sidebar.querySelector('.card');artists.classList.add('rail-artists');
   $('#rooms').setAttribute('aria-label','아티스트 목록');
@@ -338,8 +355,27 @@
   // Fit the actual artist count, including the ninth row. When the list is
   // longer than the viewport, reserve whole rows and expose its scrollbar.
   function fitArtistRail(){
-    const rooms=$('#rooms'),rows=[...rooms.querySelectorAll('.room')],buttons=[...nav.querySelectorAll('button')];
+    const rooms=$('#rooms'),rows=[...rooms.querySelectorAll('.room')],buttons=[...nav.querySelectorAll('button')].filter(button=>button.checkVisibility());
     if(!rows.length||!buttons.length)return;
+    // PC card: rows keep their own height; the card ends after the last artist, and
+    // only a list taller than the window scrolls (the card's height is capped in CSS).
+    rooms.style.removeProperty('height');
+    if(mediaPC.matches){
+      for(const name of ['--rail-nav-height','--rail-room-height','--pc-nav-height','--pc-room-height'])sidebar.style.removeProperty(name);
+      for(const name of ['--rail-room-gap','--rail-rooms-height'])rooms.style.removeProperty(name);
+      // Too tall for the window: artist rows give up to 6px each (46 -> 40), then the kinds up to 4px (40 -> 36),
+      // so nine artists still fit at 1536x838; past that the list scrolls and shows whole rows only.
+      let deficit=rooms.scrollHeight-rooms.clientHeight;
+      if(deficit>1){
+        const room=Math.max(40,46-Math.ceil(deficit/rows.length));sidebar.style.setProperty('--pc-room-height',room+'px');deficit-=(46-room)*rows.length;
+        if(deficit>1)sidebar.style.setProperty('--pc-nav-height',Math.max(36,40-Math.ceil(deficit/buttons.length))+'px');
+        if(rooms.scrollHeight>rooms.clientHeight+1){
+          const css=getComputedStyle(rooms),gap=parseFloat(css.rowGap)||0,padding=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom),row=rows[0].getBoundingClientRect().height;
+          const fit=Math.max(1,Math.floor((rooms.clientHeight-padding+gap)/(row+gap)));rooms.style.height=fit*row+(fit-1)*gap+padding+'px';
+        }
+      }
+      sidebar.classList.toggle('rail-artists-scrollable',rooms.scrollHeight>rooms.clientHeight+1);return;
+    }
     const roomCSS=getComputedStyle(rooms),artistCSS=getComputedStyle(artists),navCSS=getComputedStyle(nav);
     const desktop=mediaPC.matches&&innerHeight>600,count=rows.length,baseGap=desktop&&count>=9?2:3;
     let gap=baseGap;
@@ -370,52 +406,97 @@
     sidebar.classList.toggle('rail-artists-scrollable',visible<count);
   }
   new ResizeObserver(fitArtistRail).observe(artists);
+  // The PC card starts 12px below the header (sticky at 12px), whose height changes with the view.
+  // The card's whole-row list height depends on its top and the window height: refit when either changes and after the glide.
+  new ResizeObserver(()=>{document.documentElement.style.setProperty('--pc-rail-top',12+$('.viewer-header').offsetHeight+12+'px');if(mediaPC.matches)fitArtistRail();}).observe($('.viewer-header'));
+  window.addEventListener('resize',()=>{if(mediaPC.matches)fitArtistRail();},{passive:true});
+  sidebar.addEventListener('transitionend',event=>{if(event.target===sidebar&&mediaPC.matches&&['top','max-height'].includes(event.propertyName))fitArtistRail();});
   new MutationObserver(decorateRooms).observe($('#rooms'),{childList:true});decorateRooms();
   const installButton=document.createElement('button');installButton.type='button';installButton.id='installAppBtn';installButton.className='btn glowme-install';installButton.textContent='앱으로 설치';installButton.hidden=true;sidebar.append(installButton);
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;installButton.hidden=appWindow;});
   window.addEventListener('appinstalled',()=>{promptEvent=null;installButton.hidden=true;});
   installButton.onclick=async()=>{const pending=promptEvent;if(!pending)return;promptEvent=null;installButton.hidden=true;await pending.prompt();await pending.userChoice;};
+  // PC rail foot: login time, settings and logout. The header's own token and
+  // logout stay authoritative (and in place on phones); the foot mirrors them.
+  const railFoot=document.createElement('div');railFoot.className='rail-foot';
+  const railToken=document.createElement('div');railToken.className='rail-token';railToken.title='로그인 토큰 남은 유효시간';
+  railToken.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="glowme-sr">로그인 남은 시간 </span><span class="rail-token-text"></span><span class="rail-token-left" aria-hidden="true">남음</span>';
+  const railLogout=document.createElement('button');railLogout.type='button';railLogout.className='rail-logout';railLogout.title='로그아웃';railLogout.setAttribute('aria-label','로그아웃');
+  railLogout.innerHTML=$('#logoutMiniBtn svg')?.outerHTML||'';
+  railLogout.onclick=()=>$('#logoutMiniBtn').click();
+  railFoot.append(railToken,railLogout);sidebar.append(railFoot);
+  const tokenWrap=$('#tokenLifeWrap'),tokenText=$('#tokenLifeText'),headerLogout=$('#logoutMiniBtn'),railTokenText=railToken.querySelector('.rail-token-text');
+  function syncRailAccount(){
+    railToken.hidden=tokenWrap.style.display==='none';railLogout.hidden=headerLogout.style.display==='none';
+    if(railTokenText.textContent!==tokenText.textContent)railTokenText.textContent=tokenText.textContent;
+  }
+  new MutationObserver(syncRailAccount).observe(tokenWrap,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style']});
+  new MutationObserver(syncRailAccount).observe(headerLogout,{attributes:true,attributeFilter:['style']});syncRailAccount();
+  // Settings mounts later in the rail head (its own module returns it there on PC); PC keeps it in the foot.
+  function placeRailSettings(){
+    const footer=sidebar.querySelector('.glass-settings-footer');if(!mediaPC.matches||!footer||footer.parentElement===railFoot)return;
+    const focused=footer.contains(document.activeElement)?document.activeElement:null;
+    railLogout.before(footer);focused?.focus({preventScroll:true});
+  }
+  new MutationObserver(placeRailSettings).observe(railHead,{childList:true});
   function setRailOpen(open,{focus=false,restore=false}={}){
-    clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
-    if(!expanded){clearRailLight();clearTimeout(intentTimer);dropRailPeek();}
+    // PC keeps the rail in its open (card) form; opening and closing slide the card in and out.
+    if(mediaPC.matches){showCard(open);open=true;}
+    clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;
+    // PC: the open foot is one row, shorter than the closed stack. Keep the closed height so the
+    // artist area keeps its size and nothing in the rail moves while it opens.
+    if(open&&!expanded)railFoot.style.minHeight=railFoot.offsetHeight?railFoot.offsetHeight+'px':'';else if(!open)railFoot.style.minHeight='';
+    expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
+    if(!expanded){clearRailLight();clearTimeout(intentTimer);}
     sidebar.inert=false;sidebar.setAttribute('aria-hidden','false');
     toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-controls','sidebar');toggle.setAttribute('aria-label',expanded?'탐색 메뉴 접기':'탐색 메뉴 펼치기');toggle.title=expanded?'메뉴 접기':'메뉴 펼치기';
-    if(focus&&expanded)(nav.querySelector('[aria-current="page"]')||nav.firstElementChild).focus({preventScroll:true});
+    if(focus&&expanded){const shown=[...nav.querySelectorAll('button')].filter(button=>button.checkVisibility());(shown.find(button=>button.getAttribute('aria-current')==='page')||shown[0])?.focus({preventScroll:true});}
     if(restore&&!expanded)toggle.focus({preventScroll:true});
     window.FrommGlass?.sync();
   }
   toggle.onclick=event=>setRailOpen(!expanded,{focus:event.detail===0,restore:expanded});
-  // PC: the rail stays out of view. The left edge shows the narrow rail; moving into it opens the full rail.
+  // PC: the card rests out of view. Real pointer movement on the left edge (below the header) for a
+  // moment brings it in; leaving the card hides it again. Keyboard focus also brings it in.
+  let intentTimer=0,cardShown=false,cardTimer=0;
   const railEdge=document.createElement('div');railEdge.id='railEdge';railEdge.setAttribute('aria-hidden','true');document.body.append(railEdge);
-  let peekTimer=0,intentTimer=0;
-  const setRailPeek=on=>{clearTimeout(peekTimer);document.documentElement.classList.toggle('rail-peek',!!on);};
-  const dropRailPeek=()=>{clearTimeout(peekTimer);peekTimer=setTimeout(()=>{if(!expanded&&!railEdge.matches(':hover')&&!sidebar.matches(':hover')&&!(document.documentElement.classList.contains('rail-keyboard-entry')&&sidebar.contains(document.activeElement)))setRailPeek(false);},220);};
+  function showCard(on){
+    clearTimeout(cardTimer);on=!!on&&mediaPC.matches;
+    // Bringing the card in cancels a pending hide from focus that just left it (Escape, then the edge);
+    // a late hide of a card already out of view keeps a pending edge reveal.
+    if(on)clearTimeout(blurTimer);if(cardShown===on)return;
+    clearTimeout(intentTimer);intentTimer=0;
+    cardShown=on;document.documentElement.classList.toggle('pc-rail-shown',on);if(!on)clearRailLight();window.FrommGlass?.sync();
+  }
+  const keyboardInside=()=>keyboardFocus&&sidebar.contains(document.activeElement);
+  const hideCardSoon=delay=>{clearTimeout(cardTimer);cardTimer=setTimeout(()=>{if(!sidebar.matches(':hover')&&!railEdge.matches(':hover')&&!keyboardInside())showCard(false);},delay);};
   // Only real movement counts: Chromium sends still pointer moves at the last position after layout changes (0,0 after a load).
-  railEdge.addEventListener('pointermove',event=>{if(mediaPC.matches&&event.pointerType==='mouse'&&(event.movementX||event.movementY)&&!document.documentElement.classList.contains('rail-peek'))setRailPeek(true);});
-  railEdge.addEventListener('pointerleave',dropRailPeek);
-  railEdge.addEventListener('click',()=>{setRailPeek(true);setRailOpen(true);});
-  // A short pause keeps a pointer that only passes over the narrow rail from opening it.
-  sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(peekTimer);clearTimeout(intentTimer);if(mediaPC.matches&&!expanded)intentTimer=setTimeout(()=>setRailOpen(true),120);else setRailOpen(true);});
-  sidebar.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);if(mediaPC.matches)dropRailPeek();if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
+  railEdge.addEventListener('pointermove',event=>{if(cardShown){clearTimeout(cardTimer);return;}if(mediaPC.matches&&event.pointerType==='mouse'&&(event.movementX||event.movementY)&&!intentTimer)intentTimer=setTimeout(()=>{intentTimer=0;if(railEdge.matches(':hover'))showCard(true);},120);});
+  railEdge.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);intentTimer=0;if(cardShown)hideCardSoon(260);});
+  railEdge.addEventListener('click',()=>showCard(true));
+  sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(cardTimer);if(!mediaPC.matches)setRailOpen(true);});
+  sidebar.addEventListener('pointerleave',()=>{if(mediaPC.matches){if(cardShown)hideCardSoon(260);return;}if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
   // Restoring an old item focus after selection must not reopen the rail.
   document.addEventListener('keydown',()=>{keyboardFocus=true;document.documentElement.classList.add('rail-keyboard-entry');},true);
   document.addEventListener('pointerdown',()=>{keyboardFocus=false;document.documentElement.classList.remove('rail-keyboard-entry');},{capture:true,passive:true});
-  sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(keyboardFocus&&mediaPC.matches)setRailPeek(true);if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
+  sidebar.addEventListener('focusin',event=>{clearTimeout(closeTimer);clearTimeout(blurTimer);if(mediaPC.matches){if(keyboardFocus)showCard(true);}else if(event.target!==toggle&&(expanded||keyboardFocus))setRailOpen(true);});
   // Its own timer: the pointer-leave timer must not overwrite it, or opening the rail could not cancel it.
-  sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover'))setRailOpen(false);if(mediaPC.matches)dropRailPeek();},160);});
+  sidebar.addEventListener('focusout',()=>{clearTimeout(blurTimer);blurTimer=setTimeout(()=>{if(!sidebar.contains(document.activeElement)&&!sidebar.matches(':hover')&&!railEdge.matches(':hover'))setRailOpen(false);},160);});
   document.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
     if(document.querySelector('#glassSettingsDialog[open]'))return;
     event.frommSelectionOverlay=!!document.fullscreenElement||!!event.target.closest('input,textarea,select,[contenteditable="true"]')||!!document.querySelector('#imageLightbox.open,#saveResultModal.open,dialog[open],details[open]');
     if(panel.contains(document.activeElement)&&panel.classList.contains('open')&&!isSearchPinned()){
       event.stopImmediatePropagation();closeChatToolsPanel();search.focus({preventScroll:true});
-    }else if(expanded){event.stopImmediatePropagation();setRailOpen(false,{restore:true});}
+    }else if(mediaPC.matches&&cardShown){
+      // The card hides; focus inside it leaves with it.
+      event.stopImmediatePropagation();const inside=sidebar.contains(document.activeElement);showCard(false);if(inside)document.activeElement.blur();
+    }else if(expanded&&!mediaPC.matches){event.stopImmediatePropagation();setRailOpen(false,{restore:true});}
   },true);
   // Existing modal and marquee Escape handlers run first and retain priority.
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!event.defaultPrevented&&!event.frommSelectionOverlay&&mediaDockActive()&&selectionCount>0){event.preventDefault();clearDownloadSelection();(state.filter==='live'?document.querySelector('.replay-filter.active,#channelRefresh'):$('#sortBtn'))?.focus({preventScroll:true});}
   });
-  document.addEventListener('pointerdown',event=>{if(expanded&&!sidebar.contains(event.target))setRailOpen(false);});
+  document.addEventListener('pointerdown',event=>{if(!sidebar.contains(event.target)&&event.target!==railEdge){if(expanded||cardShown)setRailOpen(false);}});
   const context=document.createElement('div');context.id='viewContext';$('.artist-copy').prepend(context);
   const stats=document.createElement('div');stats.id='artistMediaStats';stats.setAttribute('role','status');stats.setAttribute('aria-live','polite');$('#artistTitle').after(stats);
   const loadStatus=document.createElement('div');loadStatus.id='artistLoadStatus';loadStatus.setAttribute('role','status');stats.after(loadStatus);
@@ -433,6 +514,9 @@
     if(signature!==headerKey||headerMessages!==state.messages){headerKey=signature;headerMessages=state.messages;const counts={image:0,video:0,sound:0};
       for(const message of state.messages)if(isArtist(message)&&isMedia(message)){const type=normType(message.type);if(type in counts)counts[type]++;}
       const total=counts.image+counts.video+counts.sound,fmt=n=>n.toLocaleString();
+      // PC card: the same counts beside the conversation kinds.
+      const shown=state.room&&!(state.loadingMessages&&!state.messages.length),navCounts={media:total,image:counts.image,video:counts.video,sound:counts.sound};
+      for(const count of nav.querySelectorAll('.rail-nav-count')){const text=shown?fmt(navCounts[count.parentElement.dataset.glowNav]):'';if(count.textContent!==text)count.textContent=text;}
       setText(stats,!state.room?'아티스트 선택 후 미디어 통계를 표시합니다.':state.loadingMessages&&!state.messages.length?'미디어 통계 불러오는 중…':`${state.hasMoreMessages?'현재 ':''}미디어 ${fmt(total)} · 사진 ${fmt(counts.image)} · 영상 ${fmt(counts.video)} · 음성 ${fmt(counts.sound)}`);
       stats.title=state.historyError?'기록 준비가 일시 중지되어 불러온 항목만 집계했습니다.':state.hasMoreMessages?'불러온 기록 기준 · 나머지 기록 준비 중':'불러온 전체 기록 기준';
     }
@@ -533,6 +617,8 @@
     window.syncHeaderLiveIndicator?.();
     const key=state.filter==='live'?state.live.centerMode:state.filter,all=state.filter==='all',pinned=isSearchPinned();
     for(const button of nav.querySelectorAll('button')){const selected=button.dataset.glowNav===key;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
+    const view=state.filter!=='live'?'':state.live.centerMode==='live'?'live':'channel';
+    for(const button of viewSwitch.querySelectorAll('button')){const selected=button.dataset.pcView===view;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
     fields.disabled=!all;search.hidden=!all||pinned;panel.hidden=!all;
     document.documentElement.classList.toggle('chat-search-available',all&&!pinned);
     document.documentElement.dataset.glowLayout=pinned?'pinned':'web';
@@ -544,7 +630,7 @@
     if(searchWasOpen&&!panel.classList.contains('open')&&panel.contains(document.activeElement)&&all)search.focus({preventScroll:true});searchWasOpen=panel.classList.contains('open');
     syncHeader();syncMediaDock();fitPanel();syncMatchNav();window.FrommGlass?.sync();
   }
-  window.FrommGlowME=Object.freeze({saveCheckSettled,get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,setBulkSaveUnits,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
+  window.FrommGlowME=Object.freeze({saveCheckSettled,get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get cardShown(){return cardShown;},showCard,get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,setBulkSaveUnits,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
   installed.addEventListener('change',()=>{if(installed.matches)appWindow=true;syncNavigation();});wide.addEventListener('change',syncNavigation);
   window.addEventListener('resize',fitPanel,{passive:true});let frame=0;
   window.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;fitPanel();});},{passive:true});
@@ -567,7 +653,7 @@
     window[name]=function(...args){if(!pcRenderDepth)restorePCToolbar();pcRenderDepth++;try{return original.apply(this,args);}finally{if(!--pcRenderDepth){syncMediaDock();fitPanel();}}};
   }
   connectCapsule();window.addEventListener('pageshow',()=>syncSelection(selectionCount));
-  setRailOpen(false);syncNavigation();updateSelectedCount();
+  setRailOpen(false);placeRailSettings();syncNavigation();updateSelectedCount();
   document.documentElement.classList.add('glowme-shell-ready');
   document.documentElement.classList.remove('glowme-shell-failed');
 })();

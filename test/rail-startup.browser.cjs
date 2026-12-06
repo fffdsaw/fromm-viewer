@@ -7,7 +7,9 @@ const {serve,open,seed,openRail}=require('./helpers/phase3-fixture.cjs');
  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('/vendor/meapri/')).length),0,'login does not download the unused optics engine');
  let release;const held=new Promise(r=>release=r);await page.route('**/vendor/meapri/liquid-glass.js*',async route=>{await held;await route.continue();});
  await seed(page);await openRail(page);assert.equal(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded'),'true','rail opens while optics download is pending');
- assert.equal(await page.evaluate(()=>FrommControlGlass.snapshot.live),0);await page.keyboard.press('Escape');assert.equal(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded'),'false');
+ assert.equal(await page.evaluate(()=>FrommControlGlass.snapshot.live),0);await page.keyboard.press('Escape');
+ // PC: the rail is an always-open card, so Escape leaves it open.
+ assert.equal(await page.locator('#sidebarToggleBtn').getAttribute('aria-expanded'),String(await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'))));
  release();await page.waitForFunction(()=>document.querySelector('.rail-pointer-light .control-glass-surface')?.style.backdropFilter.includes('url('));
  await page.mouse.move(700,200);await page.waitForTimeout(300);await openRail(page);await page.waitForTimeout(40);
  const sidebar=page.locator('#sidebar');

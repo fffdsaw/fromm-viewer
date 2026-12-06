@@ -459,6 +459,8 @@
  #pcViewSwitch::after{content:"";flex:none;align-self:center;width:1px;height:22px;margin-left:8px;background:currentColor;opacity:.16}
  /* Channel refresh wears the chat refresh's ↻ glyph, so the droplet looks the same in every view. */
  .glowme.glowme-phase3.pc-layout .viewer-header #channelRefresh>svg{display:none!important}
+ /* The glyph sits in the middle of the round button, as in the chat refresh (the button itself is a block). */
+ .glowme.glowme-phase3.pc-layout .viewer-header #channelRefresh{display:grid!important;place-items:center}
  .glowme.glowme-phase3.pc-layout .viewer-header #channelRefresh>.pc-reload-glyph,.glowme.glowme-phase3.pc-layout.pc-video-list .viewer-header #scanBtn>.reload-icon{display:grid!important;place-items:center;width:20px!important;height:20px!important;margin:0;padding:0;font-size:22px!important;line-height:20px!important;transform:none}
  #pcViewSwitch svg{flex:none;width:17px;height:17px}
  #pcViewSwitch .pc-view-dot{flex:none;width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--theme-muted) 55%,transparent)}

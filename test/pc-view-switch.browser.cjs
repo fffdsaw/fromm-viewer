@@ -92,6 +92,9 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.equal((await look()).shadow,'none');
   // The Channel refresh shows the chat refresh's ↻ glyph at the same size; its arrow icon is hidden.
   assert.deepEqual(await page.locator('.viewer-header #channelRefresh').evaluate(e=>{const g=e.querySelector('.pc-reload-glyph');return [g.checkVisibility(),g.textContent.trim(),getComputedStyle(g).fontSize,e.querySelector('svg').checkVisibility()];}),[true,...chatGlyph,false]);
+  // ...centred in the round button like the chat refresh (it sat 10px left of centre in a block button).
+  assert.deepEqual(await page.locator('.viewer-header #channelRefresh').evaluate(e=>{const b=e.getBoundingClientRect(),g=e.querySelector('.pc-reload-glyph').getBoundingClientRect();
+   return [Math.abs(g.left+g.width/2-(b.left+b.width/2))<.5,Math.abs(g.top+g.height/2-(b.top+b.height/2))<.5];}),[true,true],'the Channel ↻ glyph is centred');
   // LIVE: the same underline slides over (it stays on while it moves) and settles under LIVE.
   await page.locator('#pcViewSwitch [data-pc-view="live"]').click();
   await page.waitForFunction(()=>document.querySelector('#pcViewSwitch [data-pc-view="live"]').getAttribute('aria-current')==='page');

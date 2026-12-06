@@ -8,13 +8,14 @@ const byName=['다른 그룹 가수','박지원','송하영','아린','쩡이 �
 try{
  for(const width of [1440]){
   const {page,context,errors}=await open(browser,server.url,{width});
-  const sidebar=()=>page.locator('#rooms .room').allTextContents();
-  const aligned=()=>page.evaluate(()=>[...document.querySelectorAll('#rooms .room')].every((button,i)=>button.textContent===state.rooms[i]?.host?.nick));
+  // Names only: the unread badge (aria-hidden, "0" while hidden) may be added by its own sync at any time.
+  const sidebar=()=>page.locator('#rooms .room').evaluateAll(list=>list.map(b=>{const copy=b.cloneNode(true);copy.querySelector('.rail-unread')?.remove();return copy.textContent;}));
+  const aligned=()=>page.evaluate(()=>[...document.querySelectorAll('#rooms .room')].every((button,i)=>{const copy=button.cloneNode(true);copy.querySelector('.rail-unread')?.remove();return copy.textContent===state.rooms[i]?.host?.nick;}));
   const load=scope=>page.evaluate(([rooms,scope])=>{setActiveAuth('synthetic','synthetic',scope);state.rooms=rooms.map(room=>({...room}));state.room=state.rooms.find(room=>room.hostChatRoomId==='host-j');renderRoomButtons();},[rooms,scope]);
   await load('first@example.test');
   assert.deepEqual(await sidebar(),byName,'default sidebar order is 가나다순');
   assert.ok(await aligned(),'buttons and state.rooms share one order');
-  assert.equal(await page.locator('#rooms .room.active').textContent(),'박지원','active room keeps its highlight after sorting');
+  assert.equal(await page.locator('#rooms .room.active').evaluate(b=>{const copy=b.cloneNode(true);copy.querySelector('.rail-unread')?.remove();return copy.textContent;}),'박지원','active room keeps its highlight after sorting');
 
   await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="general"]').click();
   const toggle=page.getByRole('switch',{name:'아티스트 순서 직접 정하기',exact:true}),list=page.locator('#artistOrderList'),names=()=>list.locator('.artist-order-name').allTextContents();

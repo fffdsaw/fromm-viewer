@@ -1,6 +1,6 @@
 ## Finished bar on short videos, card lengths before play, group kept between Channel and Replay — 2026-12-06 Korea (latest)
 
-Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. The user approved merging and deploying once checks pass ("응 수정하고 병합배포까지해줘").
+Branch `claude/fromweb-security-audit-owlkv6`, PR #185 (all 10 checks passed, including `channel-photos` and `votes`). Merged into `main` as `38648aa` with the user's approval ("응 수정하고 병합배포까지해줘").
 
 1. Seek bar stops short of the end on a finished video (the user saw it in the media tab's enlarged view).
    - Cause: the seek bars used `step="0.1"`, so a length such as 3.067s snapped to 3.0. The PR #183 fix already set the value to the duration on `ended`, but the snap undid it. In Chromium, `ended` itself fired for every test file tried (audio longer or shorter than video, fragmented MP4, an offset start).

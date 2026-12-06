@@ -284,7 +284,17 @@ async function sendFrame(page, sequence) {
       await sendFrame(page, 19);
       await page.locator('#livePipBtn').click();
       await page.waitForFunction(() => !!document.pictureInPictureElement);
-      await page.evaluate(async () => { await setFilter('all'); await document.exitPictureInPicture(); });
+      // PiP's "back to tab" (left while still playing) from another app tab shows the same LIVE player again.
+      await page.evaluate(async () => { window.liveFixtureClient = state.live.client; await setFilter('all'); await document.exitPictureInPicture(); });
+      await page.waitForFunction(() => state.filter === 'live' && !!document.querySelector('#timeline #nativeLiveVideo') && !document.getElementById('livePipVideo'));
+      assert.deepEqual(await page.evaluate(() => ({mode: state.live.centerMode, sameClient: state.live.client === window.liveFixtureClient, parked: FrommLivePip.isParked(), pip: !!document.pictureInPictureElement})),
+        {mode: 'live', sameClient: true, parked: false, pip: false}, 'back to tab restores the parked LIVE stage without reconnecting');
+      await sendFrame(page, 20);
+      await page.waitForFunction(() => !document.querySelector('#livePipBtn').disabled);
+      await page.locator('#livePipBtn').click();
+      await page.waitForFunction(() => !!document.pictureInPictureElement);
+      // Chrome's PiP close button pauses before leaving PiP; away from LIVE that ends the connection.
+      await page.evaluate(async () => { await setFilter('all'); document.pictureInPictureElement.pause(); await document.exitPictureInPicture(); });
       await page.waitForFunction(() => !document.pictureInPictureElement && !document.getElementById('livePipVideo'));
       await page.waitForFunction(() => !state.live.client && !document.getElementById('nativeLiveVideo'));
       assert.deepEqual(errors, []);

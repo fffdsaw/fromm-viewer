@@ -1833,7 +1833,10 @@ function parkVideoPip(kind){
   player.onFatal=()=>endVideoPip(kind);
   player.onHls=()=>{};
   player.refreshUrl=null;
-  park.leave=()=>{if(videoPipParks[kind]===park) endVideoPip(kind);};
+  park.leave=()=>{
+    if(videoPipParks[kind]!==park) return;
+    videoPipLeft(video,()=>returnToVideoPip(kind,park),()=>{if(videoPipParks[kind]===park) endVideoPip(kind);});
+  };
   video.addEventListener("leavepictureinpicture",park.leave);
   videoQualityPlayers[kind]=null;
   videoPipParks[kind]=park;
@@ -1854,6 +1857,33 @@ function endVideoPip(kind){
   try{park.video.pause();park.video.removeAttribute("src");park.video.load();}catch{}
   videoPipKinds[kind].revoke(park.own);
   park.host.remove();
+}
+// Chrome and Edge pause the video when PiP's close button is used, but not on
+// "back to tab", which also shows this tab. On PC that returns to the player;
+// anything else ends the kept video as before.
+function videoPipLeft(video,returnTo,end){
+  if(!pcMediaPresentation()){end();return;}
+  setTimeout(()=>{
+    if(video.paused || video.ended || document.visibilityState!=="visible"){end();return;}
+    Promise.resolve().then(returnTo).catch(end);
+  },300);
+}
+// Shows the parked video's player again, wherever the app is now. No history
+// entry: the player's list button then simply shows the list.
+async function returnToVideoPip(kind,park){
+  if(videoPipParks[kind]!==park) return;
+  if(state.filter!=="live"){state.live.centerMode=kind;await setFilter("live");}
+  else if(state.live.centerMode!==kind) await setLiveCenterMode(kind);
+  if(videoPipParks[kind]!==park || state.filter!=="live" || state.live.centerMode!==kind) return;
+  const post=park.selected;
+  if(kind==="replay"){
+    if(state.live.replayPosts.some(p=>String(p.id)===String(post.id)&&p._channelId===String(post._channelId))) await playReplay(post.id,post._channelId,{pushHistory:false});
+    if(videoPipParks.replay===park){state.live.replaySelected=post;state.live.replayPlayerError="";renderLiveView();}
+  }else{
+    if(channelVideoPage()?.posts.some(p=>String(p.id)===String(post.id)&&String(p._channelId)===String(post._channelId))) await playChannelVideo(post.id,{pushHistory:false});
+    if(videoPipParks.channel===park){channelVideoState.selected=post;channelVideoState.playerError="";renderLiveView();}
+  }
+  window.scrollTo(0,0);
 }
 // Starting a video ends any other video still playing in PiP.
 function endOtherVideoPips(kind){
@@ -4307,6 +4337,13 @@ async function setLiveCenterMode(mode){
     if(!window.FrommLivePip?.keepsStage()) await refreshLiveStatus({force:true,autoplay:true});
   }
 }
+
+// LIVE's "back to tab" (web-live-pip.js) shows the LIVE player again.
+window.returnToLivePip=async()=>{
+  if(state.filter!=="live"){state.live.centerMode="live";await setFilter("live");}
+  else if(state.live.centerMode!=="live") await setLiveCenterMode("live");
+  window.scrollTo(0,0);
+};
 
 function liveHeadingText(){
   const live=state.live;
@@ -9724,7 +9761,19 @@ function endLightboxPip(){
   if(document.pictureInPictureElement===video) document.exitPictureInPicture().catch(()=>{});
   try{video.pause();video.removeAttribute("src");video.load();video.removeAttribute("poster");}catch{}
 }
-document.getElementById("lightboxVideo")?.addEventListener("leavepictureinpicture",endLightboxPip);
+// "Back to tab" opens the enlarged view again over the current tab.
+function reopenLightboxPip(){
+  if(!lightboxPipKept) return;
+  const box=$("#imageLightbox"), video=$("#lightboxVideo");
+  if(box.classList.contains("open")){endLightboxPip();return;}
+  lightboxPipKept=false;
+  box.classList.add("open","video-preview","lightbox-shared-player");box.setAttribute("aria-hidden","false");
+  lightboxControlsCleanup=installModernVideoControls({kind:"lightbox",video,owner:window});
+  document.documentElement.classList.add("image-lightbox-open");
+}
+document.getElementById("lightboxVideo")?.addEventListener("leavepictureinpicture",event=>{
+  if(lightboxPipKept) videoPipLeft(event.currentTarget,reopenLightboxPip,endLightboxPip);
+});
 
 function cleanupImageBlobUrl(img){
   const old = img?.dataset?.blobUrl;
@@ -12432,7 +12481,7 @@ autoConnectSaved();
 <script src="web-glowme.js?v=header-ink-20261206" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="web-unread.js?v=multi-room-20261110"></script>
 <script src="web-native-live.js?v=live-pip-instant-comments-20261128"></script>
-<script src="web-live-pip.js?v=live-pip-instant-comments-20261128"></script>
+<script src="web-live-pip.js?v=header-ink-20261206"></script>
 <script src="web-live-chat-probe.js?v=live-pip-instant-comments-20261128"></script>
 <script src="web-live-controls.js?v=header-ink-20261206"></script>
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">

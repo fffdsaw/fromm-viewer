@@ -71,7 +71,8 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
    assert.equal(frame(current),frame(previous),'Native receive/decode/ACK unchanged except image fit');
   }else if(file==='web-live-chat-probe.js')assert.equal(slice(current,'  async function sendNormalComment','  async function probe'),slice(previous,'  async function sendNormalComment','  async function probe'),'fresh permission check and single-POST protocol preserved');
   else {
-   assert.equal(slice(current,'  function nativeSource()','  function sync()'),slice(previous,'  function nativeSource()','  function sync()'),'PiP validation, capture and disposal protocol');
+   // Only change: away from LIVE, leaving PiP first checks for "back to tab".
+   assert.equal(slice(current,'  function nativeSource()','  function sync()').replace("      if (canvasPlayer === player) leftPip(video, () => { if (canvasPlayer === player) close(); sync(); });\n","      if (canvasPlayer === player) { close(); sync(); }\n"),slice(previous,'  function nativeSource()','  function sync()'),'PiP validation, capture and disposal protocol');
    const opening=s=>slice(s,'  function close()','  function closeAll()').replace('    owner = null;\n','').replace('    owner = {sequence, room};\n','');
    assert.equal(opening(current),opening(previous),'PiP open and close protocol preserved around the owner guard');
   }

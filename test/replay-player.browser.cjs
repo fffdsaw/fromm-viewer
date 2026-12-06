@@ -179,15 +179,34 @@ async function assertScrollLocked(page, label) {
               controls: document.querySelectorAll('.modern-video-controls').length, paused: video?.paused, parks: document.querySelectorAll('.video-pip-park').length};
           });
           assert.deepEqual(back, {same: true, count: 1, controls: 1, paused: false, parks: 0}, 'reopening the Replay puts the PiP player back');
-          // Leaving again and closing PiP ends that player.
+          // PiP's "back to tab" (left while still playing) from another app tab shows that Replay player again.
+          const returned = await page.evaluate(async () => {
+            const video = document.pictureInPictureElement, entries = history.length;
+            await setFilter('all');
+            await document.exitPictureInPicture();
+            const start = performance.now();
+            while (performance.now() - start < 3000 && document.querySelector('#timeline #replayVideo') !== video) await new Promise(resolve => setTimeout(resolve, 50));
+            const time = video.currentTime;
+            await new Promise(resolve => setTimeout(resolve, 300));
+            return {filter: state.filter, mode: state.live.centerMode, same: document.querySelector('#timeline #replayVideo') === video,
+              paused: video.paused, advanced: video.currentTime > time, controls: document.querySelectorAll('.modern-video-controls').length,
+              parks: document.querySelectorAll('.video-pip-park').length, entries: history.length - entries};
+          });
+          assert.deepEqual(returned, {filter: 'live', mode: 'replay', same: true, paused: false, advanced: true, controls: 1, parks: 0, entries: 0},
+            'back to tab returns to the same Replay player, still playing, without a history entry');
+          await page.locator('.modern-video-controls .mvc-pip').click({force: true});
+          await page.waitForFunction(() => document.pictureInPictureElement?.id === 'replayVideo');
+          // Leaving again and closing PiP (Chrome's close button pauses first) ends that player.
           const closed = await page.evaluate(async () => {
             const video = document.pictureInPictureElement;
             await setFilter('all');
+            video.pause();
             await document.exitPictureInPicture();
+            await new Promise(resolve => setTimeout(resolve, 500));
             await new Promise(resolve => setTimeout(resolve, 100));
-            return {connected: video.isConnected, paused: video.paused, parks: document.querySelectorAll('.video-pip-park').length};
+            return {connected: video.isConnected, paused: video.paused, parks: document.querySelectorAll('.video-pip-park').length, filter: state.filter};
           });
-          assert.deepEqual(closed, {connected: false, paused: true, parks: 0}, 'closing PiP away from Replay stops it');
+          assert.deepEqual(closed, {connected: false, paused: true, parks: 0, filter: 'all'}, 'closing PiP away from Replay stops it and stays on the tab');
           await page.evaluate(() => setFilter('live'));
           await page.locator(`[data-replay-post="${id}"][data-replay-channel="a"] .replay-play`).waitFor();
           await page.evaluate(() => playReplay('landscape', 'a', {pushHistory: false}));

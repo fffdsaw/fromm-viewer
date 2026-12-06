@@ -1,4 +1,18 @@
-## Header divider, sliding ink, fixed frost, gear, Replay PiP, finished seek bar — 2026-12-06 Korea (latest)
+## PiP "back to tab" returns to the big player (PC) — 2026-12-06 Korea (latest)
+
+Branch `claude/fromweb-security-audit-owlkv6`, PR #183 (not merged or deployed). The user said yes to the proposal: PiP's "back to tab" button should return to that player and keep playing; the close (X) button just ends it.
+
+- How the two buttons are told apart: Chrome and Edge pause the video when PiP's close button is used, but not on "back to tab", which also shows the tab. `videoPipLeft(video, returnTo, end)` in `index.html` waits 300 ms after `leavepictureinpicture`; if the video is still playing and the page is visible it calls `returnTo`, otherwise `end` (the old behavior). PC only (`pcMediaPresentation()`); phones keep the old behavior.
+- Replay and Channel: a parked player's leave handler calls `returnToVideoPip(kind, park)`. It switches to LIVE ▸ Replay or Channel (`setFilter('live')` or `setLiveCenterMode`), then reopens the post with `pushHistory:false` (the resume path adopts the parked stage), or shows the parked post directly when it is not in the current list. No history entry is added, so the player's list button and browser Back work as before. Scrolls to the top.
+- Media-tab enlarged view: `reopenLightboxPip()` opens the enlarged view again over whatever tab is showing, with the same element and controls. If the lightbox is open for something else, the kept video ends.
+- LIVE (`web-live-pip.js`): when the stage is parked, leaving PiP calls `leftPip`. It sets `returning` so `keepsStage()` holds the parked stage during the check, then `window.returnToLivePip()` (in `index.html`) switches to LIVE and `renderLiveView` restores the same stage without reconnecting. Document PiP (the fallback window) is unchanged: closing it ends LIVE as before.
+- Known limits: a video already paused inside PiP looks the same as the close button, so "back to tab" then ends it. Firefox's own PiP does not fire these events. The 300 ms wait is a heuristic based on Chromium's close-button pause.
+- `web-live-pip.js` version is now `?v=header-ink-20261206`.
+- Tests (Node 22, Playwright 1.63.0, headless Chromium): units 286 passed (`video-startup.test` now allows exactly the new leave-handler line in the protected PiP slice; `leftPip` sits outside the protected slices). `video-pip`, `replay-player` (all viewports), `live-ui-pip` and `video-quality` (real hls.js) pass. New checks: back to tab from another app tab returns to the same Replay, Channel and LIVE player still playing (same element, no reconnect, no history entry), and reopens the enlarged view. The close button is simulated by pausing before `exitPictureInPicture()`, and still ends the video. With the old code the new checks fail (Channel assertion; LIVE times out). The full browser set was still running at this checkpoint.
+- Header item 6 (1 ↔ 2 rows): mockups A (always 1 row, recommended), B (always 2 rows), C (1 row plus a floating sort bar) were shown. Waiting for the user's choice; no code changed.
+- Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs`, `node test/video-pip.browser.cjs`, `node test/replay-player.browser.cjs`, `node test/live-ui-pip.browser.cjs`.
+
+## Header divider, sliding ink, fixed frost, gear, Replay PiP, finished seek bar — 2026-12-06 Korea
 
 Branch `claude/fromweb-security-audit-owlkv6`. PR #182 was merged and deployed earlier ("응 병합 배포해"). This work is PR #183 to `main`; it is not merged or deployed. Commits: `4a2ed68` (header, glass, gear, seek bar and volume track), `a695912` (Replay PiP, test updates, this entry) and the underline fix after it.
 

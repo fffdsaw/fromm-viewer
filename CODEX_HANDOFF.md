@@ -1,11 +1,35 @@
-## Finished card videos return to 0:00 — 2026-12-07 Korea (latest)
+## Channel/Replay card hover preview (PC) — 2026-12-07 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #188, together with the 0:00 rewind below. The user approved merging and deploying both ("응 그렇게PR188이랑 같이 작업하고 병합 배포까지해줘").
+- Request: the user sometimes wonders whether a Channel/Replay card is the right video ("가끔 이영상이 맞나?"). From three mockups they chose 나 (hover preview), without the "🔇 미리보기" label.
+- Behavior (PC only, `(min-width:701px) and (hover:hover) and (pointer:fine)`, mouse pointer only):
+  - Resting the pointer on a video card for 0.4s plays the video muted and looping, inside the thumbnail. A quick pass over a card loads no playlist or media.
+  - Only the lowest rendition (the last of `replayVariantsFromMaster`'s largest-first list) is loaded, with a 10s buffer. Channel uploads with a direct MP4 play that file.
+  - The bottom-left badge shows `current / length` and a thin accent line shows progress. The ▶ button fades out; the download button stays above the video. No label.
+  - Leaving the card stops the preview, frees the HLS engine and blob URLs, and shows the thumbnail with the length it learned (`0:16`). Before any preview, no length is shown (never `-:--`), because the list API is not known to carry a length.
+  - One card at a time. A single click still selects the card for saving and keeps the preview. ▶ or a double click opens the player and ends the preview first.
+  - Channel photo cards and phones are unchanged.
+- Files:
+  - New `web-card-preview.js` (hover timing, the preview `<video>`, badge and progress line; `window.FrommCardPreview` exposes `stop`, `active`, `length`).
+  - New `card-preview.css` (PC media query).
+  - `index.html`: `cardPreviewSource(card,signal)` resolves the card's post, fetches a fresh signed address the same way as the player (`fetchReplayPostDetail` / `fetchChannelVideoDetail` / `fetchChannelArtistVideoDetail`) and prepares the smallest rendition with `videoQualityCatalog` + `prepareVideoQualitySource`. It changes no player state. Links `card-preview.css?v=card-preview-20261207` and `web-card-preview.js?v=card-preview-20261207`.
+  - `web-compact-player.js`: `protectedVideo` skips `.card-preview-video`, so the preview gets no small-player controls (first test run showed them covering ▶). Its reference is now `?v=card-preview-20261207`.
+  - `test/helpers/shell-assets.cjs`, `channel-videos.yml` (paths and the new test) and `pages-verify.yml` (paths and deployed-asset hashes) list the new files.
+- Test: new `test/card-preview.browser.cjs` (synthetic 16s HLS with 320x180 and 1280x720 renditions, a 5s MP4, hls.js 1.5.18). Set `CARD_PREVIEW_SCREENSHOT_DIR` to save rest/playing/after screenshots.
+- Known limits:
+  - Each Channel preview asks the API for a fresh signed address (as opening the player does); Replay reuses its detail cache.
+  - Lengths are remembered in memory only, so after a reload cards show no length until previewed again. Showing the length before any preview needs a length field in the list response; that is not confirmed.
+  - Headless Chromium checks the behavior; the feel on the user's Mac is not measured.
+- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium): `card-preview` passes. The full local run is in progress; results follow in the next commit.
+
+## Finished card videos return to 0:00 — 2026-12-07 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. Merging and deploying wait for the user's approval.
 - Request: "영상탭에서 영상보면 다시 재생바가 00:00으로 돌아가면좋겠어 음성탭도같이".
   - Gallery audio already returned to the start (`small-player-layout` asserted it before), so audio is unchanged.
   - Card and conversation videos (`web-compact-player.js`) used to keep a full bar after the rewind (PR #183, extra 4). Now the bar and time return to 0:00 when the video ends, like audio. The `item.finished` state is removed.
   - The big players (Replay, Channel, the enlarged view) still show a full bar at the end. This keeps the user's earlier request for the enlarged view.
-- `web-compact-player.js` is now `?v=rewind-20261207`.
+- `web-compact-player.js` was `?v=rewind-20261207`; the hover preview above moves it to `?v=card-preview-20261207`.
 - Tests changed for the requested behavior (the assertions are not weakened; they check the new behavior):
   - `compact-video-player`: a finished video shows value 0, `--played` 0% and `0:00` (also for a stream that ends 0.437s before its reported length). This fails on the previous player.
   - `small-player-layout`: both finished video and audio return their bar to 0 and keep a known length.

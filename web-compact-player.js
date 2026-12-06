@@ -46,7 +46,8 @@
  };
  const icon=path=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
  const paintIcon=(button,markup)=>{const old=button.querySelector(':scope > svg');if(old)old.outerHTML=markup;else button.insertAdjacentHTML('beforeend',markup);};
- const protectedVideo=video=>video.id==='lightboxVideo'||!!video.closest('.modern-video-stage,.live-player-stage,.live-stage,.replay-page-stage,.channel-player-stage');
+ // Card hover previews (web-card-preview.js) are silent thumbnails with no controls.
+ const protectedVideo=video=>video.id==='lightboxVideo'||video.classList.contains('card-preview-video')||!!video.closest('.modern-video-stage,.live-player-stage,.live-stage,.replay-page-stage,.channel-player-stage');
  const format=value=>{
   if(!Number.isFinite(value)||value<0)return '—:—';
   const seconds=Math.floor(value),minutes=Math.floor(seconds/60);

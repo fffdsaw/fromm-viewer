@@ -30,8 +30,8 @@ try{
   requestAnimationFrame(()=>{const gap=Math.abs(document.querySelector('.pc-scroll-edge').getBoundingClientRect().top-(h.getBoundingClientRect().bottom-1));row.remove();done(gap);});});}));
  assert.ok(lag<=1,'the edge follows a resized header in the same frame ('+lag+'px)');
  await page.waitForFunction(()=>{const e=document.querySelector('.pc-scroll-edge').getBoundingClientRect(),h=document.querySelector('.viewer-header').getBoundingClientRect();return Math.abs(e.top-(h.bottom-1))<=1;});
- // The PC rail card sits below the header (header menus open over it), still above the edge.
- assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.z<geo.sidebar&&geo.sidebar<geo.header,'search dock, header and sidebar card stay above the edge');
+ // The PC rail card comes in from the window top over the header; both stay above the edge.
+ assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.z<geo.sidebar&&geo.sidebar>geo.header,'search dock, header and sidebar card stay above the edge; the card over the header');
 
  // Content under the band fades toward the page; below the band it is untouched.
  const probe=async()=>{

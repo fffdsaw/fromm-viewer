@@ -48,7 +48,7 @@ async function authTools(p,name,size){
    const {page:p,context,errors}=await open(browser,server.url,{width,height:900});
    await p.evaluate(()=>{localStorage.setItem(AUTH_EXPIRY_KEY,String(Date.now()+(325*60+56)*60000));syncTokenCountdown();});
    const geometry=()=>p.evaluate(()=>Object.fromEntries(['#sidebar','.glowme-nav','#rooms'].map(s=>[s,document.querySelector(s).getBoundingClientRect().toJSON()])));
-   // The rail is a card 12px below the full-width header; it follows the header's height (taller with the media row).
+   // The rail is a card 12px from the window top, over the full-width header's left end; it does not follow the header's height.
    // At rest it is out of view; brought in (as from the left edge), it lies over the content, which keeps the full width.
    assert.ok((await geometry())['#sidebar'].right<=0,`${width}: the card rests out of view`);
    await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForFunction(()=>{const rail=document.querySelector('#sidebar');return rail.getBoundingClientRect().left===12&&!rail.getAnimations().some(a=>a.playState==='running');});
@@ -62,7 +62,7 @@ async function authTools(p,name,size){
     assert.ok(g['#sidebar'].bottom<=900-12+1&&g['#sidebar'].bottom>900-12-step,`${width} ${name}: card capped at the window `+JSON.stringify({bottom:g['#sidebar'].bottom,step}));
     assert.ok(Math.abs(g['.glowme-nav'].height-baseline['.glowme-nav'].height)<1,`${width} ${name} stable kinds`);
     for(const sel of Object.keys(g)){assert.ok(Math.abs(g[sel].top-baseline[sel].top-shift)<1,`${width} ${name} ${sel} moves with the card`);}
-    const h=await p.locator('.viewer-header').boundingBox();assert.ok(h.x===12&&Math.abs(h.y+h.height+12-g['#sidebar'].top)<1,`${width} ${name}: card 12px below the full-width header`);
+    const h=await p.locator('.viewer-header').boundingBox();assert.ok(h.x===12&&Math.abs(g['#sidebar'].top-12)<1&&Math.abs(shift)<1,`${width} ${name}: card 12px from the window top over the full-width header, whatever its height`);
     assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.main')).marginLeft),'0px',`${width} ${name}: the content keeps the full width under the card`);
     const bar=await p.locator('.topbar').boundingBox();assert.ok(bar.height>=70&&bar.height<=74,'all PC tabs use the media header height');
     if(!['live','replay','channel'].includes(name)){

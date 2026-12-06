@@ -424,7 +424,7 @@
   new ResizeObserver(fitArtistRail).observe(artists);
   // The PC card starts 12px below the header (sticky at 12px), whose height changes with the view.
   // The card's whole-row list height depends on its top and the window height: refit when either changes and after the glide.
-  new ResizeObserver(()=>{if(mediaPC.matches)fitArtistRail();}).observe($('.viewer-header'));
+  new ResizeObserver(()=>{document.documentElement.style.setProperty('--pc-rail-edge-top',12+$('.viewer-header').offsetHeight+12+'px');if(mediaPC.matches)fitArtistRail();}).observe($('.viewer-header'));
   window.addEventListener('resize',()=>{if(mediaPC.matches)fitArtistRail();},{passive:true});
   sidebar.addEventListener('transitionend',event=>{if(event.target===sidebar&&mediaPC.matches&&['top','max-height'].includes(event.propertyName))fitArtistRail();});
   new MutationObserver(decorateRooms).observe($('#rooms'),{childList:true});decorateRooms();

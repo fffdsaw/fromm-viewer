@@ -3,11 +3,11 @@
 Branch `claude/fromweb-security-audit-owlkv6`, PR #183 (not merged or deployed). Header mockups showed the sidebar card moving with the header's one or two rows. The user chose: the card comes in from the very top like the old logo rail, but without the logo; it appears when the pointer reaches the left edge and leaves when it goes away (the existing reveal/hide behavior).
 
 - `glowme-controls.css`: the PC card is `inset:12px auto auto 12px`, `max-height:calc(100dvh - 24px)`, `z-index:490` (over the header at 480), transform transition only. It no longer follows `--pc-rail-top`.
-- `glowme.css`: `#railEdge` covers the whole left edge (`top:0`) at `z-index:495`, above the header and the card. It has to stay above the card: with the strip under it, a card sliding out took the pointer off the strip and the next edge reveal never fired (`pc-view-switch` timed out at line 68).
-- `web-glowme.js`: the header ResizeObserver no longer sets `--pc-rail-top`; it only refits the artist list.
+- `glowme.css`: `#railEdge` still starts below the header (`--pc-rail-edge-top`, set by the header ResizeObserver), so a pointer coming from the browser toolbar into the top-left corner does not bring the card in (a first try with `top:0` made `collection-header` fail: its `mouse.move(0,0)` brought the card over the first card it clicks). It is at `z-index:495`, above the header and the card. It has to stay above the card: with the strip under it, a card sliding out took the pointer off the strip and the next edge reveal never fired (`pc-view-switch` timed out at line 68).
+- `web-glowme.js`: the header ResizeObserver sets `--pc-rail-edge-top` (for the edge strip only) instead of `--pc-rail-top`.
 - The rail head (logo) stays hidden on PC. While the card is in, it covers the header's left end (avatar and artist name).
 - Versions: `glowme.css`, `glowme-controls.css`, `web-glowme.js` at `?v=rail-top-20261206`.
-- Tests: `pc-view-switch`, `conversation-header-rail` and `glowme-phase3` asserted "12px below the header" (and rail z-index under the header). They now assert the card top is 12px from the window and its z-index is above the header. Units: 286 passed. The full browser set was running at this checkpoint.
+- Tests: `pc-view-switch`, `conversation-header-rail`, `glowme-phase3`, `pc-layout` (CI failure on `1bb0182`) and `glass-light` asserted "12px below the header" (and rail z-index under the header). They now assert the card top is 12px from the window and its z-index is above the header. Units: 286 passed. After the edge-strip fix: `pc-layout`, `glass-light`, `collection-header`, `pc-view-switch`, `conversation-header-rail`, `glowme-phase3` pass locally; CI covers the rest.
 - Header 1↔2 rows and the sort control shape are still open; the user found the mockups too complex and moved to the sidebar first.
 
 ## PiP "back to tab" returns to the big player (PC) — 2026-12-06 Korea

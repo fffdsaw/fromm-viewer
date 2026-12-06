@@ -769,10 +769,11 @@ html.glowme .reply-content{color:#244c42}
  .glowme-phase3.pc-layout{--pc-rail-card:236px}
  .glowme-phase3.pc-layout .main,.glowme-phase3.pc-layout[data-glow-layout="pinned"] .main{margin-left:0}
  .glowme-phase3.pc-layout .viewer-header,.glowme-phase3.pc-layout[data-glow-layout="pinned"] .viewer-header{margin-left:0;width:100%}
- /* The whole left edge, as the card starts at the top; a pointer only passing by does not bring it in (intent delay).
-    Above the header (480) and the card (490): a card sliding out cannot take the pointer off the edge. While the
-    card is in, the strip only covers its 8px padding and counts as part of the card. */
- .glowme-phase3.pc-layout #railEdge{display:block;position:fixed;left:0;top:0;bottom:0;width:20px;z-index:495}
+ /* The strip starts below the header although the card starts at the top: a pointer coming down from the browser
+    toolbar at the corner does not bring the card in. Above the header (480) and the card (490): a card sliding out
+    cannot take the pointer off the edge. While the card is in, the strip only covers its 8px padding and counts as
+    part of the card. */
+ .glowme-phase3.pc-layout #railEdge{display:block;position:fixed;left:0;top:var(--pc-rail-edge-top,104px);bottom:0;width:20px;z-index:495}
 }
 
 @media(min-width:701px) and (hover:hover) and (pointer:fine){

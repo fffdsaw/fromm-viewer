@@ -73,11 +73,11 @@ const fixture=path.join(fixtureDir,'compact.mp4');
   const [above,below]=await page.evaluate(async png=>{const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+png)).blob()),canvas=new OffscreenCanvas(image.width,image.height),ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
    const px=y=>[...ctx.getImageData(Math.floor(image.width/2),Math.floor(y*image.height),1,1).data].slice(0,3).join(',');return [px(.1),px(.9)];},(await level.screenshot()).toString('base64'));
   assert.notEqual(above,below,'the level is not filled above the current volume');
-  // A stream that ends a little before its reported duration still fills the bar (also off the 0.1s grid),
-  // and the bar stays full after the rewind.
+  // A finished card video rewinds: the bar and time return to 0:00 (as gallery audio does), also for a
+  // stream that ends a little before its reported duration.
   await gallery.evaluate(video=>{const real=video.duration;Object.defineProperty(video,'duration',{configurable:true,get:()=>real+.437});video.muted=true;video.playbackRate=8;return video.play();});
   await page.waitForFunction(()=>{const video=document.querySelector('.media-card[data-message-id="compact-gallery"] video');return video.paused&&video.currentTime===0;},null,{timeout:10000});
-  assert.deepEqual(await page.locator('.mvc-compact-controls .mvc-seek').evaluate(seek=>[seek.value===seek.max,seek.style.getPropertyValue('--played')]),[true,'100%'],'the finished video shows a full bar');
+  assert.deepEqual(await page.locator('.mvc-compact-controls').evaluate(c=>{const seek=c.querySelector('.mvc-seek');return [Number(seek.value),seek.style.getPropertyValue('--played'),c.querySelector('.mvc-time').textContent.split(' / ')[0]];}),[0,'0%','0:00'],'the finished video returns to 0:00');
   // Playing again starts from the beginning with the bar back at the start; the steps below continue with it playing.
   await gallery.evaluate(video=>{delete video.duration;video.playbackRate=1;video.muted=false;return video.play();});
   await page.waitForFunction(()=>{const seek=document.querySelector('.mvc-compact-controls .mvc-seek');return parseFloat(seek.style.getPropertyValue('--played'))<50;});

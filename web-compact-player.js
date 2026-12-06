@@ -46,7 +46,8 @@
  };
  const icon=path=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
  const paintIcon=(button,markup)=>{const old=button.querySelector(':scope > svg');if(old)old.outerHTML=markup;else button.insertAdjacentHTML('beforeend',markup);};
- const protectedVideo=video=>video.id==='lightboxVideo'||!!video.closest('.modern-video-stage,.live-player-stage,.live-stage,.replay-page-stage,.channel-player-stage');
+ // Card hover previews (web-card-preview.js) are silent thumbnails with no controls.
+ const protectedVideo=video=>video.id==='lightboxVideo'||video.classList.contains('card-preview-video')||!!video.closest('.modern-video-stage,.live-player-stage,.live-stage,.replay-page-stage,.channel-player-stage');
  const format=value=>{
   if(!Number.isFinite(value)||value<0)return '—:—';
   const seconds=Math.floor(value),minutes=Math.floor(seconds/60);
@@ -78,9 +79,8 @@
   const sync=()=>{
    const duration=video.duration,valid=Number.isFinite(duration)&&duration>0;
    seek.disabled=!valid;if(valid)seek.max=String(duration);
-   // A finished video fills the bar (streams can end a little before their reported duration) and keeps it
-   // full after the rewind below, until playback or a seek starts again.
-   const at=valid&&(video.ended||item.finished)?duration:video.currentTime;
+   // A finished video rewinds: the bar and time return to 0:00, as gallery audio does.
+   const at=video.currentTime;
    if(!item.dragging)seek.value=String(valid?Math.min(at,duration):0);
    const shown=item.dragging?Number(seek.value):at;
    const label=`${format(shown)} / ${format(valid?duration:knownLength(video))}`;
@@ -105,7 +105,7 @@
   window.FrommSmallPlayer.bindVolume(controls,{signal:events.signal,onChange:reveal,media:video});
   listen(volume,'input',()=>{video.volume=Number(volume.value);video.muted=false;sync();});
   listen(seek,'pointerdown',()=>{item.dragging=true;reveal();});
-  listen(seek,'input',()=>{item.finished=false;if(!seek.disabled)video.currentTime=Number(seek.value);item.dragging=true;sync();reveal();});
+  listen(seek,'input',()=>{if(!seek.disabled)video.currentTime=Number(seek.value);item.dragging=true;sync();reveal();});
   listen(seek,'change',()=>{item.dragging=false;sync();reveal();});
   listen(doc,'pointerup',()=>{if(item.dragging){item.dragging=false;sync();reveal();}});
   // Keep picture click/double-click owned by the existing selection and
@@ -136,8 +136,7 @@
   for(const type of ['loadedmetadata','durationchange','timeupdate','seeking','seeked','play','playing','volumechange','emptied','ended'])listen(video,type,sync);
   for(const type of ['loadedmetadata','seeking','seeked','play','playing','pause','volumechange','emptied'])listen(video,type,reveal);
   listen(video,'pause',()=>{sync();reveal();if(!item.visible)dispose(video,item);});
-  listen(video,'ended',()=>{item.finished=true;video.pause();item.dragging=false;video.currentTime=0;sync();reveal();if(!item.visible)dispose(video,item);});
-  listen(video,'play',()=>{if(item.finished){item.finished=false;sync();}});
+  listen(video,'ended',()=>{video.pause();item.dragging=false;video.currentTime=0;sync();reveal();if(!item.visible)dispose(video,item);});
   listen(doc,'fullscreenchange',reveal);
   sync();
  }

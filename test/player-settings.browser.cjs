@@ -39,8 +39,9 @@ const media=fs.readFileSync(path.join(temp,'fixture.mp4'));
     const turn=()=>page.waitForFunction(()=>{const svg=document.querySelector('.mvc-settings>summary svg');return !svg.getAnimations().length;}).then(()=>summary.locator('svg').evaluate(svg=>getComputedStyle(svg).transform));
     await summary.click();assert.match(await turn(),/^matrix\((0|6\.\d+e-17), 1, -1, (0|6\.\d+e-17), 0, 0\)$/,'the gear turns a quarter while the menu opens');
     await summary.click();assert.equal(await turn(),'none','and turns back when it closes');
-    // A video that ends a little before its reported duration (streams) still fills the bar to the end.
-    await video.evaluate(v=>{const real=v.duration;v.loop=false;Object.defineProperty(v,'duration',{configurable:true,get:()=>real+.4});v.playbackRate=8;});
+    // A video that ends a little before its reported duration (streams) still fills the bar to the end,
+    // also when that length is not a whole number of tenths (the bar used to stop on the last 0.1s step).
+    await video.evaluate(v=>{const real=v.duration;v.loop=false;Object.defineProperty(v,'duration',{configurable:true,get:()=>real+.437});v.playbackRate=8;});
     await page.waitForFunction(()=>document.querySelector('#menuTestVideo').ended,null,{timeout:15000});
     assert.deepEqual(await page.locator('.mvc-seek').evaluate(s=>[s.value===s.max,s.style.getPropertyValue('--played')]),[true,'100%'],'the finished video shows a full bar');
     await video.evaluate(async v=>{delete v.duration;v.loop=true;v.playbackRate=1;v.currentTime=0;await v.play();});

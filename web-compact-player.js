@@ -4,6 +4,37 @@
  'use strict';
  const watched=new Set(),players=new Map();
  let removalObserver=null;
+ // Cards keep preload="none" (no media requests while scrolling), so their length is unknown until played.
+ // Visible ones read just the file's metadata, two at a time, on a separate detached element; each length
+ // is kept for the session and shown as "0:00 / 0:34" before the first play.
+ const lengths=new Map(),lengthQueue=new Set(),lengthProbes=new Map();
+ const lengthSource=video=>{const src=video.getAttribute('src')||'';return /^https?:/i.test(src)?src:'';};
+ const needsLength=video=>video.isConnected&&video.preload==='none'&&video.readyState===0&&!!lengthSource(video)&&!lengths.has(lengthSource(video));
+ function lengthDone(src,value){
+  if(Number.isFinite(value)&&value>0)lengths.set(src,value);
+  for(const [video,item] of players)if(lengthSource(video)===src)item.sync();
+ }
+ function pumpLengths(){
+  for(const video of lengthQueue){
+   if(lengthProbes.size>=2||document.hidden)break;
+   lengthQueue.delete(video);
+   const src=lengthSource(video);
+   if(!needsLength(video)||lengthProbes.has(src))continue;
+   const probe=document.createElement('video'),finish=value=>{
+    if(lengthProbes.get(src)!==probe)return;
+    lengthProbes.delete(src);clearTimeout(timer);probe.onloadedmetadata=probe.onerror=null;
+    probe.removeAttribute('src');probe.load();lengthDone(src,value);pumpLengths();
+   },timer=setTimeout(()=>finish(NaN),8000);
+   lengthProbes.set(src,probe);
+   probe.muted=true;probe.preload='metadata';
+   probe.onloadedmetadata=()=>finish(probe.duration);probe.onerror=()=>finish(NaN);
+   probe.src=src;
+  }
+ }
+ function wantLength(video,visible){
+  if(visible&&needsLength(video))lengthQueue.add(video);else lengthQueue.delete(video);
+  pumpLengths();
+ }
  const icons={
   play:'<path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/>',
   pause:'<path d="M8 5v14M16 5v14"/>',
@@ -33,7 +64,7 @@
   controls.className='modern-video-controls mvc-compact-controls small-player';
   controls.setAttribute('role','group');controls.setAttribute('aria-label','영상 재생 컨트롤');
   controls.innerHTML='<div class="mvc-panel">'+window.FrommSmallPlayer.markup()+'</div>';
-  const item={stage,controls,events,nativeControls:video.controls,changedTabIndex:stage.tabIndex<0,timer:0,dragging:false,hovered:false,keyboardMode:false,visible:true};
+  const item={stage,controls,events,nativeControls:video.controls,changedTabIndex:stage.tabIndex<0,timer:0,dragging:false,hovered:false,keyboardMode:false,visible:true,sync:()=>{}};
   const $=selector=>controls.querySelector(selector),seek=$('.mvc-seek'),play=$('[data-compact="play"]'),sound=$('[data-compact="sound"]'),volume=$('.mvc-volume');
   const listen=(target,type,fn,options={})=>target.addEventListener(type,fn,{...options,signal:events.signal});
   const reveal=()=>{
@@ -49,7 +80,7 @@
    const at=valid&&(video.ended||item.finished)?duration:video.currentTime;
    if(!item.dragging)seek.value=String(valid?Math.min(at,duration):0);
    const shown=item.dragging?Number(seek.value):at;
-   const label=`${format(shown)} / ${format(duration)}`;
+   const label=`${format(shown)} / ${format(valid?duration:lengths.get(lengthSource(video)))}`;
    seek.setAttribute('aria-valuetext',label);seek.style.setProperty('--played',`${valid?Math.min(100,Number(seek.value)/duration*100):0}%`);
    $('.mvc-time').textContent=label;
    const playing=!video.paused&&!video.ended;
@@ -60,6 +91,7 @@
    window.FrommSmallPlayer.progress(seek,valid?Number(seek.value)/duration*100:0);
    controls.dataset.playing=String(playing);
   };
+  item.sync=sync;
   const toggle=()=>{if(video.paused||video.ended){if(video.ended)video.currentTime=0;video.play().catch(()=>{});}else video.pause();reveal();};
   const fullscreen=async()=>{try{if(doc.fullscreenElement===stage)await doc.exitFullscreen();else if(stage.requestFullscreen)await stage.requestFullscreen();else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();}catch{}reveal();};
   stage.classList.add('mvc-compact-stage');if(item.changedTabIndex)stage.tabIndex=0;
@@ -116,6 +148,7 @@
   for(const entry of entries){const video=entry.target,item=players.get(video);
    if(entry.isIntersecting){if(item)item.visible=true;enhance(video);}
    else if(item){item.visible=false;if(video.paused)dispose(video,item);}
+   wantLength(video,entry.isIntersecting);
   }
  }):null;
  function cleanupDetached(removed){
@@ -125,7 +158,7 @@
    if(node instanceof HTMLVideoElement)videos.add(node);
    node.querySelectorAll('video').forEach(video=>videos.add(video));
   }
-  for(const video of videos)if(!video.isConnected){const item=players.get(video);if(item)dispose(video,item);visibility?.unobserve(video);watched.delete(video);}
+  for(const video of videos)if(!video.isConnected){const item=players.get(video);if(item)dispose(video,item);visibility?.unobserve(video);watched.delete(video);lengthQueue.delete(video);}
  }
  function observe(){
   if(!document.body||removalObserver)return;
@@ -136,8 +169,9 @@
   });removalObserver.observe(document.body,{childList:true,subtree:true});
  }
  track(document);observe();
+ document.addEventListener('visibilitychange',pumpLengths);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const [video,item]of players)if(video.paused&&!item.controls.contains(document.activeElement))dispose(video,item);});
  window.addEventListener('pagehide',()=>{for(const [video,item]of players)dispose(video,item);visibility?.disconnect();removalObserver?.disconnect();removalObserver=null;watched.clear();});
  window.addEventListener('pageshow',()=>{if(!removalObserver){track(document);observe();}});
- window.FrommCompactPlayer=Object.freeze({track,get count(){return players.size;}});
+ window.FrommCompactPlayer=Object.freeze({track,get count(){return players.size;},length:src=>lengths.get(src)});
 })();

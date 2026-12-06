@@ -73,8 +73,9 @@ const fixture=path.join(fixtureDir,'compact.mp4');
   const [above,below]=await page.evaluate(async png=>{const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+png)).blob()),canvas=new OffscreenCanvas(image.width,image.height),ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
    const px=y=>[...ctx.getImageData(Math.floor(image.width/2),Math.floor(y*image.height),1,1).data].slice(0,3).join(',');return [px(.1),px(.9)];},(await level.screenshot()).toString('base64'));
   assert.notEqual(above,below,'the level is not filled above the current volume');
-  // A stream that ends a little before its reported duration still fills the bar, and the bar stays full after the rewind.
-  await gallery.evaluate(video=>{const real=video.duration;Object.defineProperty(video,'duration',{configurable:true,get:()=>real+.4});video.muted=true;video.playbackRate=8;return video.play();});
+  // A stream that ends a little before its reported duration still fills the bar (also off the 0.1s grid),
+  // and the bar stays full after the rewind.
+  await gallery.evaluate(video=>{const real=video.duration;Object.defineProperty(video,'duration',{configurable:true,get:()=>real+.437});video.muted=true;video.playbackRate=8;return video.play();});
   await page.waitForFunction(()=>{const video=document.querySelector('.media-card[data-message-id="compact-gallery"] video');return video.paused&&video.currentTime===0;},null,{timeout:10000});
   assert.deepEqual(await page.locator('.mvc-compact-controls .mvc-seek').evaluate(seek=>[seek.value===seek.max,seek.style.getPropertyValue('--played')]),[true,'100%'],'the finished video shows a full bar');
   // Playing again starts from the beginning with the bar back at the start; the steps below continue with it playing.
@@ -108,6 +109,24 @@ const fixture=path.join(fixtureDir,'compact.mp4');
   await page.waitForFunction(()=>document.querySelector('#timeline .msg[data-message-id="compact-chat"] video').controls,'', {timeout:5000});
   assert.deepEqual(errors,[]);
   await context.close();
+  // A card with a poster stays preload="none", yet shows its length before the first play: visible cards
+  // read only the file's metadata on a detached element; cards far below are not requested.
+  {
+   const {page,context,errors}=await open(high,server.url,{width:1440,height:900}),requests={near:0,far:0};
+   for(const name of ['near','far'])await page.route(`**/${name}.mp4`,route=>{requests[name]++;return route.fulfill({contentType:'video/mp4',body:fs.readFileSync(fixture)});});
+   await page.route('**/poster.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#6b8099"/></svg>'}));
+   await page.evaluate(()=>{
+    const timeline=document.querySelector('#timeline'),card=name=>renderMediaCard({messageId:`length-${name}`,type:'video',content:`https://fixture.test/${name}.mp4`,thumbnail:'https://fixture.test/poster.svg',createdAt:1791534600000});
+    const spacer=document.createElement('div');spacer.style.height='4000px';
+    timeline.prepend(card('near'),spacer,card('far'));scrollTo(0,0);
+   });
+   const near=page.locator('.media-card[data-message-id="length-near"]');
+   await page.waitForFunction(()=>document.querySelector('.media-card[data-message-id="length-near"] .mvc-time')?.textContent==='0:00 / 0:12',null,{timeout:10000});
+   assert.deepEqual(await near.locator('video').evaluate(video=>[video.preload,video.readyState]),['none',0],'the card video itself is still not loaded');
+   assert.equal(await page.evaluate(()=>FrommCompactPlayer.length('https://fixture.test/near.mp4')),12,'the length is remembered');
+   assert.equal(requests.far,0,'a card far below the view reads nothing');
+   assert.deepEqual(errors,[]);await context.close();
+  }
   const mobile=await open(browser,server.url,{width:390,height:844});
   await mobile.page.route('**/compact.mp4',route=>route.fulfill({contentType:'video/mp4',body:fs.readFileSync(fixture)}));
   await mobile.page.evaluate(()=>{const card=renderMediaCard({messageId:'mobile-video',type:'video',content:'https://fixture.test/compact.mp4',createdAt:1791534600000});document.querySelector('#timeline').prepend(card);scrollTo(0,0);});
@@ -125,6 +144,6 @@ const fixture=path.join(fixtureDir,'compact.mp4');
   assert.equal(await mobileVideo.evaluate(video=>video.paused),true,'touch toggles playback');
   assert.equal(await mobile.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'compact controls fit a narrow viewport');
   assert.deepEqual(mobile.errors,[]);await mobile.context.close();
-  console.log('Desktop/mobile gallery and conversation compact player; shared audio controls/cover, playback, seek, volume, fade, touch and offscreen cleanup PASS');
+  console.log('Desktop/mobile gallery and conversation compact player; length before play, shared audio controls/cover, playback, seek, volume, fade, touch and offscreen cleanup PASS');
  }finally{await browser.close();await server.close();fs.rmSync(fixtureDir,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

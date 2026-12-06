@@ -1,6 +1,29 @@
-## Channel refresh ↻ centred in its round button (PC) — 2026-12-06 Korea (latest)
+## Finished bar on short videos, card lengths before play, group kept between Channel and Replay — 2026-12-06 Korea (latest)
 
-- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main` (PR #183 is already merged). Not merged or deployed yet.
+Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. The user approved merging and deploying once checks pass ("응 수정하고 병합배포까지해줘").
+
+1. Seek bar stops short of the end on a finished video (the user saw it in the media tab's enlarged view).
+   - Cause: the seek bars used `step="0.1"`, so a length such as 3.067s snapped to 3.0. The PR #183 fix already set the value to the duration on `ended`, but the snap undid it. In Chromium, `ended` itself fired for every test file tried (audio longer or shorter than video, fragmented MP4, an offset start).
+   - Fix: `step="any"` on `.mvc-seek` (big players in `index.html`) and on `.small-player-seek` (`web-small-player.js`). Gallery audio shares that markup, so it gets the same step. The conversation's own audio markup in `web-chat-audio.js` keeps 0.1, because its bar returns to 0 at the end.
+   - Tests: `player-settings` and `compact-video-player` now fake a reported length 0.437s longer than the file (it was 0.4, which sits on the 0.1 grid). Both fail on the old step and pass now.
+2. Cards showed `0:00 / —:—` until played.
+   - Cards with a poster stay `preload="none"`.
+   - `web-compact-player.js` now reads the length of visible cards on a detached `<video preload="metadata">`: two at a time, an 8s limit, stopped while the tab is hidden. The element's `src` is dropped after reading.
+   - The length is kept per URL for the session and shown as `0:00 / 0:34`. The card's own video stays unloaded. A card that leaves the view before its turn is dropped from the queue.
+   - `FrommCompactPlayer.length(src)` exposes the remembered value.
+   - Test: in `compact-video-player`, a poster card shows `0:00 / 0:12` with its video still `preload="none"` and `readyState` 0, and a card 4000px below makes no request. This fails without the change.
+3. PC: picking a group in Channel and then Replay in the content menu showed the first group.
+   - Cause: Replay keeps its own `state.live.replayFilter`, which falls back to the first subscribed channel.
+   - Fix: `selectChannelContent` in `web-morph-menu.js` carries `channelVideoState.channelId` into `replayFilter` (it cancels any older Replay list request) and carries `replayFilter` back into Channel (it clears the artist member and aborts the older Channel request).
+   - Test: in `pc-view-switch`, with a second synthetic channel, both directions are checked. This fails without the change.
+- Versions: `web-small-player.js` and `web-compact-player.js` are now `?v=seek-length-20261206`. `web-glass.js` is now `?v=channel-group-20261206`, and it imports `web-morph-menu.js?v=channel-group-20261206`.
+- Limits:
+  - The real cause of item 1 on the user's video was not reproduced with their file. Only the 0.1s snap was found and fixed.
+  - Item 2 adds one small metadata request per visible poster video. The lengths are not kept after a reload.
+
+## Channel refresh ↻ centred in its round button (PC) — 2026-12-06 Korea
+
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #184 (all 10 checks passed). Merged into `main` as `db3004e` with the user's approval. "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - Cause: `#channelRefresh` was a block box, so its ↻ glyph sat about 10px left of centre, while the chat refresh `#scanBtn` is a grid and was centred. Both buttons share the same position and size (42x42, 15px from the right).
 - Fix: `glowme-controls.css` makes `#channelRefresh` in the PC header `display:grid; place-items:center`. `index.html` bumps it to `glowme-controls.css?v=refresh-center-20261206`. Mobile is unchanged.
 - Test: `test/pc-view-switch.browser.cjs` checks that the Channel glyph centre is within 0.5px of the button centre. It fails on the old CSS and passes with the fix.

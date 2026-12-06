@@ -129,6 +129,20 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.deepEqual((await menuValues(page)).filter(([,,checked])=>checked==='true').map(([value])=>value),['video']);
   await closeMenu(page);
 
+  // The group picked in Channel stays when the menu switches to Replay, and the one picked in Replay stays back in Channel
+  // (Replay used to fall back to the first group).
+  await page.evaluate(()=>{state.live.channels=[...state.live.channels,{id:'fixture-second',channelName:'둘째 채널',isSubscribed:true}];return selectChannelVideos('fixture-second');});
+  await openContentMenu(page);await page.locator('.morph-menu-content [data-morph-value="replay"]').click();
+  await page.waitForFunction(()=>state.live.centerMode==='replay');
+  assert.equal(await page.evaluate(()=>state.live.replayFilter),'fixture-second','Replay opens on the group picked in Channel');
+  assert.equal(await page.locator('.replay-filter.active').getAttribute('data-replay-filter'),'fixture-second');
+  await page.evaluate(()=>setReplayFilter('fixture-channel'));
+  await openContentMenu(page);await page.locator('.morph-menu-content [data-morph-value="video"]').click();
+  await page.waitForFunction(()=>state.live.centerMode==='channel');
+  assert.equal(await page.evaluate(()=>channelVideoState.channelId),'fixture-channel','Channel opens on the group picked in Replay');
+  assert.equal(await page.locator('.replay-filter.active').getAttribute('data-channel-video-filter'),'fixture-channel');
+  await page.evaluate(()=>{state.live.channels=state.live.channels.filter(c=>c.id==='fixture-channel');renderLiveView();});
+
   // The card's kinds return to the artist's conversation.
   await revealRail(page);await page.locator('.glowme-nav [data-glow-nav="all"]').click();await page.waitForFunction(()=>state.filter==='all');
   assert.deepEqual(await views.evaluateAll(es=>es.map(e=>e.getAttribute('aria-current'))),['false','false']);

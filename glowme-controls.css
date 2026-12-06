@@ -421,13 +421,11 @@
 }
 }
 
-/* PC header: 대화, LIVE and Channel as quiet text links beside the refresh button (the current view is underlined),
-   and no rail: the artist and the conversation kind are picked in the header; login time, settings and logout
-   sit at the end of the artist list. Replay is in Channel's content menu.
+/* PC header: LIVE and Channel as quiet text links beside the refresh button (the current view is underlined).
+   Login time, settings and logout sit at the bottom of the rail instead, and
+   the rail drops LIVE/Replay/Channel (Replay is in Channel's content menu).
    Phones and tablets keep their header and rail as they are. */
-#pcViewSwitch,#pcArtistPicker,#pcFilterPicker,#pcPicker,.rail-foot,#timeline .replay-content-tabs{display:none}
-/* The kind button shares the content-menu trigger class; keep it off phones and tablets. */
-:root.glowme.glowme-phase3 #pcFilterPicker{display:none}
+#pcViewSwitch,.rail-foot,#timeline .replay-content-tabs{display:none}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .glowme.glowme-phase3.pc-layout .topbar :is(#tokenLifeWrap,#logoutMiniBtn){display:none!important}
  .glowme.glowme-phase3.pc-layout .viewer-header .topbar .header-icon-cluster:has(#pcViewSwitch)::before{display:none!important}
@@ -452,86 +450,50 @@
  .glowme-live-broadcasting #pcViewSwitch .pc-view-dot{background:#e52f42;animation:pc-live-pulse 1.8s ease-out infinite}
  @keyframes pc-live-pulse{0%{box-shadow:0 0 0 0 #e52f4266}70%,100%{box-shadow:0 0 0 6px #e52f4200}}
 
- /* No rail on PC (the user chose the header pickers over a rail that looks empty with a few artists):
-    the artist is picked from the name ⌄, the conversation kind from "전체 대화 ⌄" (like Channel's content
-    menu), and the artist list ends with the login time, settings and logout on one row. */
- .glowme-phase3.pc-layout :is(#sidebar,#railEdge){display:none!important}
- :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcArtistPicker:not(#pc-view-flat){
-  position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:26px;height:28px;min-width:0;min-height:0;margin:0 0 0 -6px;padding:0;
-  border:0!important;border-radius:8px;background:transparent!important;box-shadow:none!important;color:var(--theme-text)!important;cursor:pointer;
- }
- :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcArtistPicker:not(#pc-view-flat):is(:hover,[aria-expanded="true"]){color:var(--theme-accent)!important}
- :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcArtistPicker:focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
- /* Like the links: the ⌄ keeps the scheme's text colour on the dark and Classic light glass; :is(…,*) outranks the accent/hover rule. */
- :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header[data-glass-scheme="dark"] #pcArtistPicker:not(#pc-view-flat):is([aria-expanded],*){color:#f6fbf9!important}
- :root[data-fromm-theme="classic"].glass-light.pc-layout .viewer-header[data-glass-scheme="light"] #pcArtistPicker:not(#pc-view-flat):is([aria-expanded],*){color:#1b1d22!important}
- #pcArtistPicker::before{display:none}
- #pcArtistPicker .filter-chevron{width:18px;height:18px;transition:transform .16s}
- #pcArtistPicker[aria-expanded="true"] .filter-chevron,#pcFilterPicker[aria-expanded="true"] .filter-chevron{transform:rotate(180deg)}
- /* Another artist has new messages. */
- #pcArtistPicker .pc-picker-dot{position:absolute;top:2px;right:0;display:none;width:8px;height:8px;border-radius:50%;background:#e52f42;box-shadow:0 0 0 2px var(--theme-card)}
- #pcArtistPicker.has-unread .pc-picker-dot{display:block}
- .glowme-phase3.pc-layout:not(.pc-collection) :is(#artistTitle,#artistProfileWrap){cursor:pointer}
- .glowme-phase3.pc-layout:not(.pc-collection) .artist-meta-line{overflow:visible}
- /* Narrow PC windows: the counts (also in the kind menu) give way before the name. */
- :root[data-fromm-theme].glowme.glowme-phase3.pc-layout:not(.pc-collection) .viewer-header #artistTitle{flex-shrink:0;max-width:min(360px,45%)}
- :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcFilterPicker{display:inline-flex;flex:none;height:28px;min-height:0;padding:0 9px 0 12px;font-size:14px;white-space:nowrap}
- #pcPicker{
-  position:fixed;z-index:1200;display:flex;flex-direction:column;box-sizing:border-box;width:300px;max-width:calc(100vw - 24px);max-height:var(--pc-picker-max,70vh);padding:8px;
-  border:1px solid var(--theme-line);border-radius:22px;background-color:color-mix(in srgb,var(--theme-card) 92%,transparent);
-  -webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:inset 0 1px 1px #ffffffad,0 18px 40px #0002,0 2px 6px #0001;
-  color:var(--theme-text);font-size:15px;transform-origin:top left;animation:pc-picker-in .16s cubic-bezier(.2,.8,.2,1);
- }
- #pcPicker[hidden]{display:none!important}
- #pcPicker[data-kind="filter"]{width:220px}
- @keyframes pc-picker-in{from{opacity:0;transform:translateY(-4px) scale(.98)}}
- #pcPickerList{display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
- #pcPicker .pc-picker-item{display:flex;align-items:center;gap:12px;flex:none;box-sizing:border-box;width:100%;height:46px;min-height:0;margin:0;padding:0 12px 0 8px;border:0;border-radius:14px;background:transparent;color:var(--theme-text);font:inherit;font-weight:600;text-align:left;cursor:pointer}
- #pcPicker[data-kind="filter"] .pc-picker-item{height:40px;padding:0 12px}
- #pcPicker .pc-picker-item:hover{background:color-mix(in srgb,var(--theme-selected) 60%,transparent)}
- #pcPicker .pc-picker-item[aria-checked="true"]{background:var(--theme-selected);color:var(--theme-accent)}
- #pcPicker .pc-picker-item:focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
- #pcPicker .pc-picker-item>svg{flex:none;width:20px;height:20px}
- .pc-picker-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .pc-picker-count{flex:none;font-size:13px;color:var(--theme-muted);font-variant-numeric:tabular-nums}
- .pc-picker-avatar{position:relative;display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--theme-accent) 18%,var(--theme-card));color:var(--theme-accent)}
- .pc-picker-avatar svg{width:20px;height:20px}
- .pc-picker-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
- .pc-picker-badge{flex:none;box-sizing:border-box;min-width:22px;height:22px;padding:0 7px;border:1px solid color-mix(in srgb,var(--theme-accent) 40%,transparent);border-radius:999px;
-  background:color-mix(in srgb,var(--theme-accent) 14%,var(--theme-card));color:var(--theme-accent);font-size:12px;font-weight:750;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
- /* Account row: a "time 남음" pill, then round settings and logout buttons (the rim mock). */
- #pcPicker .rail-foot{display:flex;flex-direction:row;align-items:center;gap:6px;flex:none;margin-top:6px;padding:10px 2px 2px;border-top:1px solid color-mix(in srgb,var(--theme-line) 60%,transparent)}
- #pcPicker[data-kind="filter"] .rail-foot,#pcPicker .rail-foot [hidden]{display:none!important}
- #pcPicker .rail-token{display:flex;flex-direction:row;align-items:center;gap:7px;flex:0 1 auto;box-sizing:border-box;height:36px;min-width:0;padding:0 14px;
-  border:1px solid color-mix(in srgb,var(--theme-line) 75%,transparent);border-radius:999px;background:color-mix(in srgb,var(--theme-card) 62%,transparent);
-  color:var(--theme-text);font-size:13px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
- #pcPicker .rail-token svg{flex:none;width:17px;height:17px}
- #pcPicker .rail-token-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
- #pcPicker .rail-foot .glass-settings-footer{position:static;display:block;flex:none;width:36px;height:36px;min-height:0;margin:0 0 0 auto}
- :root[data-fromm-theme].glowme.glowme-phase3 #pcPicker .rail-foot :is(#glassSettingsBtn,.rail-logout){
-  display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:36px;height:36px;min-width:0;min-height:0;margin:0;padding:0;
-  border:1px solid color-mix(in srgb,var(--theme-line) 75%,transparent)!important;border-radius:50%;background:color-mix(in srgb,var(--theme-card) 62%,transparent)!important;box-shadow:none!important;
+ /* Rail: no LIVE/Replay/Channel. The foot follows the mock: narrow, the login time, settings and logout stack as plain icons
+    (32px rows leave room for nine artists without scrolling at 1536x838, the reported desktop size); open, one row with a
+    "time 남음" pill on the left and round settings/logout buttons on the right, centred in the closed foot's height
+    (set by setRailOpen), so the artist area keeps its size and nothing moves while the rail opens. */
+ .glowme-phase3.pc-layout .glowme-nav :is([data-glow-nav="live"],[data-glow-nav="replay"],[data-glow-nav="channel"]){display:none!important}
+ .glowme-phase3.pc-layout #sidebar .rail-foot{display:flex;flex-direction:column;gap:0;flex:none;box-sizing:border-box;padding-top:4px;border-top:1px solid color-mix(in srgb,var(--theme-line) 60%,transparent)}
+ .glowme-phase3.pc-layout #sidebar .rail-foot [hidden]{display:none!important}
+ .glowme-phase3.pc-layout #sidebar .rail-token{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;height:32px;margin-inline:-6px;color:var(--theme-text);font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+ .glowme-phase3.pc-layout #sidebar .rail-token svg{flex:none;width:16px;height:16px}
+ .glowme-phase3.pc-layout #sidebar .rail-token-text{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .glowme-phase3.pc-layout #sidebar .rail-token-left{display:none}
+ .glowme-phase3.pc-layout #sidebar .rail-foot .glass-settings-footer{position:static;display:block;width:auto;height:32px;min-height:0;margin:0}
+ :root[data-fromm-theme].glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout){
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;height:32px;min-width:0;min-height:0;margin:0;padding:0;
+  border:1px solid transparent;border-color:transparent!important;border-radius:14px;background:transparent!important;box-shadow:none!important;
   color:var(--theme-text)!important;cursor:pointer;
  }
+ .glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout) svg{flex:none;width:20px;height:20px}
+ /* Open: one row. */
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot{flex-direction:row;align-items:center;gap:6px;padding:8px 2px 0}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token{flex:0 1 auto;flex-direction:row;gap:7px;height:36px;min-width:0;margin:0;padding:0 14px;font-size:13px;
+  border:1px solid color-mix(in srgb,var(--theme-line) 75%,transparent);border-radius:999px;background:color-mix(in srgb,var(--theme-card) 62%,transparent)}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token svg{width:17px;height:17px}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-token-left{display:inline}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot .glass-settings-footer{flex:none;width:36px;height:36px;margin-left:auto}
+ :root[data-fromm-theme].glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout){flex:none;width:36px;height:36px;border-radius:50%;
+  border-color:color-mix(in srgb,var(--theme-line) 75%,transparent)!important;background:color-mix(in srgb,var(--theme-card) 62%,transparent)!important}
  /* Without the settings button (its module did not load), logout takes the right end. */
- #pcPicker .rail-foot .rail-logout{margin-left:auto}
- #pcPicker .rail-foot .glass-settings-footer~.rail-logout{margin-left:0}
- #pcPicker .rail-foot :is(#glassSettingsBtn,.rail-logout) svg{flex:none;width:18px;height:18px}
- :root[data-fromm-theme].glowme.glowme-phase3 #pcPicker .rail-foot :is(#glassSettingsBtn,.rail-logout):is(:hover,:focus-visible){background:color-mix(in srgb,var(--theme-selected) 70%,transparent)!important}
- :root[data-fromm-theme].glowme.glowme-phase3 #pcPicker .rail-foot :is(#glassSettingsBtn,.rail-logout):focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
- /* The settings button's lens face stays out of the row. */
- #pcPicker .rail-foot #glassSettingsBtn>.control-glass-surface{display:none!important}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot .rail-logout{margin-left:auto}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot .glass-settings-footer~.rail-logout{margin-left:0}
+ .glowme-phase3.pc-layout.sidebar-open #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout) svg{width:18px;height:18px}
+ :root[data-fromm-theme].glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout):is(:hover,:focus-visible){background:color-mix(in srgb,var(--theme-selected) 55%,transparent)!important}
+ :root[data-fromm-theme].glowme-phase3.pc-layout #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout):focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
+ /* The settings button's lens face stays out of the foot. */
+ .glowme-phase3.pc-layout #sidebar .rail-foot #glassSettingsBtn>.control-glass-surface{display:none!important}
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout #sidebar[data-glass-scheme="dark"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){color:#f6fbf9!important}
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="dark"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#ffffff47!important;background:#ffffff1f!important}
+ :root[data-fromm-theme="classic"].glass-light.pc-layout #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){color:#1b1d22!important}
+ :root[data-fromm-theme="classic"].glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#0000002e!important;background:#ffffff80!important}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
  .glowme-live-broadcasting #pcViewSwitch .pc-view-dot{animation:none}
- #pcPicker{animation:none}
- :is(#pcArtistPicker,#pcFilterPicker) .filter-chevron{transition:none}
 }
-@media(prefers-reduced-transparency:reduce){#pcPicker{background-color:var(--theme-card);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(forced-colors:active){
- #pcPicker{background:Canvas;border-color:CanvasText;box-shadow:none}
- #pcPicker .pc-picker-item[aria-checked="true"]{background:Highlight;color:HighlightText}
- #pcArtistPicker .pc-picker-dot{background:Highlight}
  #pcViewSwitch .pc-view-dot{background:CanvasText}
  .glowme-live-broadcasting #pcViewSwitch .pc-view-dot{background:Highlight}
  :root[data-fromm-theme].glowme.glowme-phase3.pc-layout .viewer-header #pcViewSwitch>button.active[aria-current="page"]{background-color:Highlight!important;color:HighlightText!important}

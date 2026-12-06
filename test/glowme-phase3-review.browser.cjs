@@ -7,9 +7,7 @@ const luminance=rgb=>rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)
  for(const viewport of [{width:320,height:640},{width:844,height:390},{width:1440,height:900,installed:true}]){
   const {page,context,errors}=await open(browser,server.url,viewport);
   const pc=await page.evaluate(()=>document.documentElement.classList.contains('pc-layout'));
-  // PC has no rail lens (and the installed layout no search button): wait for the optics on the scroll-to-top
-  // button, shown once the conversation is scrolled, then return to where the page was.
-  if(pc){const y=await page.evaluate(()=>scrollY);await page.evaluate(()=>scrollTo(0,900));await page.waitForFunction(()=>document.querySelector('#scrollTopBtn .control-glass-surface')?.style.backdropFilter.includes('url('));await page.evaluate(y=>scrollTo(0,y),y);}
+  if(pc)await page.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('));
   else await page.waitForFunction(()=>window.FrommGlass&&window.FrommControlGlass);
   // PC moved logout to the foot of the rail; refresh is the header's remaining native control there.
   const headerControl=pc?'#scanBtn':'#logoutMiniBtn';

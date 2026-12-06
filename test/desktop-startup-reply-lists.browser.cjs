@@ -1,7 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {serve,open,seed}=require('./helpers/phase3-fixture.cjs');
-const {openArtistList}=require('./helpers/pc-header.cjs');
+const {serve,open,seed,openRail}=require('./helpers/phase3-fixture.cjs');
 (async()=>{const server=await serve(),browser=await chromium.launch();let release=()=>{};try{
  // A cold browser must build the navigation before a slow Native bridge loads.
  const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'}),page=await context.newPage(),errors=[];
@@ -9,16 +8,12 @@ const {openArtistList}=require('./helpers/pc-header.cjs');
  const held=new Promise(r=>release=r);await page.route('**/web-native-live.js*',async route=>{nativeHeld=true;markNative();await held;await route.continue();});
  await page.route('https://fixture.test/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#94d9c4"/></svg>'}));
  await page.goto(server.url,{waitUntil:'commit'});await page.waitForFunction(()=>document.documentElement.classList.contains('glowme-shell-ready'));await nativeStarted;assert.equal(nativeHeld,true);assert.equal(await page.locator('.glowme-nav button').count(),9);assert.equal(await page.locator('.toolbar > [data-filter]').count(),0);await seed(page);
- // PC has no rail (and so no rail logo): the header pickers answer while the Native bridge is still loading.
- await page.locator('#pcFilterPicker').click();await page.waitForFunction(()=>{const m=document.querySelector('#pcPicker');return !m.hidden&&m.dataset.kind==='filter'&&!m.getAnimations().some(a=>a.playState==='running');});
- await page.locator('#pcPickerList .pc-picker-name',{hasText:'음성'}).hover();
- const rows=await page.locator('#pcPickerList [role="menuitemradio"]').evaluateAll(es=>es.map(el=>({checked:el.getAttribute('aria-checked'),background:getComputedStyle(el).backgroundColor,shadow:getComputedStyle(el).boxShadow,faces:el.querySelectorAll('.control-glass-surface').length})));
- const selected=rows.find(r=>r.checked==='true'),hovered=rows[4];
- assert.equal(selected.background,'rgb(201, 233, 218)','selected row remains distinguishable during hover');assert.notEqual(hovered.background,selected.background,'the hovered row is lighter than the selected row');
- assert.equal(selected.shadow,'none','selected row is a flat single-color surface');assert.equal(selected.faces,0,'selection has no optical overlay');
- if(process.env.DESKTOP_FOLLOWUP_SCREENSHOT_DIR){fs.mkdirSync(process.env.DESKTOP_FOLLOWUP_SCREENSHOT_DIR,{recursive:true});await page.waitForTimeout(200);await page.screenshot({path:process.env.DESKTOP_FOLLOWUP_SCREENSHOT_DIR+'/kind-menu-single-highlight.png'});}
- await page.keyboard.press('Escape');await openArtistList(page);assert.equal(await page.locator('#pcPickerList [role="menuitemradio"]').count(),30,'the artist list is ready too');await page.keyboard.press('Escape');
- release();await page.waitForLoadState();assert.deepEqual(errors,[]);await context.close();console.log('PC cold Native delay: ready header pickers and distinct selected/hover backgrounds PASS');
+ await openRail(page);await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().width>260);
+ const logo=await page.locator('.rail-head .brand img').boundingBox(),rail=await page.locator('#sidebar').boundingBox();assert.ok(Math.abs(logo.x+logo.width/2-rail.x-rail.width/2)<2,'brand is centered in expanded rail');
+ const sound=page.locator('[data-glow-nav="sound"]');await sound.hover();await page.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));
+ const selected=await page.locator('.glowme-nav [aria-current="page"]').evaluate(el=>({background:getComputedStyle(el).backgroundColor,shadow:getComputedStyle(el).boxShadow,weight:getComputedStyle(el).fontWeight}));assert.equal(selected.background,'rgb(201, 233, 218)','selected row remains distinguishable during hover');assert.equal(selected.shadow,'none','selected row is a flat single-color surface');assert.equal(await page.locator('.glowme-nav [aria-current="page"] .control-glass-surface').count(),0,'selection has no optical overlay');assert.equal(selected.weight,'700');
+ if(process.env.DESKTOP_FOLLOWUP_SCREENSHOT_DIR){fs.mkdirSync(process.env.DESKTOP_FOLLOWUP_SCREENSHOT_DIR,{recursive:true});await page.waitForTimeout(200);await page.screenshot({path:process.env.DESKTOP_FOLLOWUP_SCREENSHOT_DIR+'/sidebar-single-highlight.png'});}
+ release();await page.waitForLoadState();assert.deepEqual(errors,[]);await context.close();console.log('PC cold Native delay: ready sidebar, centered logo and distinct selected/hover backgrounds PASS');
  // Delayed shell JS never exposes raw wrapped room names or duplicate tabs.
  const boot=await browser.newContext({viewport:{width:1440,height:900}}),bp=await boot.newPage();const shellHeld=new Promise(r=>release=r);await bp.route('**/web-glowme.js*',async route=>{await shellHeld;await route.continue();});
  await bp.goto(server.url,{waitUntil:'commit'});await bp.waitForFunction(()=>typeof state==='object'&&!!document.querySelector('.sidebar-toggle-slot'));

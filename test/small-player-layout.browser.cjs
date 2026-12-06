@@ -1,7 +1,7 @@
 'use strict';
 // Approved common compact video/audio controls and the reported ninth avatar.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
-const {serve,open}=require('./helpers/phase3-fixture.cjs'),{isPC,openArtistList}=require('./helpers/pc-header.cjs');
+const {serve,open}=require('./helpers/phase3-fixture.cjs');
 const out=process.env.UIUX_RESULTS_DIR;
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'fromm-small-media-')),movie=path.join(temp,'small.mp4');
 function wav(){const data=8000*2*18,b=Buffer.alloc(44+data);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(8000,24);b.writeUInt32LE(16000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(data,40);return b;}
@@ -56,31 +56,17 @@ async function volumeUI(p,root,media,{touch=false}={}){
   for(const [width,height,count] of [[1920,1080,9],[1536,838,9],[1440,900,9],[1280,720,12],[900,560,30],[390,844,9],[320,600,9]]){
    const {page:p,context,errors}=await open(b,s.url,{width,height});await routes(p);
    await p.evaluate(count=>{state.rooms=state.rooms.slice(0,count);document.querySelectorAll('#rooms .room').forEach((row,i)=>{if(i>=count)row.remove()});},count);
-   if(await isPC(p)){
-    // PC has no rail: the same artists are in the list under the artist ⌄, at the same avatar size.
-    await openArtistList(p);await p.locator('#pcPickerList').evaluate(el=>el.scrollTop=0);
-    const geometry=await p.evaluate(()=>{const list=document.querySelector('#pcPickerList'),area=list.getBoundingClientRect(),rows=[...list.querySelectorAll('.pc-picker-item')].map(el=>{const avatar=el.querySelector('.pc-picker-avatar').getBoundingClientRect(),row=el.getBoundingClientRect();return{top:row.top,bottom:row.bottom,avatarTop:avatar.top,avatarBottom:avatar.bottom,size:avatar.width};}),visible=rows.filter(r=>r.bottom>area.top&&r.top<area.bottom);return{area:area.toJSON(),rows,visible,scroll:list.scrollHeight-list.clientHeight};});
-    assert.equal(geometry.rows.length,count);assert.ok(geometry.visible.length>0);
-    // A list that fits shows every avatar whole; a scrolling list (many artists, short window) starts with whole avatars at the top.
-    assert.ok(geometry.visible.every(r=>r.avatarTop>=geometry.area.top&&(geometry.scroll>0||r.avatarBottom<=geometry.area.bottom)),'initial visible avatars are complete '+JSON.stringify({width,height,count,...geometry}));
+   for(const expanded of [false,true]){
+    await p.evaluate(value=>{FrommGlowME.setRailOpen(value);document.querySelector('#rooms').scrollTop=0;},expanded);await p.waitForTimeout(260);
+    // On PC the rail also slides in from out of view (280ms); measure at rest.
+    await p.waitForFunction(()=>!document.querySelector('#sidebar').getAnimations().some(a=>a.playState==='running'));
+    const geometry=await p.evaluate(()=>{const rooms=document.querySelector('#rooms'),area=rooms.getBoundingClientRect(),rows=[...rooms.children].map(el=>{const avatar=el.querySelector('.rail-avatar').getBoundingClientRect(),row=el.getBoundingClientRect();return{top:row.top,bottom:row.bottom,avatarTop:avatar.top,avatarBottom:avatar.bottom,size:avatar.width};}),visible=rows.filter(r=>r.bottom>area.top&&r.top<area.bottom);return{area:area.toJSON(),rows,visible,scroll:rooms.scrollHeight-rooms.clientHeight};});
+    assert.ok(geometry.visible.length>0);
+    assert.ok(geometry.visible.every(r=>r.avatarTop>=geometry.area.top&&r.avatarBottom<=geometry.area.bottom),'initial visible avatars are complete '+JSON.stringify({width,height,count,expanded,...geometry}));
     assert.ok(geometry.rows.every(r=>r.size===32),'existing avatar dimensions retained');
-    if(count===9&&width>=1440){assert.equal(geometry.scroll,0,'all nine profiles fit at the reported desktop size');assert.equal(geometry.visible.length,9);}
-    await p.locator('#pcPickerList').evaluate(el=>el.scrollTop=el.scrollHeight);await p.waitForTimeout(80);
-    const last=await p.locator('#pcPickerList .pc-picker-avatar').last().boundingBox(),area=await p.locator('#pcPickerList').boundingBox();assert.ok(last.y>=area.y&&last.y+last.height<=area.y+area.height,'final avatar is fully reachable');
-    await p.keyboard.press('Escape');
-   }else{
-    for(const expanded of [false,true]){
-     await p.evaluate(value=>{FrommGlowME.setRailOpen(value);document.querySelector('#rooms').scrollTop=0;},expanded);await p.waitForTimeout(260);
-     // On PC the rail also slides in from out of view (280ms); measure at rest.
-     await p.waitForFunction(()=>!document.querySelector('#sidebar').getAnimations().some(a=>a.playState==='running'));
-     const geometry=await p.evaluate(()=>{const rooms=document.querySelector('#rooms'),area=rooms.getBoundingClientRect(),rows=[...rooms.children].map(el=>{const avatar=el.querySelector('.rail-avatar').getBoundingClientRect(),row=el.getBoundingClientRect();return{top:row.top,bottom:row.bottom,avatarTop:avatar.top,avatarBottom:avatar.bottom,size:avatar.width};}),visible=rows.filter(r=>r.bottom>area.top&&r.top<area.bottom);return{area:area.toJSON(),rows,visible,scroll:rooms.scrollHeight-rooms.clientHeight};});
-     assert.ok(geometry.visible.length>0);
-     assert.ok(geometry.visible.every(r=>r.avatarTop>=geometry.area.top&&r.avatarBottom<=geometry.area.bottom),'initial visible avatars are complete '+JSON.stringify({width,height,count,expanded,...geometry}));
-     assert.ok(geometry.rows.every(r=>r.size===32),'existing avatar dimensions retained');
-     if(count===9&&width>=1440){assert.equal(geometry.scroll,0,'all nine profiles fit at the reported desktop size');assert.equal(geometry.visible.length,9);const parent=await p.locator('.rail-artists').boundingBox();assert.ok(parent.y+parent.height-geometry.rows.at(-1).avatarBottom<=18,'profiles fill the artist area down to its breathing rim');}
-     await p.locator('#rooms').evaluate(el=>el.scrollTop=el.scrollHeight);await p.waitForTimeout(80);
-     const last=await p.locator('#rooms .rail-avatar').last().boundingBox(),area=await p.locator('#rooms').boundingBox();assert.ok(last.y>=area.y&&last.y+last.height<=area.y+area.height,'final avatar is fully reachable');
-    }
+    if(count===9&&width>=1440){assert.equal(geometry.scroll,0,'all nine profiles fit at the reported desktop size');assert.equal(geometry.visible.length,9);const parent=await p.locator('.rail-artists').boundingBox();assert.ok(parent.y+parent.height-geometry.rows.at(-1).avatarBottom<=18,'profiles fill the artist area down to its breathing rim');}
+    await p.locator('#rooms').evaluate(el=>el.scrollTop=el.scrollHeight);await p.waitForTimeout(80);
+    const last=await p.locator('#rooms .rail-avatar').last().boundingBox(),area=await p.locator('#rooms').boundingBox();assert.ok(last.y>=area.y&&last.y+last.height<=area.y+area.height,'final avatar is fully reachable');
    }
    await p.evaluate(()=>{FrommGlowME.setRailOpen(false);state.messages=[{messageId:'small-video',type:'video',userType:'star',content:'https://fixture.test/small.mp4',createdAt:1791534600001},{messageId:'small-audio',type:'sound',userType:'star',content:'https://fixture.test/small.wav',createdAt:1791534600000}];state.chatMessages=state.messages;setFilter('media');FrommViewState.cancel();scrollTo(0,0);});
    for(const [id,type] of [['small-video','video'],['small-audio','audio']]){

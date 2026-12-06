@@ -7,7 +7,6 @@
 //    tokens, IDs, URLs or content.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,revealRail}=require('./helpers/phase3-fixture.cjs');
-const {pickArtist}=require('./helpers/pc-header.cjs');
 const TOKEN='synthetic-startup-token',DEVICE='synthetic-startup-device',EMAIL='startup@fixture.test';
 const room=(n,name)=>({id:'room-'+n,hostChatRoomId:'host-'+n,chatRoomName:'방 '+n,encryptionKey:'synthetic-secret-'+n,encryptionSalt:'synthetic-salt',user:{userId:'synthetic-user'},
  host:{nick:name,userId:'synthetic-artist-'+n,profileUrlThumbnail:'https://fixture.test/avatar-'+n+'.svg',defaultNameOverseas:{ko:name,en:'Artist '+n}}});
@@ -63,7 +62,7 @@ const room=(n,name)=>({id:'room-'+n,hostChatRoomId:'host-'+n,chatRoomName:'방 '
  assert.ok(saved,'the room list is kept for the next start');
  for(const secret of ['synthetic-secret','synthetic-salt','synthetic-user','synthetic-artist',TOKEN,DEVICE])assert.ok(!saved.includes(secret),'the saved list keeps display fields only');
  assert.deepEqual(JSON.parse(saved).rooms.find(r=>r.id==='room-2'),{id:'room-2',hostChatRoomId:'host-2',chatRoomName:'방 2',host:{nick:'아티스트 둘',profileUrlThumbnail:'https://fixture.test/avatar-2.svg',defaultNameOverseas:{ko:'아티스트 둘',en:'Artist 2'}}});
- await pickArtist(page,'아티스트 셋');
+ await revealRail(page);await page.locator('#rooms .room',{hasText:'아티스트 셋'}).click();
  await page.waitForFunction(()=>localStorage.getItem('fromm.conversation.lastRoom:'+currentAccountScope()));
 
  // Timing report: steps in order, Korean labels, nothing private.

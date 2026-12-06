@@ -1,14 +1,12 @@
 'use strict';
 // The supplied calendar clip is reference only; recording contains synthetic Viewer data.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {serve,open,openRail}=require('./helpers/phase3-fixture.cjs'),{noRailLens}=require('./helpers/pc-header.cjs');
+const {serve,open,openRail}=require('./helpers/phase3-fixture.cjs');
 (async()=>{
  const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})}),out=process.env.CONVERSATION_DIR;
  const high={newContext:async options=>{const context=await browser.newContext({...options,...(out?{recordVideo:{dir:path.join(out,'rail-motion'),size:{width:1440,height:900}}}:{})});await context.addInitScript(()=>{Object.defineProperty(navigator,'deviceMemory',{get:()=>8});Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8})});return context}};
  try{for(const cfg of [{width:1440},{width:780,installed:true}]){
-  const {page,context,errors}=await open(high,server.url,cfg);
-  if(await noRailLens(page)){assert.deepEqual(errors,[]);await context.close();console.log(`${cfg.width}${cfg.installed?' PWA simulation':''}: PC without the rail builds no rail lens (the rail lens checks run where the rail is shown) PASS`);continue;}
-  await openRail(page);await page.waitForTimeout(350);
+  const {page,context,errors}=await open(high,server.url,cfg);await openRail(page);await page.waitForTimeout(350);
   const artist=await page.locator('.room.active').evaluate(e=>({background:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,outline:getComputedStyle(e.querySelector('.rail-avatar')).outline}));
   await page.locator('[data-glow-nav="sound"]').hover();await page.waitForFunction(()=>{const face=document.querySelector('.rail-lens-surface'),id=/url\(["']?#([^"')]+)/.exec(face?.style.backdropFilter)?.[1];return document.querySelector('.rail-pointer-light')?.dataset.controlOptics==='engine'&&document.getElementById(id)?.querySelector('feImage[result="specMap"]')});await page.waitForTimeout(350);
   const single=await page.evaluate(()=>{

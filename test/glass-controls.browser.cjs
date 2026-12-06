@@ -1,12 +1,10 @@
 'use strict';
 const{chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const{serve,open}=require('./helpers/phase3-fixture.cjs'),{openArtistList}=require('./helpers/pc-header.cjs');
+const{serve,open}=require('./helpers/phase3-fixture.cjs');
 const {plain,native}=require('./helpers/clear-controls.cjs');
 const out=process.env.GLASS_CONTROLS_DIR;
 async function shot(p,name){if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,name+'.png')});}}
-// Optics are ready once a visible control wears a real SVG lens. PC has no rail lens to wait on, so this
-// is checked in the conversation view, where the search button wears one.
-const ready=p=>p.waitForFunction(()=>[...document.querySelectorAll('.control-glass-surface')].some(face=>face.checkVisibility()&&face.style.backdropFilter.includes('url(')));
+const ready=p=>p.waitForFunction(()=>document.querySelector('.rail-lens-surface')?.style.backdropFilter.includes('url('));
 async function lens(p,selector){
  if(native.has(selector)){await plain(p,selector);return;}
  const target=p.locator(selector).first();await target.waitFor({state:'visible'});
@@ -41,7 +39,7 @@ async function press(p,selector){
  const high={newContext:async options=>{const c=await b.newContext({...options,...(out&&options.viewport.width===1440?{recordVideo:{dir:path.join(out,'recording'),size:{width:1440,height:900}}}:{})});await c.addInitScript(()=>{Object.defineProperty(navigator,'deviceMemory',{get:()=>8});Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8});});return c;}};
  try{
  for(const opt of [{width:1440,height:900},{width:760,height:900},{width:900,height:700,installed:true}]){
-  const{page:p,context,errors}=await open(high,url,opt);await ready(p);await p.evaluate(()=>setFilter('image'));await lens(p,'.card-download');assert.equal(await p.locator('.glowme-nav button.active .control-glass-surface').count(),0,'selected navigation stays flat');await openArtistList(p);assert.equal(await p.locator('#pcPicker .control-glass-surface').count(),0,'the artist list is a plain pane: the current artist is a filled row, no lens');await p.keyboard.press('Escape');
+  const{page:p,context,errors}=await open(high,url,opt);await p.evaluate(()=>setFilter('image'));await ready(p);await lens(p,'.card-download');assert.equal(await p.locator('.glowme-nav button.active .control-glass-surface').count(),0,'selected navigation stays flat');assert.equal(await p.locator('.room.active>.control-glass-surface').count(),0,'collapsed artist has only its outline');await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForTimeout(300);await lens(p,'.room.active');await p.evaluate(()=>FrommGlowME.setRailOpen(false));await p.waitForTimeout(300);
   const label=opt.width+(opt.installed?'-standalone':'');await shot(p,label+'-media');
   if(opt.width===1440){
    // Pixel evidence: a real SVG lens bends a diagnostic pattern under the
@@ -51,20 +49,26 @@ async function press(p,selector){
    await p.waitForTimeout(300);const clip=await p.locator('.card-download').first().boundingBox(),beforePixels=await p.screenshot({clip});await p.evaluate(()=>FrommGlassSettings.set({refraction:80,chromatic:100},{immediate:true,persist:false}));await p.waitForTimeout(250);assert.ok(beforePixels.equals(await p.screenshot({clip})),'native download pixels ignore refraction settings');await p.evaluate(()=>FrommGlassSettings.reset());
    await p.locator('.media-card .thumb').first().evaluate((e,old)=>{e.style.background=old.background;e.querySelector('img').style.opacity=old.opacity},restore);
   }
-  // PC has no rail: the artist list keeps one steady face from its first frame (the theme card
-  // under one CSS blur, never an SVG lens), and hovering its rows never builds lenses or cursor drops.
-  const opening=await p.evaluate(async()=>{
-   const picker=document.querySelector('#pcPicker'),rows=[];document.querySelector('#pcArtistPicker').click();
+  // From the first frame of width motion the rail keeps one steady face: the shared
+  // colorless glass layer with glass on (white frost between the page and photo
+  // levels, never tinted), otherwise its solid mint fill.
+  const expanding=await p.evaluate(async()=>{
+   const sidebar=document.querySelector('#sidebar'),rows=[],glass=document.documentElement.classList.contains('glass-light');
+   FrommGlowME.setRailOpen(true);
    const start=performance.now();
-   await new Promise(resolve=>{function frame(t){const css=getComputedStyle(picker);rows.push({fill:css.backgroundColor,filter:css.backdropFilter,opacity:+css.opacity});t-start<300?requestAnimationFrame(frame):resolve()}requestAnimationFrame(frame)});
+   await new Promise(resolve=>{function frame(t){const css=getComputedStyle(sidebar),pane=getComputedStyle(sidebar,'::before');rows.push({glass,fill:css.backgroundColor,filter:css.backdropFilter,face:pane.backgroundColor,paneFilter:pane.backdropFilter,width:sidebar.clientWidth});t-start<400?requestAnimationFrame(frame):resolve()}requestAnimationFrame(frame)});
    return rows;
   });
-  assert.ok(opening.length>5);assert.ok(new Set(opening.map(x=>x.opacity)).size>1,'the list fades in');
-  assert.ok(opening.every(x=>x.filter==='blur(24px) saturate(1.6)'&&x.fill===opening[0].fill&&x.fill!=='rgba(0, 0, 0, 0)'),'artist list keeps one steady face while it opens');
-  for(const row of await p.locator('#pcPickerList .pc-picker-item').all())await row.hover();
-  assert.equal(await p.locator('#pcPicker .control-glass-surface').count(),0,'no lenses or cursor drops on the list');assert.equal(await p.locator('.rail-pointer-light:visible').count(),0);
-  await shot(p,label+'-artist-list');
-  await p.keyboard.press('Escape');await p.mouse.move(opt.width-30,350);
+  assert.ok(expanding.length>5);
+  assert.ok(new Set(expanding.map(x=>x.width)).size>1);
+  // Colorless white at 60-78%; mid-transition values are reported in oklab.
+  const frost=face=>{const srgb=/^color\(srgb 1 1 1 \/ ([\d.]+)\)$/.exec(face),lab=/^oklab\(([\d.]+) (-?[\d.e-]+) (-?[\d.e-]+) \/ ([\d.]+)\)$/.exec(face);
+   const alpha=srgb?+srgb[1]:lab&&+lab[1]>.999&&Math.abs(+lab[2])<.001&&Math.abs(+lab[3])<.001?+lab[4]:NaN;return alpha>=.6&&alpha<=.78;};
+  assert.ok(expanding.every(x=>x.glass?x.fill==='rgba(0, 0, 0, 0)'&&x.filter==='none'&&x.paneFilter==='blur(20px)'&&frost(x.face):x.fill==='rgb(224, 241, 233)'&&x.filter==='none'),'rail keeps one steady face while the selection lens moves');
+  await p.locator('[data-glow-nav="sound"]').hover();await p.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));await lens(p,'.rail-pointer-light');
+  const light=await p.locator('.rail-pointer-light').boundingBox(),row=await p.locator('[data-glow-nav="sound"]').boundingBox();assert.ok(Math.abs(light.y-row.y)<1);await shot(p,label+'-sidebar');
+  for(const key of ['media','image','sound','vote','all','video'])await p.locator(`[data-glow-nav="${key}"]`).hover();assert.equal(await p.locator('.rail-pointer-light').count(),1,'one cursor drop, no trails');
+  await p.mouse.move(opt.width-30,350);await p.waitForFunction(()=>!document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));await p.evaluate(()=>FrommGlowME.setRailOpen(false));await p.waitForTimeout(240);
   await press(p,'.card-download');
   if(opt.width===1440){
    await p.evaluate(()=>{
@@ -181,22 +185,20 @@ async function press(p,selector){
     if(selector.startsWith('#chatMatch'))await press(p,selector);
    }
    for(const selector of ['#tokenLifeWrap','#logoutMiniBtn'])assert.equal(await p.locator(selector).isVisible(),false,selector+' stays out of the PC header');
-   // The account row (login time · settings · logout) is the foot of the artist list.
-   await openArtistList(p);
-   for(const selector of ['#pcPicker .rail-logout','#pcPicker .rail-foot #glassSettingsBtn'])assert.equal(await p.locator(selector+' .control-glass-surface:visible').count(),0,selector+' is a plain account-row button');
-   const token=p.locator('#pcPicker .rail-token');assert.equal(await token.locator('.rail-token-text').textContent(),'24:00','the account row mirrors the countdown');await token.hover();await p.mouse.down();
+   await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForTimeout(260);
+   for(const selector of ['#sidebar .rail-logout','#sidebar .rail-foot #glassSettingsBtn'])assert.equal(await p.locator(selector+' .control-glass-surface:visible').count(),0,selector+' is a plain rail row');
+   const token=p.locator('#sidebar .rail-token');assert.equal(await token.locator('.rail-token-text').textContent(),'24:00','rail foot mirrors the countdown');await token.hover();await p.mouse.down();
    assert.equal(await token.evaluate(el=>el.classList.contains('glass-pressed')),false,'the non-button token indicator never enters the pressed state');
-   await p.mouse.up();await p.keyboard.press('Escape');await p.mouse.move(opt.width-3,opt.height-3);
+   await p.mouse.move(opt.width-3,opt.height-3);await p.mouse.up();
    await p.evaluate(()=>{const saved=window.chatMatchGlassFixture;if(saved){saved.fixture.remove();for(const [el,id]of saved.ids)el.id=id;state.chatQuery=saved.query;state.chatMessages=saved.messages;state.chatMatchKey=saved.matchKey;state.onlyMyReplies=saved.onlyMyReplies;chatMatchCache=null;if(saved.parent?.isConnected)saved.parent.insertBefore(saved.nav,saved.next?.parentElement===saved.parent?saved.next:null);saved.nav.hidden=saved.hidden;if(saved.style===null)saved.nav.removeAttribute('style');else saved.nav.setAttribute('style',saved.style);syncChatMatchControls();}delete window.chatMatchGlassFixture;});
   }
   await p.evaluate(()=>window.chatGlassFixture.remove());
   await p.waitForFunction(()=>!document.querySelector('.chat-audio-play .control-glass-surface')&&!document.querySelector('.chat-sound-download .control-glass-surface'));
-  for(let i=0;i<8;i++)await p.evaluate(async i=>{await setFilter(i%2?'image':'all');document.querySelector('#pcArtistPicker').click();},i);
-  await p.keyboard.press('Escape');
+  for(let i=0;i<8;i++)await p.evaluate(async i=>{await setFilter(i%2?'image':'all');FrommGlowME.setRailOpen(i%2===0);},i);
   await p.waitForTimeout(500);const count=await p.evaluate(()=>FrommControlGlass.snapshot);assert.ok(count.limit===null&&count.live<=count.count);assert.ok(count.interactive<=count.live,'spatial interactions share the bounded control budget');assert.equal(count.builds-count.disposed,count.live,'no orphaned engines after rapid changes');
-  await p.emulateMedia({reducedMotion:'reduce'});await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0);await p.locator('#sortBtn').hover();await p.mouse.down();assert.equal(await p.locator('#sortBtn .control-glass-surface').count(),0);await plain(p,'#sortBtn');await p.mouse.move(500,400);await p.mouse.up();await p.emulateMedia({reducedMotion:'no-preference'});await p.evaluate(()=>setFilter('all'));await ready(p);
+  await p.emulateMedia({reducedMotion:'reduce'});await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0);await p.locator('#sortBtn').hover();await p.mouse.down();assert.equal(await p.locator('#sortBtn .control-glass-surface').count(),0);await plain(p,'#sortBtn');await p.mouse.move(500,400);await p.mouse.up();await p.emulateMedia({reducedMotion:'no-preference'});await ready(p);
   await p.evaluate(()=>showLoginGate());await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0&&FrommControlGlass.snapshot.count===0);assert.equal(await p.locator('.control-glass-surface').count(),0);
-  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();console.log(label+': steady artist list face while opening, no list lenses, real download, press with fixed hit boxes, Replay/Channel/chat/sticky, lifecycle/reduced motion PASS');
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();console.log(label+': steady rail face through expansion, rail drops/trails, real download, press with fixed hit boxes, Replay/Channel/chat/sticky, lifecycle/reduced motion PASS');
  }
  const noObserver={newContext:async options=>{const c=await high.newContext(options);await c.addInitScript(()=>{delete window.IntersectionObserver;});return c;}};
  const unsupported=await open(noObserver,url);await unsupported.page.evaluate(()=>setFilter('image'));await unsupported.page.waitForTimeout(160);assert.equal(await unsupported.page.evaluate(()=>FrommControlGlass.snapshot.live),0);assert.equal(await unsupported.page.locator('.control-glass-surface').count(),0);await unsupported.page.locator('.media-card').first().click({position:{x:30,y:30}});await unsupported.page.waitForFunction(()=>state.selected.size===1);assert.equal(await unsupported.page.locator('#saveSelectedBtn').isEnabled(),true);assert.deepEqual(unsupported.errors,[]);await unsupported.context.close();console.log('No IntersectionObserver: original controls and selection remain usable, no engine/exception PASS');

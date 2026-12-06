@@ -3,7 +3,6 @@
 // Only provider replies, video bytes and the native picker gesture are fixtures.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {webcrypto,createHash}=require('node:crypto'),{serve,open}=require('./helpers/phase3-fixture.cjs');
-const {openSettings}=require('./helpers/pc-header.cjs');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 (async()=>{
  const host=process.env.VIDEO_PUBLIC_URL?null:await serve(),url=process.env.VIDEO_PUBLIC_URL||host.url;
@@ -94,7 +93,8 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
      window.showDirectoryPicker=async()=>{const root=await navigator.storage.getDirectory();return root.getDirectoryHandle('replay-bulk',{create:true})};
      selectAllMedia();
     });
-    await openSettings(page);
+    await page.evaluate(()=>FrommGlowME.setRailOpen(true));
+    await page.locator('#glassSettingsBtn').click();
     await page.locator('[data-settings-tab="general"]').click();
     await page.getByRole('button',{name:'폴더 변경',exact:true}).click();
     await page.locator('#settings-panel-general').getByText('replay-bulk',{exact:true}).waitFor();

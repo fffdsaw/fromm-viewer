@@ -29,18 +29,16 @@
     });nav.append(button);
   }
   railHead.after(nav);
-  // PC header: 대화, LIVE and Channel as text links beside the refresh button. PC has
-  // no rail: 대화 returns to the artist's conversation (its last kind), and Replay is a
-  // kind of Channel content.
-  let chatFilter='all';
-  const viewSwitch=document.createElement('div');viewSwitch.id='pcViewSwitch';viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','대화 · LIVE · Channel');
-  for(const key of ['chat','live','channel']){
+  // PC header: LIVE and Channel as text links beside the refresh button. Replay
+  // is a kind of Channel content there, so the rail drops these three items on PC.
+  const viewSwitch=document.createElement('div');viewSwitch.id='pcViewSwitch';viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','LIVE · Channel');
+  for(const key of ['live','channel']){
     const button=document.createElement('button');button.type='button';button.dataset.pcView=key;button.setAttribute('aria-current','false');
-    button.innerHTML=(key==='live'?'<span class="pc-view-dot" aria-hidden="true"></span>':svg(paths[key==='chat'?'all':'channel']))+`<span>${key==='chat'?'대화':labels[key]}</span>`;
+    button.innerHTML=(key==='live'?'<span class="pc-view-dot" aria-hidden="true"></span>':svg(paths.channel))+`<span>${labels[key]}</span>`;
     button.addEventListener('click',async()=>{
-      if(button.dataset.busy||key==='chat'&&state.filter!=='live')return;button.dataset.busy='true';
+      if(button.dataset.busy)return;button.dataset.busy='true';
       // The mode changes before the list loads; show the new selection at once.
-      try{const done=key==='chat'?setFilter(chatFilter):showCollection(key);syncNavigation();await done;}finally{delete button.dataset.busy;syncNavigation();}
+      try{const done=showCollection(key);syncNavigation();await done;}finally{delete button.dataset.busy;syncNavigation();}
     });viewSwitch.append(button);
   }
   $('.header-icon-cluster').prepend(viewSwitch);
@@ -335,7 +333,7 @@
   }
   new MutationObserver(()=>syncMediaDock()).observe($('#saveSelectedBtn'),{attributes:true,attributeFilter:['disabled']});
   window.addEventListener('fromm-glass-enabled',syncMediaDock);
-  mediaPC.addEventListener('change',()=>{closePicker();if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
+  mediaPC.addEventListener('change',()=>{if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
 
   const artists=sidebar.querySelector('.card');artists.classList.add('rail-artists');
   $('#rooms').setAttribute('aria-label','아티스트 목록');
@@ -391,15 +389,15 @@
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;installButton.hidden=appWindow;});
   window.addEventListener('appinstalled',()=>{promptEvent=null;installButton.hidden=true;});
   installButton.onclick=async()=>{const pending=promptEvent;if(!pending)return;promptEvent=null;installButton.hidden=true;await pending.prompt();await pending.userChoice;};
-  // PC account row (login time, settings, logout) at the end of the artist menu. The
-  // header's own token and logout stay authoritative (and in place on phones).
+  // PC rail foot: login time, settings and logout. The header's own token and
+  // logout stay authoritative (and in place on phones); the foot mirrors them.
   const railFoot=document.createElement('div');railFoot.className='rail-foot';
   const railToken=document.createElement('div');railToken.className='rail-token';railToken.title='로그인 토큰 남은 유효시간';
   railToken.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="glowme-sr">로그인 남은 시간 </span><span class="rail-token-text"></span><span class="rail-token-left" aria-hidden="true">남음</span>';
   const railLogout=document.createElement('button');railLogout.type='button';railLogout.className='rail-logout';railLogout.title='로그아웃';railLogout.setAttribute('aria-label','로그아웃');
   railLogout.innerHTML=$('#logoutMiniBtn svg')?.outerHTML||'';
-  railLogout.onclick=()=>{closePicker();$('#logoutMiniBtn').click();};
-  railFoot.append(railToken,railLogout);
+  railLogout.onclick=()=>$('#logoutMiniBtn').click();
+  railFoot.append(railToken,railLogout);sidebar.append(railFoot);
   const tokenWrap=$('#tokenLifeWrap'),tokenText=$('#tokenLifeText'),headerLogout=$('#logoutMiniBtn'),railTokenText=railToken.querySelector('.rail-token-text');
   function syncRailAccount(){
     railToken.hidden=tokenWrap.style.display==='none';railLogout.hidden=headerLogout.style.display==='none';
@@ -407,7 +405,7 @@
   }
   new MutationObserver(syncRailAccount).observe(tokenWrap,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style']});
   new MutationObserver(syncRailAccount).observe(headerLogout,{attributes:true,attributeFilter:['style']});syncRailAccount();
-  // Settings mounts later in the rail head (its own module returns it there on PC); PC keeps it in the account row.
+  // Settings mounts later in the rail head (its own module returns it there on PC); PC keeps it in the foot.
   function placeRailSettings(){
     const footer=sidebar.querySelector('.glass-settings-footer');if(!mediaPC.matches||!footer||footer.parentElement===railFoot)return;
     const focused=footer.contains(document.activeElement)?document.activeElement:null;
@@ -415,7 +413,11 @@
   }
   new MutationObserver(placeRailSettings).observe(railHead,{childList:true});
   function setRailOpen(open,{focus=false,restore=false}={}){
-    clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
+    clearTimeout(closeTimer);clearTimeout(blurTimer);if(!open)keyboardFocus=false;if(expanded!==!!open)railMotionUntil=performance.now()+220;
+    // PC: the open foot is one row, shorter than the closed stack. Keep the closed height so the
+    // artist area keeps its size and nothing in the rail moves while it opens.
+    if(open&&!expanded)railFoot.style.minHeight=railFoot.offsetHeight?railFoot.offsetHeight+'px':'';else if(!open)railFoot.style.minHeight='';
+    expanded=!!open;document.body.classList.toggle('sidebar-open',expanded);document.documentElement.classList.toggle('sidebar-open',expanded);
     if(!expanded){clearRailLight();clearTimeout(intentTimer);dropRailPeek();}
     sidebar.inert=false;sidebar.setAttribute('aria-hidden','false');
     toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-controls','sidebar');toggle.setAttribute('aria-label',expanded?'탐색 메뉴 접기':'탐색 메뉴 펼치기');toggle.title=expanded?'메뉴 접기':'메뉴 펼치기';
@@ -459,99 +461,6 @@
   const stats=document.createElement('div');stats.id='artistMediaStats';stats.setAttribute('role','status');stats.setAttribute('aria-live','polite');$('#artistTitle').after(stats);
   const loadStatus=document.createElement('div');loadStatus.id='artistLoadStatus';loadStatus.setAttribute('role','status');stats.after(loadStatus);
   const metaLine=document.createElement('div');metaLine.className='artist-meta-line';stats.before(metaLine);metaLine.append(stats,loadStatus);
-  // PC: no rail. The artist (name ⌄) and the conversation kind (전체 대화 ⌄) are picked in the
-  // header, like Channel's content menu. The lists reuse the rail's own buttons and routes;
-  // the artist list ends with the account row (login time, settings, logout).
-  const chevron='<svg class="filter-chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const pickerAttrs=button=>{button.type='button';button.setAttribute('aria-haspopup','menu');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','pcPickerList');};
-  const artistPick=document.createElement('button');artistPick.id='pcArtistPicker';pickerAttrs(artistPick);artistPick.title='아티스트 바꾸기';
-  artistPick.innerHTML=chevron+'<span class="pc-picker-dot" aria-hidden="true"></span>';$('#artistTitle').after(artistPick);
-  const filterPick=document.createElement('button');filterPick.id='pcFilterPicker';filterPick.className='btn channel-content-trigger';pickerAttrs(filterPick);
-  filterPick.innerHTML='<span class="pc-filter-label"></span>'+chevron;metaLine.prepend(filterPick);
-  const picker=document.createElement('div');picker.id='pcPicker';picker.hidden=true;
-  const pickerList=document.createElement('div');pickerList.id='pcPickerList';pickerList.setAttribute('role','menu');
-  railFoot.setAttribute('role','group');railFoot.setAttribute('aria-label','로그인 시간 · 설정 · 로그아웃');picker.append(pickerList,railFoot);document.body.append(picker);
-  let pickerTrigger=null,mediaCounts=null;
-  const pickerButtons=()=>[...picker.querySelectorAll('button')].filter(button=>button.checkVisibility()&&!button.disabled);
-  function closePicker(focus=false){
-    const trigger=pickerTrigger;if(!trigger)return;pickerTrigger=null;picker.hidden=true;trigger.setAttribute('aria-expanded','false');
-    if(focus&&trigger.checkVisibility())trigger.focus({preventScroll:true});
-  }
-  function pickerItem(checked,onPick){
-    const button=document.createElement('button');button.type='button';button.className='pc-picker-item';button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked',String(!!checked));
-    button.onclick=()=>{closePicker(true);onPick();};return button;
-  }
-  function placePicker(){
-    if(!pickerTrigger)return;
-    const artist=pickerTrigger===artistPick,header=$('.viewer-header').getBoundingClientRect();
-    const anchor=(artist?[$('#artistProfileWrap'),$('#artistTitle'),pcModeTitle].find(el=>el.checkVisibility()):pickerTrigger).getBoundingClientRect();
-    const top=Math.round(artist?header.bottom+8:anchor.bottom+10);
-    picker.style.top=top+'px';picker.style.setProperty('--pc-picker-max',Math.max(160,innerHeight-top-12)+'px');
-    picker.style.left=Math.round(Math.max(12,Math.min(anchor.left-(artist?8:4),innerWidth-picker.offsetWidth-12)))+'px';
-  }
-  function openPicker(trigger){
-    if(!mediaPC.matches)return;
-    if(pickerTrigger===trigger)return closePicker(true);
-    closePicker();
-    const artist=trigger===artistPick;
-    if(artist){
-      // On LIVE/Channel no artist conversation is showing: an artist leads to their 대화
-      // (the current one through the 대화 link, which keeps the conversation kind).
-      const rows=[...$('#rooms').querySelectorAll('.room')],collection=state.filter==='live';pickerList.setAttribute('aria-label','아티스트 선택');
-      pickerList.replaceChildren(...rows.map(row=>{
-        const name=row.querySelector('.rail-artist-name')?.textContent||row.title||'아티스트',count=row.querySelector('.rail-unread:not([hidden])')?.textContent||'';
-        // The rail button keeps the click route (selectRoom) and the unread label.
-        const button=pickerItem(!collection&&row.classList.contains('active'),()=>{if(!row.classList.contains('active'))row.click();else if(state.filter==='live')viewSwitch.querySelector('[data-pc-view="chat"]').click();});
-        const avatar=row.querySelector('.rail-avatar')?.cloneNode(true);if(avatar){avatar.className='pc-picker-avatar';button.append(avatar);}
-        const text=document.createElement('span');text.className='pc-picker-name';text.textContent=name;button.append(text);
-        if(count){const badge=document.createElement('span');badge.className='pc-picker-badge';badge.setAttribute('aria-hidden','true');badge.textContent=count;button.append(badge);}
-        button.setAttribute('aria-label',row.getAttribute('aria-label')||name);return button;
-      }));
-    }else{
-      pickerList.setAttribute('aria-label','대화 종류');
-      const counts=state.room&&mediaCounts?{media:mediaCounts.total,image:mediaCounts.image,video:mediaCounts.video,sound:mediaCounts.sound}:{};
-      pickerList.replaceChildren(...['all','media','image','video','sound','vote'].map(key=>{
-        const button=pickerItem(chatFilter===key,async()=>{if(state.filter===key||filterPick.dataset.busy)return;filterPick.dataset.busy='true';try{await setFilter(key);}finally{delete filterPick.dataset.busy;syncNavigation();}});
-        button.innerHTML=svg(paths[key])+`<span class="pc-picker-name">${labels[key]}</span>`+(key in counts?`<span class="pc-picker-count">${counts[key].toLocaleString()}</span>`:'');
-        return button;
-      }));
-    }
-    picker.dataset.kind=artist?'artist':'filter';picker.hidden=false;trigger.setAttribute('aria-expanded','true');pickerTrigger=trigger;placePicker();
-    const current=pickerList.querySelector('[aria-checked="true"]');current?.scrollIntoView({block:'nearest'});(current||pickerButtons()[0])?.focus({preventScroll:true});
-  }
-  for(const trigger of [artistPick,filterPick]){
-    trigger.addEventListener('click',()=>openPicker(trigger));
-    trigger.addEventListener('keydown',event=>{if(['ArrowDown','ArrowUp'].includes(event.key)&&!pickerTrigger){event.preventDefault();openPicker(trigger);}});
-  }
-  // The name and the face open the artist list as well (the chevron is the keyboard target).
-  for(const el of [$('#artistTitle'),$('#artistProfileWrap')])el.addEventListener('click',()=>{if(mediaPC.matches)openPicker(artistPick);});
-  picker.addEventListener('keydown',event=>{
-    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePicker(true);return;}
-    if(event.key==='Tab'){event.preventDefault();closePicker(true);return;}
-    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
-    event.preventDefault();const buttons=pickerButtons(),at=buttons.indexOf(document.activeElement);if(!buttons.length)return;
-    const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(at+(event.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length;
-    buttons[next].focus({preventScroll:true});buttons[next].scrollIntoView({block:'nearest'});
-  });
-  picker.addEventListener('focusout',event=>{if(pickerTrigger&&event.relatedTarget&&!picker.contains(event.relatedTarget)&&event.relatedTarget!==pickerTrigger)closePicker();});
-  const artistZone=el=>[artistPick,$('#artistTitle'),$('#artistProfileWrap')].some(zone=>zone.contains(el));
-  document.addEventListener('pointerdown',event=>{if(pickerTrigger&&!picker.contains(event.target)&&!pickerTrigger.contains(event.target)&&!(pickerTrigger===artistPick&&artistZone(event.target)))closePicker();},{capture:true});
-  window.addEventListener('resize',()=>closePicker(),{passive:true});
-  // Settings opens from the artist list; when it closes, focus returns to the name ⌄ (the list is closed).
-  document.addEventListener('close',event=>{if(event.target.id==='glassSettingsDialog'&&mediaPC.matches&&!$('#glassSettingsBtn')?.checkVisibility())artistPick.focus({preventScroll:true});},true);
-  function syncPickers(){
-    // LIVE/Channel: the ⌄ follows the view title, so the artists and the account row stay one click away.
-    const collection=document.documentElement.classList.contains('pc-collection'),home=collection?pcModeTitle:$('#artistTitle');
-    if(artistPick.previousElementSibling!==home){if(pickerTrigger===artistPick)closePicker();home.after(artistPick);}
-    const others=[...$('#rooms').querySelectorAll('.room.has-unread')].some(row=>collection||!row.classList.contains('active'));
-    const name=collection?'아티스트 · 설정':'아티스트 바꾸기';artistPick.title=name;
-    artistPick.classList.toggle('has-unread',others);artistPick.setAttribute('aria-label',others?name+' · '+(collection?'새 메시지':'다른 아티스트에 새 메시지'):name);
-    const label=labels[chatFilter]||labels.all,text=filterPick.querySelector('.pc-filter-label');if(text.textContent!==label)text.textContent=label;filterPick.setAttribute('aria-label','대화 종류 · '+label);
-    if(pickerTrigger&&(!mediaPC.matches||!pickerTrigger.checkVisibility()))closePicker();
-  }
-  new MutationObserver(syncPickers).observe($('#rooms'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
-  let pickerCollection=null;
-  new MutationObserver(()=>{const collection=document.documentElement.classList.contains('pc-collection');if(collection!==pickerCollection){pickerCollection=collection;syncPickers();}}).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   function syncHeader(){
     const key=state.filter==='live'?state.live.centerMode:state.filter,host=state.room?.host||{},name=host.nick||host.defaultNameOverseas?.ko||state.room?.chatRoomName||'';
     const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
@@ -564,7 +473,7 @@
     const signature=[profile,state.messages.length,state.hasMoreMessages,state.loadingMessages,state.historyError,state.scanGeneration].join('|');
     if(signature!==headerKey||headerMessages!==state.messages){headerKey=signature;headerMessages=state.messages;const counts={image:0,video:0,sound:0};
       for(const message of state.messages)if(isArtist(message)&&isMedia(message)){const type=normType(message.type);if(type in counts)counts[type]++;}
-      const total=counts.image+counts.video+counts.sound,fmt=n=>n.toLocaleString();mediaCounts={...counts,total};
+      const total=counts.image+counts.video+counts.sound,fmt=n=>n.toLocaleString();
       setText(stats,!state.room?'아티스트 선택 후 미디어 통계를 표시합니다.':state.loadingMessages&&!state.messages.length?'미디어 통계 불러오는 중…':`${state.hasMoreMessages?'현재 ':''}미디어 ${fmt(total)} · 사진 ${fmt(counts.image)} · 영상 ${fmt(counts.video)} · 음성 ${fmt(counts.sound)}`);
       stats.title=state.historyError?'기록 준비가 일시 중지되어 불러온 항목만 집계했습니다.':state.hasMoreMessages?'불러온 기록 기준 · 나머지 기록 준비 중':'불러온 전체 기록 기준';
     }
@@ -665,8 +574,7 @@
     window.syncHeaderLiveIndicator?.();
     const key=state.filter==='live'?state.live.centerMode:state.filter,all=state.filter==='all',pinned=isSearchPinned();
     for(const button of nav.querySelectorAll('button')){const selected=button.dataset.glowNav===key;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
-    if(state.filter!=='live')chatFilter=state.filter;
-    const view=state.filter!=='live'?'chat':state.live.centerMode==='live'?'live':'channel';
+    const view=state.filter!=='live'?'':state.live.centerMode==='live'?'live':'channel';
     for(const button of viewSwitch.querySelectorAll('button')){const selected=button.dataset.pcView===view;button.setAttribute('aria-current',selected?'page':'false');button.classList.toggle('active',selected);}
     fields.disabled=!all;search.hidden=!all||pinned;panel.hidden=!all;
     document.documentElement.classList.toggle('chat-search-available',all&&!pinned);
@@ -677,7 +585,7 @@
     panel.inert=!all||!panel.classList.contains('open');search.setAttribute('aria-expanded',String(panel.classList.contains('open')));
     close.hidden=pinned;installButton.hidden=appWindow||!promptEvent;
     if(searchWasOpen&&!panel.classList.contains('open')&&panel.contains(document.activeElement)&&all)search.focus({preventScroll:true});searchWasOpen=panel.classList.contains('open');
-    syncHeader();syncPickers();syncMediaDock();fitPanel();syncMatchNav();window.FrommGlass?.sync();
+    syncHeader();syncMediaDock();fitPanel();syncMatchNav();window.FrommGlass?.sync();
   }
   window.FrommGlowME=Object.freeze({saveCheckSettled,get capsule(){return capsuleMotion?.snapshot||null;},get pinned(){return isSearchPinned();},get rail(){return true;},get railAnimating(){return performance.now()<railMotionUntil;},get calendarInline(){return true;},setRailOpen,fitPanel,syncNavigation,syncHeader,decorateRooms,syncSelection,showBulkSaveDone,setBulkSaveProgress,setBulkSaveUnits,confirmBulkSaveItem,syncReplaySaveProgress:syncMediaDock});
   installed.addEventListener('change',()=>{if(installed.matches)appWindow=true;syncNavigation();});wide.addEventListener('change',syncNavigation);

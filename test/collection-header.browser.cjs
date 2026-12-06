@@ -23,8 +23,7 @@ async function horizontalGap(section,following){
    const header=await p.locator('.viewer-header').boundingBox(),row=await p.locator('.collection-action-row').boundingBox(),sort=await p.locator('#sortBtn').boundingBox();
    assert.ok(header.height>=110&&header.height<=128,'both collections share two-row header');assert.ok(row.y>header.y&&row.y+row.height<=header.y+header.height+1);assert.ok(sort.x+sort.width<=header.x+header.width-8);
    assert.equal(await p.locator('.pc-mode-heading').isVisible(),true);assert.equal(await p.locator(selector).first().isVisible(),true,'artist filters remain usable at every viewport');
-   // PC: the artist ⌄ follows the title closely; the shared spacing comes after the title and its ⌄.
-   if(width>700){assert.ok(await horizontalGap(p.locator('.pc-mode-title'),p.locator('#pcArtistPicker'))<=6,'the ⌄ follows the title');assert.equal(await horizontalGap(p.locator('#pcArtistPicker'),p.locator(selector).first()),headerGap,'desktop title and filter use the shared header spacing');}
+   if(width>700)assert.equal(await horizontalGap(p.locator('.pc-mode-title'),p.locator(selector).first()),headerGap,'desktop title and filter use the shared header spacing');
    const refresh=p.locator(mode==='channel'?'#channelRefresh':'#scanBtn');assert.equal(await refresh.isVisible(),true);assert.ok(await refresh.getAttribute('aria-label'));
    if(mode==='channel'){assert.equal(await p.locator('[data-channel-content-menu]').textContent(),'전체 ');assert.equal(await p.locator('[data-channel-media-type]').count(),0);}
    await p.mouse.move(0,0);await p.waitForTimeout(180);const original=await stableGeometry(p);await snapshot(p,`${installed?'pwa-':''}${width}-${mode}-zero`);
@@ -60,7 +59,7 @@ async function horizontalGap(section,following){
   }
   for(const kind of ['media','sound','video','image']){
    await p.evaluate(kind=>{setFilter(kind);scrollTo(0,0);},kind);await p.mouse.move(0,0);await p.waitForTimeout(180);assert.equal(await p.locator('.collection-action-row').isVisible(),true);assert.equal(await p.locator('#sortBtn').isVisible(),true);assert.equal(await p.locator('.batch-selection-tools').isVisible(),false);
-   if(width>700){assert.ok(await horizontalGap(p.locator('#artistTitle'),p.locator('#pcArtistPicker'))<=6,'the ⌄ follows the name');assert.equal(await horizontalGap(p.locator('#pcArtistPicker'),p.locator('#pcFilterPicker')),headerGap,'desktop artist title and the kind menu use the shared header spacing');assert.ok(await horizontalGap(p.locator('#pcFilterPicker'),p.locator('#artistMediaStats'))>=4,'statistics follow the kind menu');}
+   if(width>700)assert.equal(await horizontalGap(p.locator('#artistTitle'),p.locator('#artistMediaStats')),headerGap,'desktop artist title and statistics use the shared header spacing');
    if(width===1440){
     const sort=p.locator('#sortBtn'),list=p.locator('.media-card[data-message-id]');
     const endpoints=await p.evaluate(()=>{const items=filteredMessages();return [items.at(-1).messageId,items[0].messageId];});

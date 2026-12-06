@@ -1,6 +1,6 @@
 ## Channel/Replay card hover preview (PC) — 2026-12-07 Korea (latest)
 
-- Branch `claude/fromweb-security-audit-owlkv6`, PR #188, together with the 0:00 rewind below. The user approved merging and deploying both ("응 그렇게PR188이랑 같이 작업하고 병합 배포까지해줘").
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #188, together with the 0:00 rewind below. The user approved merging and deploying both ("응 그렇게PR188이랑 같이 작업하고 병합 배포까지해줘"). All 10 checks passed on `f6918a5`; merged as `79bb9b5`. "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - Request: the user sometimes wonders whether a Channel/Replay card is the right video ("가끔 이영상이 맞나?"). From three mockups they chose 나 (hover preview), without the "🔇 미리보기" label.
 - Behavior (PC only, `(min-width:701px) and (hover:hover) and (pointer:fine)`, mouse pointer only):
   - Resting the pointer on a video card for 0.4s plays the video muted and looping, inside the thumbnail. A quick pass over a card loads no playlist or media.
@@ -26,11 +26,11 @@
   - `card-preview` checks both cases. The still-pointer check fails on `406c579`'s preview code.
 - Runs here (Node 22.23.5, Playwright 1.63.0, Chromium):
   - Full local run on `406c579`: 88 of 91 pass, and units pass 286/286. `channel-photos` and `votes` are the known container-only failures (the download is named `download`; they also fail on the base code). `video-startup` failed as in CI and is fixed above.
-  - Rerun with the fix: in progress; results follow in the next commit.
+  - Rerun on `f6918a5`, all pass: `video-startup`, `video-download-engine` (browser and unit), `card-preview`, `video-quality`, `compact-video-player`, `replay-player`, `channel-player`, `video-playlist`, `channel-videos`, `video-pip`, `player-settings`, `direct-selection`, `selection-gestures`, `video-list-autoload`, `pc-view-switch`, `glowme-integration`.
 
 ## Finished card videos return to 0:00 — 2026-12-07 Korea
 
-- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. Merging and deploying wait for the user's approval.
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #188 (merged with the hover preview above as `79bb9b5`, deployed and verified).
 - Request: "영상탭에서 영상보면 다시 재생바가 00:00으로 돌아가면좋겠어 음성탭도같이".
   - Gallery audio already returned to the start (`small-player-layout` asserted it before), so audio is unchanged.
   - Card and conversation videos (`web-compact-player.js`) used to keep a full bar after the rewind (PR #183, extra 4). Now the bar and time return to 0:00 when the video ends, like audio. The `item.finished` state is removed.

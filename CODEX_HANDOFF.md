@@ -25,7 +25,19 @@ Branch `claude/fromweb-security-audit-owlkv6`, PR #182 (open, not merged or depl
   - `pc-layout`: out of view at rest, then the card follows the header; full-width content; no current header link on artist views.
   - `conversation-header-rail`, `rail-focus`, `glowme-phase3`: edge reveal, Tab, Escape and the hide when the pointer leaves.
   - `header-glass`, `glass-light`: bring the card in before sampling it; two links.
-- RESULTS_HOVER_PLACEHOLDER
+- More races fixed during testing:
+  - The focus-out hide (after an item is chosen) waits while the pointer is on the left edge (`00adf09`).
+  - `rail-glyph-lens` brings the card back from the edge before clicking a kind (`1ca0fb5`).
+- Tests here (Node 22.23.5, Playwright 1.63.0, headless Chromium 158, axe-core 4.14.0 from the scratchpad):
+  - Units: 286 passed; the whitespace check is clean.
+  - The rail-using suites listed above pass alone. Also passing: `artist-folder-settings`, `artist-save-folders`, `glass-controls-clear`, `glowme`, `media-bulk-save-folder`, `startup-navigation`, `unified-actions`, `video-download-engine`, `channel-player`.
+  - `my-replies` passed three times in parallel after the focus-out fix.
+  - `liquid-glass.browser.cjs` is not run in CI. It fails at once on a missing `FrommGlowME.syncSelection` (an older API) and is unrelated to this change.
+  - Full browser set on `00adf09`: 93 CI lines + 6 download suites, 4 lanes in parallel. 91 passed and 8 failed.
+    - 5 fail only in this container, as before: `channel-photos`, `votes`, `video-quality`, `video-startup`, and `channel-videos` with `CHANNEL_HISTORY_UI=1`.
+    - `artist-order` is timing-sensitive under load and passed alone.
+    - `rail-glyph-lens` was a test race, fixed in `1ca0fb5`, and passed alone.
+    - `pc-layout` timed out taking a screenshot under load and passed alone with screenshots.
 - Resume: `git fetch origin claude/fromweb-security-audit-owlkv6 && git checkout claude/fromweb-security-audit-owlkv6`, then `node --test test/*.test.cjs` and `node test/pc-view-switch.browser.cjs`. Not merged; merging and deploying need the user's approval.
 
 

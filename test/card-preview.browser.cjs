@@ -219,11 +219,13 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    const artist=await page.evaluate(async()=>{
     const cards=channelArtistCards({id:'p1',isVisible:true,isOfficialPost:false,content:'합성 아티스트 영상',createdAt:1790000000000,
      media:[{mediaType:'video',url:'https://media.test/artist.mp4',thumbnailUrl:'https://fixture.test/thumb.svg',runningTime:75},{mediaType:'video',url:'https://media.test/artist-2.mp4',runningTime:'bad'}]},{id:'a',channelName:'미리보기 채널'});
+    // An older single-media post keeps its length as mediaRunningTime.
+    const single=channelArtistCards({id:'p2',isVisible:true,isOfficialPost:false,content:'합성 단일 영상',createdAt:1790000000000,mediaType:'video',mediaUrl:'https://media.test/single.mp4',mediaRunningTime:42},{id:'a',channelName:'미리보기 채널'});
     const original=window.channelVideoPage;window.channelVideoPage=()=>({posts:cards});
     const el=document.createElement('div');el.dataset.channelVideoCard=cards[0].id;
-    try{return [cards.map(c=>c._runningTime),await cardPreviewLength(el,new AbortController().signal)];}finally{window.channelVideoPage=original;}
+    try{return [cards.map(c=>c._runningTime),await cardPreviewLength(el,new AbortController().signal),single.map(c=>c._runningTime)];}finally{window.channelVideoPage=original;}
    });
-   assert.deepEqual(artist,[[75,0],75],'an artist video uses the length in the list; a bad value counts as unknown');
+   assert.deepEqual(artist,[[75,0],75,[42]],'an artist video uses the length in the list (runningTime, or mediaRunningTime on a single-media post); a bad value counts as unknown');
    assert.deepEqual([media.length,details.length],askedBefore,'a length from the list needs no request');
    // Lengths are kept between visits: after a reload the cards show them with no request.
    await page.waitForTimeout(700);

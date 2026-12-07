@@ -1734,6 +1734,13 @@ function selectChannelArtistMember(key){
   renderLiveView();
 }
 
+// A video's length in whole seconds (the app uploads the file's milliseconds / 1000 and
+// the Channel web page shows runningTime * 1000 ms); absent or implausible values are unknown.
+function channelArtistRunningTime(value,type) {
+  const seconds = Number(value);
+  return type === "video" && Number.isFinite(seconds) && seconds > 0 && seconds <= 12 * 3600 ? seconds : 0;
+}
+
 function channelArtistMedia(post) {
   if (post?.id == null || post.isVisible !== true || post.isOfficialPost === true) return [];
   const attachments = Array.isArray(post.media) ? post.media : [];
@@ -1742,16 +1749,13 @@ function channelArtistMedia(post) {
     if ((type !== "image" && type !== "video") || !isHttpMediaUrl(item.url)) return [];
     const url = normalizeMediaUrl(item.url);
     const thumbnail = isHttpMediaUrl(item.thumbnailUrl) ? normalizeMediaUrl(item.thumbnailUrl) : (type === "image" ? url : "");
-    // Length in whole seconds (the app uploads the file's milliseconds / 1000); absent or
-    // implausible values count as unknown.
-    const seconds = Number(item.runningTime);
-    const runningTime = type === "video" && Number.isFinite(seconds) && seconds > 0 && seconds <= 12 * 3600 ? seconds : 0;
-    return [{type,url,thumbnail,index,runningTime}];
+    return [{type,url,thumbnail,index,runningTime:channelArtistRunningTime(item.runningTime,type)}];
   });
   if (media.length || !isHttpMediaUrl(post.mediaUrl) || !["image","video"].includes(post.mediaType)) return media;
   const url = normalizeMediaUrl(post.mediaUrl);
   const thumbnail = isHttpMediaUrl(post.thumbnailUrl) ? normalizeMediaUrl(post.thumbnailUrl) : (post.mediaType === "image" ? url : "");
-  return [{type:post.mediaType,url,thumbnail,index:-1}];
+  // An older single-media post keeps its length as mediaRunningTime.
+  return [{type:post.mediaType,url,thumbnail,index:-1,runningTime:channelArtistRunningTime(post.mediaRunningTime,post.mediaType)}];
 }
 
 function channelArtistCards(post,channel) {

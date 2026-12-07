@@ -64,7 +64,8 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await page.waitForFunction(()=>FrommGlowME.cardShown&&document.querySelector('#sidebar').contains(document.activeElement));
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!FrommGlowME.cardShown&&!document.querySelector('#sidebar').contains(document.activeElement));
   // Artists (user choice "합침 ②", 2026-12-07): the current one is a pill with a fading accent glow and an accent
-  // photo ring, no lens; every other photo has a thin ring; one with new messages a gradient ring and an accent count.
+  // photo ring, no lens; every other photo has a thin ring; one with new messages a gradient ring and the alert count
+  // (red-orange; Classic's red accent).
   assert.deepEqual(await page.evaluate(()=>{
     const rows=[...document.querySelectorAll('#rooms .room')],active=rows.find(e=>e.classList.contains('active')),other=rows.find(e=>!e.classList.contains('active'));
     other.classList.add('has-unread');const badge=Object.assign(document.createElement('span'),{className:'rail-unread',textContent:'3'});other.append(badge);
@@ -72,7 +73,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
     const plain=rows.find(e=>e!==active&&e!==other),out={
      active:[/^linear-gradient/.test(css(active).backgroundImage),!active.querySelector('.control-glass-surface'),css(active.querySelector('.rail-avatar')).outlineColor===accent,css(active.querySelector('.rail-avatar')).outlineWidth],
      plain:[css(plain.querySelector('.rail-avatar')).outlineStyle,css(plain.querySelector('.rail-avatar')).outlineWidth,css(plain.querySelector('.rail-avatar'),'::after').content],
-     unread:[css(other.querySelector('.rail-avatar')).outlineStyle,/conic-gradient/.test(css(other.querySelector('.rail-avatar'),'::after').backgroundImage),css(badge).backgroundColor===accent]};
+     unread:[css(other.querySelector('.rail-avatar')).outlineStyle,/conic-gradient/.test(css(other.querySelector('.rail-avatar'),'::after').backgroundImage),css(badge).backgroundColor===(document.documentElement.dataset.frommTheme==='classic'?accent:'rgb(244, 81, 30)')]};
     other.classList.remove('has-unread');badge.remove();return out;}),
    {active:[true,true,true,'2px'],plain:['solid','1px','none'],unread:['none',true,true]});
   await revealRail(page);await page.locator('.glowme-nav [data-glow-nav="image"]').click();await page.waitForFunction(()=>state.filter==='image');

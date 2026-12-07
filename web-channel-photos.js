@@ -239,7 +239,7 @@ window.FrommChannelPhotos=(()=>{
   }
   // PC shows the album full screen (channel-photos.css): a click on the dimmed area around the photo
   // and its controls closes it, unless the pointer moved (a drag between photos). Phones keep their card.
-  const pc=matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');
+  const pc=typeof matchMedia==='function'?matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)'):{matches:false};
   const icon='<svg class="channel-photo-save-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>';
   let down=null;
   function ensure(){

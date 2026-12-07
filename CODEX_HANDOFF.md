@@ -1,6 +1,6 @@
 ## Card preview: sound button, seek line, time left, 720p, resume (PC) — 2026-12-07 Korea (latest)
 
-- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. Merging and deploying wait for the user's approval.
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #189. The user approved merging and deploying ("다끝나면 병합배포 까지 해줘"). All 10 checks passed on `52daf6c`; merged as `b65f4e3`. "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - Request: make the card preview feel like YouTube ("카드에서재생 유트브 느낌처럼"). From mockups the user chose 가 (the card stays in place, with controls added).
   - The sound button goes **below the download button**, with the **same round rim as download** and a speaker icon like the user's photo (a slash when muted).
   - Quality "720 기준으로 맞추자".

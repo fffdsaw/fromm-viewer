@@ -1,8 +1,9 @@
 'use strict';
-// PC Channel/Replay cards: resting the pointer on a video card for 0.4s plays a muted,
-// lowest-quality preview inside the card (length badge and progress line, no label);
-// leaving stops it and the card keeps the length. A quick pass loads no media, one card
-// plays at a time, and phones never preview. Synthetic HLS/MP4 and API fixtures only.
+// PC Channel/Replay cards: resting the pointer on a video card for 0.4s plays a 720p
+// preview inside the card (time left, a seek line, a sound button below download styled
+// like it, no label); leaving stops it, the card keeps the length and the position.
+// A quick pass or a pointer on the card's buttons loads no media, one card plays at a
+// time, and phones never preview. Synthetic HLS/MP4 and API fixtures only.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
@@ -13,7 +14,7 @@ const ffmpeg=process.env.FFMPEG_PATH||'ffmpeg';
 const shots=process.env.CARD_PREVIEW_SCREENSHOT_DIR;
 const shot=async(page,name)=>{if(!shots)return;fs.mkdirSync(shots,{recursive:true});await page.locator('.replay-grid').screenshot({path:path.join(shots,name+'.png')});};
 function fixtures(){
- for(const [name,size] of [['low','320x180'],['high','1280x720']]){
+ for(const [name,size] of [['low','320x180'],['mid','1280x720'],['full','1920x1080']]){
   const dir=path.join(temp,name);fs.mkdirSync(dir);
   execFileSync(ffmpeg,['-hide_banner','-loglevel','error','-f','lavfi','-i',`testsrc2=size=${size}:rate=8`,'-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','16','-c:v','libx264','-preset','ultrafast','-crf','34','-profile:v','baseline','-pix_fmt','yuv420p','-g','16','-keyint_min','16','-sc_threshold','0','-c:a','aac','-b:a','48k','-f','hls','-hls_time','2','-hls_playlist_type','vod','-hls_segment_filename',path.join(dir,'segment-%03d.ts'),path.join(dir,'index.m3u8')]);
  }
@@ -28,7 +29,7 @@ function hlsScript(){
  }
  throw new Error('Could not fetch the pinned test HLS engine; set HLS_TEST_SCRIPT_PATH to hls.js 1.5.18.');
 }
-const master='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS="avc1.42c028,mp4a.40.2"\nhigh/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=320x180,CODECS="avc1.42c028,mp4a.40.2"\nlow/index.m3u8\n';
+const master='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.42c028,mp4a.40.2"\nfull/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS="avc1.42c028,mp4a.40.2"\nmid/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=320x180,CODECS="avc1.42c028,mp4a.40.2"\nlow/index.m3u8\n';
 const post=(id,type)=>({id,type,title:`${id} 미리보기 확인용 합성 영상`,displayStartAt:1791534600000,isVisible:true});
 async function open(browser,script,viewport){
  const mobile=viewport.width<700;
@@ -80,8 +81,12 @@ const snapshot=(page,id)=>page.evaluate(id=>{
  return {previewing:card.classList.contains('card-previewing'),videos:document.querySelectorAll('.card-preview-video').length,muted:v?.muted,loop:v?.loop,size:v?[v.videoWidth,v.videoHeight]:null,
   cover:v?Math.abs(box(v).width-thumb.width)<1&&Math.abs(box(v).height-thumb.height)<1:null,
   badge:badge&&!badge.hidden?badge.textContent:null,badgeBottomLeft:badge&&!badge.hidden?box(badge).left-thumb.left<=12&&thumb.bottom-box(badge).bottom<=12:null,
-  bar:bar?getComputedStyle(bar).transform:null,playOpacity:getComputedStyle(play).opacity,label:card.querySelector('.replay-thumb').innerText.trim(),
-  downloadOnTop:(()=>{const d=card.querySelector('.replay-download'),r=box(d);return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.replay-download')===d;})()};
+  badgeBottomRight:badge&&!badge.hidden?thumb.right-box(badge).right<=12&&thumb.bottom-box(badge).bottom<=20:null,
+  bar:bar?getComputedStyle(bar).transform:null,
+  sound:(()=>{const s=card.querySelector('.card-preview-sound'),d=card.querySelector('.replay-download:not(.card-preview-sound)');if(!s)return null;const a=box(s),b=box(d),cs=getComputedStyle(s),cd=getComputedStyle(d);
+   return {pressed:s.getAttribute('aria-pressed'),label:s.getAttribute('aria-label'),visible:cs.opacity==='1'&&cs.pointerEvents!=='none',below:a.top>=b.bottom&&a.top-b.bottom<=10,sameColumn:Math.abs(a.right-b.right)<1&&Math.abs(a.width-b.width)<1&&Math.abs(a.height-b.height)<1,
+    sameLook:['borderTopWidth','borderTopStyle','borderTopColor','borderRadius','backgroundColor','boxShadow'].every(k=>cs[k]===cd[k]),onTop:document.elementFromPoint(a.left+a.width/2,a.top+a.height/2)?.closest('.card-preview-sound')===s};})(),playOpacity:getComputedStyle(play).opacity,label:card.querySelector('.replay-thumb').innerText.trim(),
+  downloadOnTop:(()=>{const d=card.querySelector('[data-replay-download],[data-channel-video-download]'),r=box(d);return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.replay-download')===d;})()};
 },id);
 (async()=>{
  fixtures();const script=hlsScript();
@@ -106,11 +111,12 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    await page.waitForTimeout(600);await shot(page,'playing');
    const playing=await snapshot(page,'replay-1');
    assert.deepEqual([playing.previewing,playing.videos,playing.muted,playing.loop,playing.cover],[true,1,true,true,true],'one muted, looping preview fills the thumbnail');
-   assert.deepEqual(playing.size,[320,180],'the smallest rendition plays');
-   assert.ok(media.some(p=>p==='/low/index.m3u8')&&!media.some(p=>p.startsWith('/high/')),'only the low rendition loads: '+JSON.stringify(media));
-   assert.match(playing.badge,/^0:\d\d \/ 0:16$/,'badge = current / length');
-   assert.ok(playing.badgeBottomLeft,'the badge sits at the bottom left');
+   assert.deepEqual(playing.size,[1280,720],'the 720p rendition plays (not the 1080p or 180p one)');
+   assert.ok(media.some(p=>p==='/mid/index.m3u8')&&!media.some(p=>p.startsWith('/full/')||p.startsWith('/low/')),'only the 720p rendition loads: '+JSON.stringify(media));
+   assert.match(playing.badge,/^-0:1\d$/,'badge = time left');
+   assert.ok(playing.badgeBottomRight,'the time left sits at the bottom right');
    assert.notEqual(playing.bar,'none','the progress line follows the video');
+   assert.deepEqual(playing.sound,{pressed:'false',label:'미리보기 소리 켜기',visible:true,below:true,sameColumn:true,sameLook:true,onTop:true},'a sound button right below download, with its look');
    assert.equal(playing.playOpacity,'0','the play button steps aside while it plays');
    assert.ok(playing.downloadOnTop,'the download button stays above the preview');
    assert.equal(playing.label.includes('미리보기'),false,'no preview label on the card');
@@ -122,7 +128,41 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    const after=await snapshot(page,'replay-1');
    await page.waitForTimeout(300);await shot(page,'after');
    assert.equal(after.badge,'0:16','the card remembers the length after the preview');
+   assert.ok(after.badgeBottomLeft,'at rest the length is back at the bottom left');
+   assert.equal(await card(page,'replay-1').locator('.card-preview-sound,.card-preview-bar').count(),0,'the sound button and seek line leave with the preview');
    await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-replay-post="replay-1"] .replay-play')).opacity==='1');
+   // The pointer on the download button does not start a preview, so the buttons stay put.
+   const dl=await card(page,'replay-1').locator('[data-replay-download]').boundingBox(),mediaBefore=media.length;
+   await page.mouse.move(dl.x+dl.width/2,dl.y+dl.height/2);await page.waitForTimeout(900);
+   assert.deepEqual([await page.locator('.card-preview-video').count(),media.length],[0,mediaBefore],'resting on download starts nothing');
+   // Sound: the button turns it on without selecting the card, and the next preview keeps it on.
+   await page.mouse.move(first.x+first.width/2,first.y+first.height/3);await previewing(page,'replay-1');
+   const sb=await card(page,'replay-1').locator('.card-preview-sound').boundingBox();
+   await page.mouse.move(sb.x+sb.width/2,sb.y+sb.height/2);await page.mouse.click(sb.x+sb.width/2,sb.y+sb.height/2);
+   await page.waitForFunction(()=>{const v=document.querySelector('[data-replay-post="replay-1"] .card-preview-video');return v&&!v.muted&&!v.paused;});
+   assert.deepEqual(await page.evaluate(()=>{const c=document.querySelector('[data-replay-post="replay-1"]'),b=c.querySelector('.card-preview-sound');return [b.getAttribute('aria-pressed'),b.getAttribute('aria-label'),c.classList.contains('selected'),FrommCardPreview.active?.key,!!document.querySelector('#replayVideo')];}),['true','미리보기 소리 끄기',false,'replay:a:replay-1',false],'sound on; the card is not selected and nothing opens');
+   // Seek: a click on the line jumps there (time left follows), a drag moves along, the tip shows the time under the pointer.
+   const line=await card(page,'replay-1').locator('.card-preview-bar').boundingBox();
+   await page.mouse.move(line.x+line.width*.75,line.y+line.height/2);
+   assert.equal(await page.locator('[data-replay-post="replay-1"] .card-preview-bar>em').textContent(),'0:12','the tip shows the time under the pointer');
+   await page.mouse.click(line.x+line.width*.75,line.y+line.height/2);
+   await page.waitForFunction(()=>{const v=document.querySelector('[data-replay-post="replay-1"] .card-preview-video');return v.currentTime>=11.5&&v.currentTime<14.5;});
+   assert.match(await page.locator('[data-replay-post="replay-1"] .card-preview-time').textContent(),/^-0:0[2-4]$/,'time left follows the jump');
+   await page.mouse.move(line.x+line.width*.2,line.y+line.height/2);await page.mouse.down();
+   await page.mouse.move(line.x+line.width*.35,line.y+line.height/2,{steps:3});await page.mouse.move(line.x+line.width*.5,line.y+line.height/2,{steps:3});await page.mouse.up();
+   await page.waitForFunction(()=>{const v=document.querySelector('[data-replay-post="replay-1"] .card-preview-video');return v.currentTime>=7.5&&v.currentTime<10.5;});
+   assert.deepEqual(await page.evaluate(()=>[document.querySelector('[data-replay-post="replay-1"]').classList.contains('selected'),FrommCardPreview.active?.key,!!document.querySelector('#replayVideo')]),[false,'replay:a:replay-1',false],'seeking neither selects the card nor opens it');
+   // Leaving keeps the position; coming back continues from there, with sound still on.
+   const leftAt=await page.evaluate(()=>document.querySelector('[data-replay-post="replay-1"] .card-preview-video').currentTime);
+   await page.mouse.move(1000,860);await page.waitForFunction(()=>!document.querySelector('.card-preview-video'));
+   assert.ok(Math.abs(await page.evaluate(()=>FrommCardPreview.position('replay:a:replay-1'))-leftAt)<.6,'the position is remembered');
+   await page.mouse.move(first.x+first.width/2,first.y+first.height/3);await previewing(page,'replay-1');
+   const back=await page.evaluate(()=>{const v=document.querySelector('[data-replay-post="replay-1"] .card-preview-video');return [v.currentTime,v.muted];});
+   assert.ok(back[0]>=leftAt-1.5&&back[0]<leftAt+3,'it continues from where it was left: '+back[0]+' vs '+leftAt);
+   assert.equal(back[1],false,'sound stays on for the next preview');
+   await page.locator('[data-replay-post="replay-1"] .card-preview-sound').click();
+   await page.waitForFunction(()=>document.querySelector('[data-replay-post="replay-1"] .card-preview-video').muted&&!FrommCardPreview.sound);
+   await page.mouse.move(1000,860);await page.waitForFunction(()=>!document.querySelector('.card-preview-video'));
    // One card at a time: moving to another card ends the first preview.
    await page.mouse.move(first.x+first.width/2,first.y+first.height/3);await previewing(page,'replay-1');
    await page.mouse.move(second.x+second.width/2,second.y+second.height/3);await previewing(page,'replay-2');
@@ -148,7 +188,7 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    assert.deepEqual([await page.locator('.card-preview-video').count(),media.length],[0,beforeReturn],'a card under a still pointer does not preview');
    await page.mouse.move(first.x+first.width/2+2,first.y+first.height/3);await previewing(page,'replay-1');
    // Pressing a button on the card (here download) ends the preview.
-   await card(page,'replay-1').locator('.replay-download').dispatchEvent('pointerdown',{pointerType:'mouse',isPrimary:true});
+   await card(page,'replay-1').locator('[data-replay-download]').dispatchEvent('pointerdown',{pointerType:'mouse',isPrimary:true});
    await page.waitForFunction(()=>!document.querySelector('.card-preview-video')&&!FrommCardPreview.active);
    // Channel uploads (direct MP4) preview the same way.
    await require('./helpers/center-navigation.cjs')(page,'channel');
@@ -158,7 +198,7 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    await previewing(page,'clip');
    const channel=await snapshot(page,'clip');
    assert.deepEqual([channel.muted,channel.cover,channel.playOpacity],[true,true,'0']);
-   assert.match(channel.badge,/^0:\d\d \/ 0:05$/);
+   assert.match(channel.badge,/^-0:0[1-5]$/);
    assert.ok(details.includes('clip'),'the Channel preview asks for a fresh signed address');
    assert.equal(await page.locator('#channelVideo').count(),0,'the preview does not open the Channel player');
    await page.mouse.move(1000,860);
@@ -177,6 +217,6 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    assert.deepEqual(errors,[]);
    await context.close();
   }
-  console.log('Card hover preview: quick pass loads nothing; a still pointer never arms it; rest plays the lowest quality muted with current/length and a progress line; leaving keeps the length; one card at a time; click opens the player; Channel MP4 too; phones unchanged');
+  console.log('Card hover preview: quick pass or download hover loads nothing; a still pointer never arms it; rest plays 720p muted with time left; sound button below download (same look) stays on for the next card; seek by click/drag with a time tip; position resumes; leaving keeps the length; one card at a time; click opens the player; Channel MP4 too; phones unchanged');
  }finally{await browser.close();fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1225,7 +1225,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <link rel="stylesheet" href="settings-panel.css?v=artist-order-drag-20261203">
 <link rel="stylesheet" href="channel-photos.css?v=channel-artist-20261119">
 <link rel="stylesheet" href="glowme-controls.css?v=refresh-center-20261206">
-<link rel="stylesheet" href="card-preview.css?v=card-preview-20261207">
+<link rel="stylesheet" href="card-preview.css?v=card-sound-20261207">
 <script src="web-themes.js?v=controls-live-20261116"></script>
 <script src="web-conversation-core.js?v=composer-20261109"></script>
 <script src="web-conversation.js?v=glass-preferences-20261127"></script>
@@ -6012,7 +6012,7 @@ function prefetchReplayPostDetail(post){
   fetchReplayPostDetail(post).catch(()=>{});
 }
 
-// PC card hover preview (web-card-preview.js): the card's video at its lowest quality.
+// PC card hover preview (web-card-preview.js): the card's video at 720p where offered.
 // Returns {src,urls,hls,Hls}; the caller revokes urls. Nothing here changes player state.
 async function cardPreviewSource(card,signal){
   const replay=card?.dataset.replayPost!=null;
@@ -6027,8 +6027,11 @@ async function cardPreviewSource(card,signal){
   const direct=replay ? /\.(mp4|webm|mov|m4v)(?:\?|$)/i.test(url) : !/\.m3u8(?:\?|$)/i.test(url);
   if(direct) return {src:localProxyUrl(replayCanonicalStreamUrl(url)),urls:[],hls:false};
   const [catalog,Hls]=await Promise.all([videoQualityCatalog(url,signal),ensureReplayHlsSdk(window).catch(()=>null)]);
-  // Variants are sorted largest first; a preview only needs the smallest.
-  const prepared=await prepareVideoQualitySource(catalog,catalog.variants.at(-1),window,signal);
+  // 720p where offered (the smallest rendition at least 720p; variants are sorted largest
+  // first), else the largest there is. Sound is mixed into each rendition, so this also
+  // sets the preview's sound quality.
+  const variant=catalog.variants.filter(v=>Math.min(v.width,v.height)>=720).at(-1)||catalog.variants[0];
+  const prepared=await prepareVideoQualitySource(catalog,variant,window,signal);
   return {src:prepared.url,urls:prepared.urls,hls:true,Hls};
 }
 
@@ -12514,7 +12517,7 @@ autoConnectSaved();
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">
 <script src="web-video-playlist.js?v=glass-preferences-20261127"></script>
 <script src="web-compact-player.js?v=card-preview-20261207"></script>
-<script src="web-card-preview.js?v=card-preview-20261207"></script>
+<script src="web-card-preview.js?v=card-sound-20261207"></script>
 <script src="web-channel-photos.js?v=header-ink-20261206"></script>
 <script>
 (function () {

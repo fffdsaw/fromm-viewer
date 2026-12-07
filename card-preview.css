@@ -2,12 +2,28 @@
 @media (min-width:701px) and (hover:hover) and (pointer:fine){
  .replay-thumb>.card-preview-video{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;object-fit:cover;background:transparent;opacity:0;pointer-events:none;transition:opacity .2s ease}
  .card-previewing .replay-thumb>.card-preview-video{opacity:1}
- /* While it plays, only the length badge, progress line and download button stay. */
+ /* While it plays the play button steps aside; download stays where it is. */
  .card-previewing .replay-thumb>.replay-play{opacity:0;transition:opacity .15s ease}
+ /* Length at rest (bottom left); time left while it plays (bottom right, above the line). */
  .replay-thumb>.card-preview-time{position:absolute;left:8px;bottom:8px;z-index:3;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;line-height:18px;letter-spacing:.2px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+ .card-previewing .replay-thumb>.card-preview-time{left:auto;right:8px;bottom:14px}
  .replay-thumb>.card-preview-time[hidden]{display:none}
- .replay-thumb>.card-preview-bar{position:absolute;left:0;right:0;bottom:0;z-index:3;height:3px;background:rgba(255,255,255,.32);opacity:0;pointer-events:none;transition:opacity .15s ease}
- .card-previewing .replay-thumb>.card-preview-bar{opacity:1}
- .replay-thumb>.card-preview-bar>i{display:block;height:100%;background:var(--theme-accent,#2f9e78);transform:scaleX(0);transform-origin:left center}
+ /* Sound: the download button's look (it carries .replay-download for every theme), one step below it. */
+ .replay-thumb>.replay-download.card-preview-sound,
+ .glowme-phase3.pc-layout .replay-thumb>.replay-download.card-preview-sound{top:calc(var(--thumb-download-inset,10px) + var(--thumb-download-size,36px) + 6px)!important;opacity:0;pointer-events:none;transition:opacity .15s ease}
+ .card-previewing .replay-thumb>.replay-download.card-preview-sound,
+ .glowme-phase3.pc-layout .card-previewing .replay-thumb>.replay-download.card-preview-sound{opacity:1;pointer-events:auto}
+ .replay-thumb>.card-preview-sound svg{display:block;width:18px;height:18px}
+ /* Seek line: 4px track in a 14px strip that takes clicks and drags. */
+ .replay-thumb>.card-preview-bar{--card-preview-progress:0;--card-preview-hover:0;position:absolute;left:0;right:0;bottom:0;z-index:3;height:14px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .15s ease;touch-action:none}
+ .card-previewing .replay-thumb>.card-preview-bar{opacity:1;pointer-events:auto}
+ .replay-thumb>.card-preview-bar::before,.replay-thumb>.card-preview-bar>i{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;transition:height .12s ease}
+ .replay-thumb>.card-preview-bar::before{background:rgba(255,255,255,.35)}
+ .replay-thumb>.card-preview-bar>i{background:var(--theme-accent,#2f9e78);transform:scaleX(var(--card-preview-progress));transform-origin:left center}
+ .replay-thumb>.card-preview-bar:is(:hover,.dragging)::before,.replay-thumb>.card-preview-bar:is(:hover,.dragging)>i{height:6px}
+ .replay-thumb>.card-preview-bar>b{position:absolute;bottom:3px;left:calc(var(--card-preview-progress) * 100%);width:13px;height:13px;border-radius:50%;background:var(--theme-accent,#2f9e78);box-shadow:0 0 0 2px #fff;transform:translate(-50%,50%) scale(0);transition:transform .12s ease}
+ .replay-thumb>.card-preview-bar:is(:hover,.dragging)>b{transform:translate(-50%,50%) scale(1)}
+ .replay-thumb>.card-preview-bar>em{position:absolute;bottom:14px;left:clamp(22px,calc(var(--card-preview-hover) * 100%),calc(100% - 22px));transform:translateX(-50%);padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.8);color:#fff;font-style:normal;font-size:11px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+ .replay-thumb>.card-preview-bar>em[hidden]{display:none}
 }
-@media (prefers-reduced-motion:reduce){.replay-thumb>.card-preview-video,.replay-thumb>.card-preview-bar,.card-previewing .replay-thumb>.replay-play{transition:none}}
+@media (prefers-reduced-motion:reduce){.replay-thumb>:is(.card-preview-video,.card-preview-bar,.card-preview-sound,.replay-play),.replay-thumb>.card-preview-bar>:is(i,b){transition:none!important}}

@@ -207,20 +207,23 @@
       },()=>failed.add(key)).finally(()=>{clearTimeout(timer);busy.delete(key);running--;pump();});
     }
   }
-  const io=new IntersectionObserver(entries=>{
+  // Without IntersectionObserver, lengths appear after a preview as before.
+  const io=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
     for(const entry of entries){
       if(entry.isIntersecting){visible.add(entry.target);if(pc.matches&&lengths.has(keyOf(entry.target)))paint(entry.target);}
       else visible.delete(entry.target);
     }
     clearTimeout(settleTimer);settleTimer=setTimeout(pump,SETTLE);
-  });
+  }):null;
   function scan(){
     scanTimer=0;
     for(const card of observed)if(!card.isConnected){io.unobserve(card);observed.delete(card);visible.delete(card);}
     for(const card of document.querySelectorAll(CARDS))if(!observed.has(card)&&card.querySelector('.replay-thumb')){observed.add(card);io.observe(card);}
   }
-  new MutationObserver(()=>{if(!scanTimer)scanTimer=setTimeout(scan,150);}).observe(document.documentElement,{childList:true,subtree:true});
-  scan();
+  if(io){
+    new MutationObserver(()=>{if(!scanTimer)scanTimer=setTimeout(scan,150);}).observe(document.documentElement,{childList:true,subtree:true});
+    scan();
+  }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pump();});
   pc.addEventListener?.('change',()=>{if(pc.matches)pump();});
   window.FrommCardPreview={stop,get active(){return active?{key:active.key,playing:active.card.classList.contains('card-previewing')}:null;},length:key=>lengths.get(key),position:key=>positions.get(key),get sound(){return soundOn;}};

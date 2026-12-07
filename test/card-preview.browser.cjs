@@ -213,6 +213,17 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    await page.mouse.move(1000,860);
    await page.waitForFunction(()=>!document.querySelector('.card-preview-video'));
    assert.equal((await snapshot(page,'clip')).badge,'0:05');
+   // Artist posts carry their length (runningTime, seconds): it is used with no request.
+   const askedBefore=[media.length,details.length];
+   const artist=await page.evaluate(async()=>{
+    const cards=channelArtistCards({id:'p1',isVisible:true,isOfficialPost:false,content:'합성 아티스트 영상',createdAt:1790000000000,
+     media:[{mediaType:'video',url:'https://media.test/artist.mp4',thumbnailUrl:'https://fixture.test/thumb.svg',runningTime:75},{mediaType:'video',url:'https://media.test/artist-2.mp4',runningTime:'bad'}]},{id:'a',channelName:'미리보기 채널'});
+    const original=window.channelVideoPage;window.channelVideoPage=()=>({posts:cards});
+    const el=document.createElement('div');el.dataset.channelVideoCard=cards[0].id;
+    try{return [cards.map(c=>c._runningTime),await cardPreviewLength(el,new AbortController().signal)];}finally{window.channelVideoPage=original;}
+   });
+   assert.deepEqual(artist,[[75,0],75],'an artist video uses the length in the list; a bad value counts as unknown');
+   assert.deepEqual([media.length,details.length],askedBefore,'a length from the list needs no request');
    // Lengths are kept between visits: after a reload the cards show them with no request.
    await page.waitForTimeout(700);
    await page.reload();

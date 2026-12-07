@@ -1742,7 +1742,11 @@ function channelArtistMedia(post) {
     if ((type !== "image" && type !== "video") || !isHttpMediaUrl(item.url)) return [];
     const url = normalizeMediaUrl(item.url);
     const thumbnail = isHttpMediaUrl(item.thumbnailUrl) ? normalizeMediaUrl(item.thumbnailUrl) : (type === "image" ? url : "");
-    return [{type,url,thumbnail,index}];
+    // Length in whole seconds (the app uploads the file's milliseconds / 1000); absent or
+    // implausible values count as unknown.
+    const seconds = Number(item.runningTime);
+    const runningTime = type === "video" && Number.isFinite(seconds) && seconds > 0 && seconds <= 12 * 3600 ? seconds : 0;
+    return [{type,url,thumbnail,index,runningTime}];
   });
   if (media.length || !isHttpMediaUrl(post.mediaUrl) || !["image","video"].includes(post.mediaType)) return media;
   const url = normalizeMediaUrl(post.mediaUrl);
@@ -1765,7 +1769,7 @@ function channelArtistCards(post,channel) {
   const cards = photos.length ? [{...base,id:`artist:${post.id}:image`,type:"image",title:title||"아티스트 사진",thumbnail:photos[0].thumbnail,_artistPhotoCount:photos.length}] : [];
   const videos = media.filter(item=>item.type === "video");
   return cards.concat(videos.map((item,index)=>({
-    ...base,id:`artist:${post.id}:video:${item.index}`,type:"video",thumbnail:item.thumbnail,_artistMediaIndex:item.index,
+    ...base,id:`artist:${post.id}:video:${item.index}`,type:"video",thumbnail:item.thumbnail,_artistMediaIndex:item.index,_runningTime:item.runningTime||0,
     title:(title||"아티스트 영상")+(videos.length > 1 ? ` (${index+1})` : ""),
   })));
 }
@@ -6014,13 +6018,17 @@ function prefetchReplayPostDetail(post){
 
 // PC card hover preview (web-card-preview.js): the card's video at 720p where offered.
 // Returns {src,urls,hls,Hls}; the caller revokes urls. Nothing here changes player state.
-// The card's post and its playable address (Replay detail is cached; Channel signs a fresh one).
-async function cardPreviewDetail(card,signal){
+function cardPreviewPost(card){
   const replay=card?.dataset.replayPost!=null;
   const post=replay
     ? state.live.replayPosts.find(p=>String(p.id)===card.dataset.replayPost && String(p._channelId)===card.dataset.replayChannel)
     : channelVideoPage()?.posts.find(p=>String(p.id)===card?.dataset.channelVideoCard && p.type!=="image");
   if(!post) throw new Error("미리보기할 영상을 찾지 못했습니다.");
+  return {post,replay};
+}
+// The card's post and its playable address (Replay detail is cached; Channel signs a fresh one).
+async function cardPreviewDetail(card,signal){
+  const {post,replay}=cardPreviewPost(card);
   const detail=replay ? await fetchReplayPostDetail(post) : post._artistPostId!=null ? await fetchChannelArtistVideoDetail(post) : await fetchChannelVideoDetail(post);
   if(signal.aborted) throw new DOMException("Cancelled","AbortError");
   const url=detail._streamUrl;
@@ -6040,10 +6048,13 @@ async function cardPreviewSource(card,signal){
   return {src:prepared.url,urls:prepared.urls,hls:true,Hls};
 }
 
-// A card's length before any preview: the sum of a finished playlist's segment lengths
-// (every rendition is equally long), or a direct file's metadata.
-// A playlist without an end marker gives no length rather than a partial one.
+// A card's length before any preview: the length the list already carries (artist posts),
+// else the sum of a finished playlist's segment lengths (every rendition is equally long),
+// or a direct file's metadata. A playlist without an end marker gives no length rather
+// than a partial one.
 async function cardPreviewLength(card,signal){
+  const known=Number(cardPreviewPost(card).post._runningTime);
+  if(known>0) return known;
   const {url,direct}=await cardPreviewDetail(card,signal);
   if(direct) return await new Promise((resolve,reject)=>{
     const v=document.createElement("video");
@@ -12548,7 +12559,7 @@ autoConnectSaved();
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">
 <script src="web-video-playlist.js?v=glass-preferences-20261127"></script>
 <script src="web-compact-player.js?v=card-preview-20261207"></script>
-<script src="web-card-preview.js?v=card-length-20261207"></script>
+<script src="web-card-preview.js?v=card-length2-20261207"></script>
 <script src="web-channel-photos.js?v=header-ink-20261206"></script>
 <script>
 (function () {

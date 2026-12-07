@@ -79,6 +79,10 @@ async function preparation(browser,variant,trial){
     queryPermission:async()=> 'granted'
    });
    window.showDirectoryPicker=async()=>wrap(dir);
+   // The current PC page asks once per tab where to save. This measures preparation, not
+   // reading that question, so it is answered at once with "another folder", which opens the
+   // picker above like the baseline page does. The baseline page never asks.
+   window.askedTabs=[];window.FrommSaveFolderAsk=async({tab})=>{askedTabs.push(tab);return{choice:'other',split:false};};
    const original=fetchMediaResponse;
    const started=performance.now();let firstRequest=0;
    fetchMediaResponse=async(...args)=>{if(!firstRequest)firstRequest=performance.now()-started;return original(...args);};
@@ -86,8 +90,9 @@ async function preparation(browser,variant,trial){
    await saveSelectedDirect();
    return{firstRequestMs:firstRequest,elapsedMs:performance.now()-started,filename:baseName(state.messages.filter(m=>m.type==='image').at(-1)),
     sequenceCacheReused:!!stamp&&stamp===state.mediaSequenceStamp,selected:state.selected.size,
-    heap:performance.memory?.usedJSHeapSize||null,snapshotShared:state.messages===state.chatMessages};
+    heap:performance.memory?.usedJSHeapSize||null,snapshotShared:state.messages===state.chatMessages,askedTabs};
   });
+  assert.deepEqual(result.askedTabs,variant==='after'?['chat']:[],'only the current page asks, once, for the Chat tab');
   assert.ok(result.firstRequestMs>0);assert.equal(f.metrics.maxActive,1);
   if(variant==='after'){assert.equal(f.metrics.history,before,'Save reuses prepared history');assert.equal(result.sequenceCacheReused,true);assert.equal(result.snapshotShared,true);}
   assert.deepEqual(f.metrics.errors,[]);

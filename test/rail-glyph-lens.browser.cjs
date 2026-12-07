@@ -45,8 +45,8 @@ const {serve,open,openRail,revealRail}=require('./helpers/phase3-fixture.cjs');
   // PC: the pointer left the card above, so it slides out; bring it back from the left edge first.
   await revealRail(page);
   await page.locator('[data-glow-nav="video"]').click();await page.waitForFunction(()=>{const b=document.querySelector('[data-glow-nav="video"]');return state.filter==='video'&&b?.getAttribute('aria-current')==='page'&&!b.disabled&&(!document.documentElement.classList.contains('sidebar-open')||document.documentElement.classList.contains('pc-layout'))&&(!window.__railFocus||window.__railBlur);});assert.equal(await page.locator('[data-glow-nav="video"]').getAttribute('aria-current'),'page','lens never intercepts menu clicks');
-  // PC: the card never collapses, and its current artist is a filled row (no avatar ring); a collapsed rail rings the avatar.
-  if(await page.evaluate(()=>document.documentElement.classList.contains('pc-layout')))assert.equal(await page.locator('.room.active .rail-avatar').evaluate(e=>getComputedStyle(e).outlineStyle),'none','the PC card marks the artist by its row');
+  // PC: the card never collapses; its current artist is a glow pill with a 2px accent photo ring (user choice "합침 ②"); a collapsed rail rings the avatar.
+  if(await page.evaluate(()=>document.documentElement.classList.contains('pc-layout')))assert.deepEqual(await page.locator('.room.active .rail-avatar').evaluate(e=>[getComputedStyle(e).outlineStyle,getComputedStyle(e).outlineWidth]),['solid','2px'],'the PC card rings the current artist in the accent');
   else assert.equal(await page.locator('.room.active .rail-avatar').evaluate(e=>getComputedStyle(e).outlineWidth),'2px','collapsed artist uses its single outline');await page.evaluate(()=>FrommGlowME.setRailOpen(true));
   // Measure the open rail only after its width transition has really ended (a busy machine can start it late).
   await page.waitForFunction(()=>document.documentElement.classList.contains('sidebar-open')&&!FrommGlowME.railAnimating&&!document.querySelector('#sidebar').getAnimations({subtree:true}).some(a=>a instanceof CSSTransition&&a.playState==='running'));

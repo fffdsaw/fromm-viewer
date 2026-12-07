@@ -544,10 +544,34 @@
  :root[data-fromm-theme].glowme-phase3.pc-layout #sidebar .rail-artists{flex:0 1 auto;min-height:0;margin:6px 0 0;padding:0;border:0!important;border-top:1px solid color-mix(in srgb,var(--theme-line) 60%,transparent)!important}
  .glowme-phase3.pc-layout #sidebar #rooms{flex:0 1 auto;min-height:0;height:auto;max-height:none;padding-top:6px;gap:2px;overflow-y:auto}
  .glowme-phase3.pc-layout #sidebar #rooms .room{flex:0 0 var(--pc-room-height,46px);min-height:var(--pc-room-height,46px);font-weight:600}
- /* The current artist: a filled row like the current kind (no side bar, ring or lens). */
- :root.glowme-phase3.pc-layout #sidebar #rooms .room.active{background:var(--theme-selected,#c5e8d9)!important;color:var(--theme-accent,#194c3e)!important;box-shadow:none!important;font-weight:700}
+ /* Artists (user choice "합침 ②" of mockups 가 + 다, 2026-12-07): every photo has a thin ring, a photo with new
+    messages a gradient ring and an accent count, and the current artist is a glass pill with a fading accent
+    glow and an accent photo ring (its name keeps the text color). Rings stand 2px off the photo (outline-offset,
+    a masked ring), so the gap stays clear on light and dark glass. The pill's rim is the header droplets' rim
+    light at rest (top-left); its edge is an inset shadow, so nothing moves. */
+ :root.glowme-phase3.pc-layout #sidebar #rooms{--rail-ring:var(--theme-accent),color-mix(in srgb,var(--theme-accent) 45%,#fff),var(--theme-accent)}
+ :root[data-fromm-theme="classic"].glowme-phase3.pc-layout #sidebar #rooms{--rail-ring:var(--theme-accent),#ffb36b,#ff7ab6,var(--theme-accent)}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room{border-radius:999px}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room:hover:not(.active){background:color-mix(in srgb,var(--theme-text) 6%,transparent)!important}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room .rail-avatar{overflow:visible;outline:1px solid color-mix(in srgb,var(--theme-text) 20%,transparent)!important;outline-offset:2px}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room .rail-avatar img{border-radius:50%}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room.has-unread .rail-avatar{outline:0!important}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room.has-unread:not(.active) .rail-avatar::after{
+  content:"";position:absolute;inset:-4.5px;padding:2.5px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from 210deg,var(--rail-ring));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+ }
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room .rail-unread{background:var(--theme-accent);color:var(--theme-on-accent);box-shadow:0 1px 4px color-mix(in srgb,var(--theme-accent) 35%,transparent)}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room.active{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--theme-accent) 24%,transparent),color-mix(in srgb,var(--theme-text) 5%,transparent) 85%)!important;
+  color:var(--theme-text)!important;font-weight:700;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-text) 24%,transparent),
+   inset .9px 1.2px 1px rgb(255 255 255/calc(.9*var(--edge-gain,1))),inset -.6px -.8px 1px -.25px rgb(255 255 255/calc(.36*var(--edge-gain,1))),
+   0 2px 6px #0000001f!important;
+ }
  .glowme-phase3.pc-layout #sidebar #rooms .room.active::before{display:none!important}
- .glowme-phase3.pc-layout #sidebar #rooms .room.active .rail-avatar{outline:0!important}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room.active .rail-avatar{outline:2px solid var(--theme-accent)!important;outline-offset:2px}
  .glowme-phase3.pc-layout #sidebar .rail-foot{margin-top:6px}
 }
 .rail-nav-count{display:none}

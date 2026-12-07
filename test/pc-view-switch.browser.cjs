@@ -63,8 +63,18 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   await page.locator('#sidebar [data-glow-nav="media"]').focus();await page.keyboard.press('Shift+Tab');
   await page.waitForFunction(()=>FrommGlowME.cardShown&&document.querySelector('#sidebar').contains(document.activeElement));
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!FrommGlowME.cardShown&&!document.querySelector('#sidebar').contains(document.activeElement));
-  // The current artist: a filled row, no lens.
-  assert.equal(await page.locator('#rooms .room.active').evaluate(e=>getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'&&!e.querySelector('.control-glass-surface')),true);
+  // Artists (user choice "합침 ②", 2026-12-07): the current one is a pill with a fading accent glow and an accent
+  // photo ring, no lens; every other photo has a thin ring; one with new messages a gradient ring and an accent count.
+  assert.deepEqual(await page.evaluate(()=>{
+    const rows=[...document.querySelectorAll('#rooms .room')],active=rows.find(e=>e.classList.contains('active')),other=rows.find(e=>!e.classList.contains('active'));
+    other.classList.add('has-unread');const badge=Object.assign(document.createElement('span'),{className:'rail-unread',textContent:'3'});other.append(badge);
+    const css=(e,pseudo)=>getComputedStyle(e,pseudo),probe=document.createElement('i');probe.style.color='var(--theme-accent)';document.body.append(probe);const accent=css(probe).color;probe.remove();
+    const plain=rows.find(e=>e!==active&&e!==other),out={
+     active:[/^linear-gradient/.test(css(active).backgroundImage),!active.querySelector('.control-glass-surface'),css(active.querySelector('.rail-avatar')).outlineColor===accent,css(active.querySelector('.rail-avatar')).outlineWidth],
+     plain:[css(plain.querySelector('.rail-avatar')).outlineStyle,css(plain.querySelector('.rail-avatar')).outlineWidth,css(plain.querySelector('.rail-avatar'),'::after').content],
+     unread:[css(other.querySelector('.rail-avatar')).outlineStyle,/conic-gradient/.test(css(other.querySelector('.rail-avatar'),'::after').backgroundImage),css(badge).backgroundColor===accent]};
+    other.classList.remove('has-unread');badge.remove();return out;}),
+   {active:[true,true,true,'2px'],plain:['solid','1px','none'],unread:['none',true,true]});
   await revealRail(page);await page.locator('.glowme-nav [data-glow-nav="image"]').click();await page.waitForFunction(()=>state.filter==='image');
   // Text links (option 다): no fill or rim, the current view is underlined.
   const look=()=>page.locator('#pcViewSwitch [data-pc-view="channel"]').evaluate(e=>{const s=getComputedStyle(e);return {fill:s.backgroundColor,image:s.backgroundImage,border:s.borderTopWidth,shadow:s.boxShadow};});

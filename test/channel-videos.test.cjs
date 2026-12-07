@@ -102,13 +102,25 @@ test('Replay download and Native transport/auth contracts remain protected aroun
     const previous=fn(name,baseline);
     // Leaving a Replay keeps one that is playing in PiP, and opening another ends any PiP (browser coverage: replay-player).
     const expected=name==='replayDateLabel'?previous.replace('minute:"2-digit"','minute:"2-digit",hourCycle:"h23"'):
-      name==='returnToReplayList'?previous.replace('stopReplayPlayback();','stopReplayPlayback({keepPip:true});'):
+      // Back follows only Replay entries this page pushed; an earlier load's entry shows the
+      // list in place (browser coverage: card-preview "Replay Back after a reload").
+      name==='returnToReplayList'?previous.replace('stopReplayPlayback();','stopReplayPlayback({keepPip:true});')
+        .replace('  if(history.state?.frommReplay){\r\n',
+        '  // Back only to a list this page put behind the player. An entry from an earlier load\r\n'+
+        '  // (reload, restored tab) does not prove there is one; going back there would reopen\r\n'+
+        '  // that Replay from 0:00 instead of showing the list.\r\n'+
+        '  if(history.state?.frommReplay && replayHistoryEntries.has(history.state.entry)){\r\n')
+        .replace('    return;\r\n  }\r\n\r\n','    return;\r\n  }\r\n  if(history.state?.frommReplay) history.replaceState(null,"",replayListUrl());\r\n\r\n'):
       name==='playReplay'?previous.replace('  stopReplayPlayback();\r\n  const playSeq=++state.live.replayPlaySeq;',
         '  // The same Replay still playing in PiP comes back as it is.\r\n'+
         '  const resume=parkedVideoPip("replay",found);\r\n'+
         '  if(!resume){endOtherVideoPips("replay");stopReplayPlayback();}\r\n  const playSeq=resume ? state.live.replayPlaySeq : ++state.live.replayPlaySeq;')
         .replace('  state.live.replaySelected={...found};',
-        '  if(resume){\r\n    state.live.replaySelected=resume;\r\n    state.live.replayPlayerError="";\r\n    renderLiveView();\r\n    return;\r\n  }\r\n  state.live.replaySelected={...found};'):previous;
+        '  if(resume){\r\n    state.live.replaySelected=resume;\r\n    state.live.replayPlayerError="";\r\n    renderLiveView();\r\n    return;\r\n  }\r\n  state.live.replaySelected={...found};')
+        .replace('    history.pushState({frommReplay:true,postId:String(postId),channelId:String(channelId)},',
+        '    const entry=window.crypto?.randomUUID?.() || `replay-${Date.now()}-${Math.random()}`;\r\n'+
+        '    replayHistoryEntries.add(entry);\r\n'+
+        '    history.pushState({frommReplay:true,postId:String(postId),channelId:String(channelId),entry},'):previous;
     assert.equal(fn(name),expected,name);
   }
   const normalize=source=>source.replace(/\r\n/g,'\n');

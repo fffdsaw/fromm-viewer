@@ -31,7 +31,7 @@ function hlsScript(){
 }
 const master='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.42c028,mp4a.40.2"\nfull/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS="avc1.42c028,mp4a.40.2"\nmid/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=320x180,CODECS="avc1.42c028,mp4a.40.2"\nlow/index.m3u8\n';
 const post=(id,type)=>({id,type,title:`${id} 미리보기 확인용 합성 영상`,displayStartAt:1791534600000,isVisible:true});
-async function open(browser,script,viewport){
+async function open(browser,script,viewport,{slowMaster=0}={}){
  const mobile=viewport.width<700;
  const context=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile});
  const page=await context.newPage();page.setDefaultTimeout(20000);
@@ -48,7 +48,7 @@ async function open(browser,script,viewport){
   if(/(?:jsdelivr\.net|unpkg\.com)$/.test(url.hostname)&&url.pathname.includes('hls.js@1.5.18'))return serve(script,'text/javascript');
   if(url.hostname==='media.test'){
    media.push(url.pathname);
-   if(url.pathname==='/master.m3u8')return serve(master,'application/vnd.apple.mpegurl');
+   if(url.pathname==='/master.m3u8'){if(slowMaster)await new Promise(resolve=>setTimeout(resolve,slowMaster));return serve(master,'application/vnd.apple.mpegurl');}
    if(url.pathname.endsWith('.m3u8'))return serve(fs.readFileSync(path.join(temp,url.pathname.slice(1))),'application/vnd.apple.mpegurl');
    if(url.pathname.endsWith('.ts'))return serve(fs.readFileSync(path.join(temp,url.pathname.slice(1))),'video/mp2t');
    if(url.pathname==='/clip.mp4')return serve(fs.readFileSync(path.join(temp,'clip.mp4')),'video/mp4');
@@ -101,7 +101,8 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    await page.waitForFunction(()=>['replay-1','replay-2'].every(id=>document.querySelector(`[data-replay-post="${id}"] .card-preview-time`)?.textContent==='0:16'));
    const rest=await snapshot(page,'replay-1');await shot(page,'rest');
    assert.deepEqual([rest.badge,rest.badgeBottomLeft],['0:16',true],'the length shows at the bottom left before any preview');
-   assert.ok(media.includes('/full/index.m3u8')&&media.every(p=>p.endsWith('.m3u8')&&!p.startsWith('/low/')&&!p.startsWith('/mid/')),'lengths read playlists only: '+JSON.stringify(media));
+   // (The first view may briefly show the Channel MP4 card, whose length comes from its metadata.)
+   assert.ok(media.includes('/full/index.m3u8')&&media.every(p=>!p.endsWith('.ts')&&!p.startsWith('/low/')&&!p.startsWith('/mid/')),'lengths read playlists only, never a video segment: '+JSON.stringify(media));
    assert.equal(await page.locator('.card-preview-video').count(),0,'reading lengths plays nothing');
    const base=media.length;
    // A quick pass over two cards loads no playlist or media.
@@ -237,6 +238,52 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    await context.close();
   }
   {
+   // Opening a video cancels length reads in progress; none start while the player is open;
+   // back in the list the cancelled cards are read again (a cancel is not a failure).
+   const {context,page,errors}=await open(browser,script,{width:1440,height:900},{slowMaster:1500});
+   await require('./helpers/center-navigation.cjs')(page,'replay');
+   await card(page,'replay-1').waitFor();
+   await page.waitForFunction(()=>FrommCardPreview.reading>0);
+   await card(page,'replay-2').locator('.replay-play').click();
+   await page.waitForSelector('#replayVideo');
+   await page.waitForFunction(()=>FrommCardPreview.reading===0,null,{timeout:3000});
+   await page.waitForTimeout(1500);
+   assert.deepEqual(await page.evaluate(()=>[FrommCardPreview.reading,FrommCardPreview.length('replay:a:replay-1')??null]),[0,null],'no length read while the player is open');
+   await page.evaluate(()=>returnToReplayList());
+   await page.waitForFunction(()=>document.querySelector('[data-replay-post="replay-1"] .card-preview-time')?.textContent==='0:16',null,{timeout:15000});
+   assert.deepEqual(errors,[]);
+   await context.close();
+  }
+  {
+   // Replay Back after a reload: the entry left by the earlier load becomes a plain list
+   // entry, so one press of the player's Back returns to the list (it used to reopen the
+   // earlier Replay from 0:00 and needed a second press).
+   const {context,page,errors}=await open(browser,script,{width:1440,height:900});
+   await require('./helpers/center-navigation.cjs')(page,'replay');
+   await card(page,'replay-2').locator('.replay-play').click();await page.waitForSelector('#replayVideo');
+   await page.reload();
+   await page.evaluate(()=>{setActiveAuth('synthetic-session','synthetic-device','synthetic-account');hideLoginGate();state.filter='live';renderLiveView();});
+   assert.deepEqual(await page.evaluate(()=>[history.state,location.hash]),[null,''],'the reloaded page starts at the list, not at the old Replay entry');
+   await require('./helpers/center-navigation.cjs')(page,'replay');
+   await page.mouse.move(1000,860);
+   await card(page,'replay-1').locator('.replay-play').click();await page.waitForSelector('#replayVideo');
+   await page.waitForFunction(()=>document.querySelector('#replayVideo').readyState>=2,null,{timeout:15000});
+   await page.evaluate(()=>{document.querySelector('#replayVideo').currentTime=8;});
+   await page.locator('#replayBackToList').click();
+   await card(page,'replay-1').waitFor();
+   await page.waitForTimeout(600);
+   assert.deepEqual(await page.evaluate(()=>[!!document.querySelector('#replayVideo'),state.live.replaySelected,history.state]),[false,null,null],'one Back returns to the list');
+   // A Replay entry this page did not create (an earlier load's) is not followed back.
+   await page.evaluate(()=>history.pushState({frommReplay:true,postId:'replay-2',channelId:'a'},'',location.href.split('#')[0]+'#replay=a:replay-2'));
+   await page.evaluate(()=>playReplay('replay-2','a',{pushHistory:false}));await page.waitForSelector('#replayVideo');
+   const length=await page.evaluate(()=>history.length);
+   await page.locator('#replayBackToList').click();
+   await card(page,'replay-2').waitFor();
+   assert.deepEqual(await page.evaluate(()=>[!!document.querySelector('#replayVideo'),history.length,history.state,location.hash]),[false,length,null,''],'Back from a foreign entry shows the list in place');
+   assert.deepEqual(errors,[]);
+   await context.close();
+  }
+  {
    // Phones keep the cards as they are.
    const {context,page,errors,media}=await open(browser,script,{width:390,height:844});
    await require('./helpers/center-navigation.cjs')(page,'replay');
@@ -246,6 +293,6 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    assert.deepEqual(errors,[]);
    await context.close();
   }
-  console.log('Card hover preview: lengths show before any preview (playlists only, kept between visits); quick pass or download hover loads nothing; a still pointer never arms it; rest plays 720p muted with time left; sound button below download (same look) stays on for the next card; seek by click/drag with a time tip; position resumes; leaving keeps the length; one card at a time; click opens the player; Channel MP4 too; phones unchanged');
+  console.log('Replay Back after a reload returns in one press; card hover preview: lengths show before any preview (playlists only, kept between visits); quick pass or download hover loads nothing; a still pointer never arms it; rest plays 720p muted with time left; sound button below download (same look) stays on for the next card; seek by click/drag with a time tip; position resumes; leaving keeps the length; one card at a time; click opens the player; Channel MP4 too; phones unchanged');
  }finally{await browser.close();fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

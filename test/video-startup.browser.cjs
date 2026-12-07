@@ -25,6 +25,9 @@ const post=(id,kind)=>({id,type:kind==='channel'?'video':'live_record',title:`Sy
    const latency=profile==='slow'?240:90;
    page.on('pageerror',e=>errors.push(e.message));
    await page.addInitScript(()=>{
+    // Card lengths are already remembered, so the background length reader
+    // (web-card-preview.js) stays idle and the cold numbers measure the player alone.
+    try{localStorage.setItem('fromm.cardLengths.v1',JSON.stringify(Array.from({length:60},(_,i)=>[[`replay:a:${i+1}`,16],[`channel:${i+1}`,16]]).flat()));}catch{}
     window.startupFrames=[];
     new MutationObserver(()=>{for(const video of document.querySelectorAll('#replayVideo,#channelVideo')){
      if(video.dataset.measured)continue;video.dataset.measured='true';video.muted=true;

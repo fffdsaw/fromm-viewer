@@ -186,13 +186,15 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
   pc.addEventListener?.('change',()=>{if(!pc.matches)stop();});
   // Lengths before any preview: cards that stay in view for a moment ask for their length,
-  // two at a time, and a card whose length could not be read is not asked again.
+  // two at a time, and a card whose length could not be read is not asked again. Opening a
+  // video cancels the reads in progress and none start while a player is open, so they
+  // never compete with playback.
   const SETTLE=600,PARALLEL=2;
-  const visible=new Set(),busy=new Set(),failed=new Set(),observed=new Set();
-  let running=0,settleTimer=0,scanTimer=0;
+  const visible=new Set(),busy=new Set(),failed=new Set(),observed=new Set(),reads=new Set();
+  let running=0,settleTimer=0,scanTimer=0,held=false,heldTimer=0;
   const paint=card=>{if(active?.card!==card)rest(card);};
   function pump(){
-    if(!pc.matches||document.hidden||typeof window.cardPreviewLength!=='function')return;
+    if(held||!pc.matches||document.hidden||typeof window.cardPreviewLength!=='function'||window.cardPreviewPlayerOpen?.())return;
     for(const card of visible){
       if(running>=PARALLEL)return;
       if(!card.isConnected){visible.delete(card);continue;}
@@ -200,21 +202,32 @@
       if(lengths.has(key)){paint(card);continue;}
       if(busy.has(key)||failed.has(key))continue;
       busy.add(key);running++;
-      const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),20000);
+      const abort=new AbortController();let late=false;
+      const timer=setTimeout(()=>{late=true;abort.abort();},20000);
+      reads.add(abort);
       Promise.resolve().then(()=>window.cardPreviewLength(card,abort.signal)).then(seconds=>{
         remember(key,seconds);
         for(const other of document.querySelectorAll(CARDS))if(keyOf(other)===key)paint(other);
-      },()=>failed.add(key)).finally(()=>{clearTimeout(timer);busy.delete(key);running--;pump();});
+      },()=>{if(late||!abort.signal.aborted)failed.add(key);}).finally(()=>{clearTimeout(timer);reads.delete(abort);busy.delete(key);running--;pump();});
     }
   }
   // Without IntersectionObserver, lengths appear after a preview as before.
   const io=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
     for(const entry of entries){
+      // A card coming into view with no player open (the list is back) ends a hold.
+      if(entry.isIntersecting&&held&&!window.cardPreviewPlayerOpen?.())release();
       if(entry.isIntersecting){visible.add(entry.target);if(pc.matches&&lengths.has(keyOf(entry.target)))paint(entry.target);}
       else visible.delete(entry.target);
     }
     clearTimeout(settleTimer);settleTimer=setTimeout(pump,SETTLE);
   }):null;
+  // Opening a video holds the reads from the press until the list is back: the player may
+  // first fetch its details before it counts as open.
+  function release(){held=false;clearTimeout(heldTimer);}
+  function holdLengths(){
+    held=true;clearTimeout(settleTimer);for(const abort of reads)abort.abort();
+    clearTimeout(heldTimer);heldTimer=setTimeout(function check(){if(window.cardPreviewPlayerOpen?.())heldTimer=setTimeout(check,15000);else{release();pump();}},15000);
+  }
   function scan(){
     scanTimer=0;
     for(const card of observed)if(!card.isConnected){io.unobserve(card);observed.delete(card);visible.delete(card);}
@@ -225,6 +238,8 @@
     scan();
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pump();});
+  document.addEventListener('click',event=>{if(event.target.closest?.('.replay-play,[data-channel-video-play]'))holdLengths();},{capture:true,passive:true});
+  document.addEventListener('dblclick',event=>{if(event.target.closest?.(CARDS))holdLengths();},{capture:true,passive:true});
   pc.addEventListener?.('change',()=>{if(pc.matches)pump();});
-  window.FrommCardPreview={stop,get active(){return active?{key:active.key,playing:active.card.classList.contains('card-previewing')}:null;},length:key=>lengths.get(key),position:key=>positions.get(key),get sound(){return soundOn;}};
+  window.FrommCardPreview={stop,get active(){return active?{key:active.key,playing:active.card.classList.contains('card-previewing')}:null;},length:key=>lengths.get(key),position:key=>positions.get(key),get sound(){return soundOn;},get reading(){return reads.size;}};
 })();

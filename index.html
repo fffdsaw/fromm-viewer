@@ -4819,10 +4819,14 @@ function replayThumb(post){
 
 
 function returnToReplayList(){
-  if(history.state?.frommReplay){
+  // Back only to a list this page put behind the player. An entry from an earlier load
+  // (reload, restored tab) does not prove there is one; going back there would reopen
+  // that Replay from 0:00 instead of showing the list.
+  if(history.state?.frommReplay && replayHistoryEntries.has(history.state.entry)){
     history.back();
     return;
   }
+  if(history.state?.frommReplay) history.replaceState(null,"",replayListUrl());
 
   const restoreY=state.live.replayListScrollY || 0;
   stopReplayPlayback({keepPip:true});
@@ -6076,6 +6080,10 @@ async function cardPreviewLength(card,signal){
   if(!(seconds>0)) throw new Error("영상 길이를 확인하지 못했습니다.");
   return seconds;
 }
+// A Replay or Channel player is open or opening: card lengths wait so they never compete with it.
+function cardPreviewPlayerOpen(){
+  return !!(state.live.replaySelected || channelVideoState.selected);
+}
 
 function prewarmReplayRuntime(){
   // HLS SDK is the slowest part of the first Replay play.
@@ -6127,6 +6135,13 @@ async function runReplayPostDownload(post,button,preparedSink){
   }
 }
 
+// Replay player entries pushed by this page (an earlier load's entries are not in it).
+const replayHistoryEntries=new Set();
+function replayListUrl(){
+  const url=new URL(location.href);
+  if(/^#replay=/.test(url.hash)) url.hash="";
+  return url.toString();
+}
 function replayHistoryUrl(postId,channelId){
   const url=new URL(location.href);
   url.hash=`replay=${encodeURIComponent(String(channelId))}:${encodeURIComponent(String(postId))}`;
@@ -6144,7 +6159,9 @@ async function playReplay(postId,channelId,{pushHistory=true}={}){
 
   if(pushHistory){
     state.live.replayListScrollY=window.scrollY;
-    history.pushState({frommReplay:true,postId:String(postId),channelId:String(channelId)},"",replayHistoryUrl(postId,channelId));
+    const entry=window.crypto?.randomUUID?.() || `replay-${Date.now()}-${Math.random()}`;
+    replayHistoryEntries.add(entry);
+    history.pushState({frommReplay:true,postId:String(postId),channelId:String(channelId),entry},"",replayHistoryUrl(postId,channelId));
   }
 
   if(resume){
@@ -12461,6 +12478,10 @@ document.addEventListener("keydown",(e)=>{
   }
 });
 
+// The page starts at the list: a Replay entry left by an earlier load (reload, restored
+// tab) becomes a plain list entry, so Back from the next Replay never reopens it.
+if(history.state?.frommReplay) history.replaceState(null,"",replayListUrl());
+
 window.addEventListener("popstate",event=>{
   const route=event.state;
   if((route?.frommChannel || route?.frommChannelList) && state.filter==="live"){
@@ -12557,9 +12578,9 @@ autoConnectSaved();
 <script src="web-live-chat-probe.js?v=live-pip-instant-comments-20261128"></script>
 <script src="web-live-controls.js?v=header-ink-20261206"></script>
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">
-<script src="web-video-playlist.js?v=glass-preferences-20261127"></script>
+<script src="web-video-playlist.js?v=replay-back-20261207"></script>
 <script src="web-compact-player.js?v=card-preview-20261207"></script>
-<script src="web-card-preview.js?v=card-length2-20261207"></script>
+<script src="web-card-preview.js?v=card-length3-20261207"></script>
 <script src="web-channel-photos.js?v=header-ink-20261206"></script>
 <script>
 (function () {

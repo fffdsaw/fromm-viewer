@@ -8,6 +8,50 @@
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()" />
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'" />
 <title>Fromm Viewer</title>
+<!-- The Content-Security-Policy meta tag above turns off Chrome's look-ahead file loading,
+     so without these hints each file below waits for the previous one (slow right after
+     a deploy, when no file is cached). Each href must equal its tag or import below:
+     test/startup-preload.test.cjs checks this. -->
+<link rel="preload" as="script" href="web-startup.js?v=startup-20261203">
+<link rel="preload" as="style" href="glowme.css?v=rail-top-20261206">
+<link rel="preload" as="style" href="conversation.css?v=chat-settings-shade-20261127">
+<link rel="preload" as="style" href="compact-player.css?v=controls-live-20261116">
+<link rel="preload" as="style" href="themes.css?v=edge-sticky-20261206">
+<link rel="preload" as="style" href="settings-panel.css?v=artist-order-drag-20261203">
+<link rel="preload" as="style" href="channel-photos.css?v=album-immersive-20261207">
+<link rel="preload" as="style" href="glowme-controls.css?v=rail-unread-20261207">
+<link rel="preload" as="style" href="card-preview.css?v=time-left-20261207">
+<link rel="preload" as="style" href="video-playlist.css?v=full-queue-20261117">
+<link rel="preload" as="script" href="web-video-download.js?v=pool-20261109">
+<link rel="preload" as="script" href="web-save-folder.js?v=artist-folders-20261126">
+<link rel="preload" as="script" href="web-artists.js?v=artist-order-20261203">
+<link rel="preload" as="script" href="web-themes.js?v=controls-live-20261116">
+<link rel="preload" as="script" href="web-conversation-core.js?v=composer-20261109">
+<link rel="preload" as="script" href="web-conversation.js?v=glass-preferences-20261127">
+<link rel="preload" as="script" href="web-small-player.js?v=seek-length-20261206">
+<link rel="preload" as="script" href="web-chat-audio.js?v=header-ink-20261206">
+<link rel="preload" as="script" href="web-ui-a11y.js?v=list-polish-20261107">
+<link rel="preload" as="script" href="web-view-state.js?v=rich-media-live-20261125">
+<link rel="preload" as="script" href="web-glowme.js?v=rail-top-20261206">
+<link rel="preload" as="script" href="web-unread.js?v=multi-room-20261110">
+<link rel="preload" as="script" href="web-native-live.js?v=live-pip-instant-comments-20261128">
+<link rel="preload" as="script" href="web-live-pip.js?v=header-ink-20261206">
+<link rel="preload" as="script" href="web-live-chat-probe.js?v=live-pip-instant-comments-20261128">
+<link rel="preload" as="script" href="web-live-controls.js?v=header-ink-20261206">
+<link rel="preload" as="script" href="web-video-playlist.js?v=replay-back-20261207">
+<link rel="preload" as="script" href="web-compact-player.js?v=card-preview-20261207">
+<link rel="preload" as="script" href="web-card-preview.js?v=card-length-fast-20261207">
+<link rel="preload" as="script" href="web-channel-photos.js?v=album-guard-20261207">
+<link rel="preload" as="script" href="web-pwa.js">
+<link rel="modulepreload" href="web-glass.js?v=rail-foot-glass-20261207" fetchpriority="low">
+<link rel="modulepreload" href="web-morph-menu.js?v=channel-group-20261206" fetchpriority="low">
+<link rel="modulepreload" href="web-glass-settings.js?v=artist-order-drag-20261203" fetchpriority="low">
+<link rel="modulepreload" href="web-artist-folder-switch.js?v=glass-preferences-20261127" fetchpriority="low">
+<link rel="modulepreload" href="web-glass-material.js?v=droplet-sheet-20261126" fetchpriority="low">
+<link rel="modulepreload" href="web-rail-lens.js?v=continuous-lens-20261117" fetchpriority="low">
+<link rel="modulepreload" href="web-clear-controls.js?v=edge-light-20261203" fetchpriority="low">
+<link rel="modulepreload" href="web-glass-controls.js?v=rail-card-20261206" fetchpriority="low">
+<link rel="modulepreload" href="web-glass-light.js?v=rail-foot-glass-20261207" fetchpriority="low">
 <script src="web-startup.js?v=startup-20261203"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d5f5f0">
@@ -1212,10 +1256,6 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(prefers-reduced-motion:reduce){.modern-video-controls,.modern-video-controls.mvc-hidden{transition:none}}
 </style>
 <link rel="stylesheet" href="glowme.css?v=rail-top-20261206">
-<link rel="preload" as="script" href="web-glowme.js?v=rail-top-20261206">
-<link rel="preload" as="script" href="web-ui-a11y.js?v=list-polish-20261107">
-<link rel="preload" as="script" href="web-view-state.js?v=rich-media-live-20261125">
-<link rel="modulepreload" href="web-glass.js?v=rail-foot-glass-20261207" fetchpriority="low">
 <script src="web-video-download.js?v=pool-20261109"></script>
 <script src="web-save-folder.js?v=artist-folders-20261126"></script>
 <script src="web-artists.js?v=artist-order-20261203"></script>

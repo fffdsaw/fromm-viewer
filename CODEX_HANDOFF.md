@@ -1,4 +1,17 @@
-## Card lengths fill in faster (PC) — 2026-12-07 Korea (latest)
+## Full-screen Channel album, glass rail foot (PC) — 2026-12-07 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6`, on top of the card-length commit (`215426e`, PR #191, CI green, not merged or deployed: the user has not approved it yet). These commits update PR #191.
+- The user said the Channel photo viewer did not match the rest of the web and asked for mockups; of 가 (settings-style card), 나 (full screen) and 다 (side info panel) they chose 나. PC only (`channel-photos.css` `album-immersive-20261207`, `web-channel-photos.js` same version):
+  - The album dialog covers the window (`100vw`/`100dvh`, over the page's stable scrollbar gutter); the page dims and blurs behind it (`::backdrop`). Title + count, close, arrows and the save bar float as the header's glass droplets (faint tint, white rim, inset rim light at rest). The non-Glow palettes paint every `.btn` with `--theme-soft` at higher specificity (`themes.css`), so the album's button colors use `!important`.
+  - The bottom bar holds position dots (albums of up to 12 photos; longer albums keep the count beside the title), "이 사진 저장" and "앨범 전체 저장 · N장" in the theme accent. Save icons, dots and the count are new markup shown only by the PC stylesheet; phones keep the card.
+  - A click on the dimmed area around the photo and controls closes the album unless the pointer moved 6px or more (a drag between photos); clicks on the photo, the title pill or the bar keep it. Escape and arrow keys are unchanged.
+  - Reduced transparency: solid backdrop and pills; forced colors: system colors.
+- Rail foot glass: the user asked for the header toggles' glass on the rail's login time, settings and logout. `glowme-controls.css` (`rail-foot-glass-20261207`): with glass on, the open foot's three controls take the header droplet (refresh's tint `#ffffff12`, the bar's control rim `--bar-control-line`, the header droplet's inset rim light; on light glass no rim and the header's soft floating shadow). It replaces the two scheme-specific fill/rim overrides. `web-glass-light.js` lights them like the header buttons (the light turns toward a nearby pointer). Glass off keeps the plain foot.
+- Artist list: the user asked to combine mockups 가 (ring + accent bar) and 다 (new-message gradient ring); two combinations (합침 ①, ②) were sent, awaiting their choice. No code yet.
+- Mockups and boards were rendered with the real app and synthetic fixtures (session scratchpad only; no real photos).
+- Tests so far (container: Node 22.23.5, bundled Playwright Chromium): `glass-light` passed (new rail-foot droplet and pointer-light checks). `channel-photos`: the new PC full-screen checks (window cover, dots, accent count, photo click/drag keep, beside-photo click closes) pass; the run then stops at the container's download file name (`download`, as before). A scratch copy at 390 width with the file-name checks relaxed passed (phone card unchanged: no dots, icons or count). A full run is in progress; results follow in the next commit.
+
+## Card lengths fill in faster (PC) — 2026-12-07 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PR #190 (merged `e3ae2e2`, deployed). New PR to `main` for this change; not merged or deployed yet.
 - The user said lengths appearing one by one felt slow. `web-card-preview.js` (`card-length-fast-20261207`): reads start 150ms after scrolling pauses (was 600ms), four at a time (was two), top-left first, and the row below the view (320px) is read ahead. Each card still needs detail + master + one media playlist in sequence, so about 0.5s per card at 150ms latency is the floor; remembered lengths still show at once.

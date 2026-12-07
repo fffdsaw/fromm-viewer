@@ -237,9 +237,14 @@ window.FrommChannelPhotos=(()=>{
     dialog?.remove();dialog=null;
     if(previous.trigger?.isConnected)previous.trigger.focus({preventScroll:true});
   }
+  // PC shows the album full screen (channel-photos.css): a click on the dimmed area around the photo
+  // and its controls closes it, unless the pointer moved (a drag between photos). Phones keep their card.
+  const pc=matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');
+  const icon='<svg class="channel-photo-save-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>';
+  let down=null;
   function ensure(){
     dialog=document.createElement('dialog');dialog.className='channel-photo-dialog';dialog.tabIndex=-1;dialog.setAttribute('aria-label','채널 사진 앨범');
-    dialog.innerHTML='<header><div><strong class="channel-photo-title"></strong><span class="channel-photo-count"></span></div><button type="button" class="btn" data-photo-action="close" aria-label="앨범 닫기">×</button></header><div class="channel-photo-stage"><button type="button" class="btn" data-photo-action="prev" aria-label="이전 사진">‹</button><div class="channel-photo-image"><img alt="" draggable="false"></div><button type="button" class="btn" data-photo-action="next" aria-label="다음 사진">›</button></div><p class="channel-photo-status" role="status"></p><footer><button type="button" class="btn" data-photo-action="retry" hidden>다시 불러오기</button><button type="button" class="btn" data-photo-action="save">이 사진 저장</button><button type="button" class="btn" data-photo-action="all">앨범 전체 저장</button></footer>';
+    dialog.innerHTML='<header><div><strong class="channel-photo-title"></strong><span class="channel-photo-count"></span></div><button type="button" class="btn" data-photo-action="close" aria-label="앨범 닫기">×</button></header><div class="channel-photo-stage"><button type="button" class="btn" data-photo-action="prev" aria-label="이전 사진">‹</button><div class="channel-photo-image"><img alt="" draggable="false"></div><button type="button" class="btn" data-photo-action="next" aria-label="다음 사진">›</button></div><p class="channel-photo-status" role="status"></p><footer><span class="channel-photo-dots" aria-hidden="true"></span><button type="button" class="btn" data-photo-action="retry" hidden>다시 불러오기</button><button type="button" class="btn" data-photo-action="save">'+icon+'이 사진 저장</button><button type="button" class="btn" data-photo-action="all">'+icon+'앨범 전체 저장<span class="channel-photo-all-count"></span></button></footer>';
     document.body.append(dialog);
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     dialog.addEventListener('close',event=>{if(event.target===dialog)close();});
@@ -249,8 +254,10 @@ window.FrommChannelPhotos=(()=>{
       if(action==='prev'||action==='next'){move(action==='prev'?-1:1);return;}
       if(action==='retry'){void open(owner.post);return;}
       if(action==='save'||action==='all'){void saveChannelPhotoPosts([owner.post],{button:e.target.closest('button'),index:action==='save'?owner.index:null});return;}
+      if(pc.matches){if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6&&e.target.matches('dialog,header,.channel-photo-stage,.channel-photo-image'))close();return;}
       if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}
     });
+    dialog.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};},{capture:true});
     dialog.addEventListener('keydown',e=>{
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return;}
       if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();move(e.key==='ArrowLeft'?-1:1);}
@@ -271,7 +278,13 @@ window.FrommChannelPhotos=(()=>{
     const current=()=>owner===o&&o.current()&&o.imageVersion===version;
     const stage=dialog.querySelector('.channel-photo-image'),status=dialog.querySelector('.channel-photo-status');
     status.textContent='';
-    dialog.querySelector('.channel-photo-count').textContent=`${index+1} / ${o.detail.urls.length}`;
+    const total=o.detail.urls.length;
+    dialog.querySelector('.channel-photo-count').textContent=`${index+1} / ${total}`;
+    dialog.querySelector('.channel-photo-all-count').textContent=`· ${total}장`;
+    // Dots for short albums; a long album keeps the count beside the title.
+    const dots=dialog.querySelector('.channel-photo-dots');
+    if(dots.childElementCount!==(total<=12?total:0))dots.replaceChildren(...Array.from({length:total<=12?total:0},()=>document.createElement('i')));
+    [...dots.children].forEach((dot,i)=>dot.classList.toggle('current',i===index));
     dialog.querySelector('[data-photo-action="prev"]').disabled=index===0;
     dialog.querySelector('[data-photo-action="next"]').disabled=index===o.detail.urls.length-1;
     dialog.querySelector('[data-photo-action="retry"]').hidden=true;

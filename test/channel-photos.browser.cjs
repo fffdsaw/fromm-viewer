@@ -244,6 +244,22 @@ async function checkArtistMedia(page) {
       const button=document.activeElement;
       return el.contains(button)&&button.matches('button:focus-visible')&&getComputedStyle(button).outlineStyle!=='none';
     }),'Tab keeps a visible keyboard focus indicator on the active button');
+    // Full screen on PC (user choice "나", 2026-12-07): the album fills the window, dots mark the photo, the
+    // whole-album button shows the count in the theme accent; a click on the photo or a drag keeps it open,
+    // a click beside the photo closes it.
+    assert.deepEqual(await dialog.evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];}),[0,0,1440,900],'the album covers the whole window, scrollbar gutter included');
+    assert.deepEqual(await dialog.locator('.channel-photo-dots i').evaluateAll(es=>es.map(e=>e.classList.contains('current'))),[true,false]);
+    assert.equal(await dialog.locator('.channel-photo-all-count').innerText(),'· 2장');
+    assert.ok(await dialog.locator('[data-photo-action="all"]').evaluate(el=>{const probe=document.createElement('i');probe.style.color='var(--theme-accent)';el.append(probe);const accent=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===accent;}),'whole-album save is the accent button');
+    await dialog.locator('.channel-photo-image img').click();
+    assert.equal(await page.locator('.channel-photo-dialog').count(),1,'a click on the photo keeps the album');
+    await page.mouse.move(300,450);await page.mouse.down();await page.mouse.move(180,452,{steps:4});await page.mouse.up();
+    assert.equal(await page.locator('.channel-photo-dialog').count(),1,'a drag keeps the album');
+    assert.equal(await dialog.locator('.channel-photo-count').textContent(),'2 / 2','a drag still turns the page');
+    assert.deepEqual(await dialog.locator('.channel-photo-dots i').evaluateAll(es=>es.map(e=>e.classList.contains('current'))),[false,true]);
+    await page.mouse.click(300,450);
+    assert.equal(await page.locator('.channel-photo-dialog').count(),0,'a click beside the photo closes the album');
+    await page.locator('[data-channel-photo-open="p1"]').click();await page.getByText('1 / 2',{exact:true}).waitFor();
   }
   if(width===390){
     const image=page.locator('.channel-photo-image');
@@ -251,6 +267,9 @@ async function checkArtistMedia(page) {
     await image.dispatchEvent('pointerup',{clientX:80,clientY:300});
     assert.equal(await page.locator('.channel-photo-count').textContent(),'2 / 2');
     await page.keyboard.press('ArrowLeft');
+    // Phones keep the card: no full-screen dots, icons or count.
+    assert.equal(await page.locator('.channel-photo-dialog').evaluate(el=>el.getBoundingClientRect().width<390),true);
+    assert.equal(await page.locator('.channel-photo-dialog :is(.channel-photo-dots,.channel-photo-save-icon,.channel-photo-all-count)').evaluateAll(es=>es.some(e=>e.checkVisibility())),false);
   }
   await page.locator('[data-photo-action="save"]').click();
   await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);

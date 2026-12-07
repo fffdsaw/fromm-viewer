@@ -25,6 +25,8 @@ const MEDIA='img,video,canvas,picture,.thumb,.replay-thumb,.replay-thumb-empty,.
 const ENTER=.3,LEAVE=.15,TONE_GAP=120,LIGHT=.55,DARK=.45;
 // Sample grids: a wide, short header and a tall, narrow rail.
 const bars=[{el:header,cols:12,rows:2},{el:sidebar,cols:2,rows:6}].filter(bar=>bar.el);
+// The open rail foot's login time, settings and logout wear the header droplets' rim light (glowme-controls.css).
+const RAIL_FOOT='.rail-foot :is(.rail-token,#glassSettingsBtn,.rail-logout)';
 const lit=new Map();
 let pointer=null,frame=0,edge=null,edgeState='',toneAt=-Infinity,toneTimer=0,toneDirty=true,scheme=null,schemeTheme=null;
 const enabled=()=>glassPC.matches&&glassPreferences.value.enabled&&!opaque.matches&&!contrast.matches&&root.classList.contains('pc-layout');
@@ -49,7 +51,7 @@ function lights(on){
  }
  // The rail draws its rim light on #sidebar::after from the same variables.
  // The mobile toolbar observes inline styles; its hosts keep the CSS rest light.
- const hosts=[...rims,...headerButtons,...(sidebar?[sidebar]:[])].filter(el=>(pointer&&!motion.matches||lit.has(el))&&!el.closest('.toolbar'));
+ const hosts=[...rims,...headerButtons,...(sidebar?[sidebar,...sidebar.querySelectorAll(RAIL_FOOT)]:[])].filter(el=>(pointer&&!motion.matches||lit.has(el))&&!el.closest('.toolbar'));
  const boxes=hosts.map(el=>el.getBoundingClientRect());
  let moving=false;
  hosts.forEach((el,i)=>{

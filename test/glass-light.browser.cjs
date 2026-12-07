@@ -91,6 +91,15 @@ try{
  await page.mouse.move(120,300,{steps:4});
  await page.waitForFunction(()=>+document.querySelector('#sidebar').style.getPropertyValue('--edge-a')>.8);
  assert.notEqual(await page.locator('#sidebar').evaluate(el=>getComputedStyle(el,'::after').boxShadow),railRest,'the rail rim follows the pointer');
+ // The open foot's login time, settings and logout are the header's droplets (user request 2026-12-07):
+ // the refresh button's tint and rim, an inset rim light, and that light turns toward a nearby pointer.
+ const foot=await page.evaluate(()=>{const css=s=>getComputedStyle(document.querySelector(s)),refresh=css('#scanBtn');
+  return ['#sidebar .rail-token','#sidebar .rail-foot #glassSettingsBtn','#sidebar .rail-logout'].filter(s=>document.querySelector(s)?.checkVisibility()).map(s=>{const c=css(s);return [s,c.backgroundColor===refresh.backgroundColor&&c.borderTopColor===refresh.borderTopColor,/inset/.test(c.boxShadow)];});});
+ assert.ok(foot.some(([s])=>s.includes('#glassSettingsBtn')),'settings sits in the rail foot');
+ assert.deepEqual(foot.filter(([,same,inset])=>!same||!inset),[],'rail foot controls wear the header droplet');
+ const gear=await page.locator('#sidebar .rail-foot #glassSettingsBtn').boundingBox();
+ await page.mouse.move(gear.x+gear.width/2,gear.y-30,{steps:4});
+ await page.waitForFunction(()=>{const el=document.querySelector('#sidebar .rail-foot #glassSettingsBtn');return +el.style.getPropertyValue('--edge-y')<-.8&&+el.style.getPropertyValue('--edge-a')>.8;});
  // Hit boxes are unchanged: the real button still receives the pointer.
  assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('#scanBtn')?.id,[box.x+box.width/2,box.y+box.height/2]),'scanBtn');
  // Leaving the window returns every rim to rest.

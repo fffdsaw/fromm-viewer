@@ -504,9 +504,24 @@
  /* The settings button's lens face stays out of the foot. */
  .glowme-phase3.pc-layout #sidebar .rail-foot #glassSettingsBtn>.control-glass-surface{display:none!important}
  :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout #sidebar[data-glass-scheme="dark"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){color:#f6fbf9!important}
- :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="dark"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#ffffff47!important;background:#ffffff1f!important}
  :root[data-fromm-theme="classic"].glass-light.pc-layout #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){color:#1b1d22!important}
- :root[data-fromm-theme="classic"].glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,.rail-logout,#glassSettingsBtn){border-color:#0000002e!important;background:#ffffff80!important}
+ /* Open foot under glass: the login time, settings and logout are the same droplets as the header's own
+    token, refresh and logout (user request 2026-12-07). A faint tint; the bar's control rim (white on dark
+    glass, none on light glass, where they float on a soft shadow like the header's); and the rim light that
+    turns toward the pointer (web-glass-light.js lights these three too). */
+ :root[data-fromm-theme].glowme-phase3.glass-light.pc-layout.sidebar-open #sidebar .rail-foot :is(.rail-token,#glassSettingsBtn,.rail-logout){
+  background:#ffffff12!important;border-color:var(--bar-control-line)!important;
+  box-shadow:inset calc(var(--edge-x,-.6)*-1.5px) calc(var(--edge-y,-.8)*-1.5px) 1px rgb(255 255 255/calc(var(--edge-a,.6)*1.5*var(--edge-gain,1))),
+   inset calc(var(--edge-x,-.6)*1px) calc(var(--edge-y,-.8)*1px) 1px -.25px rgb(255 255 255/calc(var(--edge-a,.6)*.6*var(--edge-gain,1))),
+   inset 0 -2px 3px #00000012,0 2px 4px #00000014!important;
+ }
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glowme-phase3.glass-light.pc-layout.sidebar-open #sidebar:not([data-glass-scheme="dark"]) .rail-foot :is(.rail-token,#glassSettingsBtn,.rail-logout),
+ :root[data-fromm-theme="classic"].glowme-phase3.glass-light.pc-layout.sidebar-open #sidebar[data-glass-scheme="light"] .rail-foot :is(.rail-token,#glassSettingsBtn,.rail-logout){
+  box-shadow:inset calc(var(--edge-x,-.6)*-1.5px) calc(var(--edge-y,-.8)*-1.5px) 1px rgb(255 255 255/calc(var(--edge-a,.6)*1.5*var(--edge-gain,1))),
+   inset calc(var(--edge-x,-.6)*1px) calc(var(--edge-y,-.8)*1px) 1px -.25px rgb(255 255 255/calc(var(--edge-a,.6)*.6*var(--edge-gain,1))),
+   inset 0 -1px 1px #0000000a,0 1px 2px #0000001a,0 4px 12px -4px #0000002e!important;
+ }
+ :root[data-fromm-theme].glowme-phase3.glass-light.pc-layout.sidebar-open #sidebar .rail-foot :is(#glassSettingsBtn,.rail-logout):is(:hover,:focus-visible){background:#ffffff24!important}
  /* The rail is a card from the top of the window, over the header's left end (setRailOpen keeps its open form
     on PC): conversation kinds with their counts, the artists, then the account row. It does not follow the
     header's one or two rows. Its height follows the content; only a list of artists taller than the window
@@ -529,10 +544,35 @@
  :root[data-fromm-theme].glowme-phase3.pc-layout #sidebar .rail-artists{flex:0 1 auto;min-height:0;margin:6px 0 0;padding:0;border:0!important;border-top:1px solid color-mix(in srgb,var(--theme-line) 60%,transparent)!important}
  .glowme-phase3.pc-layout #sidebar #rooms{flex:0 1 auto;min-height:0;height:auto;max-height:none;padding-top:6px;gap:2px;overflow-y:auto}
  .glowme-phase3.pc-layout #sidebar #rooms .room{flex:0 0 var(--pc-room-height,46px);min-height:var(--pc-room-height,46px);font-weight:600}
- /* The current artist: a filled row like the current kind (no side bar, ring or lens). */
- :root.glowme-phase3.pc-layout #sidebar #rooms .room.active{background:var(--theme-selected,#c5e8d9)!important;color:var(--theme-accent,#194c3e)!important;box-shadow:none!important;font-weight:700}
+ /* Artists (user choice "합침 ②" of mockups 가 + 다, 2026-12-07): every photo has a thin ring, a photo with new
+    messages a gradient ring and an accent count, and the current artist is a glass pill with a fading accent
+    glow and an accent photo ring (its name keeps the text color). New messages keep the alert red-orange of the
+    count (glowme.css) on every palette; Classic, whose accent is already red, uses its accent as in the mockup. Rings stand 2px off the photo (outline-offset,
+    a masked ring), so the gap stays clear on light and dark glass. The pill's rim is the header droplets' rim
+    light at rest (top-left); its edge is an inset shadow, so nothing moves. */
+ :root.glowme-phase3.pc-layout #sidebar #rooms{--rail-ring:#f4511e,#ffb36b,#ff7ab6,#f4511e}
+ :root[data-fromm-theme="classic"].glowme-phase3.pc-layout #sidebar #rooms{--rail-ring:var(--theme-accent),#ffb36b,#ff7ab6,var(--theme-accent)}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room{border-radius:999px}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room:hover:not(.active){background:color-mix(in srgb,var(--theme-text) 6%,transparent)!important}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room .rail-avatar{overflow:visible;outline:1px solid color-mix(in srgb,var(--theme-text) 20%,transparent)!important;outline-offset:2px}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room .rail-avatar img{border-radius:50%}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room.has-unread .rail-avatar{outline:0!important}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room.has-unread:not(.active) .rail-avatar::after{
+  content:"";position:absolute;inset:-4.5px;padding:2.5px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from 210deg,var(--rail-ring));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+ }
+ :root[data-fromm-theme="classic"].glowme-phase3.pc-layout #sidebar #rooms .room .rail-unread{background:var(--theme-accent);color:var(--theme-on-accent);box-shadow:0 1px 4px color-mix(in srgb,var(--theme-accent) 35%,transparent)}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room.active{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--theme-accent) 24%,transparent),color-mix(in srgb,var(--theme-text) 5%,transparent) 85%)!important;
+  color:var(--theme-text)!important;font-weight:700;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-text) 24%,transparent),
+   inset .9px 1.2px 1px rgb(255 255 255/calc(.9*var(--edge-gain,1))),inset -.6px -.8px 1px -.25px rgb(255 255 255/calc(.36*var(--edge-gain,1))),
+   0 2px 6px #0000001f!important;
+ }
  .glowme-phase3.pc-layout #sidebar #rooms .room.active::before{display:none!important}
- .glowme-phase3.pc-layout #sidebar #rooms .room.active .rail-avatar{outline:0!important}
+ :root.glowme-phase3.pc-layout #sidebar #rooms .room.active .rail-avatar{outline:2px solid var(--theme-accent)!important;outline-offset:2px}
  .glowme-phase3.pc-layout #sidebar .rail-foot{margin-top:6px}
 }
 .rail-nav-count{display:none}

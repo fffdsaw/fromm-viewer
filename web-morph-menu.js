@@ -3,7 +3,7 @@
 let engineModule;
 const loadEngine=()=>engineModule||(engineModule=import('./vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126'));
 let LiquidGlass,pending=null;
-import {glassPreferences} from './web-glass-settings.js?v=artist-order-drag-20261203';
+import {glassPreferences} from './web-glass-settings.js?v=save-tabs-20261207';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';
 let owner=null,serial=0,builds=0,disposed=0;
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
@@ -19,7 +19,7 @@ function close(focus=true,immediate=false){
 }
 // PC liquid-glass menu: the user's glass settings plus a little frost, livelier
 // colour, a bright rim and a faint colour fringe, so the settings still tune it.
-const liquidMenu=s=>({...s,blur:s.blur+1,saturation:s.saturation+70,specular:Math.min(100,s.specular+70),chromatic:Math.min(100,s.chromatic+15)});
+export const liquidMenu=s=>({...s,blur:s.blur+1,saturation:s.saturation+70,specular:Math.min(100,s.specular+70),chromatic:Math.min(100,s.chromatic+15)});
 function optics(o,opening=false){
  if(owner!==o||o.fallback||!opening&&!o.menu.isOpen)return;
  if(!glassPreferences.value.enabled||opaque.matches||contrast.matches||motion.matches){if(o.glass)close(true,true);return;}

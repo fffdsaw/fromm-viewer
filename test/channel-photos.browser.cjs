@@ -4,6 +4,7 @@ const {execFileSync}=require('node:child_process');
 const output=process.env.CHANNEL_PHOTO_DIR||'/tmp/fromm-channel-photos';
 const {chromium}=require('playwright'),fixture=require('./helpers/phase3-fixture.cjs');
 const {contentFilter}=require('./helpers/collection-fixture.cjs');
+const {autoAnswerSaveFolder}=require('./helpers/save-folder-ask.cjs');
 const photo=(id)=>({id,type:'image',title:'앨범 '+id,thumbnail:'https://fixture.test/photo.svg',displayStartAt:Date.parse('2026-09-07T15:00:00Z'),num:1});
 
 async function checkArtistMedia(page) {
@@ -188,7 +189,7 @@ async function checkArtistMedia(page) {
 (async()=>{
  const server=await fixture.serve(),browser=await chromium.launch({headless:true});
  try{for(const width of [1440,390]){
-  const {page,context,errors}=await fixture.open(browser,server.url,{width,height:900});
+  const {page,context,errors}=await fixture.open(browser,server.url,{width,height:900});autoAnswerSaveFolder(page);
   const requests=[],downloads=[],alerts=[];let deny=false,delay=0;
   fs.mkdirSync(output,{recursive:true});
   page.on('dialog',async d=>{alerts.push(d.message());await d.accept();});

@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
+const {serve,open}=require('./helpers/phase3-fixture.cjs');
 const out=process.env.GLASS_SETTINGS_DIR;
 const preview='.glass-preview-lens';
 async function show(page){await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="glass"]').click();}
@@ -8,31 +8,43 @@ async function optics(page){return page.locator(preview).evaluate(el=>{
  const face=el.querySelector('.control-glass-surface')||el,id=/url\(["']?#([^"')]+)/.exec(face.style.backdropFilter)?.[1],filter=document.getElementById(id);
  return {scales:[...filter?.querySelectorAll('feDisplacementMap')||[]].map(node=>Number(node.getAttribute('scale'))),blur:Number(filter?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation')),tint:face.style.backgroundColor};
 });}
-async function channels(page,expected){await page.waitForFunction(({selector,expected})=>{
+async function channels(page,expected,selector=preview){await page.waitForFunction(({selector,expected})=>{
  const el=document.querySelector(selector),face=el?.querySelector('.control-glass-surface')||el,id=/url\(["']?#([^"')]+)/.exec(face?.style.backdropFilter)?.[1],filter=document.getElementById(id),scales=[...filter?.querySelectorAll('feDisplacementMap')||[]].map(e=>Number(e.getAttribute('scale')));
  return scales.length===expected.length&&scales.every((n,i)=>Math.abs(n-expected[i])<.001);
-},{selector:preview,expected});}
+},{selector,expected});}
+// Displacement per colour channel: twice the refraction, spread by the fringe (chromatic %).
+const rgb=(scale,fringe)=>fringe?[scale-scale*fringe*.0035,scale,scale+scale*fringe*.0035]:[scale];
 (async()=>{const server=await serve(),browser=await chromium.launch(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{});try{
  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
-  const {page,context,errors}=await open(browser,server.url,{...viewport,lowPower:true});
+  const {page,context,errors}=await open(browser,server.url,{...viewport,lowPower:true}),pc=viewport.width>700;
+  // PC preview (2026-12-07): the round sample stands for the scroll-top, ↓ and search buttons,
+  // so it takes half the refraction and a fixed 35% fringe; the filter-menu sample takes the
+  // menu's own recipe (+1 blur, +15 fringe). Touch keeps the plain lens with the raw values.
+  const lens=(r,c)=>pc?rgb(2*Math.round(r/2),35):rgb(2*r,c),menu=(r,c)=>rgb(2*r,Math.min(100,c+15));
+  const both=async(r,c)=>{await channels(page,lens(r,c));if(pc)await channels(page,menu(r,c),'.glass-preview-menu');};
   await page.evaluate(()=>setFilter('image'));
   await show(page);
   if(viewport.width>700){await page.waitForFunction(()=>FrommControlGlass.snapshot.live>0);const resources=await page.evaluate(()=>FrommControlGlass.snapshot);assert.equal(resources.limit,null,'no engine count limit');assert.equal(resources.builds-resources.disposed,resources.live);}
   else await page.waitForFunction(()=>FrommGlass.count>0,null,{timeout:3000});
-  await channels(page,[68]);
-  const box=await page.locator('#glassSettingsDialog').boundingBox();assert.ok(box.width<=400&&box.x>=0&&box.y>=0&&box.y+box.height<=viewport.height+1,'compact panel fits screen');
-  assert.equal(await page.locator('#glassSettingsDialog').evaluate(el=>el.matches(':modal')),viewport.width<700);
-  if(viewport.width>700){assert.ok(box.x>viewport.width/2,'desktop panel leaves the page in view');await revealRail(page);await page.locator('[data-glow-nav="video"]').hover();await page.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));}
-  assert.equal(await page.locator('#glassSettingsDialog').evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter),'none');
-  await page.locator('[name="refraction"]').fill('80');await channels(page,[160]);
+  await both(34,0);
+  const box=await page.locator('#glassSettingsDialog').boundingBox();assert.ok(box.width<=(pc?820:400)&&box.x>=0&&box.y>=0&&box.y+box.height<=viewport.height+1,'panel fits screen');
+  assert.equal(await page.locator('#glassSettingsDialog').evaluate(el=>el.matches(':modal')),true);
+  if(pc){
+   // The PC window sits in the middle over a dimmed, blurred page (user request 2026-12-07).
+   assert.ok(Math.abs(box.x+box.width/2-viewport.width/2)<2&&Math.abs(box.y+box.height/2-viewport.height/2)<2,'PC settings open centred');
+   assert.equal(await page.evaluate(()=>{const r=document.querySelector('#sortBtn').getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.id;}),'glassSettingsDialog','the page behind is covered while settings are open');
+  }
+  assert.equal(await page.locator('#glassSettingsDialog').evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter),pc?'blur(8px)':'none');
+  await page.locator('[name="refraction"]').fill('80');await both(80,0);
   await page.locator('[name="blur"]').fill('6');await page.waitForFunction(selector=>{const el=document.querySelector(selector),face=el?.querySelector('.control-glass-surface')||el,id=/url\(["']?#([^"')]+)/.exec(face?.style.backdropFilter)?.[1];return Number(document.getElementById(id)?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation'))===6;},preview);assert.equal((await optics(page)).blur,6,'small-control blur is not silently reduced');
+  if(pc)await page.waitForFunction(()=>{const e=document.querySelector('.glass-preview-menu'),id=/url\(["']?#([^"')]+)/.exec(e?.style.backdropFilter)?.[1];return Number(document.getElementById(id)?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation'))===7;});
   await page.locator('[name="blur"]').fill('0');
-  await page.locator('[name="chromatic"]').fill('1');await channels(page,[159.44,160,160.56]);
-  await page.locator('[name="refraction"]').fill('20');await channels(page,[39.86,40,40.14]);
-  await page.locator('[name="chromatic"]').fill('50');await channels(page,[33,40,47]);
+  await page.locator('[name="chromatic"]').fill('1');await both(80,1);
+  await page.locator('[name="refraction"]').fill('20');await both(20,1);
+  await page.locator('[name="chromatic"]').fill('50');await both(20,50);
   assert.match((await optics(page)).tint,/, 0\)$/,'RGB separation never adds a material tint');
   if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'live-settings-'+viewport.width+'.png')});}
-  await page.locator('[name="chromatic"]').fill('0');await channels(page,[40]);
+  await page.locator('[name="chromatic"]').fill('0');await both(20,0);
   // A range whose minimum is nonzero still paints exactly 0% at its minimum.
   for(const value of [80,150]){
    const slider=page.locator('[name="saturation"]');await slider.fill(String(value));await slider.scrollIntoViewIfNeeded();
@@ -43,11 +55,11 @@ async function channels(page,expected){await page.waitForFunction(({selector,exp
   }
   for(const theme of ['glow','aqua','sky','lavender','neutral','classic']){
    await page.evaluate(theme=>FrommThemes.set(theme),theme);
-   await channels(page,[40]);assert.equal(await page.locator('#scrollTopBtn').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)',theme+' top button remains clear');
+   await both(20,0);assert.equal(await page.locator('#scrollTopBtn').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)',theme+' top button remains clear');
   }
-  await page.locator('#glassEnabled').uncheck();await page.waitForFunction(()=>FrommControlGlass.snapshot.live===0&&FrommGlass.count===0);
-  await page.locator('#glassEnabled').check();await channels(page,[40]);
-  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>FrommControlGlass.snapshot.live===0&&FrommGlass.count===0);
+  await page.locator('#glassEnabled').uncheck();await page.waitForFunction(()=>FrommControlGlass.snapshot.live===0&&FrommGlass.count===0&&FrommGlass.preview===0);
+  await page.locator('#glassEnabled').check();await both(20,0);
+  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>FrommControlGlass.snapshot.live===0&&FrommGlass.count===0&&FrommGlass.preview===0);
   assert.deepEqual(errors,[]);await context.close();console.log(viewport.width+': low-memory full-strength optics, 1%/50%/0% RGB, exact range endpoints, six clear themes, live preview and accessibility PASS');
  }
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

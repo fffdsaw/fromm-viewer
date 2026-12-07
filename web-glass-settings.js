@@ -105,14 +105,17 @@ function renderControls(){
  }
  const note=dialog.querySelector('.glass-settings-note'),text=statusText();if(note.textContent!==text)note.textContent=text;
 }
-const POSITION_KEY='fromm.settingsPosition.v1';
+// v2: the PC window became a wide centred panel (2026-12-07), so a spot
+// dragged for the old narrow panel is dropped; the last category is kept.
+const POSITION_KEY='fromm.settingsPosition.v2',OLD_POSITION_KEY='fromm.settingsPosition.v1';
 let glassSwitch=null,footer=null,position=null,category='general';
-try{const saved=JSON.parse(localStorage.getItem(POSITION_KEY)||'null');if(Number.isFinite(saved?.x)&&Number.isFinite(saved?.y)){position={x:saved.x,y:saved.y};if(['general','theme','glass','advanced'].includes(saved.category))category=saved.category;}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(POSITION_KEY)||'null');if(Number.isFinite(saved?.x)&&Number.isFinite(saved?.y))position={x:saved.x,y:saved.y};const last=saved||JSON.parse(localStorage.getItem(OLD_POSITION_KEY)||'null');if(['general','theme','glass','advanced'].includes(last?.category))category=last.category;}catch{}
 function bounds(){const v=window.visualViewport;return{x:v?.offsetLeft||0,y:v?.offsetTop||0,w:v?.width||innerWidth,h:v?.height||innerHeight};}
 function placePanel(){
  if(!dialog?.open)return;
  const area=bounds(),r=dialog.getBoundingClientRect(),margin=12;
- const desired=position||{x:area.x+area.w-r.width-margin,y:area.y+Math.min(76,Math.max(margin,area.h-r.height-margin))};
+ // PC opens in the middle of the window; touch layouts keep their top-right spot.
+ const desired=position||(glassPC.matches?{x:area.x+(area.w-r.width)/2,y:area.y+(area.h-r.height)/2}:{x:area.x+area.w-r.width-margin,y:area.y+Math.min(76,Math.max(margin,area.h-r.height-margin))});
  const x=Math.max(area.x+margin,Math.min(desired.x,area.x+area.w-r.width-margin));
  const y=Math.max(area.y+margin,Math.min(desired.y,area.y+area.h-r.height-margin));
  dialog.style.left=x+'px';dialog.style.top=y+'px';
@@ -125,6 +128,7 @@ function selectCategory(value,{focus=false}={}){
  for(const panel of dialog.querySelectorAll('[data-settings-panel]'))panel.hidden=panel.dataset.settingsPanel!==value;
  if(position)persistPosition();
  placePanel();
+ window.FrommGlass?.sync();
 }
 function renderThemes(){
  if(!dialog)return;
@@ -253,83 +257,93 @@ function mountArtistOrderSettings(panel){
  window.addEventListener('fromm-artist-order-change',()=>{if(section.isConnected&&!settle)refresh();});glassPC.addEventListener('change',()=>refresh({snap:true}));
  return ()=>refresh({snap:true});
 }
+// PC save locations (user choice 다, 2026-12-07): one base folder holds a folder
+// per tab, each changeable here, plus member folders. The first save in a tab
+// asks once (below). Older per-artist folders are kept but no longer used.
+const folderIcons={
+ folder:'<path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 9h18"/>',
+ chat:'<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>',
+ artist:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+ live:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+ media:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>'};
+const folderSvg=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${folderIcons[name]}</svg>`;
+const saveTabs={chat:{label:'채팅',ask:'채팅 사진·영상을 처음 저장해요',member:true},artist:{label:'아티스트',ask:'Artist 게시물을 처음 저장해요',member:true},live:{label:'라이브',ask:'Replay를 처음 저장해요',member:false},media:{label:'미디어',ask:'채널 사진·영상을 처음 저장해요',member:false}};
 function mountSaveFolderSettings(panel){
  const folder=window.FrommSaveFolder;
  if(!folder)return;
- const section=document.createElement('section');
- section.innerHTML='<h3>기본 저장 폴더</h3><p role="status"></p><button type="button" class="btn">폴더 선택</button>';
+ const section=document.createElement('section');section.className='save-folder-settings';
+ section.innerHTML=`<h3>저장 위치</h3><div class="save-folder-card">
+ <div class="save-folder-row save-folder-base"><span class="save-folder-icon">${folderSvg('folder')}</span><div class="save-folder-copy"><h4>기본 폴더</h4><p role="status" data-base-path></p></div><button type="button" class="btn save-folder-change" data-base-choose>폴더 선택</button></div>
+ <p class="save-folder-note">탭마다 저장되는 곳 · 기본 폴더 안에 자동으로 만들어요. 필요한 줄만 바꾸세요.</p>
+ ${Object.entries(saveTabs).map(([id,tab])=>`<div class="save-folder-row" data-save-tab="${id}"><span class="save-folder-icon">${folderSvg(id)}</span><div class="save-folder-copy"><h4>${tab.label}</h4><p data-tab-path></p></div><button type="button" class="save-folder-reset" data-tab-reset aria-label="${tab.label} 기본 위치로" hidden>↺ 기본으로</button><button type="button" class="btn save-folder-change" data-tab-choose aria-label="${tab.label} 저장 폴더 변경">변경</button></div>`).join('')}
+ <div class="save-folder-row save-folder-split"><div class="save-folder-copy"><h4 id="memberFoldersLabel">멤버별 폴더로 나누기</h4><p>채팅·아티스트 저장을 멤버 폴더로 나눠요. 이미 있는 1.하영 같은 폴더를 찾아서 그대로 써요.</p></div><button type="button" class="artist-folder-switch" id="memberFoldersEnabled" role="switch" aria-labelledby="memberFoldersLabel" aria-checked="true"><canvas class="glass-switch-art" aria-hidden="true"></canvas></button></div>
+ </div><p class="save-folder-legacy" hidden></p>`;
  panel.append(section);
- const status=section.querySelector('p'),button=section.querySelector('button');
- const artists=document.createElement('div');artists.className='artist-save-folders';section.append(artists);
- const heading=document.createElement('div');heading.className='artist-folders-heading';
- const title=document.createElement('h3');title.textContent='아티스트별 저장 폴더';title.id='artistFoldersLabel';heading.append(title);
- const toggle=document.createElement('button');toggle.type='button';toggle.className='artist-folder-switch';toggle.id='artistFoldersEnabled';toggle.setAttribute('role','switch');toggle.setAttribute('aria-labelledby',title.id);toggle.setAttribute('aria-controls','artistFolderList');toggle.setAttribute('aria-checked','true');toggle.innerHTML='<canvas class="glass-switch-art" aria-hidden="true"></canvas>';heading.append(toggle);
- const switchControl=mountLiquidGlassSwitch(toggle,{onToggle:checked=>folder.setEnabled(currentAccountScope(),checked),effectsEnabled:()=>values.enabled,canRender:()=>glassPC.matches});
- let switchAccount=null,listAnimation=null,listTarget=null;
+ const status=section.querySelector('[data-base-path]'),button=section.querySelector('[data-base-choose]'),legacy=section.querySelector('.save-folder-legacy');
+ const toggle=section.querySelector('#memberFoldersEnabled');
+ const switchControl=mountLiquidGlassSwitch(toggle,{onToggle:checked=>folder.setMemberSplit(currentAccountScope(),checked),effectsEnabled:()=>values.enabled,canRender:()=>glassPC.matches});
  glassPreferences.subscribe(()=>switchControl.refreshTheme());window.addEventListener('fromm-theme-change',()=>switchControl.refreshTheme());
- dialog.addEventListener('close',()=>{switchControl.setChecked(folder.enabled(currentAccountScope()),{animate:false});listAnimation?.cancel();});
- const note=document.createElement('p');note.textContent='별도 지정하지 않은 아티스트는 기본 저장 폴더를 사용합니다.';
- const list=document.createElement('div');list.className='artist-folder-list';list.id='artistFolderList';artists.append(heading,note,list);
- const folderIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 9h18"/></svg>';
- const memory=new Map();let signature='',revision=0;
- function groupState(account){if(memory.has(account))return memory.get(account);let value={};try{value=JSON.parse(localStorage.getItem('fromm.artistFolderGroups.v1:'+account)||'{}')||{};}catch{}memory.set(account,value);return value;}
- function closeMenus(){for(const menu of artists.querySelectorAll('[role="menu"]')){if(menu.hidePopover)menu.hidePopover();menu.hidden=true;menu.previousElementSibling.setAttribute('aria-expanded','false');}}
- document.addEventListener('pointerdown',event=>{if(!event.target.closest('.artist-folder-menu-wrap'))closeMenus();});
- artists.addEventListener('keydown',event=>{if(event.key==='Escape'){const open=artists.querySelector('[role="menu"]:not([hidden])');if(open){event.preventDefault();event.stopPropagation();open.previousElementSibling.focus();closeMenus();}}});
- function refreshArtists(){
-  const account=currentAccountScope(),rows=subscribedSaveArtists();
-  const next=JSON.stringify([account,rows.map(artist=>[artist.id,artist.name])]);
-  if(signature!==next){
-   signature=next;list.replaceChildren();
-   const groups=new Map();
-   for(const artist of rows){const group=window.FrommArtists?.group(artist.name)||'기타 아티스트';if(!groups.has(group))groups.set(group,[]);groups.get(group).push(artist);}
-   for(const [group,members] of groups){
-    const details=document.createElement('details'),summary=document.createElement('summary'),label=document.createElement('span'),count=document.createElement('span'),body=document.createElement('div');
-    details.className='artist-folder-group';details.dataset.folderGroup=group;details.open=groupState(account)[group]!==false;
-    label.className='artist-folder-group-name';label.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 5a5 5 0 0 1 3 4v2"/></svg>';label.append(document.createTextNode(group));count.className='artist-folder-count';body.className='artist-folder-members';summary.append(label,count);details.append(summary,body);list.append(details);
-    details.addEventListener('toggle',()=>{if(account!==currentAccountScope()||!details.isConnected)return;const value=groupState(account);value[group]=details.open;try{localStorage.setItem('fromm.artistFolderGroups.v1:'+account,JSON.stringify(value));}catch{}});
-    for(const artist of members){
-     const row=document.createElement('div'),copy=document.createElement('div'),name=document.createElement('h4'),path=document.createElement('p'),value=document.createElement('span'),choose=document.createElement('button'),menuWrap=document.createElement('div'),more=document.createElement('button'),menu=document.createElement('div'),reset=document.createElement('button');
-     row.className='artist-folder-row';row.dataset.artistFolder=artist.id;copy.className='artist-folder-copy';name.textContent=window.FrommArtists?.find(artist.name)?.name||artist.name;
-     path.className='artist-folder-path';path.tabIndex=0;path.setAttribute('role','status');path.innerHTML=folderIcon;value.dataset.folderValue='';path.append(value);copy.append(name,path);
-     choose.type=more.type=reset.type='button';choose.className='btn artist-folder-choose';choose.setAttribute('aria-label',artist.name+' 저장 폴더 지정');
-     more.className='artist-folder-more';more.innerHTML='<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg>';more.setAttribute('aria-label',artist.name+' 저장 폴더 메뉴');more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
-     menuWrap.className='artist-folder-menu-wrap';menu.setAttribute('role','menu');menu.className='artist-folder-menu';menu.hidden=true;if(menu.showPopover)menu.setAttribute('popover','auto');reset.setAttribute('role','menuitem');reset.textContent='기본 폴더 사용';reset.setAttribute('aria-label',artist.name+' 기본 저장 폴더 사용');menu.append(reset);menuWrap.append(more,menu);
-     more.onclick=()=>{const open=menu.hidden;closeMenus();menu.hidden=!open;more.setAttribute('aria-expanded',String(open));if(open){const rect=more.getBoundingClientRect();menu.style.left=Math.max(12,Math.min(innerWidth-160,rect.right-152))+'px';menu.style.top=Math.min(innerHeight-60,rect.bottom+4)+'px';menu.showPopover?.();reset.focus();}};
-     choose.onclick=async()=>{choose.disabled=true;try{await folder.open(account,{change:true,artist:artist.id});}catch(error){if(error.name!=='AbortError')value.textContent='폴더를 열지 못했습니다. 다시 선택해주세요.';}finally{choose.disabled=false;}};
-     reset.onclick=async()=>{reset.disabled=true;try{await folder.useDefault(account,artist.id);closeMenus();choose.focus();}finally{reset.disabled=false;}};
-     row.append(copy,choose,menuWrap);body.append(row);
-    }
-   }
-   if(!rows.length){const empty=document.createElement('p');empty.textContent='구독한 아티스트가 표시되면 개별 폴더를 지정할 수 있습니다.';list.append(empty);}
-  }
-  const ticket=++revision;
-  for(const row of list.querySelectorAll('[data-artist-folder]')){
-   const id=row.dataset.artistFolder,name=folder.name(account,id),value=row.querySelector('[data-folder-value]'),path=row.querySelector('.artist-folder-path');
-   value.textContent=name||(folder.name(account)?folder.name(account)+' · 기본 폴더':'기본 저장 폴더 사용');path.title=value.textContent;path.dataset.assigned=String(!!name);
-   row.querySelector('.artist-folder-choose').textContent=name?'변경':'지정';row.querySelector('.artist-folder-menu-wrap').hidden=!name;
-   if(name)void folder.describe(account,id).then(text=>{if(ticket===revision&&account===currentAccountScope()&&row.isConnected){value.textContent=text;path.title=text;}});
-  }
-  for(const details of list.querySelectorAll('details')){const rows=[...details.querySelectorAll('[data-artist-folder]')],assigned=rows.filter(row=>folder.name(account,row.dataset.artistFolder)).length;details.querySelector('.artist-folder-count').textContent=assigned+'/'+rows.length+' 지정';}
- }
+ dialog.addEventListener('close',()=>switchControl.setChecked(folder.memberSplit(currentAccountScope()),{animate:false}));
+ let switchAccount=null,ticket=0;
+ function paint(path,text,member){path.textContent=text;if(member){const hint=document.createElement('span');hint.className='save-folder-member';hint.textContent=' › 멤버';path.append(hint);}}
  function refresh({snap=false}={}){
-  section.hidden=!glassPC.matches;const account=currentAccountScope(),name=folder.name(account),enabled=folder.enabled(account),initial=switchAccount!==account;
-  status.textContent=name||'아직 선택한 폴더가 없습니다.';button.textContent=name?'폴더 변경':'폴더 선택';refreshArtists();
-  const animate=!snap&&!initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&dialog.open&&glassPC.matches;
-  switchControl.setChecked(enabled,{animate});switchAccount=account;
-  if(snap||initial||listTarget!==enabled){
-   listTarget=enabled;
-   const height=list.hidden?0:list.getBoundingClientRect().height;listAnimation?.cancel();listAnimation=null;
-   if(animate){list.hidden=false;const target=enabled?list.scrollHeight:0;listAnimation=list.animate([{height:height+'px',opacity:enabled?0:1},{height:target+'px',opacity:enabled?1:0}],{duration:200,easing:'ease-out'});const current=listAnimation;current.finished.then(()=>{if(listAnimation===current){list.hidden=!enabled;listAnimation=null;}}).catch(()=>{});}
-   else list.hidden=!enabled;
+  section.hidden=!glassPC.matches;
+  const account=currentAccountScope(),name=folder.name(account),split=folder.memberSplit(account),initial=switchAccount!==account,now=++ticket;
+  status.textContent=name||'아직 선택한 폴더가 없습니다.';button.textContent=name?'폴더 변경':'폴더 선택';
+  for(const row of section.querySelectorAll('[data-save-tab]')){
+   const tab=row.dataset.saveTab,custom=folder.tabName(account,tab),path=row.querySelector('[data-tab-path]'),member=split&&saveTabs[tab].member;
+   row.querySelector('[data-tab-reset]').hidden=!custom;row.dataset.custom=String(!!custom);
+   paint(path,custom||[name||'기본 폴더',folder.tabs[tab]].join(' › '),member);
+   void folder.describeTab(account,tab).then(text=>{if(now===ticket&&account===currentAccountScope()&&row.isConnected)paint(path,text,member);});
   }
+  const count=folder.legacyArtistCount(account);legacy.hidden=!count;
+  legacy.textContent=count?`예전에 아티스트별로 정한 폴더 ${count}개는 이제 새 저장에 쓰지 않아요. 그 폴더에 이미 있는 파일은 다시 받지 않도록 계속 확인해요.`:'';
+  const animate=!snap&&!initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&dialog.open&&glassPC.matches;
+  switchControl.setChecked(split,{animate});switchAccount=account;
  }
-
  button.onclick=async()=>{button.disabled=true;try{await folder.open(currentAccountScope(),{change:true});refresh();}catch(error){if(error.name!=='AbortError')status.textContent='폴더를 열지 못했습니다. 다시 선택해주세요.';}finally{button.disabled=false;}};
- window.addEventListener('fromm-save-folder-change',refresh);glassPC.addEventListener('change',refresh);
- new ResizeObserver(()=>{if(!glassPC.matches||!dialog.open)return;const saved=position,rect=dialog.getBoundingClientRect();position={x:rect.left,y:rect.top};placePanel();position=saved;}).observe(section);
+ for(const row of section.querySelectorAll('[data-save-tab]')){
+  const tab=row.dataset.saveTab,choose=row.querySelector('[data-tab-choose]'),reset=row.querySelector('[data-tab-reset]');
+  choose.onclick=async()=>{choose.disabled=true;try{await folder.chooseTab(currentAccountScope(),tab);}catch(error){if(error.name!=='AbortError')row.querySelector('[data-tab-path]').textContent='폴더를 열지 못했습니다. 다시 선택해주세요.';}finally{choose.disabled=false;}};
+  // The reset button hides itself, so focus moves to the row's change button first.
+  reset.onclick=async()=>{choose.focus();reset.disabled=true;try{await folder.useTabDefault(currentAccountScope(),tab);}finally{reset.disabled=false;}};
+ }
+ window.addEventListener('fromm-save-folder-change',()=>refresh());glassPC.addEventListener('change',()=>refresh());
  return ()=>refresh({snap:true});
 }
+// The one-time question on the first PC save in a tab, with the tab's folder
+// inside the base folder preselected. Resolves with the answer, or rejects
+// with AbortError when closed; the folder itself is opened by FrommSaveFolder.
+let askDialog=null,askSwitch=null,askTurn=null;
+function mountSaveFolderAsk(){
+ askDialog=document.createElement('dialog');askDialog.id='saveFolderAskDialog';askDialog.setAttribute('aria-labelledby','saveAskTitle');askDialog.setAttribute('aria-describedby','saveAskLead');
+ askDialog.innerHTML=`<div class="save-ask-head"><span class="save-ask-icon" aria-hidden="true"></span><div><h2 id="saveAskTitle"></h2><p id="saveAskLead">어디에 저장할까요? 한 번만 물어볼게요</p></div><button type="button" class="save-ask-close" aria-label="저장 취소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <div class="save-ask-card"><div role="radiogroup" aria-label="저장 위치">
+ <label class="save-ask-choice"><input type="radio" name="saveAskChoice" value="recommended" checked><span><b><span data-ask-path></span> <em>추천</em></b><small data-ask-hint></small></span></label>
+ <label class="save-ask-choice"><input type="radio" name="saveAskChoice" value="other"><span><b>다른 폴더 고르기…</b><small>고른 폴더에 바로 저장해요</small></span></label></div>
+ <div class="save-ask-split"><div><b id="saveAskSplitLabel">멤버별 폴더로 나누기</b><small data-ask-split-hint></small></div><button type="button" class="artist-folder-switch" id="saveAskSplit" role="switch" aria-labelledby="saveAskSplitLabel" aria-checked="true"><canvas class="glass-switch-art" aria-hidden="true"></canvas></button></div></div>
+ <div class="save-ask-foot"><p>나중에 설정 › 일반 › 저장 위치에서 바꿀 수 있어요</p><button type="button" class="btn save-ask-confirm">저장</button></div>`;
+ document.body.append(askDialog);
+ askSwitch=mountLiquidGlassSwitch(askDialog.querySelector('#saveAskSplit'),{onToggle:checked=>askSwitch.setChecked(checked),effectsEnabled:()=>values.enabled,canRender:()=>glassPC.matches});
+ window.addEventListener('fromm-theme-change',()=>askSwitch.refreshTheme());glassPreferences.subscribe(()=>askSwitch.refreshTheme());
+ askDialog.querySelector('.save-ask-close').onclick=()=>askTurn?.(null);
+ askDialog.querySelector('.save-ask-confirm').onclick=()=>askTurn?.({choice:askDialog.querySelector('[name="saveAskChoice"]:checked').value,split:askDialog.querySelector('#saveAskSplit').getAttribute('aria-checked')==='true'});
+ askDialog.addEventListener('cancel',event=>{event.preventDefault();askTurn?.(null);});
+}
+window.FrommSaveFolderAsk=({tab,folder:name,base,member,split})=>new Promise((resolve,reject)=>{
+ if(!askDialog)mountSaveFolderAsk();
+ const copy=saveTabs[tab]||saveTabs.media;
+ askDialog.querySelector('#saveAskTitle').textContent=copy.ask;
+ askDialog.querySelector('.save-ask-icon').innerHTML=folderSvg(tab in folderIcons?tab:'folder');
+ askDialog.querySelector('[data-ask-path]').textContent=[base||'기본 폴더',name].join(' › ');
+ askDialog.querySelector('[data-ask-hint]').textContent=base?`기본 폴더 안에 ${name} 폴더 (이미 있으면 그대로 써요)`:`저장을 누르면 기본 폴더를 고르고, 그 안에 ${name} 폴더를 만들어요`;
+ askDialog.querySelector('[data-ask-split-hint]').textContent=`예) ${name} › ${member||'멤버 이름'} — 이미 있는 폴더를 찾아 써요`;
+ askDialog.querySelector('.save-ask-split').hidden=!copy.member;
+ askDialog.querySelector('[value="recommended"]').checked=true;
+ askSwitch.setChecked(split,{animate:false});
+ askTurn=answer=>{askTurn=null;askDialog.close();answer?resolve(answer):reject(new DOMException('저장을 취소했어요.','AbortError'));};
+ askDialog.showModal();askDialog.querySelector('.save-ask-confirm').focus();
+});
 export function mountGlassSettings(){
  if(trigger||!window.FrommGlowME)return;
  const sidebar=document.querySelector('#sidebar');footer=document.createElement('div');footer.className='glass-settings-footer';
@@ -339,13 +353,17 @@ export function mountGlassSettings(){
  footer.append(trigger);sidebar.querySelector('.rail-head')?.append(footer);
  dialog=document.createElement('dialog');dialog.id='glassSettingsDialog';dialog.setAttribute('aria-labelledby','glassSettingsTitle');dialog.setAttribute('aria-describedby','glassSettingsDescription');
  const categories={general:'일반',theme:'테마',glass:'유리 효과',advanced:'고급'};
+ // PC left-menu icons; touch layouts keep text-only tabs (hidden by CSS).
+ const icon=body=>`<svg class="settings-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+ const tabIcons={general:icon('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>'),theme:icon('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'),glass:icon('<path d="M12 3.5c3.5 4.2 6 7.4 6 10.3a6 6 0 0 1-12 0c0-2.9 2.5-6.1 6-10.3z"/><path d="M9.2 14.5a2.8 2.8 0 0 0 2.3 2.6"/>'),advanced:icon('<circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/>')};
  dialog.innerHTML=`<div class="glass-settings-head"><div><h2 id="glassSettingsTitle">설정</h2><p id="glassSettingsDescription">실제 화면을 보면서 조절하세요</p></div><button type="button" class="glass-settings-close" aria-label="설정 닫기">×</button></div>
- <div class="settings-layout"><nav class="settings-categories" role="tablist" aria-label="설정 카테고리">${Object.entries(categories).map(([id,label])=>`<button type="button" role="tab" id="settings-tab-${id}" aria-controls="settings-panel-${id}" data-settings-tab="${id}">${label}</button>`).join('')}</nav>
+ <div class="settings-layout"><nav class="settings-categories" role="tablist" aria-label="설정 카테고리">${Object.entries(categories).map(([id,label])=>`<button type="button" role="tab" id="settings-tab-${id}" aria-controls="settings-panel-${id}" data-settings-tab="${id}">${tabIcons[id]}${label}</button>`).join('')}</nav>
  <div class="glass-settings-body">
  <section role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general" data-settings-panel="general"><section class="settings-install" aria-label="앱 설치"><h3>앱으로 사용하기</h3><p>설치 가능한 환경이면 설치 버튼이 표시됩니다.</p></section><h3>대화 저장 · 알림</h3><p>전체 대화 입력창의 설정에서 관리할 수 있습니다.</p></section>
  <section role="tabpanel" id="settings-panel-theme" aria-labelledby="settings-tab-theme" data-settings-panel="theme" hidden><h3>테마</h3><p>선택하면 화면 전체에 바로 적용됩니다.</p><div class="theme-choices">${Object.entries(window.FrommThemes?.names||{glow:'Glow ME'}).map(([id,label])=>`<button type="button" data-theme-choice="${id}" aria-pressed="false"><span class="theme-swatch theme-swatch-${id}" aria-hidden="true"></span><span>${label}</span></button>`).join('')}</div><p class="theme-storage-note"></p></section>
  <section role="tabpanel" id="settings-panel-glass" aria-labelledby="settings-tab-glass" data-settings-panel="glass" hidden><label class="glass-settings-switch"><span>투명 유리 사용</span><span class="glass-switch-track"><span class="glass-switch-thumb" aria-hidden="true"></span><canvas class="glass-switch-art" aria-hidden="true"></canvas><input id="glassEnabled" type="checkbox" role="switch"></span></label>
- <div class="glass-settings-preview" role="img" aria-label="실제 유리 엔진 미리보기"><span class="glass-preview-pattern" aria-hidden="true">Aa · Fromm · 123</span><span class="glass-preview-lens" aria-hidden="true"></span><span class="glass-preview-caption">실제 엔진 미리보기</span></div>
+ <div class="glass-settings-where"><span>이 막대로 바뀌는 곳</span><span class="glass-where-chip">펼침 메뉴</span><span class="glass-where-chip">저장 결과 카드</span><span class="glass-where-chip">맨 위로 · ↓ · 검색 버튼 (굴절 절반)</span></div>
+ <div class="glass-settings-preview" role="img" aria-label="실제 유리 엔진 미리보기"><span class="glass-preview-pattern" aria-hidden="true">Aa · Fromm · 123</span><span class="glass-preview-scene" aria-hidden="true"><span class="glass-preview-photo"></span><span class="glass-preview-menu"><span>전체</span><span>영상</span><span class="glass-preview-on">사진</span><span>Artist</span><span>Replay</span></span><span class="glass-preview-card save-result-depth"><span class="glass-preview-ok">✓</span><span><b>10장 저장했어요</b><small>fromm › Media</small></span></span></span><span class="glass-preview-lens" aria-hidden="true"><svg class="glass-preview-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="glass-preview-caption">실제 엔진 미리보기</span></div>
  <fieldset aria-label="유리 효과 조절">${controls.map(([key,label,min,max,step,value,unit])=>`<div class="glass-setting"><label for="glass-${key}">${label}</label><output for="glass-${key}" data-value="${key}">${value}${unit}</output><span class="glass-range"><input id="glass-${key}" name="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><canvas class="glass-range-art" aria-hidden="true"></canvas></span></div>`).join('')}</fieldset><p class="glass-settings-note" role="status"></p></section>
  <section role="tabpanel" id="settings-panel-advanced" aria-labelledby="settings-tab-advanced" data-settings-panel="advanced" hidden><h3>효과 동작</h3><p>동시 효과 수와 저사양·영상 재생 중 자동 제한을 해제했습니다. 직접 끄기와 기기의 접근성 설정은 유지합니다.</p><button class="btn settings-position-reset" type="button">설정창 위치 초기화</button><p>기본값 복원은 화면 설정만 변경합니다. 저장된 대화는 유지됩니다.</p></section>
  </div></div><div class="glass-settings-actions"><button type="button" class="btn glass-settings-reset">기본값 복원</button><button type="button" class="btn glass-settings-done">완료</button></div>`;
@@ -356,8 +374,15 @@ export function mountGlassSettings(){
  glassSwitch=mountLiquidGlassSwitch(glassInput.parentElement,{input:glassInput,canRender:()=>glassPC.matches});
  window.addEventListener('fromm-theme-change',glassSwitch.refreshTheme);
  dialog.addEventListener('close',()=>glassSwitch.setChecked(values.enabled,{animate:false}));
- trigger.onclick=()=>{if(!document.querySelector('#loginGate')?.classList.contains('hidden'))return;renderControls();renderThemes();refreshArtistOrder?.();refreshSaveFolder?.();if(!dialog.open){dialog.dataset.modal=String(!glassPC.matches);if(glassPC.matches)dialog.show();else dialog.showModal();selectCategory(category);placePanel();dialog.querySelector(`[data-settings-tab="${category}"]`).focus({preventScroll:true});}};
+ trigger.onclick=()=>{if(!document.querySelector('#loginGate')?.classList.contains('hidden'))return;renderControls();renderThemes();refreshArtistOrder?.();refreshSaveFolder?.();if(!dialog.open){dialog.dataset.modal='true';dialog.showModal();selectCategory(category);placePanel();dialog.querySelector(`[data-settings-tab="${category}"]`).focus({preventScroll:true});}};
  const close=()=>dialog.close();dialog.querySelector('.glass-settings-close').onclick=close;dialog.querySelector('.glass-settings-done').onclick=close;
+ // PC: the page behind is dimmed and blurred while settings are open (user
+ // request 2026-12-07), so the window is modal and a click on the blurred
+ // area closes it. Every change already applies live, so nothing is lost.
+ let outside=false;
+ const beyond=event=>{if(event.target!==dialog)return false;const r=dialog.getBoundingClientRect();return event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom;};
+ dialog.addEventListener('pointerdown',event=>{outside=glassPC.matches&&event.button===0&&beyond(event);});
+ dialog.addEventListener('click',event=>{if(outside&&beyond(event))close();outside=false;});
  dialog.querySelector('.glass-settings-reset').onclick=()=>{glassPreferences.reset();window.FrommThemes?.reset();position=null;try{localStorage.removeItem(POSITION_KEY);}catch{}placePanel();};
  dialog.querySelector('.settings-position-reset').onclick=()=>{position=null;try{localStorage.removeItem(POSITION_KEY);}catch{}placePanel();};
  dialog.querySelector('#glassEnabled').onchange=event=>set({enabled:event.target.checked},{immediate:true});
@@ -379,13 +404,15 @@ export function mountGlassSettings(){
  head.addEventListener('pointermove',event=>{if(!drag||event.pointerId!==drag.id)return;position={x:drag.left+event.clientX-drag.x,y:drag.top+event.clientY-drag.y};placePanel();});
  const endDrag=()=>{if(!drag)return;drag=null;const r=dialog.getBoundingClientRect();position={x:r.left,y:r.top};persistPosition();};
  for(const name of ['pointerup','pointercancel','lostpointercapture'])head.addEventListener(name,endDrag);
- dialog.addEventListener('close',()=>{endDrag();emit();const restore=()=>{if(document.querySelector('.app')?.inert||dialog.open)return;if(!trigger.checkVisibility())window.FrommGlowME?.setRailOpen(true,{focus:false});if(trigger.checkVisibility())trigger.focus({preventScroll:true});};restore();requestAnimationFrame(restore);});
+ dialog.addEventListener('close',()=>{endDrag();emit();window.FrommGlass?.sync();const restore=()=>{if(document.querySelector('.app')?.inert||dialog.open)return;if(!trigger.checkVisibility())window.FrommGlowME?.setRailOpen(true,{focus:false});if(trigger.checkVisibility())trigger.focus({preventScroll:true});};restore();requestAnimationFrame(restore);});
  dialog.addEventListener('keydown',event=>{if(event.key!=='Tab'||dialog.dataset.modal!=='true')return;const items=[...dialog.querySelectorAll('button,input')].filter(e=>!e.matches(':disabled')&&e.tabIndex>=0&&e.checkVisibility()),first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
  document.addEventListener('keydown',event=>{if(dialog.open&&event.key==='Escape'){event.stopImmediatePropagation();event.preventDefault();const menu=dialog.querySelector('.artist-folder-menu:not([hidden])');if(cancelOrderDrag()){}else if(menu){menu.hidePopover?.();menu.hidden=true;const button=menu.previousElementSibling;button.setAttribute('aria-expanded','false');button.focus();}else close();}},true);
  new MutationObserver(()=>{if(!document.querySelector('#loginGate')?.classList.contains('hidden')&&dialog.open)close();}).observe(document.querySelector('#loginGate'),{attributes:true,attributeFilter:['class']});
  window.addEventListener('fromm-theme-change',renderThemes);
- selectCategory(category);renderControls();renderThemes();
+ selectCategory(category);renderControls();renderThemes();describe();
 }
-function viewport(){mountGlassSettings();placeInstall();placePanel();emit();}
+// PC blurs the page behind the window, so its line no longer says to watch the page.
+function describe(){const text=dialog?.querySelector('#glassSettingsDescription');if(text)text.textContent=glassPC.matches?'바꾼 값은 바로 적용되고 저장돼요':'실제 화면을 보면서 조절하세요';}
+function viewport(){mountGlassSettings();placeInstall();describe();placePanel();emit();}
 glassPC.addEventListener('change',viewport);window.addEventListener('resize',placePanel);window.visualViewport?.addEventListener('resize',placePanel);
 window.addEventListener('storage',event=>{if(event.key!==GLASS_KEY&&event.key!==null)return;try{values=normalize(JSON.parse(event.newValue||'null')||defaults);renderControls();emit();}catch{}});

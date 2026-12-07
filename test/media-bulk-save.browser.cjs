@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const {createHash} = require('node:crypto');
+const {autoAnswerSaveFolder} = require('./helpers/save-folder-ask.cjs');
 const root = path.resolve(__dirname, '..');
 const channel = process.env.PLAYWRIGHT_CHANNEL;
 const nativePicker = process.argv.includes('--native-picker');
@@ -207,7 +208,7 @@ async function summary(page) {
 
 async function runCase(browser, origin, name, options = {}, record = () => {}) {
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
-  const page = await context.newPage();
+  const page = await context.newPage(); autoAnswerSaveFolder(page);
   await page.route('https://**/*', route => route.abort());
   await require('./helpers/shell-assets.cjs')(page); await page.goto(origin + '/index.html'); await configure(page, origin, {...options, title: name});
   await page.locator('#saveSelectedBtn').click();

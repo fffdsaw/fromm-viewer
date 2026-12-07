@@ -11,12 +11,19 @@ const contrast=(fg,bg)=>{const lum=rgb=>{const s=rgb.match(/[\d.]+/g).slice(0,3)
   const {page:p,context,errors}=await open(device,s.url,{width,height});
   await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});await show(p);await inside(p);
   assert.equal(await p.locator('[role="tab"]').count(),4);
+  if(width>700){
+   // PC (user choice 2026-12-07): a centred window with the categories in a left column.
+   const layout=await p.evaluate(()=>{const tabs=[...document.querySelectorAll('[data-settings-tab]')].map(t=>t.getBoundingClientRect()),body=document.querySelector('.glass-settings-body').getBoundingClientRect(),d=document.querySelector('#glassSettingsDialog').getBoundingClientRect();
+    return{column:tabs.every((t,i)=>Math.abs(t.left-tabs[0].left)<1&&(!i||t.top>=tabs[i-1].bottom-1)),left:tabs[0].right<=body.left,centred:Math.abs(d.left+d.width/2-innerWidth/2)<2&&Math.abs(d.top+d.height/2-innerHeight/2)<2,icons:document.querySelectorAll('[data-settings-tab] .settings-tab-icon').length};});
+   assert.deepEqual(layout,{column:true,left:true,centred:true,icons:4},'PC settings: centred window, categories in a left column');
+  }
   for(const category of ['general','theme','glass','advanced']){
    await p.locator(`[data-settings-tab="${category}"]`).click();
    assert.equal(await p.locator('[role="tabpanel"]:visible').count(),1);
    const violations=await p.evaluate(async()=>{const r=await axe.run('#glassSettingsDialog',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))});assert.deepEqual(violations,[],category+' accessible');
   }
   await p.locator('[data-settings-tab="theme"]').focus();await p.keyboard.press('ArrowRight');assert.equal(await p.locator('[data-settings-tab="glass"]').getAttribute('aria-selected'),'true','keyboard category navigation');
+  if(width>700)assert.equal(await p.evaluate(()=>{const a=document.querySelector('#glass-refraction').getBoundingClientRect(),b=document.querySelector('#glass-thickness').getBoundingClientRect();return Math.abs(a.top-b.top)<1&&b.left>a.right;}),true,'PC sliders sit in two columns');
   await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>document.activeElement.id),'glassEnabled','keyboard reaches glass switch');assert.ok(parseFloat(await p.locator('.glass-switch-track').evaluate(el=>getComputedStyle(el).outlineWidth))>0,'the visible track carries the keyboard focus ring on every viewport');
   const initial=await inside(p);await p.locator('[name="refraction"]').fill('52');await p.locator('[name="refraction"]').dispatchEvent('change');assert.equal(await p.evaluate(()=>FrommGlassSettings.value.refraction),52);assert.deepEqual(await inside(p),initial,'slider never drags dialog');
   if(width===390){
@@ -65,6 +72,11 @@ const contrast=(fg,bg)=>{const lum=rgb=>{const s=rgb.match(/[\d.]+/g).slice(0,3)
   await p.setViewportSize({width:390,height:500});await inside(p);await p.setViewportSize({width,height});await inside(p);
   await p.locator('.glass-settings-reset').click();assert.equal(await p.evaluate(()=>FrommThemes.value),'glow');assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),await p.evaluate(()=>FrommGlassSettings.defaults));assert.equal(await p.evaluate(()=>state.messages.length),180,'presentation reset preserves conversation');
   if(await p.locator('#glassSettingsDialog').evaluate(el=>el.matches(':modal'))){for(let i=0;i<18;i++){await p.keyboard.press('Tab');assert.equal(await p.locator('#glassSettingsDialog').evaluate(el=>el.contains(document.activeElement)),true,'mobile modal contains focus');}}else{await p.locator('#chatToolsBtn').focus();assert.equal(await p.evaluate(()=>document.activeElement.id),'chatToolsBtn','desktop settings permit live page interaction');}
+  if(width>700){
+   // A click on the blurred page closes PC settings; a click inside does not.
+   await p.locator('.glass-settings-body').click({position:{x:4,y:4}});assert.equal(await p.locator('#glassSettingsDialog').evaluate(d=>d.open),true,'a click inside keeps settings open');
+   await p.mouse.click(6,Math.round(height/2));await p.waitForFunction(()=>!document.querySelector('#glassSettingsDialog').open);await show(p);
+  }
   await p.locator('.glass-settings-done').click();
   await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});await p.evaluate(()=>FrommThemes.set('classic'));await p.waitForTimeout(350);
   const classicViolations=await p.evaluate(async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}));});assert.deepEqual(classicViolations,[],'classic full conversation meets AA');await p.evaluate(()=>FrommThemes.reset());assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);

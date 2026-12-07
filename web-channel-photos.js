@@ -106,7 +106,24 @@ async function sameChannelPhotoFile(file,blob,current){
   }
   return true;
 }
+// PC tab folders: the same photo already saved in the base or a former
+// per-artist folder (before the tab folders) counts as saved.
+async function channelPhotoSavedEarlier(directory,filename,blob,current){
+  const sequence=filename.lastIndexOf('_');
+  for(const {folder} of window.FrommSaveFolder?.earlier?.(directory)||[]){
+    for(let suffix=1;current();suffix++){
+      const name=suffix===1?filename:`${filename.slice(0,sequence)} (${suffix})${filename.slice(sequence)}`;
+      let handle;
+      try{handle=await folder.getFileHandle(name);}
+      catch(error){if(error.name!=='NotFoundError')throw error;break;}
+      const file=await handle.getFile();
+      if(file.size&&await sameChannelPhotoFile(file,blob,current))return true;
+    }
+  }
+  return false;
+}
 async function channelPhotoSaveHandle(directory,filename,blob,current){
+  if(await channelPhotoSavedEarlier(directory,filename,blob,current))return null;
   const sequence=filename.lastIndexOf('_');
   for(let suffix=1;current();suffix++){
     const name=suffix===1?filename:`${filename.slice(0,sequence)} (${suffix})${filename.slice(sequence)}`;

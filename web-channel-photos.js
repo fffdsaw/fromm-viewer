@@ -161,9 +161,42 @@ async function saveChannelPhotoContents(post,{directory,current,index=null,onPro
   const complete=current()&&ok+skipped===indexes.length&&failed===0;
   return {ok,skipped,failed,complete,albumComplete:complete&&indexes.length===detail.urls.length};
 }
+// PC album footer (user choice, 2026-12-07): the pressed save button keeps its width and fills from
+// the inside with a steady count, the other button dims, and the result stays 1.5s. Phones keep text.
+const albumSaveMedia=typeof matchMedia==='function'?matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)'):{matches:false};
+const albumSaveLabels=new WeakMap(),albumSaveTimers=new WeakMap();
+const albumSaveCheck='<svg class="channel-photo-save-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function restoreAlbumSaveButton(button){
+  clearTimeout(albumSaveTimers.get(button));albumSaveTimers.delete(button);
+  if(albumSaveLabels.has(button))button.innerHTML=albumSaveLabels.get(button);
+  button.classList.remove('channel-photo-saving','channel-photo-saved');button.style.removeProperty('width');button.style.removeProperty('--save-progress');
+}
+function albumSaveProgress(button){
+  const footer=button?.closest?.('.channel-photo-dialog footer');
+  if(!footer||!albumSaveMedia.matches)return null;
+  restoreAlbumSaveButton(button);
+  if(!albumSaveLabels.has(button))albumSaveLabels.set(button,button.innerHTML);
+  const single=button.dataset.photoAction==='save',others=[...footer.querySelectorAll('button')].filter(b=>b!==button&&!b.hidden&&!b.disabled);
+  button.style.width=button.getBoundingClientRect().width+'px';button.classList.add('channel-photo-saving');
+  for(const other of others){other.disabled=true;other.classList.add('channel-photo-save-dim');}
+  button.innerHTML='<span class="channel-photo-save-fill" aria-hidden="true"></span><span class="channel-photo-save-label"></span>';
+  const label=button.lastElementChild;
+  // The count names the photo in progress; the fill grows as each photo is written.
+  const paint=(done,total)=>{label.textContent=single||!total?'저장 중…':`저장 중 ${done}/${total}`;};
+  const fill=(done,total)=>button.style.setProperty('--save-progress',(total?Math.min(1,done/total):0)*100+'%');
+  paint(0,0);fill(0,0);
+  return {paint,fill,finish(phase,count,handedOff){
+    for(const other of others){other.disabled=false;other.classList.remove('channel-photo-save-dim');}
+    if(phase!=='done'&&phase!=='handed-off'||!button.isConnected){restoreAlbumSaveButton(button);return;}
+    button.classList.replace('channel-photo-saving','channel-photo-saved');button.style.setProperty('--save-progress','0%');
+    button.innerHTML=albumSaveCheck+`<span class="channel-photo-save-label">${handedOff?'다운로드 요청':'저장 완료'}${single?'':` · ${count}장`}</span>`;
+    albumSaveTimers.set(button,setTimeout(()=>restoreAlbumSaveButton(button),1500));
+  }};
+}
 async function saveChannelPhotoPosts(posts,{button,index=null}={}){
   if(!posts.length||state.postBulkSaving||postDownloadRunning||channelVideoState.downloading||state.live.replayDownloading)return;
-  const current=channelPhotoContext(),oldHTML=button?.innerHTML;if(!current())return;
+  const current=channelPhotoContext();if(!current())return;
+  const album=albumSaveProgress(button),oldHTML=button?.innerHTML;
   state.postBulkSaving=true;channelVideoState.downloading=true;if(button)button.disabled=true;
   const iconOnly=button?.matches?.('[data-channel-photo-download]')&&window.pcMediaPresentation?.();
   const batchButton=button?.id==='saveSelectedBtn'?button:null;
@@ -187,12 +220,13 @@ async function saveChannelPhotoPosts(posts,{button,index=null}={}){
       if(batchButton)batchButton.textContent=`저장 ${i+1}/${posts.length}`;
       try{
         let counted=false;
-        const result=await saveChannelPhotoContents(post,{directory,current,index,onPhoto:()=>{photoDone++;paintPhotos();},onProgress:(done,total)=>{
+        const result=await saveChannelPhotoContents(post,{directory,current,index,onPhoto:()=>{photoDone++;paintPhotos();album?.fill(photoDone,photoTotal);},onProgress:(done,total)=>{
           if(!counted){counted=true;const actual=index!==null?1:total;photoTotal+=actual-estimates[i];estimates[i]=actual;if(batchButton)paintPhotos();}
           if(iconOnly){
             button.title=`다운로드 중 · ${done}/${total}장`;
             button.setAttribute('aria-label',button.title);
           }else if(batchButton){/* painted per photo */}
+          else if(album)album.paint(done,total);
           else if(button)button.textContent=`저장 ${done}/${total}`;
         }});
         ok+=result.ok;skipped+=result.skipped;failed+=result.failed;
@@ -214,7 +248,7 @@ async function saveChannelPhotoPosts(posts,{button,index=null}={}){
       showSaveNotice(viewerDesktop.matches&&error.name==='NotAllowedError'?'저장 폴더 쓰기 권한을 허용하거나 설정에서 폴더를 다시 선택해주세요.':'사진을 저장하지 못했습니다. 다시 시도해주세요.');
     }
   }
-  finally{state.postBulkSaving=false;channelVideoState.downloading=false;if(button){button.disabled=false;if(!iconOnly)button.innerHTML=oldHTML;}
+  finally{state.postBulkSaving=false;channelVideoState.downloading=false;if(button){button.disabled=false;if(album)album.finish(phase,ok+skipped,!directory);else if(!iconOnly)button.innerHTML=oldHTML;}
     if(batchButton)setBulkSaveButtonProgress(batchButton,null);
     if(iconOnly&&phase==="idle")setDownloadButtonFeedback(button);
     syncDownloadSelection();void drainPostDownloads();}
@@ -241,10 +275,13 @@ window.FrommChannelPhotos=(()=>{
   // and its controls closes it, unless the pointer moved (a drag between photos). Phones keep their card.
   const pc=typeof matchMedia==='function'?matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)'):{matches:false};
   const icon='<svg class="channel-photo-save-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>';
+  // PC draws close and arrows as icons, centred in any font; phones keep the text glyphs (CSS picks one).
+  const svg=(size,width,path)=>`<svg class="channel-photo-nav-icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  const glyph={close:svg(20,2,'M6 6l12 12M18 6 6 18'),prev:svg(22,2.2,'M15 5l-7 7 7 7'),next:svg(22,2.2,'M9 5l7 7-7 7')};
   let down=null;
   function ensure(){
     dialog=document.createElement('dialog');dialog.className='channel-photo-dialog';dialog.tabIndex=-1;dialog.setAttribute('aria-label','채널 사진 앨범');
-    dialog.innerHTML='<header><div><strong class="channel-photo-title"></strong><span class="channel-photo-count"></span></div><button type="button" class="btn" data-photo-action="close" aria-label="앨범 닫기">×</button></header><div class="channel-photo-stage"><button type="button" class="btn" data-photo-action="prev" aria-label="이전 사진">‹</button><div class="channel-photo-image"><img alt="" draggable="false"></div><button type="button" class="btn" data-photo-action="next" aria-label="다음 사진">›</button></div><p class="channel-photo-status" role="status"></p><footer><span class="channel-photo-dots" aria-hidden="true"></span><button type="button" class="btn" data-photo-action="retry" hidden>다시 불러오기</button><button type="button" class="btn" data-photo-action="save">'+icon+'이 사진 저장</button><button type="button" class="btn" data-photo-action="all">'+icon+'앨범 전체 저장<span class="channel-photo-all-count"></span></button></footer>';
+    dialog.innerHTML='<header><div><strong class="channel-photo-title"></strong><span class="channel-photo-count"></span></div><button type="button" class="btn" data-photo-action="close" aria-label="앨범 닫기"><span class="channel-photo-glyph">×</span>'+glyph.close+'</button></header><div class="channel-photo-stage"><button type="button" class="btn" data-photo-action="prev" aria-label="이전 사진"><span class="channel-photo-glyph">‹</span>'+glyph.prev+'</button><div class="channel-photo-image"><img alt="" draggable="false"></div><button type="button" class="btn" data-photo-action="next" aria-label="다음 사진"><span class="channel-photo-glyph">›</span>'+glyph.next+'</button></div><p class="channel-photo-status" role="status"></p><footer><span class="channel-photo-dots" aria-hidden="true"></span><button type="button" class="btn" data-photo-action="retry" hidden>다시 불러오기</button><button type="button" class="btn" data-photo-action="save">'+icon+'이 사진 저장</button><button type="button" class="btn" data-photo-action="all">'+icon+'앨범 전체 저장<span class="channel-photo-all-count"></span></button></footer>';
     document.body.append(dialog);
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     dialog.addEventListener('close',event=>{if(event.target===dialog)close();});

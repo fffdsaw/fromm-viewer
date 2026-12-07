@@ -187,7 +187,13 @@ async function press(p,selector){
      return Number(document.querySelector('#'+id+' feDisplacementMap')?.getAttribute('scale')||0);
     });
     assert.ok(displacement>0,selector+' refracts with its LiquidGlass face');
-    if(selector.startsWith('#chatMatch'))await press(p,selector);
+    if(selector.startsWith('#chatMatch')){
+     // PC (user choice, 2026-12-07): search arrows wear the scroll-to-top glass: a clear base, and the
+     // clear surface steps aside once the lens owns the button.
+     await p.waitForFunction(selector=>document.querySelector(selector+'>.fixed-glass-surface'),selector);
+     assert.deepEqual(await target.evaluate(el=>[getComputedStyle(el).backgroundColor,[...el.querySelectorAll(':scope>.fixed-glass-surface')].map(s=>getComputedStyle(s).display)]),['rgba(0, 0, 0, 0)',['none']],selector+' matches scroll-to-top');
+     await press(p,selector);
+    }
    }
    for(const selector of ['#tokenLifeWrap','#logoutMiniBtn'])assert.equal(await p.locator(selector).isVisible(),false,selector+' stays out of the PC header');
    await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForTimeout(260);

@@ -29,7 +29,7 @@
 /* PC album, full screen (user choice "나", 2026-12-07): the page dims and blurs behind the photo, which
    takes all the room; title, close, arrows and the save bar float on it as the header's glass droplets.
    The new dots, icons and photo count exist only here; phones keep the card above. */
-.channel-photo-dots,.channel-photo-save-icon,.channel-photo-all-count{display:none}
+.channel-photo-dots,.channel-photo-save-icon,.channel-photo-all-count,.channel-photo-nav-icon{display:none}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .channel-photo-dialog{
   --photo-glass:#ffffff14;--photo-rim:#ffffff99;--edge-gain:.55;
@@ -39,20 +39,27 @@
   display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;
   border:0;border-radius:0;background:transparent;color:#fff;overflow:hidden;
  }
+ /* The page's scrollbar, or its reserved gutter, paints over the album's right edge, and the wheel would
+    scroll the page behind: both go while the album is open. */
+ html:has(.channel-photo-dialog[open]){overflow:hidden;scrollbar-gutter:auto}
  .channel-photo-dialog::backdrop{inset:0 auto auto 0;width:100vw;height:100dvh;background:#07080bd9;backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2)}
  .channel-photo-dialog :is(header>div,header .btn,.channel-photo-stage .btn,footer){
   background:var(--photo-glass)!important;border:1px solid var(--photo-rim)!important;box-shadow:var(--photo-drop);color:#fff!important;
   backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);
  }
- .channel-photo-dialog header{padding:18px 22px 8px}
- .channel-photo-dialog header>div{flex-wrap:nowrap;gap:10px;max-width:min(70vw,760px);padding:9px 18px;border-radius:999px;box-sizing:border-box}
+ /* Title, close and both arrows: 48px each, 28px in from the window edges, so title and ‹ share a left line
+    and × and › share a right line (user choice, 2026-12-07). */
+ .channel-photo-dialog header{padding:18px 28px 8px}
+ .channel-photo-dialog header>div{flex-wrap:nowrap;gap:10px;max-width:min(70vw,760px);min-height:48px;padding:0 20px;border-radius:999px;box-sizing:border-box}
  .channel-photo-dialog .channel-photo-title{min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .channel-photo-dialog .channel-photo-count{flex:none;color:#ffffffc7;font-size:13px}
  /* !important: the non-Glow palettes paint every .btn with the theme's soft fill (themes.css). */
  .channel-photo-dialog .btn{color:#fff!important}
- .channel-photo-dialog header .btn{width:44px;height:44px;padding:0;font-size:24px;line-height:1}
- .channel-photo-dialog .channel-photo-stage{height:auto;min-height:0;grid-template-columns:72px minmax(0,1fr) 72px;gap:12px;padding:0 20px}
- .channel-photo-dialog .channel-photo-stage .btn{justify-self:center;width:54px;height:54px;padding:0;font-size:28px;line-height:1}
+ .channel-photo-dialog :is(header,.channel-photo-stage) .btn{display:grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;padding:0}
+ .channel-photo-dialog .channel-photo-glyph{display:none}
+ .channel-photo-dialog .channel-photo-nav-icon{display:block}
+ .channel-photo-dialog .channel-photo-stage{height:auto;min-height:0;grid-template-columns:72px minmax(0,1fr) 72px;gap:12px;padding:0 16px}
+ .channel-photo-dialog .channel-photo-stage .btn{justify-self:center}
  .channel-photo-dialog .channel-photo-stage .btn:disabled{opacity:.3}
  .channel-photo-dialog .channel-photo-image{padding:6px 0;box-sizing:border-box}
  .channel-photo-dialog .channel-photo-image img{border-radius:14px;box-shadow:0 24px 70px #000c}
@@ -63,6 +70,13 @@
  .channel-photo-dialog footer .btn:not(:disabled):hover{background:#ffffff24!important}
  .channel-photo-dialog footer [data-photo-action="all"]{background:var(--theme-accent)!important;border-color:var(--theme-accent)!important;color:var(--theme-on-accent)!important}
  .channel-photo-dialog footer [data-photo-action="all"]:not(:disabled):hover{background:var(--theme-accent)!important;filter:brightness(1.08)}
+ /* Saving keeps the button's width: the inside fills, the count uses even-width digits, the other button dims. */
+ .channel-photo-dialog footer .btn{position:relative;overflow:hidden;justify-content:center;font-variant-numeric:tabular-nums}
+ .channel-photo-dialog footer .btn>:not(.channel-photo-save-fill){position:relative}
+ .channel-photo-dialog .channel-photo-save-fill{position:absolute;inset:0 auto 0 0;width:var(--save-progress,0%);background:#ffffff3d;border-radius:inherit;pointer-events:none;transition:width 220ms ease}
+ .channel-photo-dialog .channel-photo-save-label{overflow:hidden;text-overflow:ellipsis}
+ .channel-photo-dialog footer .btn:is(.channel-photo-saving,.channel-photo-saved):disabled{opacity:1}
+ .channel-photo-dialog footer .btn.channel-photo-save-dim{opacity:.45}
  .channel-photo-dialog .channel-photo-save-icon{display:block;flex:none;width:17px;height:17px}
  .channel-photo-dialog .channel-photo-all-count{display:inline}
  .channel-photo-dialog .channel-photo-dots{display:flex;align-items:center;gap:6px;padding:0 6px 0 10px}
@@ -75,7 +89,7 @@
  .channel-photo-dialog::backdrop{background:#07080bf2;backdrop-filter:none;-webkit-backdrop-filter:none}
  .channel-photo-dialog :is(header>div,header .btn,.channel-photo-stage .btn,footer){background:#1d1f25!important;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
-@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){.channel-photo-dialog .channel-photo-dots i{transition:none}}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){.channel-photo-dialog :is(.channel-photo-dots i,.channel-photo-save-fill){transition:none}}
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (forced-colors:active){
  .channel-photo-dialog :is(header>div,header .btn,.channel-photo-stage .btn,footer,footer .btn){background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;box-shadow:none}
  .channel-photo-dialog .channel-photo-dots i{background:CanvasText}.channel-photo-dialog .channel-photo-dots i.current{background:Highlight}

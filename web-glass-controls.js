@@ -1,7 +1,7 @@
 /* PC control optics. Meapri demo: LiquidGlass + LiquidInteractive/PointerField.
  * Only decorative faces flex: native controls, hit boxes and handlers stay put.
  * MIT upstream is preserved in vendor/meapri/LICENSE. */
-import {clearControls} from './web-clear-controls.js?v=edge-light-20261203';
+import {clearControls} from './web-clear-controls.js?v=chat-arrows-20261207';
 import {updateRailCrossing} from './web-rail-lens.js?v=continuous-lens-20261117';
 import {glassPC,glassPreferences} from './web-glass-settings.js?v=artist-order-drag-20261203';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';
@@ -13,7 +13,8 @@ const sidebarPreset=Object.freeze({refraction:80,thickness:60,blur:0,saturation:
 // Scroll-to-top keeps its clear native look elsewhere, but on PC it takes a
 // gentle engine lens: half the user's refraction so photos and videos passing
 // under it bend only a little, with a moderate fixed chromatic fringe.
-const engineClear='#scrollTopBtn';
+// The PC chat's latest-message arrow and search arrows take the same lens (user choice, 2026-12-07).
+const engineClear='#scrollTopBtn,#conversationNew,#chatMatchPrev,#chatMatchNext';
 const native=el=>el.matches(clearControls)&&!el.matches(engineClear);
 const scrollTopPreset=s=>({...s,refraction:Math.round(s.refraction*.5),chromatic:35});
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');

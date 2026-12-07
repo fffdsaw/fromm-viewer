@@ -96,14 +96,20 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    const {context,page,errors,media,details}=await open(browser,script,{width:1440,height:900});
    await require('./helpers/center-navigation.cjs')(page,'replay');
    await card(page,'replay-1').waitFor();
+   // Cards in view show their length before any preview: only playlists are read (the
+   // rendition normal playback opens), never a video segment.
+   await page.waitForFunction(()=>['replay-1','replay-2'].every(id=>document.querySelector(`[data-replay-post="${id}"] .card-preview-time`)?.textContent==='0:16'));
    const rest=await snapshot(page,'replay-1');await shot(page,'rest');
-   assert.equal(rest.badge,null,'no length is known yet, so the card shows none (never a placeholder)');
+   assert.deepEqual([rest.badge,rest.badgeBottomLeft],['0:16',true],'the length shows at the bottom left before any preview');
+   assert.ok(media.includes('/full/index.m3u8')&&media.every(p=>p.endsWith('.m3u8')&&!p.startsWith('/low/')&&!p.startsWith('/mid/')),'lengths read playlists only: '+JSON.stringify(media));
+   assert.equal(await page.locator('.card-preview-video').count(),0,'reading lengths plays nothing');
+   const base=media.length;
    // A quick pass over two cards loads no playlist or media.
    const first=await card(page,'replay-1').boundingBox(),second=await card(page,'replay-2').boundingBox();
    await page.mouse.move(first.x+first.width/2,first.y+first.height/3);await page.waitForTimeout(150);
    await page.mouse.move(second.x+second.width/2,second.y+second.height/3);await page.waitForTimeout(150);
    await page.mouse.move(1000,860);await page.waitForTimeout(700);
-   assert.deepEqual(media,[],'a quick pass requests no playlist or video');
+   assert.deepEqual(media.slice(base),[],'a quick pass requests no playlist or video');
    assert.equal(await page.locator('.card-preview-video').count(),0);
    // Resting on a card plays it muted inside the card at the lowest quality.
    await page.mouse.move(first.x+first.width/2,first.y+first.height/3);
@@ -112,7 +118,7 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    const playing=await snapshot(page,'replay-1');
    assert.deepEqual([playing.previewing,playing.videos,playing.muted,playing.loop,playing.cover],[true,1,true,true,true],'one muted, looping preview fills the thumbnail');
    assert.deepEqual(playing.size,[1280,720],'the 720p rendition plays (not the 1080p or 180p one)');
-   assert.ok(media.some(p=>p==='/mid/index.m3u8')&&!media.some(p=>p.startsWith('/full/')||p.startsWith('/low/')),'only the 720p rendition loads: '+JSON.stringify(media));
+   assert.ok(media.slice(base).some(p=>p==='/mid/index.m3u8')&&!media.slice(base).some(p=>p.startsWith('/full/')||p.startsWith('/low/')),'only the 720p rendition loads: '+JSON.stringify(media.slice(base)));
    assert.match(playing.badge,/^-0:1\d$/,'badge = time left');
    assert.ok(playing.badgeBottomLeft,'the time left sits at the bottom left');
    assert.notEqual(playing.bar,'none','the progress line follows the video');
@@ -194,6 +200,8 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    // Channel uploads (direct MP4) preview the same way.
    await require('./helpers/center-navigation.cjs')(page,'channel');
    await card(page,'clip').waitFor();
+   await page.waitForFunction(()=>document.querySelector('[data-channel-video-card="clip"] .card-preview-time')?.textContent==='0:05');
+   assert.equal(await page.locator('.card-preview-video').count(),0,'the Channel length shows before any preview');
    const clip=await card(page,'clip').boundingBox();
    await page.mouse.move(1000,860);await page.mouse.move(clip.x+clip.width/3,clip.y+clip.height/3);
    await previewing(page,'clip');
@@ -205,6 +213,15 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    await page.mouse.move(1000,860);
    await page.waitForFunction(()=>!document.querySelector('.card-preview-video'));
    assert.equal((await snapshot(page,'clip')).badge,'0:05');
+   // Lengths are kept between visits: after a reload the cards show them with no request.
+   await page.waitForTimeout(700);
+   await page.reload();
+   await page.evaluate(()=>{setActiveAuth('synthetic-session','synthetic-device','synthetic-account');hideLoginGate();state.filter='live';renderLiveView();});
+   const reloaded=media.length;
+   await require('./helpers/center-navigation.cjs')(page,'replay');
+   await page.waitForFunction(()=>document.querySelector('[data-replay-post="replay-1"] .card-preview-time')?.textContent==='0:16');
+   await page.waitForTimeout(1200);
+   assert.deepEqual(media.slice(reloaded),[],'a remembered length needs no request');
    assert.deepEqual(errors,[]);
    await context.close();
   }
@@ -218,6 +235,6 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    assert.deepEqual(errors,[]);
    await context.close();
   }
-  console.log('Card hover preview: quick pass or download hover loads nothing; a still pointer never arms it; rest plays 720p muted with time left; sound button below download (same look) stays on for the next card; seek by click/drag with a time tip; position resumes; leaving keeps the length; one card at a time; click opens the player; Channel MP4 too; phones unchanged');
+  console.log('Card hover preview: lengths show before any preview (playlists only, kept between visits); quick pass or download hover loads nothing; a still pointer never arms it; rest plays 720p muted with time left; sound button below download (same look) stays on for the next card; seek by click/drag with a time tip; position resumes; leaving keeps the length; one card at a time; click opens the player; Channel MP4 too; phones unchanged');
  }finally{await browser.close();fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

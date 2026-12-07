@@ -6014,7 +6014,8 @@ function prefetchReplayPostDetail(post){
 
 // PC card hover preview (web-card-preview.js): the card's video at 720p where offered.
 // Returns {src,urls,hls,Hls}; the caller revokes urls. Nothing here changes player state.
-async function cardPreviewSource(card,signal){
+// The card's post and its playable address (Replay detail is cached; Channel signs a fresh one).
+async function cardPreviewDetail(card,signal){
   const replay=card?.dataset.replayPost!=null;
   const post=replay
     ? state.live.replayPosts.find(p=>String(p.id)===card.dataset.replayPost && String(p._channelId)===card.dataset.replayChannel)
@@ -6025,6 +6026,10 @@ async function cardPreviewSource(card,signal){
   const url=detail._streamUrl;
   if(!url) throw new Error("미리보기 주소가 없습니다.");
   const direct=replay ? /\.(mp4|webm|mov|m4v)(?:\?|$)/i.test(url) : !/\.m3u8(?:\?|$)/i.test(url);
+  return {url,direct};
+}
+async function cardPreviewSource(card,signal){
+  const {url,direct}=await cardPreviewDetail(card,signal);
   if(direct) return {src:localProxyUrl(replayCanonicalStreamUrl(url)),urls:[],hls:false};
   const [catalog,Hls]=await Promise.all([videoQualityCatalog(url,signal),ensureReplayHlsSdk(window).catch(()=>null)]);
   // 720p where offered (the smallest rendition at least 720p; variants are sorted largest
@@ -6033,6 +6038,32 @@ async function cardPreviewSource(card,signal){
   const variant=catalog.variants.filter(v=>Math.min(v.width,v.height)>=720).at(-1)||catalog.variants[0];
   const prepared=await prepareVideoQualitySource(catalog,variant,window,signal);
   return {src:prepared.url,urls:prepared.urls,hls:true,Hls};
+}
+
+// A card's length before any preview: the sum of a finished playlist's segment lengths
+// (every rendition is equally long), or a direct file's metadata.
+// A playlist without an end marker gives no length rather than a partial one.
+async function cardPreviewLength(card,signal){
+  const {url,direct}=await cardPreviewDetail(card,signal);
+  if(direct) return await new Promise((resolve,reject)=>{
+    const v=document.createElement("video");
+    const done=(value,error)=>{signal.removeEventListener("abort",abort);v.removeAttribute("src");try{v.load();}catch{}error?reject(error):resolve(value);};
+    const abort=()=>done(0,new DOMException("Cancelled","AbortError"));
+    signal.addEventListener("abort",abort,{once:true});
+    v.muted=true;v.preload="metadata";
+    v.addEventListener("loadedmetadata",()=>Number.isFinite(v.duration)&&v.duration>0?done(v.duration):done(0,new Error("영상 길이를 확인하지 못했습니다.")),{once:true});
+    v.addEventListener("error",()=>done(0,new Error("영상 길이를 확인하지 못했습니다.")),{once:true});
+    v.src=localProxyUrl(replayCanonicalStreamUrl(url));
+  });
+  const catalog=await videoQualityCatalog(url,signal);
+  // The rendition normal playback opens first, so its playlist is already cached for it.
+  const variant=catalog.variants[0];
+  const leaf=await videoQualityLeaf(variant.url,catalog.authParams,signal,{text:variant.url===catalog.masterUrl?catalog.masterText:null});
+  if(!/^#EXT-X-ENDLIST\b/m.test(leaf.text)) throw new Error("끝이 정해지지 않은 재생목록입니다.");
+  let seconds=0;
+  for(const match of leaf.text.matchAll(/^#EXTINF:\s*([\d.]+)/gm)) seconds+=Number(match[1])||0;
+  if(!(seconds>0)) throw new Error("영상 길이를 확인하지 못했습니다.");
+  return seconds;
 }
 
 function prewarmReplayRuntime(){
@@ -12517,7 +12548,7 @@ autoConnectSaved();
 <link rel="stylesheet" href="video-playlist.css?v=full-queue-20261117">
 <script src="web-video-playlist.js?v=glass-preferences-20261127"></script>
 <script src="web-compact-player.js?v=card-preview-20261207"></script>
-<script src="web-card-preview.js?v=card-sound-20261207"></script>
+<script src="web-card-preview.js?v=card-length-20261207"></script>
 <script src="web-channel-photos.js?v=header-ink-20261206"></script>
 <script>
 (function () {

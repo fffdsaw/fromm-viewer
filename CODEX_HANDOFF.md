@@ -1,10 +1,14 @@
-## Card preview: time badge stays bottom left (PC) — 2026-12-07 Korea (latest)
+## Card preview: time badge stays bottom left; lengths before any preview (PC) — 2026-12-07 Korea (latest)
 
-- Branch `claude/fromweb-security-audit-owlkv6`, PR to `main` (opened with this change). Not merged or deployed yet.
-- The user reported the badge jumping from bottom left (length at rest) to bottom right (time left while playing). `card-preview.css` drops the playing-state move, so both share the bottom-left spot above the seek strip area (`left:8px;bottom:8px`). Version `card-preview.css?v=time-left-20261207`.
-- `test/card-preview.browser.cjs` now asserts the badge is bottom left while playing and keeps the exact same spot (`badgeSpot`) at rest.
-- Tests (container: Node 22, bundled Playwright Chromium): `node test/card-preview.browser.cjs` passed.
-- Known gap (asked next): a card shows its length only after one preview; the list data has no known length field. The user is asked to check field names before choosing an approach.
+- Branch `claude/fromweb-security-audit-owlkv6`, PR #190 to `main`. Not merged or deployed yet.
+- Badge pin: the user reported the badge jumping from bottom left (length at rest) to bottom right (time left while playing). `card-preview.css` drops the playing-state move, so both share the bottom-left spot (`left:8px;bottom:8px`). Version `card-preview.css?v=time-left-20261207`.
+- Lengths before any preview: the user confirmed (field names only, via console) that the Channel list posts have no length field. `index.html` adds `cardPreviewDetail` (post + playable address, shared with `cardPreviewSource`) and `cardPreviewLength`:
+  - HLS: sums `#EXTINF` of the rendition normal playback opens first (`variants[0]`, so the playlist text is cached for it). A playlist without `#EXT-X-ENDLIST` gives no length rather than a partial one.
+  - Direct files: a detached muted `video` with `preload="metadata"`.
+- `web-card-preview.js` (`card-length-20261207`): an IntersectionObserver over Replay/Channel video cards (found by a debounced MutationObserver scan; disconnected cards are unobserved). After cards stay in view for 600ms, it reads lengths two at a time with a 20s limit; a failed key is not retried this session. Lengths are kept in `localStorage` key `fromm.cardLengths.v1` (key → seconds, last 3000 entries), so revisits make no request. PC only; phones make no request.
+- Cost: Replay detail is cached; a Channel card needs one detail request (fresh signed address) plus master and one media playlist, no video segments.
+- Tests (container: Node 22, bundled Playwright Chromium): `node test/card-preview.browser.cjs` passed. It checks the lengths show before any preview from playlists only (no segments, not the 180p/720p renditions), the Channel MP4 length, the badge spot is identical while playing and at rest, and a reload shows remembered lengths with no request. Full set: see below.
+- Known gaps: no test for a playlist without an end marker; a failed length is retried only after a page reload.
 
 Resume: `git fetch origin && git checkout claude/fromweb-security-audit-owlkv6 && node test/card-preview.browser.cjs`
 

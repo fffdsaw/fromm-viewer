@@ -2,8 +2,9 @@
 // inside the card (720p where offered), so a person can check it is the right video before
 // opening it. Below the download button a sound button turns sound on (remembered for the
 // next cards); the bottom line seeks by click or drag and shows the time under the pointer;
-// the badge shows the time left. Leaving the card stops it, keeps the length on the card and
-// remembers the position, so coming back continues from there. One card plays at a time; a
+// the badge shows the time left. Cards that stay in view show their length before any
+// preview (two read at a time, kept between visits). Leaving the card stops it, keeps the
+// length on the card and remembers the position, so coming back continues from there. One card plays at a time; a
 // quick pass over a card, or a pointer resting on the card's buttons, requests nothing.
 (()=>{
   'use strict';
@@ -14,6 +15,18 @@
   // Memory only: lengths and positions seen in previews, and the sound choice.
   const lengths=new Map(),positions=new Map();
   let soundOn=false,active=null;
+  // Lengths are also kept between visits (a video's length never changes), so a card shown
+  // again needs no request.
+  const STORE='fromm.cardLengths.v1',STORE_MAX=3000;
+  try{for(const [k,v] of JSON.parse(localStorage.getItem(STORE)||'[]'))if(typeof k==='string'&&Number(v)>0)lengths.set(k,Number(v));}catch{}
+  let saveTimer=0;
+  function remember(key,seconds){
+    if(!(seconds>0)||lengths.get(key)===seconds)return;
+    lengths.delete(key);lengths.set(key,seconds);
+    while(lengths.size>STORE_MAX)lengths.delete(lengths.keys().next().value);
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>{try{localStorage.setItem(STORE,JSON.stringify([...lengths].map(([k,v])=>[k,Math.round(v*100)/100])));}catch{}},500);
+  }
 
   const keyOf=card=>card.dataset.replayPost!=null?`replay:${card.dataset.replayChannel}:${card.dataset.replayPost}`:`channel:${card.dataset.channelVideoCard}`;
   const format=value=>{
@@ -52,7 +65,7 @@
     const v=a.video;if(active!==a||!v)return;
     if(!a.card.isConnected){stop();return;}
     const duration=durationOf(v);
-    if(duration)lengths.set(a.key,duration);
+    if(duration)remember(a.key,duration);
     const el=badge(a.card,true);if(!el)return;
     el.hidden=false;el.textContent=duration?`-${format(Math.max(0,Math.ceil(duration-v.currentTime-.05)))}`:format(v.currentTime);
     a.bar.style.setProperty('--card-preview-progress',String(duration?Math.min(1,v.currentTime/duration):0));
@@ -172,5 +185,43 @@
   document.addEventListener('dblclick',event=>{if(active&&active.card.contains(event.target)&&!own(event))stop();},{capture:true,passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
   pc.addEventListener?.('change',()=>{if(!pc.matches)stop();});
+  // Lengths before any preview: cards that stay in view for a moment ask for their length,
+  // two at a time, and a card whose length could not be read is not asked again.
+  const SETTLE=600,PARALLEL=2;
+  const visible=new Set(),busy=new Set(),failed=new Set(),observed=new Set();
+  let running=0,settleTimer=0,scanTimer=0;
+  const paint=card=>{if(active?.card!==card)rest(card);};
+  function pump(){
+    if(!pc.matches||document.hidden||typeof window.cardPreviewLength!=='function')return;
+    for(const card of visible){
+      if(running>=PARALLEL)return;
+      if(!card.isConnected){visible.delete(card);continue;}
+      const key=keyOf(card);
+      if(lengths.has(key)){paint(card);continue;}
+      if(busy.has(key)||failed.has(key))continue;
+      busy.add(key);running++;
+      const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),20000);
+      Promise.resolve().then(()=>window.cardPreviewLength(card,abort.signal)).then(seconds=>{
+        remember(key,seconds);
+        for(const other of document.querySelectorAll(CARDS))if(keyOf(other)===key)paint(other);
+      },()=>failed.add(key)).finally(()=>{clearTimeout(timer);busy.delete(key);running--;pump();});
+    }
+  }
+  const io=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(entry.isIntersecting){visible.add(entry.target);if(pc.matches&&lengths.has(keyOf(entry.target)))paint(entry.target);}
+      else visible.delete(entry.target);
+    }
+    clearTimeout(settleTimer);settleTimer=setTimeout(pump,SETTLE);
+  });
+  function scan(){
+    scanTimer=0;
+    for(const card of observed)if(!card.isConnected){io.unobserve(card);observed.delete(card);visible.delete(card);}
+    for(const card of document.querySelectorAll(CARDS))if(!observed.has(card)&&card.querySelector('.replay-thumb')){observed.add(card);io.observe(card);}
+  }
+  new MutationObserver(()=>{if(!scanTimer)scanTimer=setTimeout(scan,150);}).observe(document.documentElement,{childList:true,subtree:true});
+  scan();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pump();});
+  pc.addEventListener?.('change',()=>{if(pc.matches)pump();});
   window.FrommCardPreview={stop,get active(){return active?{key:active.key,playing:active.card.classList.contains('card-previewing')}:null;},length:key=>lengths.get(key),position:key=>positions.get(key),get sound(){return soundOn;}};
 })();

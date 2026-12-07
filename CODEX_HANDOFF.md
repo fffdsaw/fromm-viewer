@@ -1,4 +1,17 @@
-## PC album fixes, centred settings with a real glass preview, save folders per tab — 2026-12-07 Korea (latest)
+## Frosted settings and save question, as in the mockups — 2026-12-07 Korea (latest)
+
+- Same branch and PR #193 as the entry below. User report on the screenshots: "the mockup is slightly blurred, yours has no blur". The settings window and the first-save question were solid cards over a blurred page; the mockups show the panels themselves as frosted glass.
+- `settings-panel.css` only (PC: `min-width:701px`, hover, fine pointer):
+  - Panels: fill `color-mix(var(--theme-card) 84%, transparent)` with `backdrop-filter: blur(26px) saturate(1.5)`, a white rim and the mockup's soft shadow. Cards inside (save-folder rows, artist order list, theme choices, question card) are 62%, the close buttons 50%, other buttons 70%.
+  - Page behind: `#1a2f4426` with `blur(4px)` (was `#1024342e` with `blur(8px)`), as in the mockups.
+  - Solid as before when glass is off (`html.glass-disabled`), with `prefers-reduced-transparency: reduce`, and in forced colors. Classic (dark) keeps its own rims instead of white ones. Phones are unchanged.
+  - The selected settings tab label and the "applies to" chips use the accent mixed 75% toward the text color, so they stay at AA on the selected fill.
+- Measured: the mockup's 74% fill fell to 4.2:1 for muted text over the photo grid in Glow; a sweep of the panel pixels gave 76% → 3.71, 82% → 3.97, 86% → 4.18, 90% → 4.36 (whole-panel minimum, including non-text pixels). Per text run (text hidden with `-webkit-text-fill-color`, background read from the rendered pixels) at 84%: all four settings tabs × six palettes had no run below 4.5:1 (lowest 4.59, Neutral general); the question dialog lowest was 4.82.
+- Tests: `glass-settings` checks the backdrop is `blur(4px)`, the window is translucent with `blur(26px) saturate(1.5)`, and solid with `none` once glass is turned off; `live-optics-settings` expects `blur(4px)`; `settings-themes` computes the settings text contrast against the panel fill composited over the dimmed page (as painted) instead of the raw translucent color.
+- Results here: pending at this checkpoint (the full browser run of the previous commit was still going; the dialog suites are rerun with this CSS next and recorded in the following commit).
+- Resume: `git fetch origin && git checkout claude/fromweb-security-audit-owlkv6 && node test/glass-settings.browser.cjs && node test/settings-themes.browser.cjs`. Merging needs the user's approval.
+
+## PC album fixes, centred settings with a real glass preview, save folders per tab — 2026-12-07 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PR #192 (merged `ba5731e`, deployed). Three items the user approved from mockups, PC only (phones unchanged):
   1. Album fixes + chat arrows: commit `7514484` (already pushed). Album close/arrows are drawn icons, 48px, 28px from the window edges; the page drops its scrollbar while the album is open; the pressed save button keeps its width and fills as photos are written. The chat ↓ and search ↑↓ arrows use the scroll-top glass recipe (layout unchanged).

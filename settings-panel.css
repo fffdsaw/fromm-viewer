@@ -174,18 +174,19 @@
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  html:has(#glassSettingsDialog[open]){overflow:hidden;scrollbar-gutter:auto}
  #glassSettingsDialog[open]{display:grid;grid-template-columns:188px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "nav body" "nav actions";width:min(820px,calc(100vw - 48px));max-width:none;height:min(720px,calc(100dvh - 40px));max-height:none;box-shadow:0 24px 64px #0f233433,0 2px 8px #0f233414}
- #glassSettingsDialog::backdrop{background:#1024342e;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+ #glassSettingsDialog::backdrop{background:#1a2f4426;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
  :root[data-fromm-theme='classic'] #glassSettingsDialog::backdrop{background:#0000005c}
  #glassSettingsDialog .glass-settings-head{grid-area:head;padding:18px 18px 12px 24px;border-bottom:0;background:transparent}
  #glassSettingsDialog .settings-layout{display:contents}
  #glassSettingsDialog .settings-categories{grid-area:nav;flex-direction:column;gap:4px;padding:4px 12px 16px;border-bottom:0;border-right:1px solid var(--theme-line);background:transparent}
  #glassSettingsDialog .settings-categories button{flex:none;display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;text-align:left;font-size:14px;font-weight:600}
- #glassSettingsDialog .settings-categories button[aria-selected="true"]{background:var(--theme-selected);color:var(--theme-accent);border-color:transparent;box-shadow:none}
+ /* Accent mixed toward the text color keeps the selected label at AA on the selected fill. */
+ #glassSettingsDialog .settings-categories button[aria-selected="true"]{background:var(--theme-selected);color:color-mix(in srgb,var(--theme-accent) 75%,var(--theme-text));border-color:transparent;box-shadow:none}
  #glassSettingsDialog .settings-tab-icon{display:block;width:18px;height:18px;flex:none}
  #glassSettingsDialog .glass-settings-body{grid-area:body;padding:6px 24px 16px}
  #glassSettingsDialog .glass-settings-actions{grid-area:actions;padding:12px 24px 18px;border-top:0;background:transparent}
  #glassSettingsDialog .glass-settings-where{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px;font-size:12.5px;color:var(--theme-muted)}
- #glassSettingsDialog .glass-where-chip{padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--theme-accent) 10%,transparent);color:var(--theme-accent);font-size:12px;font-weight:700}
+ #glassSettingsDialog .glass-where-chip{padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--theme-accent) 10%,transparent);color:color-mix(in srgb,var(--theme-accent) 75%,var(--theme-text));font-size:12px;font-weight:700}
  #glassSettingsDialog .glass-settings-preview{display:block;height:208px;min-height:0;margin-bottom:14px;border:1px solid var(--theme-line);border-radius:16px;background:#93d6c0}
  #glassSettingsDialog .glass-preview-pattern{display:none}
  #glassSettingsDialog .glass-preview-scene{display:block;position:absolute;inset:0}
@@ -241,7 +242,7 @@
  #glassSettingsDialog .save-folder-legacy{margin:10px 2px 0;font-size:12px}
 }
 #saveFolderAskDialog[open]{display:flex;flex-direction:column;gap:14px;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:22px;box-sizing:border-box;border:1px solid var(--theme-line);border-radius:22px;background:var(--theme-card);color:var(--theme-text);box-shadow:0 24px 64px #0f233433,0 2px 8px #0f233414;font-family:inherit}
-#saveFolderAskDialog::backdrop{background:#1024342e;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#saveFolderAskDialog::backdrop{background:#1a2f4426;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 :root[data-fromm-theme='classic'] #saveFolderAskDialog::backdrop{background:#0000005c}
 #saveFolderAskDialog [hidden]{display:none!important}
 #saveFolderAskDialog .save-ask-head{display:flex;align-items:flex-start;gap:12px}
@@ -268,4 +269,23 @@
  #saveFolderAskDialog[open],#saveFolderAskDialog .save-ask-card{background:Canvas;color:CanvasText;border-color:CanvasText}
  #saveFolderAskDialog::backdrop{backdrop-filter:none}
  #saveFolderAskDialog .save-ask-choice em{background:Highlight;color:HighlightText}
+}
+
+/* Frosted panels as in the mockups (user report 2026-12-07: "the mockup is
+   slightly blurred"): the settings window and the save question let the page
+   show through, blurred, with see-through cards inside. 84% is the least
+   fill that keeps muted text at AA over the photo grid in all six palettes
+   (measured; the mockup's 74% fell to 4.2:1). Glass off, reduced
+   transparency and forced colors keep them solid. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (not (prefers-reduced-transparency:reduce)) and (not (forced-colors:active)){
+ :root:not(.glass-disabled) :is(#glassSettingsDialog,#saveFolderAskDialog)[open]{background:color-mix(in srgb,var(--theme-card) 84%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);border-color:#ffffffe6;box-shadow:0 18px 44px #203c5433,0 2px 6px #203c5414,inset 0 1px 0 #fff}
+ :root:not(.glass-disabled) :is(#glassSettingsDialog .save-folder-card,#glassSettingsDialog .artist-order-list,#glassSettingsDialog .theme-choices button,#saveFolderAskDialog .save-ask-card){background:color-mix(in srgb,var(--theme-card) 62%,transparent);border-color:#fffffff2;box-shadow:0 1px 3px #203c540f,inset 0 1px 0 #fff}
+ :root:not(.glass-disabled) #glassSettingsDialog .artist-order-row:not(.dragging){background:transparent}
+ :root:not(.glass-disabled) #glassSettingsDialog .theme-choices button[aria-pressed="true"]{background:color-mix(in srgb,var(--theme-selected) 70%,transparent)}
+ :root:not(.glass-disabled) :is(#glassSettingsDialog .glass-settings-close,#saveFolderAskDialog .save-ask-close){background:color-mix(in srgb,var(--theme-card) 50%,transparent);border-color:#fffffff2;box-shadow:0 2px 6px #203c541f,inset .9px 1.2px 1px #fff}
+ :root:not(.glass-disabled) #glassSettingsDialog .btn:not(.glass-settings-done){background:color-mix(in srgb,var(--theme-card) 70%,transparent)}
+ :root:not(.glass-disabled) #glassSettingsDialog .settings-categories{border-right-color:color-mix(in srgb,var(--theme-text) 9%,transparent)}
+ /* Classic is dark: a dark frost with its own rims instead of white ones. */
+ :root[data-fromm-theme='classic']:not(.glass-disabled) :is(#glassSettingsDialog,#saveFolderAskDialog)[open]{border-color:var(--theme-line);box-shadow:0 18px 44px #0007,inset 0 1px 0 #ffffff14}
+ :root[data-fromm-theme='classic']:not(.glass-disabled) :is(#glassSettingsDialog .save-folder-card,#glassSettingsDialog .artist-order-list,#glassSettingsDialog .theme-choices button,#saveFolderAskDialog .save-ask-card,#glassSettingsDialog .glass-settings-close,#saveFolderAskDialog .save-ask-close){border-color:var(--theme-line);box-shadow:inset 0 1px 0 #ffffff0f}
 }

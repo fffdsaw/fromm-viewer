@@ -34,7 +34,7 @@ const rgb=(scale,fringe)=>fringe?[scale-scale*fringe*.0035,scale,scale+scale*fri
    assert.ok(Math.abs(box.x+box.width/2-viewport.width/2)<2&&Math.abs(box.y+box.height/2-viewport.height/2)<2,'PC settings open centred');
    assert.equal(await page.evaluate(()=>{const r=document.querySelector('#sortBtn').getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.id;}),'glassSettingsDialog','the page behind is covered while settings are open');
   }
-  assert.equal(await page.locator('#glassSettingsDialog').evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter),pc?'blur(8px)':'none');
+  assert.equal(await page.locator('#glassSettingsDialog').evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter),pc?'blur(4px)':'none');
   await page.locator('[name="refraction"]').fill('80');await both(80,0);
   await page.locator('[name="blur"]').fill('6');await page.waitForFunction(selector=>{const el=document.querySelector(selector),face=el?.querySelector('.control-glass-surface')||el,id=/url\(["']?#([^"')]+)/.exec(face?.style.backdropFilter)?.[1];return Number(document.getElementById(id)?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation'))===6;},preview);assert.equal((await optics(page)).blur,6,'small-control blur is not silently reduced');
   if(pc)await page.waitForFunction(()=>{const e=document.querySelector('.glass-preview-menu'),id=/url\(["']?#([^"')]+)/.exec(e?.style.backdropFilter)?.[1];return Number(document.getElementById(id)?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation'))===7;});

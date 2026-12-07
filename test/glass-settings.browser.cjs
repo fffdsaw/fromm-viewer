@@ -65,13 +65,16 @@ async function clickRailSettings(p){
   // PC settings dim and blur the page behind (user request 2026-12-07): the window is modal,
   // the page cannot take focus, and the preview inside shows the glass instead.
   assert.equal(await p.locator('#glassSettingsDialog').evaluate(e=>e.matches(':modal')),true,'PC settings are modal over the blurred page');
-  assert.equal(await p.locator('#glassSettingsDialog').evaluate(e=>getComputedStyle(e,'::backdrop').backdropFilter),'blur(8px)','the page behind is blurred');
+  assert.equal(await p.locator('#glassSettingsDialog').evaluate(e=>getComputedStyle(e,'::backdrop').backdropFilter),'blur(4px)','the page behind is softly blurred, as in the mockup');
+  const frost=()=>p.locator('#glassSettingsDialog').evaluate(e=>{const s=getComputedStyle(e);return{filter:s.backdropFilter,translucent:/\/ 0\.\d+\)$/.test(s.backgroundColor)};});
+  assert.deepEqual(await frost(),{filter:'blur(26px) saturate(1.5)',translucent:true},'the window itself is frosted, as in the mockup');
   await p.locator('#sortBtn').evaluate(e=>e.focus());assert.notEqual(await p.evaluate(()=>document.activeElement.id),'sortBtn','page controls behind the window stay out of reach');
   assert.equal(await p.evaluate(()=>FrommGlass.preview),2,'the menu and save-card samples use the engine');
   await p.keyboard.press('Escape');assert.equal(await p.locator('dialog[open]').count(),0);await p.waitForFunction(()=>document.activeElement.id==='glassSettingsBtn');assert.equal(await p.evaluate(()=>state.selected.size),1);
   assert.deepEqual(await geometry(p),before,'closing settings restores the page layout exactly');
   await p.reload();await seed(p);await p.evaluate(()=>setFilter('image'));await ready(p);assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),{enabled:true,...chosen},'sliders restore after reload');
   await clickRailSettings(p);await p.locator('#glassEnabled').uncheck();await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0);assert.equal(await p.locator('#glass-refraction').isDisabled(),true);assert.equal(await p.locator('.control-glass-surface').count(),0);
+  assert.deepEqual(await frost(),{filter:'none',translucent:false},'with glass off the window is solid');
   await p.locator('.glass-settings-reset').click();await ready(p);assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),await p.evaluate(()=>FrommGlassSettings.defaults));
   await p.locator('.glass-settings-done').click();
   await p.evaluate(()=>{for(let i=0;i<10;i++)FrommGlassSettings.set({enabled:i%2===0,refraction:30+i},{immediate:true});FrommGlassSettings.reset();});await ready(p);

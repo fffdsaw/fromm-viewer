@@ -1,4 +1,43 @@
-## Channel/Replay card hover preview (PC) — 2026-12-07 Korea (latest)
+## Card preview: sound button, seek line, time left, 720p, resume (PC) — 2026-12-07 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6`, new PR to `main`. Merging and deploying wait for the user's approval.
+- Request: make the card preview feel like YouTube ("카드에서재생 유트브 느낌처럼"). From mockups the user chose 가 (the card stays in place, with controls added).
+  - The sound button goes **below the download button**, with the **same round rim as download** and a speaker icon like the user's photo (a slash when muted).
+  - Quality "720 기준으로 맞추자".
+- Quality check with the user's console (field names and numbers only, no URLs):
+  - One Replay had a single 720p rendition.
+  - A Channel video had 2160p 36 Mbps, 1080p 10.8 Mbps, 720p 4.9 Mbps and 360p 1.1 Mbps.
+  - There are no separate audio tracks: sound is mixed into each rendition, so the preview's sound comes from its rendition.
+  - The 360p codec (`avc1.77.30`) differs from the others (`avc1.64…`).
+- Behavior:
+  - `cardPreviewSource` picks the smallest rendition with `min(width,height) >= 720` (portrait-safe). With no such rendition it uses the largest offered. It stays the same when the sound is turned on.
+  - Sound button `button.replay-download.card-preview-sound`:
+    - It carries `.replay-download` so every theme (droplet CSS, clear/glass controls) styles it exactly like download. Download feedback and actions use data attributes, so it is not treated as a download.
+    - `card-preview.css` puts it one step below download (`--thumb-download-inset + --thumb-download-size + 6px`). It shows only while the preview plays.
+    - Clicking it does not select the card. The choice is remembered in memory for the next previews.
+    - If the browser refuses sound, the preview falls back to muted.
+  - Seek line `.card-preview-bar`:
+    - It is a 14px strip with a 4px track (6px on hover) and a knob.
+    - A click jumps and a drag moves along. A tip shows the time under the pointer.
+    - It does not select the card or open the player (click and dblclick are stopped).
+  - The badge shows the time left (`-0:21`) at the bottom right while playing. At rest it shows the length at the bottom left.
+  - Leaving remembers the position (memory only), and the next preview of that card starts there (hls.js `startPosition`, or `currentTime` for MP4).
+  - A pointer on the card's own buttons (download, play, select) does not arm a preview, so download never moves under the pointer. Pressing them still ends a preview, and the sound button and seek line are excluded from that.
+- Versions: `card-preview.css` and `web-card-preview.js` are now `?v=card-sound-20261207`.
+- Test `card-preview` (fixture now 320x180, 1280x720 and 1920x1080 renditions). It checks:
+  - Only the 720p rendition loads.
+  - The time-left badge.
+  - The sound button: right below download, same rim and background as download, on top, aria state; sound on without selecting and still on for the next preview.
+  - The tip shows `0:12` at 75% of 16s. A click jumps to about 12s and a drag to about 8s. Neither selects nor opens.
+  - The position resumes.
+  - Resting on download loads nothing.
+- Known limits:
+  - 720p costs about 6 MB per 10s for a 4.9 Mbps stream (about 1.4 MB at 360p).
+  - Sound and positions are not kept after a reload.
+  - Seeking far in a Replay may pause briefly while that part loads.
+- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium): `card-preview` passes. The full local run is in progress; results follow in the next commit.
+
+## Channel/Replay card hover preview (PC) — 2026-12-07 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6`, PR #188, together with the 0:00 rewind below. The user approved merging and deploying both ("응 그렇게PR188이랑 같이 작업하고 병합 배포까지해줘"). All 10 checks passed on `f6918a5`; merged as `79bb9b5`. "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - Request: the user sometimes wonders whether a Channel/Replay card is the right video ("가끔 이영상이 맞나?"). From three mockups they chose 나 (hover preview), without the "🔇 미리보기" label.

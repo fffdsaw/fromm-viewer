@@ -1,4 +1,11 @@
-## Card preview: time badge stays bottom left; lengths before any preview (PC) — 2026-12-07 Korea (latest)
+## Card lengths fill in faster (PC) — 2026-12-07 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6` after PR #190 (merged `e3ae2e2`, deployed). New PR to `main` for this change; not merged or deployed yet.
+- The user said lengths appearing one by one felt slow. `web-card-preview.js` (`card-length-fast-20261207`): reads start 150ms after scrolling pauses (was 600ms), four at a time (was two), top-left first, and the row below the view (320px) is read ahead. Each card still needs detail + master + one media playlist in sequence, so about 0.5s per card at 150ms latency is the floor; remembered lengths still show at once.
+- Measured in a scratch script (16 synthetic Replay cards, 1536x838, 12 in view, every API/media response delayed): at 150ms, first lengths 1.0s -> 0.63s and all 12 at 2.8s -> 1.25s; at 300ms all 12 at 2.4s. A re-render with known lengths showed no frame without the badge (0/30 frames).
+- Tests (container: Node 22.23.5, bundled Playwright Chromium): `card-preview`, `glass-controls`, `video-startup` passed.
+
+## Card preview: time badge stays bottom left; lengths before any preview (PC) — 2026-12-07 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6`, PR #190 merged into `main` as `e3ae2e2` with the user's approval (head `01f22aa`, CI green), and deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `e3ae2e2`. The branch was fast-forwarded to `e3ae2e2`.
 - Badge pin: the user reported the badge jumping from bottom left (length at rest) to bottom right (time left while playing). `card-preview.css` drops the playing-state move, so both share the bottom-left spot (`left:8px;bottom:8px`). Version `card-preview.css?v=time-left-20261207`.

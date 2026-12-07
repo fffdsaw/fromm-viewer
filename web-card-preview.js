@@ -185,17 +185,19 @@
   document.addEventListener('dblclick',event=>{if(active&&active.card.contains(event.target)&&!own(event))stop();},{capture:true,passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
   pc.addEventListener?.('change',()=>{if(!pc.matches)stop();});
-  // Lengths before any preview: cards that stay in view for a moment ask for their length,
-  // two at a time, and a card whose length could not be read is not asked again. Opening a
-  // video cancels the reads in progress and none start while a player is open, so they
-  // never compete with playback.
-  const SETTLE=600,PARALLEL=2;
+  // Lengths before any preview: cards in view (and the next row below) ask for their
+  // length once scrolling pauses, four at a time from the top left, and a card whose length
+  // could not be read is not asked again. Opening a video cancels the reads in progress and
+  // none start while a player is open, so they never compete with playback.
+  const SETTLE=150,PARALLEL=4,AHEAD='0px 0px 320px 0px';
   const visible=new Set(),busy=new Set(),failed=new Set(),observed=new Set(),reads=new Set();
   let running=0,settleTimer=0,scanTimer=0,held=false,heldTimer=0;
   const paint=card=>{if(active?.card!==card)rest(card);};
   function pump(){
     if(held||!pc.matches||document.hidden||typeof window.cardPreviewLength!=='function'||window.cardPreviewPlayerOpen?.())return;
-    for(const card of visible){
+    // Reading order: top to bottom, left to right.
+    const order=[...visible].filter(card=>card.isConnected).map(card=>[card,card.getBoundingClientRect()]).sort((a,b)=>a[1].top-b[1].top||a[1].left-b[1].left).map(([card])=>card);
+    for(const card of order){
       if(running>=PARALLEL)return;
       if(!card.isConnected){visible.delete(card);continue;}
       const key=keyOf(card);
@@ -220,7 +222,7 @@
       else visible.delete(entry.target);
     }
     clearTimeout(settleTimer);settleTimer=setTimeout(pump,SETTLE);
-  }):null;
+  },{rootMargin:AHEAD}):null;
   // Opening a video holds the reads from the press until the list is back: the player may
   // first fetch its details before it counts as open.
   function release(){held=false;clearTimeout(heldTimer);}

@@ -81,7 +81,7 @@ const snapshot=(page,id)=>page.evaluate(id=>{
  return {previewing:card.classList.contains('card-previewing'),videos:document.querySelectorAll('.card-preview-video').length,muted:v?.muted,loop:v?.loop,size:v?[v.videoWidth,v.videoHeight]:null,
   cover:v?Math.abs(box(v).width-thumb.width)<1&&Math.abs(box(v).height-thumb.height)<1:null,
   badge:badge&&!badge.hidden?badge.textContent:null,badgeBottomLeft:badge&&!badge.hidden?box(badge).left-thumb.left<=12&&thumb.bottom-box(badge).bottom<=12:null,
-  badgeBottomRight:badge&&!badge.hidden?thumb.right-box(badge).right<=12&&thumb.bottom-box(badge).bottom<=20:null,
+  badgeSpot:badge&&!badge.hidden?[Math.round(box(badge).left-thumb.left),Math.round(thumb.bottom-box(badge).bottom)]:null,
   bar:bar?getComputedStyle(bar).transform:null,
   sound:(()=>{const s=card.querySelector('.card-preview-sound'),d=card.querySelector('.replay-download:not(.card-preview-sound)');if(!s)return null;const a=box(s),b=box(d),cs=getComputedStyle(s),cd=getComputedStyle(d);
    return {pressed:s.getAttribute('aria-pressed'),label:s.getAttribute('aria-label'),visible:cs.opacity==='1'&&cs.pointerEvents!=='none',below:a.top>=b.bottom&&a.top-b.bottom<=10,sameColumn:Math.abs(a.right-b.right)<1&&Math.abs(a.width-b.width)<1&&Math.abs(a.height-b.height)<1,
@@ -114,7 +114,7 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    assert.deepEqual(playing.size,[1280,720],'the 720p rendition plays (not the 1080p or 180p one)');
    assert.ok(media.some(p=>p==='/mid/index.m3u8')&&!media.some(p=>p.startsWith('/full/')||p.startsWith('/low/')),'only the 720p rendition loads: '+JSON.stringify(media));
    assert.match(playing.badge,/^-0:1\d$/,'badge = time left');
-   assert.ok(playing.badgeBottomRight,'the time left sits at the bottom right');
+   assert.ok(playing.badgeBottomLeft,'the time left sits at the bottom left');
    assert.notEqual(playing.bar,'none','the progress line follows the video');
    assert.deepEqual(playing.sound,{pressed:'false',label:'미리보기 소리 켜기',visible:true,below:true,sameColumn:true,sameLook:true,onTop:true},'a sound button right below download, with its look');
    assert.equal(playing.playOpacity,'0','the play button steps aside while it plays');
@@ -128,7 +128,8 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    const after=await snapshot(page,'replay-1');
    await page.waitForTimeout(300);await shot(page,'after');
    assert.equal(after.badge,'0:16','the card remembers the length after the preview');
-   assert.ok(after.badgeBottomLeft,'at rest the length is back at the bottom left');
+   assert.ok(after.badgeBottomLeft,'at rest the length is at the bottom left');
+   assert.deepEqual(after.badgeSpot,playing.badgeSpot,'the badge keeps the same spot while playing and at rest');
    assert.equal(await card(page,'replay-1').locator('.card-preview-sound,.card-preview-bar').count(),0,'the sound button and seek line leave with the preview');
    await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-replay-post="replay-1"] .replay-play')).opacity==='1');
    // The pointer on the download button does not start a preview, so the buttons stay put.

@@ -1,4 +1,14 @@
-## Card preview: sound button, seek line, time left, 720p, resume (PC) — 2026-12-07 Korea (latest)
+## Card preview: time badge stays bottom left (PC) — 2026-12-07 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6`, PR to `main` (opened with this change). Not merged or deployed yet.
+- The user reported the badge jumping from bottom left (length at rest) to bottom right (time left while playing). `card-preview.css` drops the playing-state move, so both share the bottom-left spot above the seek strip area (`left:8px;bottom:8px`). Version `card-preview.css?v=time-left-20261207`.
+- `test/card-preview.browser.cjs` now asserts the badge is bottom left while playing and keeps the exact same spot (`badgeSpot`) at rest.
+- Tests (container: Node 22, bundled Playwright Chromium): `node test/card-preview.browser.cjs` passed.
+- Known gap (asked next): a card shows its length only after one preview; the list data has no known length field. The user is asked to check field names before choosing an approach.
+
+Resume: `git fetch origin && git checkout claude/fromweb-security-audit-owlkv6 && node test/card-preview.browser.cjs`
+
+## Card preview: sound button, seek line, time left, 720p, resume (PC) — 2026-12-07 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6`, PR #189. The user approved merging and deploying ("다끝나면 병합배포 까지 해줘"). All 10 checks passed on `52daf6c`; merged as `b65f4e3`. "pages build and deployment" and "Verify GitHub Pages" both succeeded on that commit.
 - Request: make the card preview feel like YouTube ("카드에서재생 유트브 느낌처럼"). From mockups the user chose 가 (the card stays in place, with controls added).

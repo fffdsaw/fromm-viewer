@@ -4,9 +4,8 @@
  .card-previewing .replay-thumb>.card-preview-video{opacity:1}
  /* While it plays the play button steps aside; download stays where it is. */
  .card-previewing .replay-thumb>.replay-play{opacity:0;transition:opacity .15s ease}
- /* Length at rest (bottom left); time left while it plays (bottom right, above the line). */
+ /* Length at rest, time left while it plays: both at the same bottom-left spot, so it never moves. */
  .replay-thumb>.card-preview-time{position:absolute;left:8px;bottom:8px;z-index:3;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;line-height:18px;letter-spacing:.2px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
- .card-previewing .replay-thumb>.card-preview-time{left:auto;right:8px;bottom:14px}
  .replay-thumb>.card-preview-time[hidden]{display:none}
  /* Sound: the download button's look (it carries .replay-download for every theme), one step below it. */
  .replay-thumb>.replay-download.card-preview-sound,

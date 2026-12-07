@@ -26,7 +26,7 @@
     if(kind==='channel')return playChannelVideo(post.id);
     // Moving within a queue replaces the player route. Back still reaches
     // the original list and retains its scroll position.
-    history.replaceState({frommReplay:true,postId:String(post.id),channelId:String(post._channelId)},'',replayHistoryUrl(post.id,post._channelId));
+    history.replaceState({...(history.state?.frommReplay?history.state:{}),frommReplay:true,postId:String(post.id),channelId:String(post._channelId)},'',replayHistoryUrl(post.id,post._channelId));
     return playReplay(post.id,post._channelId,{pushHistory:false});
    }
   };

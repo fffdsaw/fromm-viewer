@@ -35,7 +35,10 @@
   - 720p costs about 6 MB per 10s for a 4.9 Mbps stream (about 1.4 MB at 360p).
   - Sound and positions are not kept after a reload.
   - Seeking far in a Replay may pause briefly while that part loads.
-- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium): `card-preview` passes. The full local run is in progress; results follow in the next commit.
+- Runs here (Node 22.23.5, Playwright 1.63.0, Chromium):
+  - Full local run on `f91fbff`: 89 of 91 pass, including `card-preview`, `video-startup`, `video-quality`, `compact-video-player`, `glass-controls`, `pc-layout`, `rail-lens-spinner` and `video-list-autoload`.
+  - `channel-photos` and `votes` are the known container-only failures (the download is named `download`; they also fail on the base code).
+  - Units: 286/286 pass.
 
 ## Channel/Replay card hover preview (PC) — 2026-12-07 Korea
 

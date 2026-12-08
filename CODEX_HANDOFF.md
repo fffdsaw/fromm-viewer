@@ -1,4 +1,28 @@
-## Frosted settings and save question, as in the mockups — 2026-12-07 Korea (latest)
+## Replay saves go into Live › member using hosts seen on the LIVE list — 2026-12-08 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6` after PR #193 (merged `7a6cb2b`, deployed). User question: "can't Replay tell who did the live?" (Replays were saved to the Live root).
+- Findings (user's console checks print key names and error codes only; APK = the earlier user-provided split APK, JADX output in scratch only):
+  - A Replay post (`type: live_record`) has `id, thumbnail, title, type, targets, accessible, displayStartAt, isVisible, num, playStartAt, playStatus, liveRoomId` and no author. `targets` is one 7-character string with two values over 25 Replays (24/1), not a member.
+  - The app reads a live room with `GET /live/agora/rooms/{liveRoomId}` (`channel-id` header, `channelId` query); its `liveRoom.host` has `userId, nickname, profileUrl`. For an ended Replay room it answers `NOT_FOUND_LIVE_ROOM`; `/v2/group-live/rooms/{id}` answers `INVALID_PARAMETER`. No other APK endpoint names the host of an ended live.
+- User choice: option 1 only ("일단 1번으로"): remember hosts while the broadcast is on. Title matching and showing the member on Replay cards were not chosen ("나머지는 내가 알려줄께").
+- `index.html`:
+  - `noteLiveHosts(rooms)` runs after the background probe (`probeLiveIndicator`, every 15 seconds while signed in) and at the top of `renderLiveEntrances` (the LIVE view's own discovery). `fetchLiveEntrances` and `refreshLiveStatus` stay byte-identical (protected by `direct-selection.test.cjs`). Never in mock LIVE mode; any storage error is swallowed so LIVE discovery is never affected.
+  - `rememberLiveHosts` keeps `{liveRoomId: {name, at}}` in `localStorage` `fromm.liveHosts.v1:<account>`, newest 500 rooms. The placeholder name "라이브 방송" (no `artiName`) is not stored. A broken stored value reads as empty and is replaced.
+  - `saveMemberForPost`: a `live_record` without an author uses `liveHostName(post.liveRoomId)` as its author, so the name goes through the same artist matching as Artist posts (subscribed artist name, `1.하영`-style folder reuse). Unknown rooms keep the Live root; the member switch off keeps the Live root.
+- New `test/replay-live-hosts.browser.cjs` (added to the Media bulk save workflow).
+- Results here (container Node 22.23.5, bundled Playwright 1.63.0 headless Chromium; CI uses 1.62.1): units 288 passed. Browser, 17 of 17 passed: `replay-live-hosts`, `video-download-engine`, `artist-save-folders`, `media-bulk-save-folder`, `media-bulk-save`, `background-media` (with the `main` baseline, as in CI), `live-ui-pip`, `glowme`, `glowme-phase3`, `glowme-integration`, `replay-player`, `channel-player`, `live-fit-comments`, `startup-navigation`, `startup-parallel`, `pc-view-switch`, `account-switch-isolation`.
+- CI fix on PR #194: `background-media` (Media bulk save `browser` job) asserted that the baseline page never asks the first-save question, but the baseline is now `main` (`7a6cb2b`), which has the tab folders. It now expects the question on any page that has `saveTabForPost`. Passed here with both the current `main` and the pre-tab `ba5731e` as baseline.
+- Known gaps: only lives that the Viewer saw on the LIVE list while it was open and signed in on this browser profile are known; earlier Replays and lives missed while closed stay in the Live root. That the LIVE list `liveRoomId` equals the Replay `liveRoomId` is inferred from the field names, not yet seen on a real Replay. Single Replay downloads still use the browser save-as picker. Replay cards do not show the member.
+- Resume: `git fetch origin && git checkout claude/fromweb-security-audit-owlkv6 && node test/replay-live-hosts.browser.cjs`. Merging needs the user's approval.
+
+## PR #193 merged and deployed — 2026-12-08 Korea
+
+- With the user's approval ("일단 병합배포해보자"), PR #193 (head `144e5d4`, all 10 CI checks green) merged into `main` as `7a6cb2b`. The branch `claude/fromweb-security-audit-owlkv6` was fast-forwarded to `7a6cb2b`.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `7a6cb2b` (the production page itself cannot be fetched from this container).
+- Contents: PC album fixes and chat ↓ / search ↑↓ glass (`7514484`), centred settings with a live glass preview and save folders per tab (`2f7b358`), frosted settings and save question (`90def9a`), background-media CI fix (`144e5d4`). Details in the entries below.
+- Waiting on the user: how the frosted panels look on their Windows Chrome.
+
+## Frosted settings and save question, as in the mockups — 2026-12-07 Korea
 
 - Same branch and PR #193 as the entry below. User report on the screenshots: "the mockup is slightly blurred, yours has no blur". The settings window and the first-save question were solid cards over a blurred page; the mockups show the panels themselves as frosted glass.
 - `settings-panel.css` only (PC: `min-width:701px`, hover, fine pointer):

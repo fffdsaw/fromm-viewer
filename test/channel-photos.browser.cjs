@@ -240,6 +240,25 @@ async function checkArtistMedia(page) {
       assert.equal(await dialog.locator('.channel-photo-count').textContent(),count);
       assert.equal(await dialog.evaluate(el=>getComputedStyle(el).outlineStyle),'none','arrow navigation must not outline the whole album');
     }
+    // Slide "가" (user choice, 2026-12-08): the old photo leaves as a hidden copy under the glass arrows while
+    // the next one comes in; the key presses its arrow like a click; nothing is left once the slide ends.
+    const slide=await dialog.evaluate(el=>{
+      el.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+      const ghost=el.querySelector('.channel-photo-stage>.channel-photo-ghost'),next=el.querySelector('[data-photo-action="next"]');
+      return {ghost:ghost?.getAttribute('aria-hidden'),moving:el.querySelector('.channel-photo-image').getAnimations().length,
+        arrowsAbove:+getComputedStyle(next).zIndex>+getComputedStyle(ghost).zIndex,pressed:next.classList.contains('channel-photo-pressed')};
+    });
+    assert.deepEqual(slide,{ghost:'true',moving:1,arrowsAbove:true,pressed:true});
+    // The pressed look matches the other glass controls (the last photo's arrow is disabled, so read it on ×).
+    assert.equal(await dialog.locator('[data-photo-action="close"]').evaluate(button=>{
+      button.style.transition='none';button.classList.add('channel-photo-pressed');
+      const transform=getComputedStyle(button).transform;button.classList.remove('channel-photo-pressed');button.style.transition='';return transform;
+    }),'matrix(1.04, 0, 0, 0.88, 0, 0)');
+    await page.waitForFunction(()=>!document.querySelector('.channel-photo-ghost,.channel-photo-pressed')&&!document.querySelector('.channel-photo-image').getAnimations().length);
+    assert.equal(await dialog.locator('.channel-photo-count').textContent(),'2 / 2');
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction(()=>!document.querySelector('.channel-photo-ghost'));
+    assert.equal(await dialog.locator('.channel-photo-count').textContent(),'1 / 2');
     await page.keyboard.press('Tab');
     assert.ok(await dialog.evaluate(el=>{
       const button=document.activeElement;
@@ -251,6 +270,9 @@ async function checkArtistMedia(page) {
     assert.deepEqual(await dialog.evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];}),[0,0,1440,900],'the album covers the whole window, scrollbar gutter included');
     assert.deepEqual(await dialog.locator('.channel-photo-dots i').evaluateAll(es=>es.map(e=>e.classList.contains('current'))),[true,false]);
     // Title, close and arrows are 48px, 28px in from both edges, with icons centred in any font (2026-12-07).
+    // Measured at rest: hovering an arrow swells it slightly (2026-12-08), so the pointer rests on the photo.
+    await page.mouse.move(720,450);
+    await page.waitForFunction(()=>![...document.querySelectorAll('.channel-photo-dialog .btn')].some(button=>button.getAnimations().length));
     const edges=await dialog.evaluate(el=>{
       const box=e=>e.getBoundingClientRect(),[prev,next]=el.querySelectorAll('.channel-photo-stage .btn'),close=el.querySelector('[data-photo-action="close"]');
       const offset=b=>{const a=box(b),i=box(b.querySelector('svg'));return Math.round(Math.abs(i.x+i.width/2-a.x-a.width/2)+Math.abs(i.y+i.height/2-a.y-a.height/2));};

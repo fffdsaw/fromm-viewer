@@ -1,4 +1,10 @@
-## Replay saves go into Live › member using hosts seen on the LIVE list — 2026-12-08 Korea (latest)
+## PR #194 merged and deployed — 2026-12-08 Korea (latest)
+
+- With the user's approval ("응" to "merge and deploy once you approve"), PR #194 (head `f95a522`, all 10 CI checks green) merged into `main` as `34e8f2a`; the branch was fast-forwarded to it.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `34e8f2a` (the production page itself cannot be fetched from this container).
+- Waiting on the user: after a live seen while the Viewer is open becomes a Replay, check that a PC Replay batch save lands in `Live › member`. Showing the member on Replay cards and title matching are for the user to decide later.
+
+## Replay saves go into Live › member using hosts seen on the LIVE list — 2026-12-08 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PR #193 (merged `7a6cb2b`, deployed). User question: "can't Replay tell who did the live?" (Replays were saved to the Live root).
 - Findings (user's console checks print key names and error codes only; APK = the earlier user-provided split APK, JADX output in scratch only):

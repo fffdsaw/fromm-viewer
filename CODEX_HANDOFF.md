@@ -1,4 +1,24 @@
-## Replay saves go into Live › member using hosts seen on the LIVE list — 2026-12-08 Korea (latest)
+## PC album: photos slide between pages; close and arrows press like glass controls — 2026-12-08 Korea (latest)
+
+- Branch `claude/fromweb-security-audit-owlkv6` after PR #194 (merged `34e8f2a`, deployed). Replay host assignment was dropped by the user ("걍 이건 집어치우고 걍 내가 옮기는게 좋을듯"); no code was added for it and PR #194's automatic LIVE memory stays as deployed.
+- User choice "가" from three moving mockups (가 slide, 나 short slide + fade, 다 drag-follow + 가; scratch only), plus "좌우화살표 엑스토글 다른 토글들처럼 눌리는 효과". PC only (`min-width:701px`, hover, fine pointer); phones unchanged.
+- `web-channel-photos.js`:
+  - `move()` finishes any running slide, copies the current photo into `.channel-photo-ghost` (an `aria-hidden` image appended to `.channel-photo-stage` at the photo's position), turns the page as before, then animates the copy out by one window width + 24px and `.channel-photo-image` in from the other side (380ms, `cubic-bezier(.22,.75,.2,1)`). The copy sits outside the image box, so the preview→original swap in `paint()` never interrupts the slide. No slide at the ends, with `prefers-reduced-motion: reduce`, or when the current photo has not loaded.
+  - ← → keys add `.channel-photo-pressed` to the matching arrow for 120ms (not on key repeat). `close()` ends a running slide.
+- `channel-photos.css` (PC): arrows sit above the sliding photo (`z-index:2`, copy `z-index:1`); close and arrows swell to `scale(1.04)` on hover and squash to `scale(1.04,.88)` with an inset shadow while held (`:active` or `.channel-photo-pressed`), the same press as the header glass controls (90ms). Reduced motion drops those transitions.
+- Versions: `channel-photos.css` and `web-channel-photos.js` are `?v=album-slide-20261208`.
+- Test `channel-photos` (1440): a key turn creates the hidden copy under the arrows, animates the image box and presses the arrow; the press transform is `matrix(1.04, 0, 0, 0.88, 0, 0)`; the copy, press and animation are gone afterwards. The 48px/28px edge measurement now moves the pointer onto the photo first, because a hovered arrow is 4% larger.
+- Results here (container Node 22.23.5, bundled Playwright 1.63.0 headless Chromium; CI uses 1.62.1): units 288 passed; `channel-photos-performance` passed (1440 and 390). `channel-photos` passes all album and slide checks, then stops at the existing download-name check (`'download'` instead of `260908_앨범 p1_001.svg`); the unchanged code fails the same way here, and CI passed that test on `f95a522`, so it is the local Playwright. In this headless container a slide starts 100–150ms late (slow frames), so the test waits for the end instead of using a fixed time.
+- Known gaps: dragging still turns the page only on release (no drag-follow; option 다 was not chosen). Glass arrows over a fast-moving photo were checked in screenshots only, not on the user's Windows Chrome.
+- Resume: `git fetch origin && git checkout claude/fromweb-security-audit-owlkv6 && node test/channel-photos.browser.cjs`. Merging needs the user's approval.
+
+## PR #194 merged and deployed — 2026-12-08 Korea
+
+- With the user's approval ("응" to "merge and deploy once you approve"), PR #194 (head `f95a522`, all 10 CI checks green) merged into `main` as `34e8f2a`; the branch was fast-forwarded to it.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `34e8f2a` (the production page itself cannot be fetched from this container).
+- Waiting on the user: after a live seen while the Viewer is open becomes a Replay, check that a PC Replay batch save lands in `Live › member`. Showing the member on Replay cards and title matching are for the user to decide later.
+
+## Replay saves go into Live › member using hosts seen on the LIVE list — 2026-12-08 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PR #193 (merged `7a6cb2b`, deployed). User question: "can't Replay tell who did the live?" (Replays were saved to the Live root).
 - Findings (user's console checks print key names and error codes only; APK = the earlier user-provided split APK, JADX output in scratch only):

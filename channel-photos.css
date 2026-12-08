@@ -84,12 +84,20 @@
  .channel-photo-dialog .channel-photo-dots i{width:7px;height:7px;border-radius:99px;background:#ffffff59;transition:width 160ms ease,background-color 160ms ease}
  .channel-photo-dialog .channel-photo-dots i.current{width:20px;background:var(--theme-accent)}
  .channel-photo-dialog .btn:focus-visible{outline-color:#fff}
+ /* Slide between photos (web-channel-photos.js): the photo passes under the arrows, which stay on top. */
+ .channel-photo-dialog .channel-photo-stage{position:relative}
+ .channel-photo-dialog .channel-photo-stage .btn{position:relative;z-index:2}
+ .channel-photo-dialog .channel-photo-ghost{position:absolute;z-index:1;margin:0;object-fit:contain;border-radius:14px;box-shadow:0 24px 70px #000c;pointer-events:none}
+ /* Close and arrows press like the other glass controls: a slight swell on hover, squashed while held. */
+ .channel-photo-dialog :is(header,.channel-photo-stage) .btn{transition:transform 160ms ease,box-shadow 160ms ease}
+ .channel-photo-dialog :is(header,.channel-photo-stage) .btn:not(:disabled):hover{transform:scale(1.04)}
+ .channel-photo-dialog :is(header,.channel-photo-stage) .btn:not(:disabled):is(:active,.channel-photo-pressed){transform:scale(1.04,.88);transition-duration:90ms;box-shadow:inset 0 2px 4px #0006,inset 0 -1px 0 #ffffff80,0 2px 8px #0004}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-transparency:reduce){
  .channel-photo-dialog::backdrop{background:#07080bf2;backdrop-filter:none;-webkit-backdrop-filter:none}
  .channel-photo-dialog :is(header>div,header .btn,.channel-photo-stage .btn,footer){background:#1d1f25!important;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
-@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){.channel-photo-dialog :is(.channel-photo-dots i,.channel-photo-save-fill){transition:none}}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){.channel-photo-dialog :is(.channel-photo-dots i,.channel-photo-save-fill,header .btn,.channel-photo-stage .btn){transition:none}}
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (forced-colors:active){
  .channel-photo-dialog :is(header>div,header .btn,.channel-photo-stage .btn,footer,footer .btn){background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;box-shadow:none}
  .channel-photo-dialog .channel-photo-dots i{background:CanvasText}.channel-photo-dialog .channel-photo-dots i.current{background:Highlight}

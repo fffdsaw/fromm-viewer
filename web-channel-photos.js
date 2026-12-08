@@ -281,7 +281,7 @@ window.FrommChannelPhotos=(()=>{
   let dialog=null,owner=null,countOwner=null;
   function close(){
     if(!owner)return;
-    const previous=owner;owner=null;previous.controller.abort();previous.observer.disconnect();
+    const previous=owner;owner=null;endSlide();previous.controller.abort();previous.observer.disconnect();
     for(const entry of previous.images.values()){entry.preview.dispose();entry.original?.dispose();}previous.images.clear();
     if(dialog?.open)dialog.close();
     restoreSaveResultHost(dialog);
@@ -314,7 +314,7 @@ window.FrommChannelPhotos=(()=>{
     dialog.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};},{capture:true});
     dialog.addEventListener('keydown',e=>{
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return;}
-      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();move(e.key==='ArrowLeft'?-1:1);}
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();const prev=e.key==='ArrowLeft';if(pc.matches&&!e.repeat)flash(dialog.querySelector(`[data-photo-action="${prev?'prev':'next'}"]`));move(prev?-1:1);}
     });
     let start;
     const stage=dialog.querySelector('.channel-photo-image');
@@ -359,7 +359,36 @@ window.FrommChannelPhotos=(()=>{
     for(const neighbor of [index+1,index-1])if(neighbor>=0&&neighbor<o.detail.urls.length)cachedImage(o,neighbor);
     for(const [key,value]of o.images)if(Math.abs(key-index)>1){value.preview.dispose();value.original?.dispose();o.images.delete(key);}
   }
-  function move(delta){if(owner?.detail){owner.index=Math.max(0,Math.min(owner.detail.urls.length-1,owner.index+delta));paint();dialog.focus({preventScroll:true});}}
+  // PC slide between photos (user choice "가", 2026-12-08): the photo leaves the screen while the next one
+  // comes in from the other side, under the glass arrows. The old photo is a copy outside the image box, so
+  // the preview→original swap in paint() never interrupts it; a new turn finishes the running slide first.
+  const reduceMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):{matches:true};
+  let slide=null;
+  function endSlide(){if(!slide)return;const s=slide;slide=null;for(const a of s.anims)a.cancel();s.ghost.remove();}
+  function slideGhost(){
+    const old=dialog.querySelector('.channel-photo-image img'),box=dialog.querySelector('.channel-photo-stage');
+    if(!old?.complete||!old.naturalWidth)return null;
+    const r=old.getBoundingClientRect(),b=box.getBoundingClientRect(),ghost=new Image();
+    ghost.decoding='sync';ghost.alt='';ghost.draggable=false;ghost.className='channel-photo-ghost';ghost.setAttribute('aria-hidden','true');ghost.src=old.currentSrc||old.src;
+    Object.assign(ghost.style,{left:`${r.left-b.left}px`,top:`${r.top-b.top}px`,width:`${r.width}px`,height:`${r.height}px`});
+    box.append(ghost);return ghost;
+  }
+  function slideIn(ghost,dir){
+    const distance=innerWidth+24,timing={duration:380,easing:'cubic-bezier(.22,.75,.2,1)'};
+    const s={ghost,anims:[ghost.animate([{transform:'none'},{transform:`translateX(${-dir*distance}px)`}],{...timing,fill:'forwards'}),
+      dialog.querySelector('.channel-photo-image').animate([{transform:`translateX(${dir*distance}px)`},{transform:'none'}],timing)]};
+    slide=s;s.anims[1].finished.then(()=>{if(slide===s)endSlide();},()=>{});
+  }
+  function move(delta){
+    if(!owner?.detail)return;
+    endSlide();
+    const from=owner.index,to=Math.max(0,Math.min(owner.detail.urls.length-1,from+delta));
+    const ghost=to!==from&&pc.matches&&!reduceMotion.matches?slideGhost():null;
+    owner.index=to;paint();dialog.focus({preventScroll:true});
+    if(ghost)slideIn(ghost,to>from?1:-1);
+  }
+  // ← → keys press the matching glass arrow briefly, like a click on it.
+  function flash(button){if(!button||button.disabled)return;button.classList.add('channel-photo-pressed');setTimeout(()=>button.classList.remove('channel-photo-pressed'),120);}
   async function open(post){
     close();const current=channelPhotoContext();if(!post||!current())return;
     const controller=new AbortController(),o={post,current,controller,index:0,imageVersion:0,images:new Map(),trigger:document.activeElement};

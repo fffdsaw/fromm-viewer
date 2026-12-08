@@ -1,4 +1,13 @@
-## PC album: photos slide between pages; close and arrows press like glass controls — 2026-12-08 Korea (latest)
+## Replay host memory removed — 2026-12-08 Korea (latest)
+
+- User request after PR #195: "그 이후 라이브 누가했는지 저장하는거 없애줘" (remove PR #194's LIVE host memory; the user sorts Replays by hand).
+- `index.html`: `noteLiveHosts` calls in `renderLiveEntrances` and `probeLiveIndicator`, and `liveHostsKey`, `liveHostsRead`, `noteLiveHosts`, `rememberLiveHosts`, `liveHostName` are gone; `saveMemberForPost` is back to its pre-#194 one-liner, so every PC Replay save goes to `Live` (no member folder). Rooms stored before (`localStorage` `fromm.liveHosts.v1:*`) are removed once when the page loads.
+- `test/replay-live-hosts.browser.cjs` now checks the removal: stored rooms are dropped on reload, the LIVE probe and LIVE view store nothing and report no discovery error, `liveHostName` no longer exists, and a Replay batch (including a room seen on the LIVE list) goes to `Base › Live` after the first-save question. Still run by the Media bulk save workflow.
+- Results here (container Node 22.23.5, bundled Playwright 1.63.0 headless Chromium; CI uses 1.62.1): units 288 passed; `replay-live-hosts`, `artist-save-folders`, `media-bulk-save-folder`, `video-download-engine` passed.
+- Committed locally while PR #195 (album slide) waited for CI, so it is not part of #195; pushed after #195 merged. Merging this needs the user's approval.
+- Resume: `git fetch origin && git checkout claude/fromweb-security-audit-owlkv6 && node test/replay-live-hosts.browser.cjs`.
+
+## PC album: photos slide between pages; close and arrows press like glass controls — 2026-12-08 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PR #194 (merged `34e8f2a`, deployed). Replay host assignment was dropped by the user ("걍 이건 집어치우고 걍 내가 옮기는게 좋을듯"); no code was added for it and PR #194's automatic LIVE memory stays as deployed.
 - User choice "가" from three moving mockups (가 slide, 나 short slide + fade, 다 drag-follow + 가; scratch only), plus "좌우화살표 엑스토글 다른 토글들처럼 눌리는 효과". PC only (`min-width:701px`, hover, fine pointer); phones unchanged.

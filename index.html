@@ -6646,8 +6646,6 @@ async function fetchLiveEntrances(){
 }
 
 function renderLiveEntrances(){
-  // The LIVE view's own discovery renders here; the background probe notes hosts itself.
-  noteLiveHosts(state.live.entrances);
   const el=$("#liveEntrances");
   if(!el) return;
   const live=state.live;
@@ -6697,7 +6695,6 @@ async function probeLiveIndicator(){
     const rooms=await fetchLiveEntrances();
     if(generation!==state.scanGeneration || seq!==state.live.requestSeq) return;
     state.live.entrances=rooms;
-    noteLiveHosts(rooms);
     state.live.discoveryLoaded=true;
     state.live.discoveryError="";
     const preferred=pickLiveEntrance(rooms,state.live.entry);
@@ -12056,35 +12053,10 @@ function saveArtistForPost(post){
 // photos and videos), each optionally split by member. Touch layouts keep the picker.
 function saveMemberName(id){return id?subscribedSaveArtists().find(artist=>artist.id===String(id))?.name||"":"";}
 function saveTabForPost(post,kind){return kind==="replay"?"live":post?._artistPostId!=null||post?._artistAuthor?"artist":"media";}
-function saveMemberForPost(post){
-  const host=post?.type==="live_record"&&!post._artistAuthor?liveHostName(post.liveRoomId):"",subject=host?{...post,_artistAuthor:host}:post;
-  return saveMemberName(saveArtistForPost(subject))||String(subject?._artistAuthor||"").trim();
-}
-// A Replay names its live room but not who hosted it, and an ended room can no longer be
-// read (NOT_FOUND_LIVE_ROOM). The LIVE list names the host while a broadcast is on, so
-// hosts seen there are kept per account; later Replay saves use them for member folders.
-function liveHostsKey(){return "fromm.liveHosts.v1:"+currentAccountScope();}
-function liveHostsRead(){
-  try{const value=JSON.parse(localStorage.getItem(liveHostsKey())||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch{return {};}
-}
-// Remembering hosts must never break LIVE discovery or rendering.
-function noteLiveHosts(rooms){if(!MOCK_LIVE_MODE&&Array.isArray(rooms)&&rooms.length)try{rememberLiveHosts(rooms);}catch{}}
-function rememberLiveHosts(rooms){
-  const hosts=liveHostsRead();let changed=false;
-  for(const room of rooms){
-    // fetchLiveEntrances names an unnamed room "라이브 방송"; that is not a host.
-    const name=typeof room?.artiName==="string"?room.artiName.trim():"";
-    if(!name||name==="라이브 방송"||typeof room.liveRoomId!=="string"||!room.liveRoomId||hosts[room.liveRoomId]?.name===name)continue;
-    hosts[room.liveRoomId]={name,at:Date.now()};changed=true;
-  }
-  if(!changed)return;
-  const kept=Object.entries(hosts).sort((a,b)=>(Number(b[1]?.at)||0)-(Number(a[1]?.at)||0)).slice(0,500);
-  try{localStorage.setItem(liveHostsKey(),JSON.stringify(Object.fromEntries(kept)));}catch{}
-}
-function liveHostName(liveRoomId){
-  const name=liveRoomId?liveHostsRead()[String(liveRoomId)]?.name:"";
-  return typeof name==="string"?name.trim():"";
-}
+function saveMemberForPost(post){return saveMemberName(saveArtistForPost(post))||String(post?._artistAuthor||"").trim();}
+// Replay hosts were remembered from the LIVE list until 2026-12-08; the user removed it and sorts Replays
+// by hand, so the stored rooms are dropped once.
+try{for(const key of Object.keys(localStorage))if(key.startsWith("fromm.liveHosts.v1:"))localStorage.removeItem(key);}catch{}
 function openViewerSaveFolder(options,artist=state.filter!=="live"?String(state.room?.hostChatRoomId||state.room?.id||""):"",tab=state.filter!=="live"?"chat":"",member){
   if(viewerDesktop.matches && window.FrommSaveFolder)return window.FrommSaveFolder.open(currentAccountScope(),{artist,tab,member:member??saveMemberName(artist)});
   return window.showDirectoryPicker(options ?? (viewerDesktop.matches?{mode:"readwrite"}:undefined));

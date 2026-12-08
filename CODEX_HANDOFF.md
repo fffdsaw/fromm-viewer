@@ -1,4 +1,11 @@
-## Frosted settings and save question, as in the mockups — 2026-12-07 Korea (latest)
+## PR #193 merged and deployed — 2026-12-08 Korea (latest)
+
+- With the user's approval ("일단 병합배포해보자"), PR #193 (head `144e5d4`, all 10 CI checks green) merged into `main` as `7a6cb2b`. The branch `claude/fromweb-security-audit-owlkv6` was fast-forwarded to `7a6cb2b`.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `7a6cb2b` (the production page itself cannot be fetched from this container).
+- Contents: PC album fixes and chat ↓ / search ↑↓ glass (`7514484`), centred settings with a live glass preview and save folders per tab (`2f7b358`), frosted settings and save question (`90def9a`), background-media CI fix (`144e5d4`). Details in the entries below.
+- Waiting on the user: how the frosted panels look on their Windows Chrome.
+
+## Frosted settings and save question, as in the mockups — 2026-12-07 Korea
 
 - Same branch and PR #193 as the entry below. User report on the screenshots: "the mockup is slightly blurred, yours has no blur". The settings window and the first-save question were solid cards over a blurred page; the mockups show the panels themselves as frosted glass.
 - `settings-panel.css` only (PC: `min-width:701px`, hover, fine pointer):

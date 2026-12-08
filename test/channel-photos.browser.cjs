@@ -4,6 +4,7 @@ const {execFileSync}=require('node:child_process');
 const output=process.env.CHANNEL_PHOTO_DIR||'/tmp/fromm-channel-photos';
 const {chromium}=require('playwright'),fixture=require('./helpers/phase3-fixture.cjs');
 const {contentFilter}=require('./helpers/collection-fixture.cjs');
+const {autoAnswerSaveFolder}=require('./helpers/save-folder-ask.cjs');
 const photo=(id)=>({id,type:'image',title:'앨범 '+id,thumbnail:'https://fixture.test/photo.svg',displayStartAt:Date.parse('2026-09-07T15:00:00Z'),num:1});
 
 async function checkArtistMedia(page) {
@@ -188,7 +189,7 @@ async function checkArtistMedia(page) {
 (async()=>{
  const server=await fixture.serve(),browser=await chromium.launch({headless:true});
  try{for(const width of [1440,390]){
-  const {page,context,errors}=await fixture.open(browser,server.url,{width,height:900});
+  const {page,context,errors}=await fixture.open(browser,server.url,{width,height:900});autoAnswerSaveFolder(page);
   const requests=[],downloads=[],alerts=[];let deny=false,delay=0;
   fs.mkdirSync(output,{recursive:true});
   page.on('dialog',async d=>{alerts.push(d.message());await d.accept();});
@@ -249,6 +250,16 @@ async function checkArtistMedia(page) {
     // a click beside the photo closes it.
     assert.deepEqual(await dialog.evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];}),[0,0,1440,900],'the album covers the whole window, scrollbar gutter included');
     assert.deepEqual(await dialog.locator('.channel-photo-dots i').evaluateAll(es=>es.map(e=>e.classList.contains('current'))),[true,false]);
+    // Title, close and arrows are 48px, 28px in from both edges, with icons centred in any font (2026-12-07).
+    const edges=await dialog.evaluate(el=>{
+      const box=e=>e.getBoundingClientRect(),[prev,next]=el.querySelectorAll('.channel-photo-stage .btn'),close=el.querySelector('[data-photo-action="close"]');
+      const offset=b=>{const a=box(b),i=box(b.querySelector('svg'));return Math.round(Math.abs(i.x+i.width/2-a.x-a.width/2)+Math.abs(i.y+i.height/2-a.y-a.height/2));};
+      return {title:[box(el.querySelector('header>div')).left,box(el.querySelector('header>div')).height],close:[innerWidth-box(close).right,box(close).width,box(close).height],
+        prev:[box(prev).left,box(prev).width],next:[innerWidth-box(next).right,box(next).width],offsets:[close,prev,next].map(offset),
+        glyphs:[...el.querySelectorAll('.channel-photo-glyph')].some(g=>g.checkVisibility()),edge:el.contains(document.elementFromPoint(innerWidth-2,innerHeight/2))};
+    });
+    assert.deepEqual(edges,{title:[28,48],close:[28,48,48],prev:[28,48],next:[28,48],offsets:[0,0,0],glyphs:false,edge:true},'aligned 48px controls, centred icons, no page gutter over the right edge');
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden','the page behind neither shows a scrollbar nor scrolls');
     assert.equal(await dialog.locator('.channel-photo-all-count').innerText(),'· 2장');
     assert.ok(await dialog.locator('[data-photo-action="all"]').evaluate(el=>{const probe=document.createElement('i');probe.style.color='var(--theme-accent)';el.append(probe);const accent=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===accent;}),'whole-album save is the accent button');
     await dialog.locator('.channel-photo-image img').click();
@@ -278,9 +289,16 @@ async function checkArtistMedia(page) {
   await viewerNotice.waitFor();
   assert.match(await viewerNotice.textContent(),/다운로드 요청 완료.*1장/);
   if(width===1440)await page.screenshot({path:`${output}/album-save-notice.png`});
-  await page.locator('[data-photo-action="all"]').click();await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);
+  const allButton=page.locator('[data-photo-action="all"]'),allWidth=await allButton.evaluate(el=>el.getBoundingClientRect().width);
+  await allButton.click();await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);
   assert.equal(downloads.length,3);assert.equal(downloads[2].name,'260908_앨범 p1_002.svg');
   assert.match(await viewerNotice.textContent(),/다운로드 요청 완료.*2장/);
+  if(width===1440){
+    // PC: the button keeps its width, shows the result for 1.5s, then its label returns.
+    assert.deepEqual(await allButton.evaluate(el=>[el.getBoundingClientRect().width,el.innerText.trim()]),[allWidth,'다운로드 요청 · 2장']);
+    await page.waitForFunction(()=>document.querySelector('[data-photo-action="all"]').innerText.includes('앨범 전체 저장'),null,{timeout:3000});
+    assert.equal(await allButton.evaluate(el=>el.getBoundingClientRect().width),allWidth);
+  }
   await page.keyboard.press('Escape');assert.equal(await page.locator('.channel-photo-dialog').count(),0);
   await page.evaluate(()=>{const post=channelVideoPage().posts[0];state.postSelected.add(downloadSelectionKey('channel-image',post));syncDownloadSelection();});
   await page.locator('[data-channel-photo-open="p1"]').click();await page.getByText('1 / 2',{exact:true}).waitFor();

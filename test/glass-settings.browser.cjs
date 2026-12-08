@@ -36,7 +36,10 @@ async function clickRailSettings(p){
   await p.waitForFunction(selector=>document.querySelector(selector)?.style.backdropFilter.includes('url('),navFace);
   await p.locator('.media-card').first().click({position:{x:30,y:30}});await p.waitForFunction(()=>state.selected.size===1);
   const before=await geometry(p),label=opt.width+'x'+opt.height+(opt.installed?'-pwa':'');await shot(p,label+'-clear');
-  await clickRailSettings(p);assert.equal(await p.locator('dialog[open]').count(),1);assert.deepEqual(await geometry(p),before);
+  // Like the album, PC settings hide the page scrollbar while open (the blurred page behind
+  // reflows by the scrollbar's width); closing restores the exact layout, checked below.
+  await clickRailSettings(p);assert.equal(await p.locator('dialog[open]').count(),1);const opened=await geometry(p);
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden','the page behind does not scroll');
   await shot(p,label+'-settings');
   await p.waitForFunction(selector=>document.querySelector(selector)?.style.backdropFilter.includes('url('),tunableFace);const originalScale=await scale(p);
   const chosen={refraction:60,thickness:40,blur:4,saturation:120,opacity:40,specular:20,chromatic:0};
@@ -58,11 +61,20 @@ async function clickRailSettings(p){
   },{selector:tunableFace,previous:strongerScale});
   await p.locator('[name="refraction"]').fill('60');
   await p.locator('[name="refraction"]').dispatchEvent('change');
-  assert.deepEqual(await geometry(p),before,'material changes do not move cards or tools');
-  assert.equal(await p.locator('#glassSettingsDialog').evaluate(e=>e.matches(':modal')),false,'desktop live settings allow background interaction');await p.locator('#sortBtn').focus();assert.equal(await p.evaluate(()=>document.activeElement.id),'sortBtn','desktop preview leaves page controls focusable');
+  assert.deepEqual(await geometry(p),opened,'material changes do not move cards or tools');
+  // PC settings dim and blur the page behind (user request 2026-12-07): the window is modal,
+  // the page cannot take focus, and the preview inside shows the glass instead.
+  assert.equal(await p.locator('#glassSettingsDialog').evaluate(e=>e.matches(':modal')),true,'PC settings are modal over the blurred page');
+  assert.equal(await p.locator('#glassSettingsDialog').evaluate(e=>getComputedStyle(e,'::backdrop').backdropFilter),'blur(4px)','the page behind is softly blurred, as in the mockup');
+  const frost=()=>p.locator('#glassSettingsDialog').evaluate(e=>{const s=getComputedStyle(e);return{filter:s.backdropFilter,translucent:/\/ 0\.\d+\)$/.test(s.backgroundColor)};});
+  assert.deepEqual(await frost(),{filter:'blur(26px) saturate(1.5)',translucent:true},'the window itself is frosted, as in the mockup');
+  await p.locator('#sortBtn').evaluate(e=>e.focus());assert.notEqual(await p.evaluate(()=>document.activeElement.id),'sortBtn','page controls behind the window stay out of reach');
+  assert.equal(await p.evaluate(()=>FrommGlass.preview),2,'the menu and save-card samples use the engine');
   await p.keyboard.press('Escape');assert.equal(await p.locator('dialog[open]').count(),0);await p.waitForFunction(()=>document.activeElement.id==='glassSettingsBtn');assert.equal(await p.evaluate(()=>state.selected.size),1);
+  assert.deepEqual(await geometry(p),before,'closing settings restores the page layout exactly');
   await p.reload();await seed(p);await p.evaluate(()=>setFilter('image'));await ready(p);assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),{enabled:true,...chosen},'sliders restore after reload');
   await clickRailSettings(p);await p.locator('#glassEnabled').uncheck();await p.waitForFunction(()=>FrommControlGlass.snapshot.live===0);assert.equal(await p.locator('#glass-refraction').isDisabled(),true);assert.equal(await p.locator('.control-glass-surface').count(),0);
+  assert.deepEqual(await frost(),{filter:'none',translucent:false},'with glass off the window is solid');
   await p.locator('.glass-settings-reset').click();await ready(p);assert.deepEqual(await p.evaluate(()=>FrommGlassSettings.value),await p.evaluate(()=>FrommGlassSettings.defaults));
   await p.locator('.glass-settings-done').click();
   await p.evaluate(()=>{for(let i=0;i<10;i++)FrommGlassSettings.set({enabled:i%2===0,refraction:30+i},{immediate:true});FrommGlassSettings.reset();});await ready(p);

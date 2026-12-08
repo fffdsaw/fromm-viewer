@@ -3,6 +3,7 @@
 // Only provider replies, video bytes and the native picker gesture are fixtures.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {webcrypto,createHash}=require('node:crypto'),{serve,open}=require('./helpers/phase3-fixture.cjs');
+const {autoAnswerSaveFolder}=require('./helpers/save-folder-ask.cjs');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 (async()=>{
  const host=process.env.VIDEO_PUBLIC_URL?null:await serve(),url=process.env.VIDEO_PUBLIC_URL||host.url;
@@ -14,7 +15,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
   for(let i=0;i<plain.length;i++){const iv=new Uint8Array(16);new DataView(iv.buffer).setUint32(12,100+i);encrypted.push(Buffer.from(await webcrypto.subtle.encrypt({name:'AES-CBC',iv},key,plain[i])));}
   const expected=hash(Buffer.concat(plain));
   for(const cfg of [{width:1440},{width:780,installed:true},{width:390,userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36'}]){
-   const {page,context,errors}=await open(browser,url,cfg);let release,gate=null,gateSeen=false,fail=false,batchDetails=null;const downloads=[],requests=[],alerts=[];
+   const {page,context,errors}=await open(browser,url,cfg);autoAnswerSaveFolder(page);let release,gate=null,gateSeen=false,fail=false,batchDetails=null;const downloads=[],requests=[],alerts=[];
    page.on('dialog',d=>{alerts.push(d.message());return d.accept()});page.on('download',d=>downloads.push(d));
    await page.route('**/*',async route=>{
     let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
@@ -96,8 +97,9 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
     await page.evaluate(()=>FrommGlowME.setRailOpen(true));
     await page.locator('#glassSettingsBtn').click();
     await page.locator('[data-settings-tab="general"]').click();
-    await page.getByRole('button',{name:'폴더 변경',exact:true}).click();
-    await page.locator('#settings-panel-general').getByText('replay-bulk',{exact:true}).waitFor();
+    // PC Replay saves go to the Live folder; changing that row skips the first-save question.
+    await page.getByRole('button',{name:'라이브 저장 폴더 변경',exact:true}).click();
+    await page.locator('[data-save-tab="live"]').getByText('replay-bulk',{exact:true}).waitFor();
     await page.locator('#glassSettingsDialog .glass-settings-done').click();
     await page.waitForFunction(()=>FrommGlowME.capsule?.phase==='shown');
     const geometry=await button.boundingBox(),sort=await page.locator('#sortBtn').boundingBox(),alertCount=alerts.length;

@@ -37,56 +37,76 @@ try{
  const roster=()=>page.evaluate(rooms=>{state.rooms=rooms;state.room=rooms.find(r=>r.hostChatRoomId==='host-h');},rooms);
  const show=async()=>{await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="general"]').click();};
  const close=()=>page.locator('#glassSettingsDialog .glass-settings-done').click();
- await roster();await show();await page.getByRole('button',{name:'폴더 선택',exact:true}).click();
- const hayoung=page.locator('[data-artist-folder="host-h"]'),fromis=page.locator('[data-folder-group="fromis_9"]'),toggle=page.getByRole('switch',{name:'아티스트별 저장 폴더',exact:true});
- assert.deepEqual(await fromis.locator('h4').allTextContents(),['박지원','백지헌','송하영','이나경','이채영']);
- assert.equal(await fromis.locator('.artist-folder-count').innerText(),'0/5 지정');
- const ohMyGirl=page.locator('[data-folder-group="OH MY GIRL"]');assert.deepEqual(await ohMyGirl.locator('h4').allTextContents(),['미미','승희','아린','유빈','유아','효정']);
- assert.equal(await page.locator('[data-folder-group="기타 아티스트"]').count(),0);
+ // PC save locations: a base folder with a row per tab (Chat, Artist, Live, Media).
+ const card=page.locator('.save-folder-settings'),toggle=page.getByRole('switch',{name:'멤버별 폴더로 나누기',exact:true});
+ const rowPath=tab=>card.locator(`[data-save-tab="${tab}"] [data-tab-path]`);
+ const pathIs=(tab,text)=>page.waitForFunction(([tab,text])=>document.querySelector(`[data-save-tab="${tab}"] [data-tab-path]`)?.textContent===text,[tab,text]);
+ await roster();await show();
+ assert.equal(await card.locator('[data-base-path]').innerText(),'아직 선택한 폴더가 없습니다.');
+ assert.deepEqual(await card.locator('[data-save-tab] h4').allTextContents(),['채팅','아티스트','라이브','미디어']);
+ await pathIs('chat','기본 폴더 › Chat › 멤버');await pathIs('live','기본 폴더 › Live');
+ await page.getByRole('button',{name:'폴더 선택',exact:true}).click();
+ await pathIs('media','Pictures › Media');await pathIs('artist','Pictures › Artist › 멤버');
+ assert.equal(await card.locator('[data-base-path]').innerText(),'Pictures');assert.equal(await page.getByRole('button',{name:'폴더 변경',exact:true}).count(),1);
  assert.deepEqual(await page.evaluate(()=>[
   ['YOOA','OH MY GIRL'],['SEUNGHEE','OH MY GIRL'],['HYOJUNG','OH MY GIRL'],['MIMI','OH MY GIRL'],['BAEK JI HEON','fromis_9']
- ].map(([author,group])=>saveArtistForPost({_artistAuthor:author,_channelName:group}))),['host-y','host-s','host-oh','host-m','host-b'],'canonical authors retain their subscribed folder keys');
- await page.evaluate(()=>folderPath=['Pictures','fromis_9','송하영']);await hayoung.locator('.artist-folder-choose').click();
- await page.waitForFunction(()=>document.querySelector('[data-artist-folder="host-h"] .artist-folder-path').title==='Pictures / fromis_9 / 송하영');
- assert.equal(await fromis.locator('.artist-folder-count').innerText(),'1/5 지정');
- assert.equal(await hayoung.locator('.artist-folder-choose').innerText(),'변경');
- const changeBox=await hayoung.locator('.artist-folder-choose').boundingBox(),dotsBox=await hayoung.locator('.artist-folder-more svg').boundingBox();
- assert.ok(Math.abs(changeBox.y+changeBox.height/2-dotsBox.y-dotsBox.height/2)<1,'ellipsis icon aligns with the change button center');
- assert.equal(await page.locator('[data-artist-folder="host-c"] [data-folder-value]').innerText(),'Pictures · 기본 폴더');
- // Long unrelated names remain truthful: no invented absolute parent path.
- const long='별도-'+ '긴폴더이름'.repeat(12);
- await page.evaluate(name=>folderPath=[name],long);await page.locator('[data-artist-folder="host-j"] .artist-folder-choose').click();
- await page.waitForFunction(name=>document.querySelector('[data-artist-folder="host-j"] .artist-folder-path').title===name,long);
- const overflow=await page.locator('[data-artist-folder="host-j"] [data-folder-value]').evaluate(e=>({scroll:e.scrollWidth,width:e.clientWidth,mode:getComputedStyle(e).textOverflow}));assert.ok(overflow.scroll>overflow.width);assert.equal(overflow.mode,'ellipsis');await page.locator('[data-artist-folder="host-j"] .artist-folder-path').focus();assert.equal(await page.locator('[data-artist-folder="host-j"] [data-folder-value]').evaluate(e=>getComputedStyle(e).whiteSpace),'normal','keyboard focus reveals the full path');await toggle.focus();
- assert.equal(await fromis.locator('.artist-folder-count').innerText(),'2/5 지정');
- const box=await toggle.boundingBox();assert.ok(box.width>=44&&box.height>=44);await page.waitForFunction(()=>document.querySelector('#artistFoldersEnabled').hasAttribute('data-glass-ready'));
+ ].map(([author,group])=>saveArtistForPost({_artistAuthor:author,_channelName:group}))),['host-y','host-s','host-oh','host-m','host-b'],'canonical authors retain their subscribed member keys');
+ // A tab folder inside the base reads as a path; a long unrelated name wraps whole; 기본으로 only changes routing.
+ await page.evaluate(()=>folderPath=['Pictures','Replays']);await page.getByRole('button',{name:'라이브 저장 폴더 변경',exact:true}).click();
+ await pathIs('live','Pictures › Replays');
+ const liveReset=page.getByRole('button',{name:'라이브 기본 위치로',exact:true});assert.equal(await liveReset.isVisible(),true);
+ assert.equal(await page.getByRole('button',{name:'채팅 기본 위치로',exact:true}).isVisible(),false);
+ const long='별도-'+'긴폴더이름'.repeat(12);
+ await page.evaluate(name=>folderPath=[name],long);await page.getByRole('button',{name:'미디어 저장 폴더 변경',exact:true}).click();
+ await pathIs('media',long);
+ const wrapped=await rowPath('media').evaluate(e=>({scroll:e.scrollWidth,width:e.clientWidth,height:e.getBoundingClientRect().height,line:parseFloat(getComputedStyle(e).lineHeight)}));
+ assert.ok(wrapped.scroll<=wrapped.width&&wrapped.height>wrapped.line*1.5,'a long folder name wraps instead of being cut off: '+JSON.stringify(wrapped));
+ const mediaRow=await card.locator('[data-save-tab="media"]').boundingBox(),mediaChange=await page.getByRole('button',{name:'미디어 저장 폴더 변경',exact:true}).boundingBox();
+ assert.ok(mediaChange.x+mediaChange.width<=mediaRow.x+mediaRow.width,'the change button stays inside its row');
+ await liveReset.click();await pathIs('live','Pictures › Live');assert.equal(await liveReset.isVisible(),false);
+ assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'라이브 저장 폴더 변경','focus moves to the row change button');
+ await page.getByRole('button',{name:'미디어 기본 위치로',exact:true}).click();await pathIs('media','Pictures › Media');
+ assert.equal(await page.evaluate(async()=>{const root=await navigator.storage.getDirectory();await(await root.getDirectoryHandle('Pictures')).getDirectoryHandle('Replays');return true;}),true,'reset keeps the folder itself');
+ const box=await toggle.boundingBox();assert.ok(box.width>=44&&box.height>=44);await page.waitForFunction(()=>document.querySelector('#memberFoldersEnabled').hasAttribute('data-glass-ready'));
  const folderCanvas=await toggle.locator('canvas').boundingBox();
- const alpha=()=>page.locator('#artistFoldersEnabled canvas').evaluate(canvas=>{const {data}=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);let min=canvas.height,max=0;for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++)if(data[(y*canvas.width+x)*4+3]>12){min=Math.min(min,y);max=Math.max(max,y);}return{min,max};});
- const trackColor=()=>page.locator('#artistFoldersEnabled canvas').evaluate(c=>Array.from(c.getContext('2d').getImageData(Math.floor(c.width*76/236),Math.floor(c.height/2),1,1).data).slice(0,3));
+ const alpha=()=>page.locator('#memberFoldersEnabled canvas').evaluate(canvas=>{const {data}=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);let min=canvas.height,max=0;for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++)if(data[(y*canvas.width+x)*4+3]>12){min=Math.min(min,y);max=Math.max(max,y);}return{min,max};});
+ const trackColor=()=>page.locator('#memberFoldersEnabled canvas').evaluate(c=>Array.from(c.getContext('2d').getImageData(Math.floor(c.width*76/236),Math.floor(c.height/2),1,1).data).slice(0,3));
  assert.deepEqual(await trackColor(),[22,123,101],'initial connected switch uses the active Glow palette');
- const panelTop=(await page.locator('#glassSettingsDialog').boundingBox()).y;const rest=await alpha();await toggle.click();const middle=await waitForClearThumb(page,'#artistFoldersEnabled canvas',-1,rest);assert.ok(Math.abs((await page.locator('#glassSettingsDialog').boundingBox()).y-panelTop)<1,'collapsing the list retains the panel top');assert.ok(middle.min<=rest.min-6&&middle.max>=rest.max+6,'the lens visibly extends above and below the stationary track');
+ const panelTop=(await page.locator('#glassSettingsDialog').boundingBox()).y;const rest=await alpha();await toggle.click();const middle=await waitForClearThumb(page,'#memberFoldersEnabled canvas',-1,rest);assert.ok(Math.abs((await page.locator('#glassSettingsDialog').boundingBox()).y-panelTop)<1,'switching retains the panel top');assert.ok(middle.min<=rest.min-6&&middle.max>=rest.max+6,'the lens visibly extends above and below the stationary track');
  const out=process.env.ARTIST_FOLDER_DIR;if(out){fs.mkdirSync(out,{recursive:true});await toggle.screenshot({path:path.join(out,'toggle-transition.png')});}
  // Reversal is continuous within the same event turn, without a new origin.
  const reversed=await toggle.evaluate(button=>{const before=button.querySelector('canvas').toDataURL();for(let i=0;i<5;i++)button.click();return before===button.querySelector('canvas').toDataURL();});assert.equal(reversed,true);
- await page.waitForTimeout(600);const panel=await page.locator('#glassSettingsDialog').boundingBox();assert.ok(panel.y>=11&&panel.y+panel.height<=901,'expanded panel stays within viewport');assert.equal(await toggle.getAttribute('aria-checked'),'true');assert.equal(await page.locator('#artistFolderList').isVisible(),true);
- await toggle.focus();await toggle.press('Space');await page.waitForTimeout(600);assert.equal(await toggle.getAttribute('aria-checked'),'false');assert.equal(await page.locator('#artistFolderList').isVisible(),false);
- assert.equal(await page.evaluate(()=>FrommSaveFolder.name(currentAccountScope(),'host-h')),'송하영','OFF preserves handle');
- // Save real synthetic bytes with the existing media batch pipeline in OFF,
- // then ON. Check default and assigned destination without replacing writers.
+ await page.waitForTimeout(600);const panel=await page.locator('#glassSettingsDialog').boundingBox();assert.ok(panel.y>=11&&panel.y+panel.height<=901,'panel stays within viewport');assert.equal(await toggle.getAttribute('aria-checked'),'true');await pathIs('chat','Pictures › Chat › 멤버');
+ await toggle.focus();await toggle.press('Space');await page.waitForTimeout(600);assert.equal(await toggle.getAttribute('aria-checked'),'false');await pathIs('chat','Pictures › Chat');await pathIs('artist','Pictures › Artist');
+ assert.equal(await page.evaluate(()=>FrommSaveFolder.memberSplit(currentAccountScope())),false);
+ // Save real synthetic bytes with the existing media batch pipeline, split OFF
+ // then ON. The first Chat save asks once; ON reuses a numbered member folder.
+ await page.evaluate(async()=>{const root=await navigator.storage.getDirectory();await(await(await root.getDirectoryHandle('Pictures')).getDirectoryHandle('Chat',{create:true})).getDirectoryHandle('3.송하영',{create:true});});
  const prepareMedia=()=>page.evaluate(()=>{state.filter='media';state.chatHistoryComplete=true;state.hasMoreMessages=false;state.messages=[{messageId:'folder-toggle-photo',userType:'star',type:'image',content:'https://fixture.test/photo.svg',createdAt:1791534600000}];state.chatMessages=state.messages;state.selected=new Set(['folder-toggle-photo']);buildMediaSequences();render();});
  await close();await prepareMedia();
- async function save(){await page.locator('#saveSelectedBtn').click();await page.locator('#saveResultModal').waitFor();assert.match(await page.locator('#saveResultSummary').innerText(),/새로 저장 1개/);await page.locator('#saveResultClose').click();await page.locator('#saveResultModal').waitFor({state:'hidden'});}
- await save();
- async function counts(){return page.evaluate(async()=>{const root=await navigator.storage.getDirectory(),base=await root.getDirectoryHandle('Pictures'),artist=await(await base.getDirectoryHandle('fromis_9')).getDirectoryHandle('송하영');const list=async dir=>{const files=[];for await(const[name,handle]of dir.entries())if(handle.kind==='file')files.push({name,size:(await handle.getFile()).size});return files;};return{base:await list(base),artist:await list(artist)};});}
- let files=await counts();assert.equal(files.base.length,1);assert.equal(files.artist.length,0);
- await page.reload();await seed(page);await roster();await page.evaluate(()=>FrommSaveFolder.ready);await prepareMedia();await show();assert.equal(await toggle.getAttribute('aria-checked'),'false','OFF restored on reload');assert.equal(await page.evaluate(()=>FrommSaveFolder.name(currentAccountScope(),'host-h')),'송하영');await toggle.press('Enter');await page.waitForTimeout(600);await close();await page.evaluate(()=>{state.selected=new Set(['folder-toggle-photo']);syncDownloadSelection();});await save();files=await counts();assert.equal(files.base.length,1);assert.equal(files.artist.length,1);assert.ok(files.artist[0].size>0);
- await show();await fromis.locator('summary').click();await page.waitForTimeout(250);await close();
- await page.reload();await seed(page);await roster();await show();assert.equal(await fromis.getAttribute('open'),null,'group state restored');assert.equal(await toggle.getAttribute('aria-checked'),'true');await fromis.locator('summary').click();
- for(const theme of ['glow','classic']){await page.evaluate(theme=>FrommThemes.set(theme),theme);await page.waitForTimeout(100);assert.deepEqual(await trackColor(),theme==='classic'?[255,91,115]:[22,123,101],'Canvas follows current theme');if(out)await page.locator('.artist-save-folders').scrollIntoViewIfNeeded();if(out)await page.screenshot({path:path.join(out,'settings-'+theme+'.png')});assert.ok((await toggle.boundingBox()).height>=44);}
- await page.emulateMedia({reducedMotion:'reduce'});await toggle.click();assert.equal(await page.locator('#artistFolderList').isVisible(),false);await toggle.click();assert.equal(await page.locator('#artistFolderList').isVisible(),true);
- // Removing an override only changes routing, leaving real files in place.
- await hayoung.getByRole('button',{name:'송하영 저장 폴더 메뉴'}).click();await page.keyboard.press('Escape');assert.equal(await page.locator('#glassSettingsDialog').isVisible(),true,'Escape dismisses only the menu');await hayoung.getByRole('button',{name:'송하영 저장 폴더 메뉴'}).click();await page.getByRole('menuitem',{name:'송하영 기본 저장 폴더 사용'}).click();assert.equal(await fromis.locator('.artist-folder-count').innerText(),'1/5 지정');assert.deepEqual(await counts(),files);
- await page.evaluate(()=>setActiveAuth('other-synthetic','other-device','other-account'));await close();await show();assert.equal(await page.evaluate(()=>FrommSaveFolder.enabled(currentAccountScope())),true);assert.equal(await fromis.locator('.artist-folder-count').innerText(),'0/5 지정');
+ const ask=page.locator('#saveFolderAskDialog');
+ async function save({asked=false}={}){
+  await page.locator('#saveSelectedBtn').click();
+  if(asked){
+   await ask.waitFor();assert.equal(await ask.locator('#saveAskTitle').innerText(),'채팅 사진·영상을 처음 저장해요');
+   assert.equal(await ask.locator('[data-ask-path]').innerText(),'Pictures › Chat');assert.equal(await ask.locator('#saveAskSplit').getAttribute('aria-checked'),'false','the question shows the current member setting');
+   await ask.locator('.save-ask-confirm').click();
+  }
+  await page.locator('#saveResultModal').waitFor();assert.match(await page.locator('#saveResultSummary').innerText(),/새로 저장 1개/);await page.locator('#saveResultClose').click();await page.locator('#saveResultModal').waitFor({state:'hidden'});
+  assert.equal(await ask.isVisible(),false);
+ }
+ await save({asked:true});
+ async function counts(){return page.evaluate(async()=>{const root=await navigator.storage.getDirectory(),chat=await(await root.getDirectoryHandle('Pictures')).getDirectoryHandle('Chat'),member=await chat.getDirectoryHandle('3.송하영');const list=async dir=>{const files=[],folders=[];for await(const[name,handle]of dir.entries())if(handle.kind==='file')files.push({name,size:(await handle.getFile()).size});else folders.push(name);return{files,folders};};return{chat:await list(chat),member:await list(member)};});}
+ let files=await counts();assert.equal(files.chat.files.length,1);assert.equal(files.member.files.length,0);
+ await page.reload();await seed(page);await roster();await page.evaluate(()=>FrommSaveFolder.ready);await prepareMedia();await show();assert.equal(await toggle.getAttribute('aria-checked'),'false','OFF restored on reload');await toggle.press('Enter');await page.waitForTimeout(600);await close();await page.evaluate(()=>{state.selected=new Set(['folder-toggle-photo']);syncDownloadSelection();});await save();files=await counts();
+ assert.equal(files.chat.files.length,1);assert.deepEqual(files.chat.folders,['3.송하영'],'the numbered member folder is reused, not duplicated');assert.equal(files.member.files.length,1);assert.ok(files.member.files[0].size>0);
+ await show();
+ for(const theme of ['glow','classic']){await page.evaluate(theme=>FrommThemes.set(theme),theme);await page.waitForTimeout(100);assert.deepEqual(await trackColor(),theme==='classic'?[255,91,115]:[22,123,101],'Canvas follows current theme');if(out)await page.locator('.save-folder-settings').scrollIntoViewIfNeeded();if(out)await page.screenshot({path:path.join(out,'settings-'+theme+'.png')});assert.ok((await toggle.boundingBox()).height>=44);}
+ await page.emulateMedia({reducedMotion:'reduce'});await toggle.click();assert.equal(await toggle.getAttribute('aria-checked'),'false');await toggle.click();assert.equal(await toggle.getAttribute('aria-checked'),'true');
+ assert.deepEqual(await counts(),files,'switching member folders never moves or deletes files');
+ await page.evaluate(()=>setActiveAuth('other-synthetic','other-device','other-account'));await close();await show();
+ assert.equal(await card.locator('[data-base-path]').innerText(),'아직 선택한 폴더가 없습니다.');assert.equal(await toggle.getAttribute('aria-checked'),'true');
+ assert.equal(await page.evaluate(()=>FrommSaveFolder.asked(currentAccountScope(),'chat')),false,'each account is asked separately');
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.locator('[data-settings-tab="glass"]').click();
  const master=page.locator('#glassEnabled'),masterTrack=page.locator('.glass-switch-track');
@@ -155,6 +175,6 @@ try{
  await slider.press('Home');assert.equal(await slider.inputValue(),'0');
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');
  await page.locator('[data-settings-tab="general"]').click();
- await page.setViewportSize({width:390,height:844});assert.equal(await page.locator('.artist-save-folders').isVisible(),false,'mobile stays outside this feature');
- assert.deepEqual(errors,[]);await context.close();console.log('Grouped name-order roster/counts, truthful long paths, matched switch size, transparent rail and reflection, reversal, slider drag, keyboard, OFF/default and ON/override real writes, reload/group/account persistence, non-destructive reset, themes, reduced motion and mobile exclusion PASS');
+ await page.setViewportSize({width:390,height:844});assert.equal(await page.locator('.save-folder-settings').isVisible(),false,'mobile stays outside this feature');
+ assert.deepEqual(errors,[]);await context.close();console.log('Tab rows and paths, wrapped long names, non-destructive reset, matched switch size, transparent rail and reflection, reversal, slider drag, keyboard, first-save question, member OFF/ON real writes with numbered folder reuse, reload/account persistence, themes, reduced motion and mobile exclusion PASS');
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

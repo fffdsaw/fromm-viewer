@@ -65,30 +65,8 @@
 .theme-swatch-classic{background:linear-gradient(135deg,#171a21 50%,#ff5b73 50%)}
 
 @media(min-width:701px){
- #glassSettingsDialog .artist-save-folders{margin-top:22px;padding-top:22px;border-top:1px solid var(--theme-line)}
  #glassSettingsDialog .artist-folders-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
  #glassSettingsDialog .artist-folders-heading h3{margin:0}
- #glassSettingsDialog .artist-folder-group{margin-top:12px;border:1px solid var(--theme-line);border-radius:16px;background:var(--theme-soft);overflow:clip}
- #glassSettingsDialog .artist-folder-group summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 14px;cursor:pointer;list-style:none;font-size:14px;font-weight:650}
- #glassSettingsDialog .artist-folder-group summary::-webkit-details-marker{display:none}
- #glassSettingsDialog .artist-folder-group summary::after{content:'';width:7px;height:7px;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(45deg);flex:none;transition:transform 200ms}
- #glassSettingsDialog .artist-folder-group[open] summary::after{transform:rotate(225deg)}
- #glassSettingsDialog .artist-folder-group-name{display:flex;align-items:center;gap:8px;flex:1;min-width:0;overflow-wrap:anywhere}
- #glassSettingsDialog .artist-folder-count{font-weight:400;font-size:12px;color:var(--theme-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
- #glassSettingsDialog .artist-folder-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:16px 12px;border-top:1px solid var(--theme-line)}
- #glassSettingsDialog .artist-folder-copy{min-width:0}
- #glassSettingsDialog .artist-folder-row h4{margin:0 0 6px;font-size:14px}
- #glassSettingsDialog .artist-folder-path{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;min-width:0;color:var(--theme-muted)}
- #glassSettingsDialog .artist-folder-path[data-assigned="true"]{color:var(--theme-accent)}
- #glassSettingsDialog .artist-folder-path svg{width:16px;height:16px;flex:none}
- #glassSettingsDialog .artist-folder-path span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
- #glassSettingsDialog .artist-folder-choose{min-height:32px;padding:4px 12px;border-radius:999px;background:transparent}
- #glassSettingsDialog .artist-folder-more{display:grid;place-items:center;border:0;background:transparent;color:var(--theme-muted);font:inherit;cursor:pointer;height:32px;width:28px;padding:0}
- #glassSettingsDialog .artist-folder-more svg{display:block;width:16px;height:16px}
- #glassSettingsDialog .artist-folder-menu-wrap{position:relative}
- #glassSettingsDialog .artist-folder-menu{position:fixed;inset:auto;margin:0;z-index:1401;min-width:140px;border:1px solid var(--theme-line);border-radius:12px;padding:4px;background:var(--theme-card);box-shadow:0 4px 16px #0002}
- #glassSettingsDialog .artist-folder-menu button{display:block;width:100%;padding:10px;border:0;background:transparent;color:var(--theme-text);font:inherit;font-size:12px;cursor:pointer;border-radius:8px}
- #glassSettingsDialog .artist-folder-menu button:hover{background:var(--theme-selected)}
 }
 
 /* The master switch sets the visible scale for both switches on desktop. */
@@ -101,23 +79,23 @@
  --fromm-switch-glint:#fff;
 }
 .glass-switch-art{display:none}
-#glassSettingsDialog .artist-folder-switch{
+:is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch{
  position:relative;display:block;flex:none;width:44px;height:44px;border:0;padding:0;
  background:transparent;border-radius:999px;touch-action:manipulation;
 }
-#glassSettingsDialog .artist-folder-switch:not([data-glass-ready])::before,
-#glassSettingsDialog .artist-folder-switch:not([data-glass-ready])::after{
+:is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])::before,
+:is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])::after{
  content:'';position:absolute;top:50%;left:50%;translate:-50% -50%;border-radius:999px;
 }
-#glassSettingsDialog .artist-folder-switch:not([data-glass-ready])::before{
+:is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])::before{
  width:42px;height:24px;background:var(--fromm-switch-track-off);
 }
-#glassSettingsDialog .artist-folder-switch:not([data-glass-ready])[aria-checked="true"]::before{background:var(--fromm-switch-track-on)}
-#glassSettingsDialog .artist-folder-switch:not([data-glass-ready])::after{
+:is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])[aria-checked="true"]::before{background:var(--fromm-switch-track-on)}
+:is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])::after{
  left:calc(50% - 9px);width:18px;height:18px;background:var(--fromm-switch-thumb);
 }
-#glassSettingsDialog .artist-folder-switch:not([data-glass-ready])[aria-checked="true"]::after{left:calc(50% + 9px)}
-#glassSettingsDialog .artist-folder-switch:disabled{cursor:default;opacity:.5}
+:is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])[aria-checked="true"]::after{left:calc(50% + 9px)}
+:is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:disabled{cursor:default;opacity:.5}
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (not (forced-colors:active)){
  .glass-preference-switch{position:relative;display:grid;place-items:center;flex:none;width:44px;height:26px}
  #conversationStorageDialog label:has(> .glass-preference-switch){column-gap:18px}
@@ -166,24 +144,15 @@
  #glassSettingsDialog .glass-range[data-glass-ready] input:not(:disabled)::-moz-range-thumb{opacity:0}
 }
 
-@supports(interpolate-size:allow-keywords){
- #glassSettingsDialog .artist-folder-group{interpolate-size:allow-keywords}
- #glassSettingsDialog .artist-folder-group::details-content{block-size:0;overflow:clip;content-visibility:hidden;transition:block-size 200ms ease-out,content-visibility 200ms allow-discrete}
- #glassSettingsDialog .artist-folder-group[open]::details-content{block-size:auto;content-visibility:visible}
-}
 @media(forced-colors:active){
- #glassSettingsDialog .artist-folder-switch{outline:1px solid ButtonText}
- #glassSettingsDialog .artist-folder-switch:not([data-glass-ready])::after{display:none}
- #glassSettingsDialog .artist-folder-switch:not([data-glass-ready])::before{content:'OFF';color:ButtonText;background:ButtonFace}
- #glassSettingsDialog .artist-folder-switch:not([data-glass-ready])[aria-checked="true"]::before{content:'ON'}
+ :is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch{outline:1px solid ButtonText}
+ :is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])::after{display:none}
+ :is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])::before{content:'OFF';color:ButtonText;background:ButtonFace}
+ :is(#glassSettingsDialog,#saveFolderAskDialog) .artist-folder-switch:not([data-glass-ready])[aria-checked="true"]::before{content:'ON'}
 }
-@media(prefers-reduced-motion:reduce){#glassSettingsDialog .artist-folder-group::details-content,#glassSettingsDialog .artist-folder-group summary::after{transition:none}}
 
-#glassSettingsDialog .artist-folder-list{overflow:clip}
 
-#glassSettingsDialog .artist-folder-group-name svg{width:18px;height:18px;flex:none;color:var(--theme-accent)}
 
-#glassSettingsDialog .artist-folder-path:focus span{white-space:normal;overflow-wrap:anywhere}
 #glassSettingsDialog .artist-order-settings{margin:20px 0 24px}
 #glassSettingsDialog .artist-order-list{list-style:none;margin:12px 0 0;padding:0;border:1px solid var(--theme-line);border-radius:16px;background:var(--theme-soft);overflow:clip}
 #glassSettingsDialog .artist-order-row{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px;border-top:1px solid var(--theme-line);background:var(--theme-soft);cursor:grab;font-size:14px;user-select:none;touch-action:none}
@@ -195,3 +164,128 @@
 #glassSettingsDialog .artist-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 @media (prefers-reduced-motion:reduce){#glassSettingsDialog .artist-order-list.sorting .artist-order-row{transition:none}}
 #glassSettingsDialog .artist-order-empty{padding:14px;color:var(--theme-muted);font-size:13px}
+
+/* PC settings (user choices 나 + C, 2026-12-07): a wide window in the middle
+   with the categories on the left, the page behind dimmed and blurred, and a
+   preview built from what the glass sliders change on PC: the filter menu and
+   the save card over a photo, and the round scroll-top button (half
+   refraction). Touch layouts keep the earlier panel and the text preview. */
+#glassSettingsDialog :is(.settings-tab-icon,.glass-settings-where,.glass-preview-scene,.glass-preview-arrow){display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ html:has(#glassSettingsDialog[open]){overflow:hidden;scrollbar-gutter:auto}
+ #glassSettingsDialog[open]{display:grid;grid-template-columns:188px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "nav body" "nav actions";width:min(820px,calc(100vw - 48px));max-width:none;height:min(720px,calc(100dvh - 40px));max-height:none;box-shadow:0 24px 64px #0f233433,0 2px 8px #0f233414}
+ #glassSettingsDialog::backdrop{background:#1a2f4426;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+ :root[data-fromm-theme='classic'] #glassSettingsDialog::backdrop{background:#0000005c}
+ #glassSettingsDialog .glass-settings-head{grid-area:head;padding:18px 18px 12px 24px;border-bottom:0;background:transparent}
+ #glassSettingsDialog .settings-layout{display:contents}
+ #glassSettingsDialog .settings-categories{grid-area:nav;flex-direction:column;gap:4px;padding:4px 12px 16px;border-bottom:0;border-right:1px solid var(--theme-line);background:transparent}
+ #glassSettingsDialog .settings-categories button{flex:none;display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;text-align:left;font-size:14px;font-weight:600}
+ /* Accent mixed toward the text color keeps the selected label at AA on the selected fill. */
+ #glassSettingsDialog .settings-categories button[aria-selected="true"]{background:var(--theme-selected);color:color-mix(in srgb,var(--theme-accent) 75%,var(--theme-text));border-color:transparent;box-shadow:none}
+ #glassSettingsDialog .settings-tab-icon{display:block;width:18px;height:18px;flex:none}
+ #glassSettingsDialog .glass-settings-body{grid-area:body;padding:6px 24px 16px}
+ #glassSettingsDialog .glass-settings-actions{grid-area:actions;padding:12px 24px 18px;border-top:0;background:transparent}
+ #glassSettingsDialog .glass-settings-where{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px;font-size:12.5px;color:var(--theme-muted)}
+ #glassSettingsDialog .glass-where-chip{padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--theme-accent) 10%,transparent);color:color-mix(in srgb,var(--theme-accent) 75%,var(--theme-text));font-size:12px;font-weight:700}
+ #glassSettingsDialog .glass-settings-preview{display:block;height:208px;min-height:0;margin-bottom:14px;border:1px solid var(--theme-line);border-radius:16px;background:#93d6c0}
+ #glassSettingsDialog .glass-preview-pattern{display:none}
+ #glassSettingsDialog .glass-preview-scene{display:block;position:absolute;inset:0}
+ /* A synthetic photo: a pale sun and a hill whose edges show the bending. */
+ #glassSettingsDialog .glass-preview-photo{position:absolute;inset:0;background:radial-gradient(circle at 34% 46%,#f2f7ec 0 82px,#0000 83px),radial-gradient(ellipse 50% 46% at 62% 114%,#3e8a70 0 99%,#0000 100%),linear-gradient(160deg,#a3ddc9,#86cdb5)}
+ #glassSettingsDialog .glass-preview-menu{position:absolute;left:20px;top:36px;width:172px;display:flex;flex-direction:column;padding:6px;box-sizing:border-box;border:1px solid #ffffff70;border-radius:22px;background-color:rgb(255 255 255/.34)!important;box-shadow:inset 0 1px 0 #ffffffb0,inset 0 -1px 0 #ffffff30,0 18px 40px -18px #00000055,0 2px 8px #0000001a}
+ #glassSettingsDialog .glass-preview-menu>span{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 12px 0 14px;border-radius:14px;font-size:13.5px;font-weight:600;color:#111;text-shadow:0 0 10px #ffffffb0}
+ #glassSettingsDialog .glass-preview-menu>.glass-preview-on{background:color-mix(in srgb,currentColor 12%,transparent)}
+ #glassSettingsDialog .glass-preview-on::after{content:'\2713';font-weight:700;color:var(--theme-accent)}
+ #glassSettingsDialog .glass-preview-card{position:absolute;right:18px;bottom:18px;width:236px;display:flex;align-items:center;gap:10px;padding:11px 14px;box-sizing:border-box;border:1px solid #fff6;border-radius:18px;background-color:rgb(255 255 255/.41)!important;box-shadow:inset 0 1px 1px #fff8,0 8px 24px #0003;color:var(--theme-text);text-shadow:0 0 4px #fffc}
+ #glassSettingsDialog .glass-preview-card b{display:block;font-size:14px}
+ #glassSettingsDialog .glass-preview-card small{display:block;font-size:12px;color:var(--theme-muted)}
+ #glassSettingsDialog .glass-preview-ok{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:#2a8a5c;color:#fff;font-size:13px;font-weight:800;text-shadow:none}
+ :root[data-fromm-theme='classic'] #glassSettingsDialog .glass-preview-menu{background-color:rgb(24 26 31/.42)!important;border-color:#ffffff38}
+ :root[data-fromm-theme='classic'] #glassSettingsDialog .glass-preview-menu>span{color:#fff;text-shadow:0 0 10px #00000080}
+ :root[data-fromm-theme='classic'] #glassSettingsDialog .glass-preview-card{background-color:rgb(17 19 23/.52)!important;text-shadow:0 0 4px #000c}
+ #glassSettingsDialog .glass-preview-lens{display:grid;place-items:center;left:calc(34% + 38px);top:12px;width:44px;height:44px;box-sizing:border-box;border-radius:50%;color:var(--theme-text);box-shadow:inset 0 1px 1px #ffffff80,0 3px 12px #142b2520}
+ #glassSettingsDialog .glass-preview-arrow{display:block;position:relative;z-index:1;width:20px;height:20px}
+ #glassSettingsDialog .glass-preview-caption{position:absolute;left:12px;top:9px;padding:2px 9px;border-radius:999px;background:#1d3446e0;color:#fff;font-size:11.5px;font-weight:700}
+ #glassSettingsDialog [data-settings-panel="glass"] fieldset{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-transparency:reduce){
+ #glassSettingsDialog :is(.glass-preview-menu,.glass-preview-card){background-color:var(--theme-card)!important}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (forced-colors:active){
+ #glassSettingsDialog::backdrop{backdrop-filter:none}
+ #glassSettingsDialog :is(.glass-preview-photo,.glass-preview-menu,.glass-preview-card,.glass-preview-caption){background:Canvas!important;color:CanvasText;border-color:CanvasText;forced-color-adjust:none}
+ #glassSettingsDialog .settings-categories button[aria-selected="true"]{background:Highlight;color:HighlightText}
+}
+
+/* PC save locations: the base folder, a row per tab and the member switch
+   (user choice 다, 2026-12-07); the first save in a tab asks once. PC only,
+   in CSS too, so a resize hides it before the script's media listener runs. */
+#glassSettingsDialog .save-folder-settings{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){#glassSettingsDialog .save-folder-settings:not([hidden]){display:block}}
+@media(min-width:701px){
+ #glassSettingsDialog .save-folder-settings h3{margin-bottom:10px}
+ #glassSettingsDialog .save-folder-card{border:1px solid var(--theme-line);border-radius:16px;background:var(--theme-soft);overflow:clip}
+ #glassSettingsDialog .save-folder-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-top:1px solid var(--theme-line)}
+ #glassSettingsDialog .save-folder-row:first-child{border-top:0}
+ #glassSettingsDialog .save-folder-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:var(--theme-card);color:var(--theme-accent)}
+ #glassSettingsDialog .save-folder-icon svg{width:18px;height:18px}
+ #glassSettingsDialog .save-folder-copy{flex:1;min-width:0}
+ #glassSettingsDialog .save-folder-copy h4{margin:0 0 2px;font-size:14px}
+ #glassSettingsDialog .save-folder-copy p{margin:0;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+ #glassSettingsDialog [data-save-tab] [data-tab-path]{color:var(--theme-text);font-weight:600}
+ #glassSettingsDialog [data-save-tab][data-custom="true"] [data-tab-path]{color:var(--theme-accent)}
+ #glassSettingsDialog .save-folder-member{color:var(--theme-muted);font-weight:400}
+ #glassSettingsDialog .save-folder-note{margin:0;padding:8px 14px;border-top:1px solid var(--theme-line);font-size:12px}
+ #glassSettingsDialog .save-folder-change{min-height:32px;padding:4px 14px;border-radius:999px;flex:none}
+ #glassSettingsDialog .save-folder-reset{flex:none;padding:4px 6px;border:0;background:transparent;color:var(--theme-muted);font:inherit;font-size:12.5px;cursor:pointer;border-radius:8px}
+ #glassSettingsDialog .save-folder-reset:hover{color:var(--theme-text)}
+ #glassSettingsDialog .save-folder-legacy{margin:10px 2px 0;font-size:12px}
+}
+#saveFolderAskDialog[open]{display:flex;flex-direction:column;gap:14px;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:22px;box-sizing:border-box;border:1px solid var(--theme-line);border-radius:22px;background:var(--theme-card);color:var(--theme-text);box-shadow:0 24px 64px #0f233433,0 2px 8px #0f233414;font-family:inherit}
+#saveFolderAskDialog::backdrop{background:#1a2f4426;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+:root[data-fromm-theme='classic'] #saveFolderAskDialog::backdrop{background:#0000005c}
+#saveFolderAskDialog [hidden]{display:none!important}
+#saveFolderAskDialog .save-ask-head{display:flex;align-items:flex-start;gap:12px}
+#saveFolderAskDialog .save-ask-head>div{flex:1;min-width:0}
+#saveFolderAskDialog .save-ask-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--theme-soft);color:var(--theme-accent)}
+#saveFolderAskDialog .save-ask-icon svg{width:20px;height:20px}
+#saveFolderAskDialog h2{margin:2px 0 2px;font-size:17px}
+#saveFolderAskDialog p{margin:0;font-size:13px;color:var(--theme-muted)}
+#saveFolderAskDialog .save-ask-close{display:grid;place-items:center;width:34px;height:34px;flex:none;padding:0;border:1px solid var(--theme-line);border-radius:50%;background:var(--theme-card);color:var(--theme-text);cursor:pointer}
+#saveFolderAskDialog .save-ask-close svg{width:16px;height:16px}
+#saveFolderAskDialog .save-ask-card{border:1px solid var(--theme-line);border-radius:16px;background:var(--theme-soft);overflow:clip}
+#saveFolderAskDialog .save-ask-choice{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer}
+#saveFolderAskDialog .save-ask-choice+.save-ask-choice,#saveFolderAskDialog .save-ask-split{border-top:1px solid var(--theme-line)}
+#saveFolderAskDialog .save-ask-choice input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--theme-accent)}
+#saveFolderAskDialog .save-ask-choice b{display:block;font-size:14px}
+#saveFolderAskDialog .save-ask-choice em{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;background:var(--theme-accent);color:var(--theme-on-accent,#fff);font-size:11px;font-style:normal;font-weight:700;vertical-align:1px}
+#saveFolderAskDialog small{display:block;margin-top:2px;font-size:12px;color:var(--theme-muted)}
+#saveFolderAskDialog .save-ask-split{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px 8px 16px}
+#saveFolderAskDialog .save-ask-split b{font-size:14px}
+#saveFolderAskDialog .save-ask-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#saveFolderAskDialog .save-ask-confirm{min-height:40px;padding:8px 22px;border:1px solid var(--theme-accent);border-radius:999px;background:var(--theme-accent);color:var(--theme-on-accent,#fff);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+#saveFolderAskDialog :is(button,input):focus-visible{outline:2px solid var(--theme-accent);outline-offset:2px}
+@media(forced-colors:active){
+ #saveFolderAskDialog[open],#saveFolderAskDialog .save-ask-card{background:Canvas;color:CanvasText;border-color:CanvasText}
+ #saveFolderAskDialog::backdrop{backdrop-filter:none}
+ #saveFolderAskDialog .save-ask-choice em{background:Highlight;color:HighlightText}
+}
+
+/* Frosted panels as in the mockups (user report 2026-12-07: "the mockup is
+   slightly blurred"): the settings window and the save question let the page
+   show through, blurred, with see-through cards inside. 84% is the least
+   fill that keeps muted text at AA over the photo grid in all six palettes
+   (measured; the mockup's 74% fell to 4.2:1). Glass off, reduced
+   transparency and forced colors keep them solid. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (not (prefers-reduced-transparency:reduce)) and (not (forced-colors:active)){
+ :root:not(.glass-disabled) :is(#glassSettingsDialog,#saveFolderAskDialog)[open]{background:color-mix(in srgb,var(--theme-card) 84%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);border-color:#ffffffe6;box-shadow:0 18px 44px #203c5433,0 2px 6px #203c5414,inset 0 1px 0 #fff}
+ :root:not(.glass-disabled) :is(#glassSettingsDialog .save-folder-card,#glassSettingsDialog .artist-order-list,#glassSettingsDialog .theme-choices button,#saveFolderAskDialog .save-ask-card){background:color-mix(in srgb,var(--theme-card) 62%,transparent);border-color:#fffffff2;box-shadow:0 1px 3px #203c540f,inset 0 1px 0 #fff}
+ :root:not(.glass-disabled) #glassSettingsDialog .artist-order-row:not(.dragging){background:transparent}
+ :root:not(.glass-disabled) #glassSettingsDialog .theme-choices button[aria-pressed="true"]{background:color-mix(in srgb,var(--theme-selected) 70%,transparent)}
+ :root:not(.glass-disabled) :is(#glassSettingsDialog .glass-settings-close,#saveFolderAskDialog .save-ask-close){background:color-mix(in srgb,var(--theme-card) 50%,transparent);border-color:#fffffff2;box-shadow:0 2px 6px #203c541f,inset .9px 1.2px 1px #fff}
+ :root:not(.glass-disabled) #glassSettingsDialog .btn:not(.glass-settings-done){background:color-mix(in srgb,var(--theme-card) 70%,transparent)}
+ :root:not(.glass-disabled) #glassSettingsDialog .settings-categories{border-right-color:color-mix(in srgb,var(--theme-text) 9%,transparent)}
+ /* Classic is dark: a dark frost with its own rims instead of white ones. */
+ :root[data-fromm-theme='classic']:not(.glass-disabled) :is(#glassSettingsDialog,#saveFolderAskDialog)[open]{border-color:var(--theme-line);box-shadow:0 18px 44px #0007,inset 0 1px 0 #ffffff14}
+ :root[data-fromm-theme='classic']:not(.glass-disabled) :is(#glassSettingsDialog .save-folder-card,#glassSettingsDialog .artist-order-list,#glassSettingsDialog .theme-choices button,#saveFolderAskDialog .save-ask-card,#glassSettingsDialog .glass-settings-close,#saveFolderAskDialog .save-ask-close){border-color:var(--theme-line);box-shadow:inset 0 1px 0 #ffffff0f}
+}

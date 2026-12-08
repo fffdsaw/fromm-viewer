@@ -8,7 +8,23 @@
   const enabled=account=>{if(!activation.has(account)){let value=true;try{value=localStorage.getItem('fromm.artistFoldersEnabled.v1:'+account)!=='off';}catch{}activation.set(account,value);}return activation.get(account);};
   // Default keys stay unchanged; artist overrides use a disjoint structured key.
   const keyFor = (account, artist = '') => artist ? JSON.stringify(['artist', account, String(artist)]) : account;
-  window.addEventListener('storage',event=>{if(event.key?.startsWith('fromm.artistFoldersEnabled.v1:')){activation.clear();changed();}});
+  // Per-tab folders (user choice 2026-12-07): the base folder holds Chat, Artist,
+  // Live and Media; the first save in a tab asks once, with that path preselected,
+  // and a member folder (found by name, else created) can split each tab. Older
+  // per-artist folders stay stored but are no longer used for new saves.
+  const TABS = Object.freeze({chat: 'Chat', artist: 'Artist', live: 'Live', media: 'Media'});
+  const tabKey = (account, tab) => JSON.stringify(['tab', account, tab]);
+  const ASKED = 'fromm.saveTabsAsked.v1:', SPLIT = 'fromm.memberFolders.v1:';
+  const prefs = new Map();
+  const pref = key => {if (!prefs.has(key)) {let value = null;try {value = localStorage.getItem(key);} catch {}prefs.set(key, value);}return prefs.get(key);};
+  const setPref = (key, value) => {prefs.set(key, value);try {localStorage.setItem(key, value);} catch {}changed();};
+  const askedTabs = account => String(pref(ASKED + account) || '').split(',').filter(tab => TABS[tab]);
+  const isAsked = (account, tab) => askedTabs(account).includes(tab);
+  const markAsked = (account, tab) => {if (!isAsked(account, tab)) setPref(ASKED + account, [...askedTabs(account), tab].join(','));};
+  const memberSplit = account => pref(SPLIT + account) !== 'off';
+  // Where a returned folder sits (for notices) and where earlier saves went (to skip files saved there).
+  const paths = new WeakMap(), earlier = new WeakMap(), asking = new Map();
+  window.addEventListener('storage',event=>{if(event.key?.startsWith('fromm.artistFoldersEnabled.v1:')){activation.clear();changed();}if(event.key===null||event.key?.startsWith(ASKED)||event.key?.startsWith(SPLIT)){prefs.clear();changed();}});
   const changed = () => window.dispatchEvent(new Event('fromm-save-folder-change'));
   const database = new Promise(resolve => {
     try {
@@ -61,7 +77,118 @@
     if (saved) channel?.postMessage(account);
   }
 
+  async function forget(key) {
+    await ready;
+    folders.delete(key);changed();
+    const db = await database;
+    if (db) await new Promise(resolve => {
+      const transaction = db.transaction(storeName, 'readwrite');
+      transaction.oncomplete = transaction.onabort = resolve;
+      transaction.objectStore(storeName).delete(key);
+    });
+    channel?.postMessage(key);
+  }
+  const denied = () => new DOMException('저장 폴더 쓰기 권한을 허용하거나 설정에서 폴더를 다시 선택해주세요.', 'NotAllowedError');
+  // A member's folder inside a tab folder: the same name, the name after a
+  // numbering prefix ("1.하영"), or the only folder containing it; else a new one.
+  const safeName = name => String(name || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim().slice(0, 80);
+  const bare = name => name.normalize('NFC').replace(/^[\s\d._)\]-]+/, '').trim().toLowerCase();
+  async function memberFolder(parent, member) {
+    const want = safeName(member), target = want && bare(want);
+    if (!target) return parent;
+    const containing = [];
+    for await (const [name, handle] of parent.entries()) {
+      if (handle.kind !== 'directory') continue;
+      if (name.normalize('NFC') === want || bare(name) === target) return handle;
+      if (name.normalize('NFC').toLowerCase().includes(target)) containing.push(handle);
+    }
+    return containing.length === 1 ? containing[0] : parent.getDirectoryHandle(want, {create: true});
+  }
+  async function earlierFolders(account, artist, folder) {
+    const found = [];
+    for (const [handle, deep] of [[artist && folders.get(keyFor(account, artist)), true], [folders.get(account), false]]) {
+      if (!handle || found.some(item => item.folder === handle)) continue;
+      try {
+        if (typeof handle.isSameEntry === 'function' && await handle.isSameEntry(folder)) continue;
+        if (typeof handle.queryPermission === 'function' && await handle.queryPermission(mode) !== 'granted') continue;
+      } catch { continue; }
+      found.push({folder: handle, deep});
+    }
+    return found;
+  }
+  // One question at a time: a save that covers two tabs asks for each in turn,
+  // and cancelling one question cancels the questions queued behind it.
+  let askChain = Promise.resolve(), askAborts = 0;
+  function askTab(account, tab, member) {
+    const key = tabKey(account, tab);
+    if (!asking.has(key)) {
+      const aborts = askAborts;
+      const run = askChain.then(() => {if (askAborts !== aborts) throw new DOMException('저장을 취소했어요.', 'AbortError');return answerTab(account, tab, member);});
+      const guarded = run.catch(error => {if (error?.name === 'AbortError') askAborts++;throw error;});
+      askChain = guarded.catch(() => {});
+      asking.set(key, guarded.finally(() => asking.delete(key)));
+    }
+    return asking.get(key);
+  }
+  async function answerTab(account, tab, member) {
+    const key = tabKey(account, tab);
+    const ask = window.FrommSaveFolderAsk;
+    const answer = ask ? await ask({tab, folder: TABS[tab], base: folders.get(account)?.name || '', member: safeName(member), split: memberSplit(account)})
+      : {choice: 'recommended', split: memberSplit(account)};
+    if (answer.split !== memberSplit(account)) setPref(SPLIT + account, answer.split ? 'on' : 'off');
+    let root;
+    if (answer.choice === 'other') {
+      root = await window.showDirectoryPicker(mode);
+      await remember(key, root);
+      paths.set(root, [root.name]);
+    } else {
+      let base = folders.get(account);
+      if (base) {if (await base.requestPermission(mode) !== 'granted') throw denied();}
+      else {base = await window.showDirectoryPicker(mode);await remember(account, base);}
+      root = await base.getDirectoryHandle(TABS[tab], {create: true});
+      paths.set(root, [base.name, TABS[tab]]);
+    }
+    markAsked(account, tab);
+    return root;
+  }
+  async function openTab(account, tab, artist, member) {
+    const override = folders.get(tabKey(account, tab)), base = folders.get(account), target = override || base;
+    let root;
+    if (isAsked(account, tab) && target) {
+      // The permission request comes first, while the Save click still counts.
+      if (await target.requestPermission(mode) !== 'granted') throw denied();
+      root = override || await base.getDirectoryHandle(TABS[tab], {create: true});
+      paths.set(root, override ? [override.name] : [base.name, TABS[tab]]);
+    } else root = await askTab(account, tab, member);
+    const folder = member && memberSplit(account) ? await memberFolder(root, member) : root;
+    if (folder !== root) paths.set(folder, [...(paths.get(root) || [root.name]), folder.name]);
+    earlier.set(folder, await earlierFolders(account, artist, folder));
+    return folder;
+  }
+
   window.FrommSaveFolder = Object.freeze({
+    tabs: TABS,
+    asked: isAsked,
+    memberSplit,
+    setMemberSplit(account, value) {setPref(SPLIT + account, value ? 'on' : 'off');},
+    tabName(account, tab) {return folders.get(tabKey(account, tab))?.name || '';},
+    async describeTab(account, tab) {
+      await ready;
+      const override = folders.get(tabKey(account, tab)), base = folders.get(account);
+      if (!override) return [base?.name || '기본 폴더', TABS[tab]].join(' › ');
+      if (base && typeof base.resolve === 'function') try {const relative = await base.resolve(override);if (relative) return [base.name, ...relative].join(' › ');} catch {}
+      return override.name;
+    },
+    async chooseTab(account, tab) {
+      const folder = await window.showDirectoryPicker(mode);
+      await remember(tabKey(account, tab), folder);markAsked(account, tab);
+      return folder;
+    },
+    async useTabDefault(account, tab) {await forget(tabKey(account, tab));markAsked(account, tab);},
+    // Path parts for a folder this module returned, and folders earlier saves used.
+    path(folder) {return paths.get(folder) || null;},
+    earlier(folder) {return earlier.get(folder) || [];},
+    legacyArtistCount(account) {const prefix = JSON.stringify(['artist', account, '']).slice(0, -3);return [...folders.keys()].filter(key => key.startsWith(prefix)).length;},
     ready,
     enabled,
     setEnabled(account,value){activation.set(account,!!value);try{localStorage.setItem('fromm.artistFoldersEnabled.v1:'+account,value?'on':'off');}catch{}changed();},
@@ -75,18 +202,10 @@
     },
     async useDefault(account, artist) {
       if (!artist) return;
-      await ready;
-      const key = keyFor(account, artist);
-      folders.delete(key);changed();
-      const db = await database;
-      if (db) await new Promise(resolve => {
-        const transaction = db.transaction(storeName, 'readwrite');
-        transaction.oncomplete = transaction.onabort = resolve;
-        transaction.objectStore(storeName).delete(key);
-      });
-      channel?.postMessage(key);
+      await forget(keyFor(account, artist));
     },
-    async open(account, {change = false, artist = ''} = {}) {
+    async open(account, {change = false, artist = '', tab = '', member = ''} = {}) {
+      if (!change && TABS[tab]) return openTab(account, tab, artist, member);
       const key = keyFor(account, change||enabled(account)?artist:'');
       const remembered = !change && (folders.get(key) || folders.get(account));
       // Call the native API while this Save or Choose button still has user activation.

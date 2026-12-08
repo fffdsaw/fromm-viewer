@@ -14,16 +14,16 @@
      test/startup-preload.test.cjs checks this. -->
 <link rel="preload" as="script" href="web-startup.js?v=startup-20261203">
 <link rel="preload" as="style" href="glowme.css?v=rail-top-20261206">
-<link rel="preload" as="style" href="conversation.css?v=chat-settings-shade-20261127">
+<link rel="preload" as="style" href="conversation.css?v=chat-arrows-20261207">
 <link rel="preload" as="style" href="compact-player.css?v=controls-live-20261116">
-<link rel="preload" as="style" href="themes.css?v=edge-sticky-20261206">
-<link rel="preload" as="style" href="settings-panel.css?v=artist-order-drag-20261203">
-<link rel="preload" as="style" href="channel-photos.css?v=album-immersive-20261207">
+<link rel="preload" as="style" href="themes.css?v=chat-arrows-20261207">
+<link rel="preload" as="style" href="settings-panel.css?v=save-tabs-20261207">
+<link rel="preload" as="style" href="channel-photos.css?v=album-align-20261207">
 <link rel="preload" as="style" href="glowme-controls.css?v=rail-unread-20261207">
 <link rel="preload" as="style" href="card-preview.css?v=time-left-20261207">
 <link rel="preload" as="style" href="video-playlist.css?v=full-queue-20261117">
 <link rel="preload" as="script" href="web-video-download.js?v=pool-20261109">
-<link rel="preload" as="script" href="web-save-folder.js?v=artist-folders-20261126">
+<link rel="preload" as="script" href="web-save-folder.js?v=save-tabs-20261207">
 <link rel="preload" as="script" href="web-artists.js?v=artist-order-20261203">
 <link rel="preload" as="script" href="web-themes.js?v=controls-live-20261116">
 <link rel="preload" as="script" href="web-conversation-core.js?v=composer-20261109">
@@ -41,17 +41,17 @@
 <link rel="preload" as="script" href="web-video-playlist.js?v=replay-back-20261207">
 <link rel="preload" as="script" href="web-compact-player.js?v=card-preview-20261207">
 <link rel="preload" as="script" href="web-card-preview.js?v=card-length-fast-20261207">
-<link rel="preload" as="script" href="web-channel-photos.js?v=album-guard-20261207">
+<link rel="preload" as="script" href="web-channel-photos.js?v=save-tabs-20261207">
 <link rel="preload" as="script" href="web-pwa.js">
-<link rel="modulepreload" href="web-glass.js?v=rail-foot-glass-20261207" fetchpriority="low">
-<link rel="modulepreload" href="web-morph-menu.js?v=channel-group-20261206" fetchpriority="low">
-<link rel="modulepreload" href="web-glass-settings.js?v=artist-order-drag-20261203" fetchpriority="low">
+<link rel="modulepreload" href="web-glass.js?v=save-tabs-20261207" fetchpriority="low">
+<link rel="modulepreload" href="web-morph-menu.js?v=save-tabs-20261207" fetchpriority="low">
+<link rel="modulepreload" href="web-glass-settings.js?v=save-tabs-20261207" fetchpriority="low">
 <link rel="modulepreload" href="web-artist-folder-switch.js?v=glass-preferences-20261127" fetchpriority="low">
 <link rel="modulepreload" href="web-glass-material.js?v=droplet-sheet-20261126" fetchpriority="low">
 <link rel="modulepreload" href="web-rail-lens.js?v=continuous-lens-20261117" fetchpriority="low">
-<link rel="modulepreload" href="web-clear-controls.js?v=edge-light-20261203" fetchpriority="low">
-<link rel="modulepreload" href="web-glass-controls.js?v=rail-card-20261206" fetchpriority="low">
-<link rel="modulepreload" href="web-glass-light.js?v=rail-foot-glass-20261207" fetchpriority="low">
+<link rel="modulepreload" href="web-clear-controls.js?v=save-tabs-20261207" fetchpriority="low">
+<link rel="modulepreload" href="web-glass-controls.js?v=save-tabs-20261207" fetchpriority="low">
+<link rel="modulepreload" href="web-glass-light.js?v=save-tabs-20261207" fetchpriority="low">
 <script src="web-startup.js?v=startup-20261203"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d5f5f0">
@@ -1257,13 +1257,13 @@ body.download-marquee-active{user-select:none;cursor:default}
 </style>
 <link rel="stylesheet" href="glowme.css?v=rail-top-20261206">
 <script src="web-video-download.js?v=pool-20261109"></script>
-<script src="web-save-folder.js?v=artist-folders-20261126"></script>
+<script src="web-save-folder.js?v=save-tabs-20261207"></script>
 <script src="web-artists.js?v=artist-order-20261203"></script>
-<link rel="stylesheet" href="conversation.css?v=chat-settings-shade-20261127">
+<link rel="stylesheet" href="conversation.css?v=chat-arrows-20261207">
 <link rel="stylesheet" href="compact-player.css?v=controls-live-20261116">
-<link rel="stylesheet" href="themes.css?v=edge-sticky-20261206">
-<link rel="stylesheet" href="settings-panel.css?v=artist-order-drag-20261203">
-<link rel="stylesheet" href="channel-photos.css?v=album-immersive-20261207">
+<link rel="stylesheet" href="themes.css?v=chat-arrows-20261207">
+<link rel="stylesheet" href="settings-panel.css?v=save-tabs-20261207">
+<link rel="stylesheet" href="channel-photos.css?v=album-align-20261207">
 <link rel="stylesheet" href="glowme-controls.css?v=rail-unread-20261207">
 <link rel="stylesheet" href="card-preview.css?v=time-left-20261207">
 <script src="web-themes.js?v=controls-live-20261116"></script>
@@ -5824,6 +5824,11 @@ function postDownloadNames(post,extension=".ts"){
 }
 
 async function existingPostDownload(directory,names){
+  // PC tab folders: a post saved earlier in the base or a former per-artist folder counts too.
+  for(const dir of [directory,...(window.FrommSaveFolder?.earlier?.(directory)||[]).map(item=>item.folder)])if(await existingPostDownloadIn(dir,names))return true;
+  return false;
+}
+async function existingPostDownloadIn(directory,names){
   for(const name of new Set([names.filename,names.legacy])){
     // The native folder lookup rejects overlong historical names before it can report a missing file.
     if(new TextEncoder().encode(name).length>255)continue;
@@ -5854,7 +5859,7 @@ async function createReplayDownloadSink(post){
 
 async function createArtistVideoDownloadSink(post){
   if(!supportsDirectorySave())return {};
-  try{return {directory:await openViewerSaveFolder(undefined,saveArtistForPost(post))};}
+  try{return {directory:await openViewerSaveFolder(undefined,saveArtistForPost(post),"artist",saveMemberForPost(post))};}
   catch(error){if(error?.name==="AbortError")return null;throw error;}
 }
 
@@ -9171,7 +9176,7 @@ async function saveSelectedPosts(){
   const failures=[];
   try{
     if(supportsDirectorySave()){
-      try{directoryForPost=await prepareViewerSaveFolders(items);directory=directoryForPost(items[0]);}
+      try{directoryForPost=await prepareViewerSaveFolders(items,scope.kind);directory=directoryForPost(items[0]);}
       catch(e){if(e?.name==="AbortError") return; throw e;}
     }
     for(let i=0;i<items.length;i++){
@@ -11530,7 +11535,7 @@ let activeViewerNotice=null;
 // success notice shows the last one, how many more, and the folder (PC).
 let savedFileLog={count:0,existing:0,last:null,lastExisting:null,at:0};
 function saveFolderLabel(...directories){
-  const names=directories.map(dir=>typeof dir==="string"?dir:dir?.name).filter(Boolean);
+  const names=directories.flatMap(dir=>typeof dir==="string"?[dir]:window.FrommSaveFolder?.path?.(dir)||[dir?.name]).filter(Boolean);
   return [...new Set(names)].join(" › ")||"다운로드 폴더";
 }
 function noteSavedFile(name,{folder="",detail="",existing=false}={}){
@@ -11685,7 +11690,7 @@ function backupTypeFromFilename(name){
   return "";
 }
 
-async function collectExistingMediaStems(dirHandle,index,depth=0,current=()=>true){
+async function collectExistingMediaStems(dirHandle,index,depth=0,current=()=>true,descend=null){
   if(!dirHandle) return;
   if(depth>24) throw new Error("백업 폴더가 너무 깊어 기존 파일 검사를 완료하지 못했습니다.");
   const pending=new Set();
@@ -11709,6 +11714,7 @@ async function collectExistingMediaStems(dirHandle,index,depth=0,current=()=>tru
         pending.add(task);
         if(pending.size>=4) await Promise.race(pending);
       }else if(handle?.kind==="directory"){
+        if(descend&&!descend(name)) continue;
         await Promise.all(pending);
         if(failure) throw failure;
         await collectExistingMediaStems(handle,index,depth+1,current);
@@ -11722,6 +11728,9 @@ async function existingMediaNames(root,items,current=()=>true){
   const index={all:new Set(),byType:{image:new Set(),video:new Set(),sound:new Set()}};
   // Fresh tree scan every click; any unreadable part fails closed before download.
   await collectExistingMediaStems(root,index,0,current);
+  // PC tab folders: files saved before them, in the base folder (its own type
+  // folders only) or a former per-artist folder, still count as saved.
+  for(const {folder,deep} of window.FrommSaveFolder?.earlier?.(root)||[])await collectExistingMediaStems(folder,index,0,current,deep?null:name=>/^(audio|photos|videos)$/i.test(name));
   return index;
 }
 
@@ -12039,17 +12048,26 @@ function saveArtistForPost(post){
   const matches=subscribedSaveArtists().filter(artist=>canonical ? directory.find(artist.name,group)?.key===canonical : directory.normalize(artist.name)===directory.normalize(post._artistAuthor));
   return matches.length===1?matches[0].id:"";
 }
-function openViewerSaveFolder(options,artist=state.filter!=="live"?String(state.room?.hostChatRoomId||state.room?.id||""):""){
-  if(viewerDesktop.matches && window.FrommSaveFolder)return window.FrommSaveFolder.open(currentAccountScope(),{artist});
+// PC saves go into a folder per tab inside the base folder (user choice 2026-12-07):
+// Chat, Artist (channel posts by an artist), Live (Replay) and Media (other channel
+// photos and videos), each optionally split by member. Touch layouts keep the picker.
+function saveMemberName(id){return id?subscribedSaveArtists().find(artist=>artist.id===String(id))?.name||"":"";}
+function saveTabForPost(post,kind){return kind==="replay"?"live":post?._artistPostId!=null||post?._artistAuthor?"artist":"media";}
+function saveMemberForPost(post){return saveMemberName(saveArtistForPost(post))||String(post?._artistAuthor||"").trim();}
+function openViewerSaveFolder(options,artist=state.filter!=="live"?String(state.room?.hostChatRoomId||state.room?.id||""):"",tab=state.filter!=="live"?"chat":"",member){
+  if(viewerDesktop.matches && window.FrommSaveFolder)return window.FrommSaveFolder.open(currentAccountScope(),{artist,tab,member:member??saveMemberName(artist)});
   return window.showDirectoryPicker(options ?? (viewerDesktop.matches?{mode:"readwrite"}:undefined));
 }
 
 // Resolve every configured batch destination during the original trusted click.
 // Only handles are selected here: existing writers, filenames and duplicate checks stay intact.
-async function prepareViewerSaveFolders(posts){
-  const scopes=new Map(),postScopes=new Map(),artistFor=post=>{const artist=saveArtistForPost(post);return viewerDesktop.matches&&window.FrommSaveFolder?.name(currentAccountScope(),artist)?artist:"";};
-  for(const post of posts){const artist=artistFor(post);postScopes.set(post,artist);if(!scopes.has(artist))scopes.set(artist,openViewerSaveFolder(undefined,artist));}
-  const resolved=new Map(await Promise.all([...scopes].map(async([artist,promise])=>[artist,await promise])));
+async function prepareViewerSaveFolders(posts,kind="channel"){
+  const tabbed=viewerDesktop.matches&&!!window.FrommSaveFolder,scopes=new Map(),postScopes=new Map();
+  for(const post of posts){
+    const tab=saveTabForPost(post,kind),member=tab==="media"?"":saveMemberForPost(post),key=tabbed?JSON.stringify([tab,member]):"";
+    postScopes.set(post,key);if(!scopes.has(key))scopes.set(key,openViewerSaveFolder(undefined,saveArtistForPost(post),tab,member));
+  }
+  const resolved=new Map(await Promise.all([...scopes].map(async([key,promise])=>[key,await promise])));
   return post=>resolved.get(postScopes.get(post));
 }
 function supportsDirectorySave(){
@@ -12625,7 +12643,7 @@ autoConnectSaved();
 <script src="web-video-playlist.js?v=replay-back-20261207"></script>
 <script src="web-compact-player.js?v=card-preview-20261207"></script>
 <script src="web-card-preview.js?v=card-length-fast-20261207"></script>
-<script src="web-channel-photos.js?v=album-guard-20261207"></script>
+<script src="web-channel-photos.js?v=save-tabs-20261207"></script>
 <script>
 (function () {
   // The background-sync experiment belongs to mobile devices only.
@@ -12638,6 +12656,6 @@ autoConnectSaved();
 })();
 </script>
 <script src="web-pwa.js"></script>
-<script type="module" src="web-glass.js?v=rail-foot-glass-20261207"></script>
+<script type="module" src="web-glass.js?v=save-tabs-20261207"></script>
 </body>
 </html>

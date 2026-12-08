@@ -1,9 +1,10 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {autoAnswerSaveFolder}=require('./helpers/save-folder-ask.cjs');
 (async()=>{const server=await serve(),browser=await chromium.launch();try{
  for(const width of [1440,390]){
-  const {page:p,context,errors}=await open(browser,server.url,{width,height:900});
+  const {page:p,context,errors}=await open(browser,server.url,{width,height:900});autoAnswerSaveFolder(p);
   let active=0,peak=0;const counted=new Set();
   await p.route('**/*',async route=>{
    let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));

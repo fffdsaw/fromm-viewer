@@ -1,4 +1,11 @@
-## Replay host memory removed — 2026-12-08 Korea (latest)
+## PRs #195 and #196 merged and deployed — 2026-12-08 Korea (latest)
+
+- PR #195 (album slide "가" + press on close/arrows, head `6e58d9d`) merged as `6d4dc21` with the user's approval ("응 병합배포까지해줘"). One CI job (`Conversation / chromium`) was cancelled at the 15-minute limit in its "Chromium" install step before any test ran; it passed on re-run, so all 10 checks were green at merge.
+- PR #196 (Replay host memory removed, head `0e78983`) merged as `e65a312` with the user's approval ("응 그것도 병합배포까지 해줘"). First CI run: `Download / chromium` cancelled in the "Chromium" install step; `Conversation / chromium` failed once in `conversation-rich-media-live` ("late mixed-media layout drift 1060px at 1440"). Both passed on re-run (all 10 green). Locally that test failed 1 of 4 runs on the branch (at 900) and passed 2 of 2 on `main`; the change does not touch chat rendering, so it is treated as a flaky check worth watching.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `6d4dc21` and on `e65a312` (the production page itself cannot be fetched from this container). The branch was fast-forwarded to `e65a312`.
+- Waiting on the user: how the album slide and the pressed arrows/close look on their Windows Chrome.
+
+## Replay host memory removed — 2026-12-08 Korea
 
 - User request after PR #195: "그 이후 라이브 누가했는지 저장하는거 없애줘" (remove PR #194's LIVE host memory; the user sorts Replays by hand).
 - `index.html`: `noteLiveHosts` calls in `renderLiveEntrances` and `probeLiveIndicator`, and `liveHostsKey`, `liveHostsRead`, `noteLiveHosts`, `rememberLiveHosts`, `liveHostName` are gone; `saveMemberForPost` is back to its pre-#194 one-liner, so every PC Replay save goes to `Live` (no member folder). Rooms stored before (`localStorage` `fromm.liveHosts.v1:*`) are removed once when the page loads.

@@ -80,6 +80,8 @@
   const actions=audio.closest('.media-wrap')?.querySelector('.media-actions');
   if(actions?.querySelector('.chat-sound-download'))root.append(actions);
   audio.closest('.bubble')?.classList.add('chat-sound-bubble');
+  // PC: the bubble's waveform (or a voice card's icon) opens the voice in the enlarged view.
+  window.FrommLightboxBrowse?.decorate?.(root);
   const item={audio,root,src:audio.getAttribute('src'),loaded:!!audio.getAttribute('src'),duration:NaN,position:0,visible:false,attempted:false,activated:false,timer:0,events:new AbortController(),play:root.querySelector('.chat-audio-play'),time:root.querySelector('output'),seek:root.querySelector('.chat-audio-seek'),mute:root.querySelector('.chat-audio-mute'),volume:root.querySelector('.chat-audio-level'),error:root.querySelector('.chat-audio-error')};
   items.set(audio,item);roots.set(root,item);watchRemoval();
   const on=(el,name,handler)=>el.addEventListener(name,handler,{signal:item.events.signal});

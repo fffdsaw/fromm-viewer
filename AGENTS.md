@@ -1,5 +1,9 @@
 # Fromm Viewer development instructions
 
+## Communication
+
+- 사용자에게 보내는 모든 답변, 진행 알림, 짧은 상태 메시지는 반드시 한국어로 쓴다(영어 금지). 기술 용어는 쉽게 풀어서 설명한다. (Always reply to the user in Korean, including short status updates.)
+
 ## Repository and data
 
 - The production repository is `https://github.com/fffdsaw/fromm-viewer`; the production site is `https://fffdsaw.github.io/fromm-viewer/`.

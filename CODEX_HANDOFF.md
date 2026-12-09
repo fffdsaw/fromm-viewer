@@ -1,4 +1,12 @@
-## PC 크게 보기: browse, kind filter, voice card, save, zoom, 대화에서 보기 — 2026-12-09 Korea (latest)
+## PR #197 merged and deployed — 2026-12-09 Korea (latest)
+
+- With the user's approval ("CI 끝나면 병합배포까지 해줘"), PR #197 (head `24261cb`, all 10 CI checks green) merged into `main` as `f91e602`; the branch was fast-forwarded to it.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `f91e602` (the production page itself cannot be fetched from this container).
+- Contents: PC 크게 보기 (`71f7e9a`), the `conversation-controls` expectation for the waveform button (`b27d685`), the Korean-reply rule in `AGENTS.md` (`4ee9ab2`), and `shell-assets.cjs` serving the new files (`24261cb`). Details in the entry below.
+- Before merging, the rest of the Channel videos workflow's browser list was also run here: 38 of 38 passed (`card-preview`, `video-quality` and `video-startup` with hls.js 1.5.18 taken from the npm registry via `HLS_TEST_SCRIPT_PATH`, since the CDN they fetch from is blocked in this container).
+- Waiting on the user: how the enlarged view, the voice card and the bubble entry look and feel on their Windows Chrome.
+
+## PC 크게 보기: browse, kind filter, voice card, save, zoom, 대화에서 보기 — 2026-12-09 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PRs #195/#196 (merged, deployed). User request "크게 보기 개선", PC only (`min-width:701px`, hover, fine pointer); phones keep the plain lightbox. Mockups were shown first; choices: voice entry 가안 (the bubble's small waveform is the button), real waveform shape only on the big card ("작은카드는 그대로두고 큰버전만 파형 바뀌게"), the album glass ("유리효과 잊지말구"), and 대화에서 보기 keeps the search ("그대로두기").
 - New `web-lightbox-browse.js` (`window.FrommLightboxBrowse`) and `lightbox-browse.css`, both `?v=lightbox-browse-20261209`, with preload hints:

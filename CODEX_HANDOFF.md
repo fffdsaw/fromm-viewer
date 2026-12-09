@@ -1,4 +1,11 @@
-## PC 크게 보기: voice card no longer jumps, glass kind chips, save sheet 폴더 열기 — 2026-12-09 Korea (latest)
+## PR #198 merged and deployed — 2026-12-09 Korea (latest)
+
+- With the user's approval ("지금하는작업 끝나구 같이 병합배포해줘"), PR #198 (head `bd09369`, all 10 CI checks green) merged into `main` as `99aced4`; the branch was fast-forwarded to it.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `99aced4` (the production page itself cannot be fetched from this container).
+- Contents: photo slide waits for the photo and neighbours are prepared ahead (`3dbb082`), voice card jump fix, glass kind chips, save sheet glass X and 폴더 열기 (`beb51d7`), and the X keeping its old 32px footprint after the CI font wrap (`bd09369`). Details in the entries below.
+- Waiting on the user: how the enlarged view moves, the chips and 폴더 열기 feel on their Windows Chrome.
+
+## PC 크게 보기: voice card no longer jumps, glass kind chips, save sheet 폴더 열기 — 2026-12-09 Korea
 
 - Same branch and PR #198, on top of `ff56c28`. User reply to the mockups and the first fix: "1.c안으로 가고 ○는 빼고 켜짐 ✓ 표시는 체크되는에니메이션 넣어주고 하나씩떨어지면 유리효과 넣어주고 / 2.가안인데 폴더열기 테두리만 없애고 텍스트만 누를수있게 간격도 너무 가깝지않게", then "넘길 때 밀렸다 돌아오는 현상 은 음성카드만 그러던데 pr198에서 고친거지? 그럼 지금하는작업 끝나구 같이 병합배포해줘".
 - Voice card jump (not fixed by `3dbb082`; a separate cause): the leaving copy of the voice card kept the card's own `position:relative` because `#imageLightbox.lightbox-browse .lbx-sound` (1,2,0) outranked `#imageLightbox .lbx-ghost` (1,1,0). The copy then took space in the layout, pushed the next item aside and let it jump back when the copy was removed. The copy rule is now `#imageLightbox.lightbox-browse .lbx-ghost.lbx-ghost` (always `position:fixed`). Photos and videos were not affected (their copies have no stronger position rule).

@@ -11522,14 +11522,16 @@ async function downloadSingleMedia(m,button=null){
 // One item from its own ↓ (chat bubble, media card, lightbox 저장; user request 2026-12-09): the artist's media
 // follows the folder save like the bulk save (tab folders, first-save question, existing-file skip). Fans' media
 // and browsers without folder access keep the browser download.
-async function saveSingleMedia(m,button=null){
+// keepSelection: the enlarged view leaves the selection alone; a card or bubble ↓ clears its own item from the
+// selection once saved, as its browser download always did.
+async function saveSingleMedia(m,button=null,{keepSelection=false}={}){
   if(button?.getAttribute("aria-busy")==="true") return null;
   if(!supportsDirectorySave()||!isArtist(m)){
     await downloadSingleMedia(m,button);
     return button?.dataset.downloadPhase==="handed-off"?{ok:1,skipped:0,failures:[],browser:true}:null;
   }
   if(state.mediaBulkSaving||state.postBulkSaving){showSaveNotice("다른 저장이 끝나면 다시 눌러 주세요.");return null;}
-  return saveSelectedToFolder({selected:new Set([String(m?.messageId??m?.id??"")]),single:true,button});
+  return saveSelectedToFolder({selected:new Set([String(m?.messageId??m?.id??"")]),single:true,button,confirm:!keepSelection});
 }
 
 function positionSaveResultSheet(){
@@ -12290,7 +12292,7 @@ async function saveSelectedDirect(){
 
 // single: the lightbox's 저장 saves one item with the same folder rules and existing-file skip,
 // leaving the selection and the bulk save button alone. Returns {ok,skipped,failures} when it ran.
-async function saveSelectedToFolder({selected:only=null,single=false,button:feedback=null}={}){
+async function saveSelectedToFolder({selected:only=null,single=false,button:feedback=null,confirm=!single}={}){
   if(state.mediaBulkSaving || state.postBulkSaving) return null;
   const selected=new Set(only || state.selected),current=mediaSaveSession();
   if(!selectedMediaForSave(selected).length){
@@ -12332,7 +12334,7 @@ async function saveSelectedToFolder({selected:only=null,single=false,button:feed
     for(const result of prepared) if(result.status==="rejected") throw result.reason;
     const items=prepared[0].value,existing=prepared[1].value;
     const {pending,skipped} = splitExistingItems(items,existing);
-    for(const m of skipped){if(!single)confirmDownloadSelection("media",m);noteSavedFile(baseName(m),{folder:saveFolderPlace(root,mediaFolder(m.type)),detail:`${mediaLocationLabel(normType(m.type))} · ${dateKey(m)}`,existing:true});}
+    for(const m of skipped){if(confirm)confirmDownloadSelection("media",m);noteSavedFile(baseName(m),{folder:saveFolderPlace(root,mediaFolder(m.type)),detail:`${mediaLocationLabel(normType(m.type))} · ${dateKey(m)}`,existing:true});}
     state.lastSaveRoot=root;
     state.lastSaveCurrent=current;
 
@@ -12343,7 +12345,7 @@ async function saveSelectedToFolder({selected:only=null,single=false,button:feed
       return {ok:0,skipped:skipped.length,failures:[]};
     }
 
-    const result=await runMediaSaveBatch(pending,root,saveBtn,current,{confirm:!single,feedback});
+    const result=await runMediaSaveBatch(pending,root,saveBtn,current,{confirm,feedback});
     if(current()){
       if(!result.failures.length && !single)window.FrommGlowME?.showBulkSaveDone?.();
       showSaveResult(result.ok,result.failures,items.length,skipped.length);

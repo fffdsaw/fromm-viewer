@@ -130,7 +130,9 @@ async function selectionSize(page) {
       await page.evaluate(() => {state.filter = 'media'; state.selected.clear(); render(); scrollTo(0,0);});
       const photo=page.locator('.media-card:has(img)').first();
       await photo.locator('img').click();assert.equal(await selectionSize(page),1);
-      const [saved]=await Promise.all([page.waitForEvent('download'),photo.locator('.card-download').click()]);
+      // With folder access an artist's ↓ follows the folder save (lightbox-browse covers it); this checks the browser download.
+      await page.evaluate(()=>{window.__folderPicker=window.showDirectoryPicker;delete window.showDirectoryPicker;});
+      const [saved]=await Promise.all([page.waitForEvent('download'),photo.locator('.card-download').click()]);await page.evaluate(()=>{if(window.__folderPicker)window.showDirectoryPicker=window.__folderPicker;});
       assert.ok(fs.readFileSync(await saved.path(),'utf8').includes('<svg'));
       await page.waitForFunction(()=>state.selected.size===0);
       await page.locator('#saveResultClose').click();await page.locator('#saveResultModal').waitFor({state:'hidden'});

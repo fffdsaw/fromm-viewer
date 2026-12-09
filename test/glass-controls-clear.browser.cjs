@@ -37,7 +37,9 @@ async function rail(page){return page.locator('.rail-lens-surface').evaluate(e=>
    }
    await p.locator('#scrollTopBtn').click();await p.waitForFunction(()=>scrollY<2);
   }
-  const download=p.waitForEvent('download');await p.locator('.card-download').first().click();assert.ok(fs.statSync(await(await download).path()).size>0,'native download still returns fixture bytes');
+  // With folder access an artist's ↓ follows the folder save (lightbox-browse covers it); this checks the browser download.
+  await p.evaluate(()=>{window.__folderPicker=window.showDirectoryPicker;delete window.showDirectoryPicker;});
+  const download=p.waitForEvent('download');await p.locator('.card-download').first().click();assert.ok(fs.statSync(await(await download).path()).size>0,'native download still returns fixture bytes');await p.evaluate(()=>{if(window.__folderPicker)window.showDirectoryPicker=window.__folderPicker;});
   if(output){fs.mkdirSync(output,{recursive:true});await p.screenshot({path:path.join(output,'clear-'+config.width+'.png')});}
   await p.emulateMedia({reducedMotion:'reduce'});await plain(p,'.card-download');await p.emulateMedia({forcedColors:'active'});await p.waitForFunction(()=>FrommFixedGlass.snapshot.count===0);await p.emulateMedia({forcedColors:'none'});await p.emulateMedia({reducedMotion:'no-preference'});await p.waitForTimeout(160);await plain(p,'.card-download');assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();console.log(config.width+': six palettes, native actions, immediate CSS droplets/zero optical maps, pointer glint, independent presets and accessibility PASS');
  }

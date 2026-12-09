@@ -277,7 +277,7 @@
   const key=keyOf(m);s.busy=key;paintSave();
   let saved=false;
   try{
-   const result=await saveSingleMedia(m,saveButton);
+   const result=await saveSingleMedia(m,saveButton,{keepSelection:true});
    saved=!!result&&!result.failures.length&&result.ok+result.skipped>0;
   }finally{
    if(s.busy===key)s.busy='';

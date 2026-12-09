@@ -197,6 +197,7 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   await filter.click();await page.waitForFunction(()=>!document.querySelector('.morph-menu-content.morph-menu-lbx.is-open'));
   assert.equal(await filter.getAttribute('aria-expanded'),'false');
   // The top row is 40px high, on one middle line.
+  await page.mouse.move(720,450);await page.waitForFunction(()=>!document.querySelector('[data-lbx="filter"]').getAnimations().length);await page.waitForTimeout(250); // off the hover swell
   const tops=await page.evaluate(()=>['[data-lbx="filter"]','[data-lbx="goto"]','[data-lbx="save"]','#lightboxClose'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [Math.round(r.height),Math.round(r.top+r.height/2)];}));
   assert.deepEqual(tops,[[40,42],[40,42],[40,42],[40,42]]);
   await closeLightbox(page);
@@ -386,14 +387,26 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   const stored=await files();assert.equal(stored.length,1,stored.join());assert.match(stored[0],/^Lightbox-fixture\/Chat\//);
   r=await press('p2');assert.match(r.text,/기존 파일 1개는 이미 저장되어 있습니다/);assert.ok(r.phases.includes('done'),r.phases.join());
   assert.deepEqual(await files(),stored,'nothing written twice');
+  // A media card's ↓ does the same and, as its browser download did, takes its own item out of the selection.
+  // (p0: its name cannot be taken for the earlier photo's under the legacy numbering the existing-file check also reads.)
+  await page.evaluate(()=>setFilter('media'));await page.waitForTimeout(300);
+  await page.evaluate(()=>{state.selected=new Set(['p1','p0']);render();});
+  const cardDl=await page.evaluateHandle(()=>mediaCardForMessage(state.messages.find(x=>x.messageId==='p0')).querySelector('.card-download'));
+  await page.evaluate(b=>{b.scrollIntoView({block:'center'});window.__phases=[];new MutationObserver(()=>window.__phases.push(b.dataset.downloadPhase||'')).observe(b,{attributes:true,attributeFilter:['data-download-phase']});b.click();},cardDl);
+  await sheet.waitFor();const cardText=(await sheet.textContent()).replace(/\s+/g,' ');assert.match(cardText,/새로 저장 1개/,cardText);
+  await page.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
+  assert.ok(await page.evaluate(()=>window.__phases.includes('active')&&window.__phases.includes('done')),await page.evaluate(()=>window.__phases.join()));
+  const afterCard=await files();assert.equal(afterCard.length,2,afterCard.join());assert.ok(afterCard.every(f=>f.startsWith('Lightbox-fixture/')),afterCard.join());
+  assert.deepEqual(await page.evaluate(()=>[...state.selected]),['p1'],'the saved card leaves the selection');
+  await page.evaluate(()=>{state.selected.clear();setFilter('all');});await page.waitForTimeout(300);
   // Fans' bubbles and cards have no ↓; a fan photo saved from the enlarged view stays a browser download.
   assert.equal(await page.locator('#timeline [data-message-id="f1"] .dl').count(),0);
   await openPhoto(page,'f1');
   const download=page.waitForEvent('download');await page.locator('[data-lbx="save"]').click();
   assert.ok(fs.statSync(await (await download).path()).size>0);
-  assert.deepEqual(await files(),stored,'a fan photo is not written to the folder');
+  assert.deepEqual(await files(),afterCard,'a fan photo is not written to the folder');
   assert.deepEqual(errors,[]);await context.close();
-  console.log('1440 chat ↓: artist media into the folder with ring/✓ and skip; fan photo from the enlarged view as a browser download PASS');
+  console.log('1440 chat ↓: artist media into the folder with ring/✓ and skip, card ↓ too (selection cleared); fan photo from the enlarged view as a browser download PASS');
  }
  {
   // Phones keep the plain lightbox and the decorative waveform.

@@ -137,7 +137,14 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   await page.keyboard.press('Shift+ArrowLeft');
   assert.ok(await page.evaluate(()=>document.querySelector('.lbx-sound audio').currentTime)<0.5,'Shift+← seeks back 5 s');
   await page.evaluate(()=>document.activeElement.blur());
+  // Leaving the voice card: its copy floats above the layout, so the photo coming in is never pushed aside and
+  // does not jump back when the copy goes (user report 2026-12-09). Its place without the slide's own shift is fixed.
+  await page.evaluate(()=>{window.__shift=[];const img=document.querySelector('#lightboxImage');
+   const frame=()=>{if(document.querySelector('#imageLightbox').dataset.lbxShows==='image'&&!img.hidden){const ghost=document.querySelector('#imageLightbox .lbx-ghost'),m=new DOMMatrixReadOnly(getComputedStyle(img).transform);window.__shift.push({left:img.getBoundingClientRect().left-m.m41,ghost:ghost?getComputedStyle(ghost).position:''});}window.__shiftFrame=requestAnimationFrame(frame);};frame();});
   await key(page,'ArrowRight');
+  const shift=await page.evaluate(()=>{cancelAnimationFrame(window.__shiftFrame);return {frames:window.__shift,rest:document.querySelector('#lightboxImage').getBoundingClientRect().left};});
+  assert.ok(shift.frames.some(f=>f.ghost),'the voice card left as a copy');
+  assert.ok(shift.frames.every(f=>Math.abs(f.left-shift.rest)<1&&(!f.ghost||f.ghost==='fixed')),'the photo is never pushed aside: '+JSON.stringify(shift.frames.find(f=>Math.abs(f.left-shift.rest)>=1||f.ghost&&f.ghost!=='fixed')));
   assert.equal(await page.evaluate(()=>{const a=document.querySelector('.lbx-sound audio');return a.paused&&!a.getAttribute('src');}),true,'the voice stops on move');
   for(let i=0;i<5;i++)await key(page,'ArrowRight');
   assert.deepEqual([(await debug(page)).index,await page.locator('[data-lbx="next"]').isDisabled()],[5,true],'no wrap after the last item');
@@ -147,11 +154,18 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   assert.deepEqual(await page.evaluate(()=>{const {shape,prepared,...rest}=FrommLightboxBrowse.debug();return rest;}),{index:3,total:4,kind:'image',chips:true,kinds:{image:true,video:true,sound:false},zoom:1});
   assert.equal(await caption(page),'테스트 아티스트 · 2026-10-09 19:55 · 4 / 4');
   assert.deepEqual(JSON.parse(await page.evaluate(k=>localStorage.getItem(k),scope)),{image:true,video:true,sound:false});
+  // Chips (choice C without ○): each its own glass droplet, standing apart; a ✓ only on the kinds that are on.
+  await page.mouse.move(720,450);await page.waitForTimeout(500); // off the hover swell
+  const chips=await page.locator('.lbx-kind').evaluateAll(list=>list.map(b=>{const r=b.getBoundingClientRect(),check=b.querySelector('.lbx-check');
+   return {name:b.textContent,left:r.left,right:r.right,height:r.height,rim:!!b.querySelector(':scope>.glass-edge-light'),blur:getComputedStyle(b).backdropFilter,check:check.getBoundingClientRect().width,drawn:parseFloat(getComputedStyle(check.querySelector('svg')).strokeDashoffset)};}));
+  assert.deepEqual(chips.map(c=>[c.name,c.check,c.drawn]),[['사진',16,0],['영상',16,0],['음성',0,1]]);
+  assert.ok(chips.every((c,i)=>c.height===48&&c.rim&&/blur/.test(c.blur)&&(i===0||c.left-chips[i-1].right>=9)),'separate glass chips: '+JSON.stringify(chips));
   await page.locator('.lbx-kind[data-lbx-kind="image"]').click();await settle(page);
   assert.deepEqual([(await debug(page)).kind,(await debug(page)).total],['video',1],'no next item: the previous one');
   await page.locator('.lbx-kind[data-lbx-kind="video"]').click();
   assert.equal(await page.locator('.lbx-note').textContent(),'하나는 켜 두어야 해요');assert.equal((await debug(page)).kinds.video,true);
   await page.locator('.lbx-kind[data-lbx-kind="image"]').click();
+  assert.ok(await page.evaluate(()=>document.querySelector('.lbx-kind[data-lbx-kind="image"] .lbx-check svg').getAnimations().some(a=>a.transitionProperty==='stroke-dashoffset')),'the ✓ draws itself in');
   assert.deepEqual(await page.locator('.lbx-kind').evaluateAll(b=>b.map(x=>x.getAttribute('aria-pressed'))),['true','true','false']);
   await closeLightbox(page);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarGutter),'stable');
@@ -190,10 +204,21 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
    if(await ask.isVisible()){await ask.locator('[name="saveAskChoice"][value="recommended"]').check();await ask.locator('.save-ask-confirm').click();}
    await sheet.waitFor();
    assert.equal(await onTop(page),true,'the save notice shows above the dark view');
+   // PC notice (choice 가): a glass close mark, and 폴더 열기 as plain text apart from the folder line; it opens the
+   // file window at the folder that holds the file.
+   const look=await page.evaluate(()=>{const more=document.querySelector('#saveResultFileMore').getBoundingClientRect(),open=document.querySelector('#saveResultOpenFolder'),o=open.getBoundingClientRect(),cs=getComputedStyle(open),close=document.querySelector('#saveResultClose');
+    return {shown:!open.hidden&&o.width>0,gap:o.left-more.right,border:cs.borderTopWidth,background:cs.backgroundColor,closeRim:!!close.querySelector(':scope>.glass-edge-light'),closeBlur:getComputedStyle(close).backdropFilter};});
+   assert.ok(look.shown&&look.gap>=16&&look.border==='0px'&&look.background==='rgba(0, 0, 0, 0)'&&look.closeRim&&/blur/.test(look.closeBlur),JSON.stringify(look));
+   await page.locator('#saveResultOpenFolder').click();await page.waitForFunction(()=>window.__startIn);
+   // A file found already saved is named without its extension in the notice.
+   assert.equal(await page.evaluate(async()=>{const name=document.querySelector('#saveResultFileName').textContent;for await(const entry of window.__startIn.keys())if(entry===name||entry.startsWith(name+'.'))return true;return false;}),true,'the file window starts in the folder that holds the file');
+   await page.evaluate(()=>{window.__startIn=null;});
    const text=await sheet.textContent();await shot(page,'1440-saved');
    await page.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
    return text;
   }
+  // The Windows file window cannot be driven here: record where it would start, then cancel as a person would.
+  await page.evaluate(()=>{window.showOpenFilePicker=async options=>{window.__startIn=options.startIn;throw new DOMException('closed','AbortError');};});
   let text=await saved();
   assert.equal(await save.textContent(),'저장됨');assert.equal(await page.locator('#imageLightbox.open').count(),1);
   const files=()=>page.evaluate(async()=>{const out=[];async function walk(dir,prefix){for await(const [name,handle] of dir.entries()){if(handle.kind==='directory')await walk(handle,prefix+name+'/');else out.push(prefix+name);}}await walk(await navigator.storage.getDirectory(),'');return out.sort();});

@@ -165,14 +165,14 @@ async function saveChannelPhotoContents(post,{directory,current,index=null,onPro
       if(directory){
         const handle=await channelPhotoSaveHandle(directory,filename,blob,current);
         if(!current())break;
-        if(!handle){skipped++;window.FrommSavedFiles?.note(filename,{folder:window.FrommSavedFiles.folder(directory),detail:'채널 사진',existing:true});onPhoto?.();continue;}
+        if(!handle){skipped++;window.FrommSavedFiles?.note(filename,{folder:window.FrommSavedFiles.place(directory),detail:'채널 사진',existing:true});onPhoto?.();continue;}
         writable=await handle.createWritable();if(!current())throw new Error('SESSION_CHANGED');
         await writable.write(blob);if(!current())throw new Error('SESSION_CHANGED');await writable.close();writable=null;
       }else{
         const objectUrl=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=filename;anchor.hidden=true;document.body.append(anchor);anchor.click();anchor.remove();
         setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);if(indexes.length>1)await sleep(450);
       }
-      ok++;window.FrommSavedFiles?.note(filename,{folder:window.FrommSavedFiles.folder(directory),detail:'채널 사진'});onPhoto?.();
+      ok++;window.FrommSavedFiles?.note(filename,{folder:window.FrommSavedFiles.place(directory),detail:'채널 사진'});onPhoto?.();
     }catch{try{await writable?.abort();}catch{}failed++;}
   }
   const complete=current()&&ok+skipped===indexes.length&&failed===0;

@@ -41,12 +41,20 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
   const watchAsk=()=>page.evaluate(()=>{const ask=window.FrommSaveFolderAsk;window.askCalls=[];window.FrommSaveFolderAsk=options=>{askCalls.push(options);return ask(options);};});
   const ask=page.locator('#saveFolderAskDialog');
   const click=()=>page.locator('[data-channel-photo-download="folder-photo"]').click();
-  async function result(message){
+  async function result(message,folder){
    const sheet=page.locator('#saveResultModal');await sheet.waitFor();
    assert.match(await sheet.locator('#saveResultSummary').textContent(),message);
+   const open=sheet.locator('#saveResultOpenFolder');
+   if(folder){
+    // PC folder saves offer 폴더 열기: the file window starts in the folder the photo went to (closing it changes nothing).
+    await page.evaluate(()=>{window.openCalls=[];window.showOpenFilePicker=async options=>{openCalls.push(options.startIn?.name);throw new DOMException('closed','AbortError');};});
+    await open.click();await page.waitForFunction(()=>openCalls.length===1);
+    assert.deepEqual(await page.evaluate(()=>openCalls),[folder]);
+    assert.equal(await sheet.isVisible(),true,'opening the folder keeps the sheet');
+   }else if(folder===null)assert.equal(await open.isVisible(),false,'no 폴더 열기 without a saved file');
    await sheet.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
   }
-  async function save(message){await click();await result(message);assert.equal(await ask.isVisible(),false);}
+  async function save(message,folder){await click();await result(message,folder);assert.equal(await ask.isVisible(),false);}
   async function settings(){
    await page.evaluate(()=>FrommGlowME.setRailOpen(true));
    await page.locator('#glassSettingsBtn').click();
@@ -68,11 +76,11 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
   await page.waitForFunction(()=>!state.postBulkSaving);
   assert.deepEqual(await page.evaluate(()=>pickerCalls),[]);assert.equal(detailCalls,0,'a closed question requests nothing');
   assert.equal(await page.evaluate(()=>FrommSaveFolder.asked(currentAccountScope(),'media')),false);
-  await click();await ask.waitFor();await ask.locator('.save-ask-confirm').click();await result(/저장 완료/);
+  await click();await ask.waitFor();await ask.locator('.save-ask-confirm').click();await result(/저장 완료/,'Media');
   assert.deepEqual(await page.evaluate(()=>pickerCalls),[{mode:'readwrite',active:true}],'the base folder picker keeps the confirm click');
   let files=await list(['Pictures-fixture','Media']);assert.equal(files.length,1);assert.match(files[0].text,/<svg/);
   assert.deepEqual(await list(['Pictures-fixture']),[],'the base folder itself stays tidy');
-  await save(/기존 파일/);
+  await save(/기존 파일/,'Media');
   assert.equal(await page.evaluate(()=>pickerCalls.length),1);assert.equal(await page.evaluate(()=>askCalls.length),2,'asked once per tab, then never again');
   await page.reload();await seed(page);await channelPhoto();
   await page.evaluate(()=>FrommSaveFolder.ready);await watchAsk();
@@ -81,7 +89,7 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
   assert.deepEqual(await page.evaluate(()=>permissionCalls),[{name:'Pictures-fixture',mode:'readwrite',active:true}]);
   const fetched=detailCalls;
   await page.evaluate(()=>{window.writePermission='denied';});
-  await save(/쓰기 권한/);
+  await save(/쓰기 권한/,null);
   assert.equal(detailCalls,fetched,'denying permission stops the save before requesting media');
   assert.equal(await page.evaluate(()=>pickerCalls.length),0);
   await page.evaluate(()=>{window.writePermission='granted';window.folderName='Changed-fixture';});

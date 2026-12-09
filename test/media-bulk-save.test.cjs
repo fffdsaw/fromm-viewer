@@ -93,6 +93,7 @@ function setup(options = {}) {
   const context = vm.createContext({
     viewerDesktop: {matches:true}, syncDownloadSelection(){},
     noteSavedFile: (name, options) => savedNotes.push({name, ...options}), saveFolderLabel: (...dirs) => dirs.map(dir => typeof dir === 'string' ? dir : dir?.name).filter(Boolean).join(' › '),
+    saveFolderPlace: (...dirs) => ({label: dirs.map(dir => typeof dir === 'string' ? dir : dir?.name).filter(Boolean).join(' › '), handle: null, below: []}),
     state, Set, Map, String, Number, Math, Date, Promise, Uint8Array, ArrayBuffer, Blob,
     TextDecoder, AbortController, DOMException,
     setTimeout: (callback, delay) => delay === 30000 ? setImmediate(callback) : setTimeout(callback, delay), clearTimeout,

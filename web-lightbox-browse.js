@@ -26,9 +26,11 @@
  };
  // Glass rims follow the pointer through web-glass-light.js (it lights every .glass-edge-light).
  const RIM='<span class="glass-edge-light" aria-hidden="true"></span>';
+ // The ✓ of a kind that is on; pathLength lets the stroke draw itself in from 1 to 0.
+ const CHECK='<span class="lbx-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>';
  const bars=()=>Array.from({length:BARS},()=>'<i></i>').join('');
  const chrome=document.createElement('div');chrome.className='lbx-chrome';
- chrome.innerHTML=`<div class="lbx-kinds lbx-glass" role="group" aria-label="볼 종류">${RIM}${KINDS.map(k=>`<button class="lbx-kind" type="button" data-lbx-kind="${k}" aria-pressed="true">${LABELS[k]}</button>`).join('')}</div>`+
+ chrome.innerHTML=`<div class="lbx-kinds" role="group" aria-label="볼 종류">${KINDS.map(k=>`<button class="lbx-kind" type="button" data-lbx-kind="${k}" aria-pressed="true">${RIM}${CHECK}<span>${LABELS[k]}</span></button>`).join('')}</div>`+
   `<div class="lbx-actions"><button class="lbx-button lbx-glass" type="button" data-lbx="goto">${RIM}${ICONS.chat}<span>대화에서 보기</span></button>`+
   `<button class="lbx-button lbx-glass" type="button" data-lbx="save">${RIM}<span class="lbx-save-icon">${ICONS.save}</span><span class="lbx-save-label">저장</span></button></div>`+
   `<button class="lbx-arrow lbx-glass" type="button" data-lbx="prev" aria-label="이전 미디어">${RIM}${ICONS.prev}</button>`+

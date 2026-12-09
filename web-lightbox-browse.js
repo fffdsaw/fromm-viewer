@@ -18,21 +18,22 @@
  const ICONS={
   prev:svg('<path d="m15 5-7 7 7 7"/>'),next:svg('<path d="m9 5 7 7-7 7"/>'),
   chat:svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
-  save:svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),saved:svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   minus:svg('<path d="M6 12h12"/>'),plus:svg('<path d="M12 6v12M6 12h12"/>'),
   play:svg('<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>'),
   pause:svg('<rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/>'),
-  expand:svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>')
+  expand:svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
+  filter:svg('<path d="M4 6.5h16M7 12h10M10 17.5h4"/>')
  };
  // Glass rims follow the pointer through web-glass-light.js (it lights every .glass-edge-light).
  const RIM='<span class="glass-edge-light" aria-hidden="true"></span>';
- // The ✓ of a kind that is on; pathLength lets the stroke draw itself in from 1 to 0.
- const CHECK='<span class="lbx-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>';
  const bars=()=>Array.from({length:BARS},()=>'<i></i>').join('');
  const chrome=document.createElement('div');chrome.className='lbx-chrome';
- chrome.innerHTML=`<div class="lbx-kinds" role="group" aria-label="볼 종류">${KINDS.map(k=>`<button class="lbx-kind" type="button" data-lbx-kind="${k}" aria-pressed="true">${RIM}${CHECK}<span>${LABELS[k]}</span></button>`).join('')}</div>`+
+ // 필터 (user choice 나안, 2026-12-09): one capsule whose text never changes opens the Channel-style glass menu
+ // (web-morph-menu.js) with 사진/영상/음성 to tick; a dot shows while some kind is off. 저장 is a round button
+ // with the chat ↓ feedback (arrow → ring → ✓), so neither changes width.
+ chrome.innerHTML=`<button class="lbx-filter lbx-glass" type="button" data-lbx="filter" aria-haspopup="menu" aria-expanded="false">${RIM}${ICONS.filter}<span>필터</span><span class="lbx-filter-dot" aria-hidden="true"></span></button>`+
   `<div class="lbx-actions"><button class="lbx-button lbx-glass" type="button" data-lbx="goto">${RIM}${ICONS.chat}<span>대화에서 보기</span></button>`+
-  `<button class="lbx-button lbx-glass" type="button" data-lbx="save">${RIM}<span class="lbx-save-icon">${ICONS.save}</span><span class="lbx-save-label">저장</span></button></div>`+
+  `<button class="lbx-round lbx-glass" type="button" data-lbx="save" aria-label="저장" title="저장">${RIM}${downloadFeedbackIcon()}</button></div>`+
   `<button class="lbx-arrow lbx-glass" type="button" data-lbx="prev" aria-label="이전 미디어">${RIM}${ICONS.prev}</button>`+
   `<button class="lbx-arrow lbx-glass" type="button" data-lbx="next" aria-label="다음 미디어">${RIM}${ICONS.next}</button>`+
   `<div class="lbx-zoom lbx-glass" role="group" aria-label="사진 확대">${RIM}<button type="button" data-lbx="zoom-out" aria-label="축소">${ICONS.minus}</button><output>100%</output><button type="button" data-lbx="zoom-in" aria-label="확대">${ICONS.plus}</button></div>`+
@@ -43,7 +44,9 @@
   `<button class="lbx-sound-play" type="button" aria-label="음성 재생">${ICONS.play}</button><p class="lbx-sound-error" role="status" hidden></p><audio preload="none" hidden></audio></div>`;
  box.append(chrome);
  const q=selector=>chrome.querySelector(selector);
- const kindsGroup=q('.lbx-kinds'),prevButton=q('[data-lbx="prev"]'),nextButton=q('[data-lbx="next"]'),saveButton=q('[data-lbx="save"]'),gotoButton=q('[data-lbx="goto"]');
+ // The saved ✓ draws itself in (pathLength 1 → dash offset 1 to 0).
+ q('[data-lbx="save"] .download-feedback-check').setAttribute('pathLength','1');
+ const filterButton=q('[data-lbx="filter"]'),prevButton=q('[data-lbx="prev"]'),nextButton=q('[data-lbx="next"]'),saveButton=q('[data-lbx="save"]'),gotoButton=q('[data-lbx="goto"]');
  const zoomGroup=q('.lbx-zoom'),zoomOut=q('[data-lbx="zoom-out"]'),zoomIn=q('[data-lbx="zoom-in"]'),zoomLabel=q('.lbx-zoom output'),note=q('.lbx-note');
  const sound=q('.lbx-sound'),wave=q('.lbx-wave'),audio=q('.lbx-sound audio'),playButton=q('.lbx-sound-play'),soundError=q('.lbx-sound-error');
  const timeCurrent=q('[data-lbx-time="current"]'),timeTotal=q('[data-lbx-time="total"]');
@@ -93,6 +96,9 @@
   const ready=!!url&&!!warm.get(url)?.ready;
   // A slide still running ends first, so the leaving copy starts from where the item rests.
   endSlide();
+  // The save button belongs to the item in view: a finished ring or ✓ of the previous one goes.
+  if(!session.busy)setDownloadButtonFeedback(saveButton);
+  saveButton.classList.remove('lbx-save-draw');
   const ghost=dir&&!reduceMotion.matches?makeGhost():null;
   resetZoom();stopSound();
   navigating=true;
@@ -122,13 +128,14 @@
  function closed(){
   if(navigating||!session)return;
   session=null;endSlide();resetZoom();stopSound();hideNote();warmAround();
+  if(filterButton.getAttribute('aria-expanded')==='true')window.FrommMorphMenus?.close(false,true);
+  setDownloadButtonFeedback(saveButton);saveButton.classList.remove('lbx-save-draw');
   box.classList.remove('lightbox-browse','lightbox-sound','lbx-zoomed','lbx-dragging');delete box.dataset.lbxShows;
   sound.hidden=true;closeButton.querySelector('.glass-edge-light')?.remove();
  }
  function paint(){
   const m=current();if(!m)return;
-  kindsGroup.hidden=!session.chips;
-  for(const button of kindsGroup.querySelectorAll('[data-lbx-kind]'))button.setAttribute('aria-pressed',String(!!session.kinds[button.dataset.lbxKind]));
+  paintFilter();
   prevButton.disabled=session.index<=0;nextButton.disabled=session.index>=session.list.length-1;
   zoomGroup.hidden=kindOf(m)!=='image';
   paintSave();
@@ -137,12 +144,17 @@
   // While a photo's original loads, the lightbox shows its own loading text and sets the caption after.
   if(session&&!(box.dataset.lbxShows==='image'&&image.hidden))caption.textContent=captionFor(current());
  }
+ function paintFilter(){
+  const on=KINDS.filter(k=>session.kinds[k]),all=on.length===KINDS.length;
+  filterButton.hidden=!session.chips;filterButton.classList.toggle('lbx-filtered',!all);
+  filterButton.setAttribute('aria-label',all?'필터: 모두 보기':`필터: ${on.map(k=>LABELS[k]).join('·')}만 보기`);
+ }
  function paintSave(){
   const m=current();if(!m)return;
   const key=keyOf(m),busy=session.busy===key,saved=session.saved.has(key);
   saveButton.disabled=!!session.busy;saveButton.dataset.lbxState=busy?'busy':saved?'saved':'';
-  saveButton.querySelector('.lbx-save-icon').innerHTML=saved&&!busy?ICONS.saved:ICONS.save;
-  saveButton.querySelector('.lbx-save-label').textContent=busy?'저장 중…':saved?'저장됨':'저장';
+  // While the ring shows, the feedback owns the label and puts the plain one back when it ends.
+  if(!saveButton.dataset.downloadPhase){const label=saved?'저장됨':'저장';saveButton.title=label;saveButton.setAttribute('aria-label',label);}
  }
  function press(button){
   if(!button||button.disabled)return;
@@ -233,34 +245,45 @@
 
  // Kind filter (전체 대화 and 미디어 only): one kind stays on; turning off the one in view moves on.
  function toggleKind(kind){
-  if(!session?.chips||stale())return;
+  if(!session?.chips||stale())return false;
   const s=session,on=KINDS.filter(k=>s.kinds[k]);
-  if(s.kinds[kind]&&on.length===1){showNote('하나는 켜 두어야 해요');return;}
+  if(s.kinds[kind]&&on.length===1){showNote('하나는 켜 두어야 해요');return false;}
   refresh();
   const m=current(),kinds={...s.kinds,[kind]:!s.kinds[kind]},list=listFor(s,kinds),index=list.findIndex(x=>keyOf(x)===keyOf(m));
-  if(index>=0){s.kinds=kinds;saveKinds(kinds);s.list=list;s.index=index;paint();paintCaption();return;}
+  if(index>=0){s.kinds=kinds;saveKinds(kinds);s.list=list;s.index=index;paint();paintCaption();return {...kinds};}
   const keys=new Set(list.map(keyOf));
   const after=s.list.slice(s.index+1).find(x=>keys.has(keyOf(x))),target=after||s.list.slice(0,s.index).reverse().find(x=>keys.has(keyOf(x)));
-  if(!target){showNote('남은 종류는 불러온 항목이 없어요');return;}
+  if(!target){showNote('남은 종류는 불러온 항목이 없어요');return false;}
   s.kinds=kinds;saveKinds(kinds);s.list=list;s.index=list.findIndex(x=>keyOf(x)===keyOf(target));
   show(after?1:-1);
+  return {...kinds};
  }
+ // The menu stays open while ticking; a click outside only folds it (it does not also close the view).
+ function openFilter(){
+  if(!session?.chips||stale())return;
+  window.FrommMorphMenus?.press(filterButton,()=>({label:'볼 종류',multi:true,skinClass:'morph-menu-lbx',
+   items:KINDS.map(k=>({value:k,label:LABELS[k],selected:!!session.kinds[k]})),onToggle:toggleKind}));
+ }
+ let foldClick=false;
+ window.addEventListener('pointerdown',event=>{
+  foldClick=filterButton.getAttribute('aria-expanded')==='true'&&!filterButton.contains(event.target)&&!event.target.closest?.('.morph-menu-content');
+ },true);
+ window.addEventListener('click',event=>{if(foldClick&&box.contains(event.target)){event.stopPropagation();event.preventDefault();}foldClick=false;},true);
 
- // Save only the item in view: the bulk save's folder rules and existing-file skip, without the selection.
+ // Save only the item in view, as the chat ↓ does (saveSingleMedia): the artist's media follows the folder save.
  async function saveCurrent(){
   const s=session,m=current();
   if(!s||!m||s.busy)return;
   const key=keyOf(m);s.busy=key;paintSave();
+  let saved=false;
   try{
-   if(supportsDirectorySave()&&isArtist(m)){
-    const result=await saveSelectedToFolder({selected:new Set([idOf(m)]),single:true});
-    if(result&&!result.failures.length&&result.ok+result.skipped>0)s.saved.add(key);
-   }else{
-    await downloadSingleMedia(m,saveButton);
-    if(saveButton.dataset.downloadPhase==='handed-off')s.saved.add(key);
-   }
+   const result=await saveSingleMedia(m,saveButton);
+   saved=!!result&&!result.failures.length&&result.ok+result.skipped>0;
   }finally{
    if(s.busy===key)s.busy='';
+   if(saved)s.saved.add(key);
+   // Saved: the ring gives way to a ✓ that draws itself in and stays for this item.
+   if(saved&&session===s&&keyOf(current())===key){setDownloadButtonFeedback(saveButton);saveButton.classList.add('lbx-save-draw');}
    if(session===s)paintSave();
   }
  }
@@ -440,7 +463,7 @@
  // Controls.
  prevButton.addEventListener('click',()=>move(-1));
  nextButton.addEventListener('click',()=>move(1));
- kindsGroup.addEventListener('click',event=>{const button=event.target.closest('[data-lbx-kind]');if(button)toggleKind(button.dataset.lbxKind);});
+ filterButton.addEventListener('click',openFilter);
  saveButton.addEventListener('click',()=>{void saveCurrent();});
  gotoButton.addEventListener('click',()=>{
   const id=idOf(current());
@@ -455,7 +478,7 @@
   // The view covers the page, so keys from what opened it (a double-clicked gallery card keeps focus) browse
   // too; another dialog or notice on top keeps its own keys.
   if(!box.contains(target)&&target.closest?.('dialog,[popover]'))return;
-  if(target.closest?.('input,select,textarea,[contenteditable="true"],[role="slider"]'))return;
+  if(target.closest?.('input,select,textarea,[contenteditable="true"],[role="slider"],.morph-menu-content'))return;
   event.preventDefault();event.stopPropagation();
   const dir=event.key==='ArrowLeft'?-1:1;
   if(event.shiftKey){seekBy(dir*5);return;}

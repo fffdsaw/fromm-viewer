@@ -260,6 +260,19 @@
  .morph-menu-content.morph-menu-vertical.is-open button:nth-child(n+4){animation-delay:130ms}
 }
 @keyframes morph-item-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* Multi-select (PC lightbox 필터): ticked rows keep the darker pill and their ✓ draws itself in on the right
+   (and out again); the menu stays open, and a row that may not be turned off shakes. */
+.morph-menu-content.morph-menu-multi button[aria-checked='true']::after{content:none}
+.morph-menu-content.morph-menu-multi .morph-check{display:grid;flex:none;width:18px;height:18px;color:var(--theme-accent)}
+.morph-menu-content.morph-menu-multi .morph-check svg{width:18px;height:18px}
+.morph-menu-content.morph-menu-multi .morph-check path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .16s ease-in}
+.morph-menu-content.morph-menu-multi [aria-checked='true'] .morph-check path{stroke-dashoffset:0;transition:stroke-dashoffset .34s cubic-bezier(.3,0,.2,1) .04s}
+@media(prefers-reduced-motion:no-preference){
+ .morph-menu-content.morph-menu-multi.is-open button.morph-refused:nth-child(n){animation:morph-refused .32s}
+}
+@keyframes morph-refused{20%,60%{translate:-4px 0}40%,80%{translate:4px 0}}
+@media(prefers-reduced-motion:reduce){.morph-menu-content.morph-menu-multi .morph-check path{transition:none}}
+@media(forced-colors:active){.morph-menu-content.morph-menu-multi [aria-checked='true'] .morph-check{color:HighlightText}}
 .morph-menu-skin.morph-menu-glass[data-glass-material='convex']{
  background-color:rgb(255 255 255/.22)!important;
  border-color:#fff6;

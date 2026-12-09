@@ -1,0 +1,118 @@
+/* PC enlarged view (web-lightbox-browse.js, user request 2026-12-09). The glass is the PC channel album's
+   (channel-photos.css): the page dims and blurs behind, the controls float as clear droplets with a bright
+   rim that turns toward the pointer. Phones never get these classes and keep the plain lightbox. */
+.lbx-chrome,.lightbox-entry-icon{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ #imageLightbox.lightbox-browse{
+  --lbx-glass:#ffffff14;--lbx-rim:#ffffff99;--edge-gain:.55;
+  --lbx-drop:inset calc(var(--edge-x,-.6)*-1.5px) calc(var(--edge-y,-.8)*-1.5px) 1px rgb(255 255 255/calc(var(--edge-a,.6)*1.5*var(--edge-gain))),inset calc(var(--edge-x,-.6)*1px) calc(var(--edge-y,-.8)*1px) 1px -.25px rgb(255 255 255/calc(var(--edge-a,.6)*.6*var(--edge-gain))),0 4px 16px #0005;
+  padding:84px 104px;box-sizing:border-box;background:#07080bd9;
+  backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2);
+ }
+ /* Like the channel album: the page's reserved scrollbar gutter would stay as a light strip on the right. */
+ html.image-lightbox-open:has(#imageLightbox.lightbox-browse){scrollbar-gutter:auto}
+ #imageLightbox.lightbox-browse .lbx-chrome{display:contents}
+ #imageLightbox.lightbox-browse .lbx-chrome [hidden]{display:none!important}
+ #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose,#lightboxCaption){
+  background:var(--lbx-glass)!important;border:1px solid var(--lbx-rim)!important;box-shadow:var(--lbx-drop);color:#fff!important;
+  backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-sizing:border-box;
+ }
+ /* With the PC glass light on, the moving rim (.glass-edge-light) replaces the resting one. */
+ :root.glass-light.pc-layout #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose){box-shadow:0 4px 16px #0005}
+ #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose) button{font:inherit}
+
+ /* Top: kinds on the left; 대화에서 보기 · 저장 · × on the right, all 48px high and 18px/28px in from the edges. */
+ #imageLightbox.lightbox-browse .lbx-kinds{position:fixed;top:18px;left:28px;z-index:3;display:flex;gap:4px;padding:3px;border-radius:999px}
+ #imageLightbox.lightbox-browse .lbx-kind{position:relative;height:40px;min-width:56px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:#fff;font-size:15px;font-weight:650;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff40}
+ #imageLightbox.lightbox-browse .lbx-kind:not([aria-pressed="true"]):hover{background:#ffffff1f}
+ #imageLightbox.lightbox-browse .lbx-kind[aria-pressed="true"]{background:var(--theme-accent);color:var(--theme-on-accent,#fff);box-shadow:none}
+ #imageLightbox.lightbox-browse .lbx-actions{position:fixed;top:18px;right:84px;z-index:3;display:flex;gap:8px}
+ #imageLightbox.lightbox-browse .lbx-button{position:relative;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 18px;border-radius:999px;font-size:15px;font-weight:650;white-space:nowrap;cursor:pointer}
+ #imageLightbox.lightbox-browse .lbx-button svg{flex:none;width:18px;height:18px}
+ #imageLightbox.lightbox-browse .lbx-save-icon{display:grid}
+ #imageLightbox.lightbox-browse .lbx-button:disabled{cursor:default}
+ #imageLightbox.lightbox-browse .lbx-button[data-lbx-state="busy"]{cursor:progress}
+ #imageLightbox.lightbox-browse #lightboxClose{top:18px;right:28px;z-index:3;width:48px;height:48px;border-radius:50%}
+ #imageLightbox.lightbox-browse #lightboxClose svg{width:22px;height:22px}
+
+ /* Sides and bottom: arrows mid-height, the caption centered, zoom at the bottom right. */
+ #imageLightbox.lightbox-browse .lbx-arrow{position:fixed;top:50%;z-index:3;display:grid;place-items:center;width:48px;height:48px;margin-top:-24px;padding:0;border-radius:50%;cursor:pointer}
+ #imageLightbox.lightbox-browse .lbx-arrow[data-lbx="prev"]{left:28px}
+ #imageLightbox.lightbox-browse .lbx-arrow[data-lbx="next"]{right:28px}
+ #imageLightbox.lightbox-browse .lbx-arrow:disabled{opacity:.3;cursor:default}
+ #imageLightbox.lightbox-browse #lightboxCaption{bottom:18px;z-index:3;max-width:min(60vw,760px);height:40px;padding:0 20px;border-radius:999px;font-size:14px;line-height:38px;font-variant-numeric:tabular-nums;overflow-wrap:normal}
+ #imageLightbox.lightbox-browse .lbx-zoom{position:fixed;right:28px;bottom:14px;z-index:3;display:flex;align-items:center;gap:2px;height:48px;padding:0 4px;border-radius:999px}
+ #imageLightbox.lightbox-browse .lbx-zoom button{position:relative;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer}
+ #imageLightbox.lightbox-browse .lbx-zoom button:not(:disabled):hover{background:#ffffff1f}
+ #imageLightbox.lightbox-browse .lbx-zoom button:disabled{opacity:.35;cursor:default}
+ #imageLightbox.lightbox-browse .lbx-zoom output{min-width:52px;text-align:center;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+ #imageLightbox.lightbox-browse .lbx-note{position:fixed;left:50%;bottom:72px;z-index:4;padding:9px 16px;border-radius:999px;background:var(--theme-accent);color:var(--theme-on-accent,#fff);font-size:14px;font-weight:650;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,6px);transition:opacity .18s,transform .18s}
+ #imageLightbox.lightbox-browse .lbx-note.lbx-note-show{opacity:1;transform:translate(-50%,0)}
+
+ /* The item keeps clear of the controls. */
+ #imageLightbox.lightbox-browse #lightboxImage{max-width:calc(100vw - 208px);max-height:calc(100dvh - 168px);transform-origin:center}
+ #imageLightbox.lightbox-browse #lightboxPlaceholder{width:calc(100vw - 208px);height:calc(100dvh - 168px)}
+ #imageLightbox.lightbox-browse.lightbox-shared-player #lightboxVideoStage{width:min(calc(100vw - 208px),1400px);height:min(80dvh,calc(100dvh - 168px))}
+ #imageLightbox.lightbox-sound :is(#lightboxImage,#lightboxVideoStage,#lightboxPlaceholder){display:none}
+ #imageLightbox.lbx-zoomed #lightboxImage{cursor:grab}
+ #imageLightbox.lbx-dragging #lightboxImage{cursor:grabbing}
+ /* Slide: the leaving copy passes under the controls. */
+ #imageLightbox .lbx-ghost{position:fixed;z-index:1;margin:0;max-width:none;max-height:none;box-sizing:border-box;pointer-events:none}
+
+ /* Voice card. */
+ #imageLightbox.lightbox-browse .lbx-sound{position:relative;z-index:2;box-sizing:border-box;display:flex;flex-direction:column;width:min(540px,calc(100vw - 208px));padding:24px 26px 26px;border-radius:22px;background:var(--theme-card,#fbfdff);color:var(--theme-text,#203c54);text-align:center;box-shadow:0 24px 70px #000c}
+ #imageLightbox .lbx-sound-name{overflow:hidden;font-size:20px;font-weight:750;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
+ #imageLightbox .lbx-sound-when{margin-top:2px;color:var(--theme-muted,#4d6780);font-size:14px;font-variant-numeric:tabular-nums}
+ #imageLightbox .lbx-wave{position:relative;height:96px;margin:18px 0 6px;border-radius:10px;cursor:pointer;touch-action:none}
+ #imageLightbox .lbx-wave:focus-visible{outline:2px solid var(--theme-accent);outline-offset:4px}
+ #imageLightbox .lbx-wave-row{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:2px;pointer-events:none}
+ #imageLightbox .lbx-wave i{flex:1;max-width:5px;min-height:4px;height:var(--h,8%);border-radius:9px;background:color-mix(in srgb,var(--theme-accent) 30%,var(--theme-card,#fff));transition:height .5s cubic-bezier(.22,.75,.2,1)}
+ /* Played part: the same bars in the accent color, uncovered smoothly up to the play position. */
+ #imageLightbox .lbx-wave-fill{clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
+ #imageLightbox .lbx-wave-fill i{background:var(--theme-accent)}
+ #imageLightbox .lbx-sound-times{display:flex;justify-content:space-between;color:var(--theme-muted,#4d6780);font-size:13px;font-variant-numeric:tabular-nums}
+ #imageLightbox .lbx-sound-play{align-self:center;display:grid;place-items:center;width:66px;height:66px;margin-top:14px;padding:0;border:0;border-radius:50%;background:var(--theme-accent);color:var(--theme-on-accent,#fff);box-shadow:0 8px 22px color-mix(in srgb,var(--theme-accent) 45%,transparent);cursor:pointer;transition:transform .16s ease}
+ #imageLightbox .lbx-sound-play svg{width:26px;height:26px}
+ #imageLightbox .lbx-sound-play:active{transform:scale(.94)}
+ #imageLightbox .lbx-sound-play:focus-visible{outline:2px solid var(--theme-accent);outline-offset:3px}
+ #imageLightbox .lbx-sound-error{margin:10px 0 0;color:var(--theme-muted,#4d6780);font-size:13px}
+
+ /* Press like the album's glass: a slight swell on hover, squashed while held (keys flash .lbx-pressed). */
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind,.lbx-zoom button){transition:transform 160ms ease,box-shadow 160ms ease,background-color 160ms ease}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose):not(:disabled):hover{transform:scale(1.04)}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind,.lbx-zoom button):not(:disabled):is(:active,.lbx-pressed){transform:scale(1.04,.88);transition-duration:90ms}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose):not(:disabled):is(:active,.lbx-pressed){box-shadow:inset 0 2px 4px #0006,inset 0 -1px 0 #ffffff80,0 2px 8px #0004}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind,.lbx-zoom button):focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+ /* Voice entries (가안): the bubble's small waveform turns into a soft pill and its last bars make room
+    for ⤢; the voice card's icon does the same on the dark thumb. Normal state unchanged. */
+ .lightbox-entry{position:relative;cursor:zoom-in}
+ .lightbox-entry:focus-visible{outline:2px solid var(--theme-accent);outline-offset:3px}
+ .lightbox-entry::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 9px);z-index:5;padding:5px 9px;border-radius:8px;background:#1f2a35;color:#fff;font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;pointer-events:none;opacity:0;transform:translateX(-50%);transition:opacity .15s}
+ .lightbox-entry:is(:hover,:focus-visible)::after{opacity:1}
+ .lightbox-entry-icon{display:block;position:relative;flex:none;width:0;height:14px;margin-left:-3px;color:var(--theme-accent);opacity:0;pointer-events:none;transition:opacity .15s}
+ .lightbox-entry-icon svg{position:absolute;top:0;right:0;width:14px;height:14px}
+ .lightbox-entry:is(:hover,:focus-visible) .lightbox-entry-icon{opacity:1}
+ .chat-audio-waveform.lightbox-entry{overflow:visible;border-radius:999px;transition:background-color .15s,box-shadow .15s}
+ /* Bubbles clip long text; a voice bubble only holds its player, so the tip may rise above it. */
+ .chat-sound-bubble:has(.lightbox-entry){overflow:visible}
+ .chat-audio-waveform.lightbox-entry:is(:hover,:focus-visible){opacity:1;background:color-mix(in srgb,var(--theme-accent) 13%,transparent);box-shadow:0 0 0 5px color-mix(in srgb,var(--theme-accent) 13%,transparent)}
+ .chat-audio-waveform.lightbox-entry i:nth-last-of-type(-n+4){transition:opacity .15s,transform .18s ease}
+ .chat-audio-waveform.lightbox-entry:is(:hover,:focus-visible) i:nth-last-of-type(-n+4){opacity:0}
+ .audio-icon.lightbox-entry{border-radius:18px;transition:background-color .15s,box-shadow .15s,opacity .15s}
+ .audio-icon.lightbox-entry:is(:hover,:focus-visible){opacity:1;background:#ffffff1a;box-shadow:0 0 0 10px #ffffff1a}
+ .audio-icon.lightbox-entry .lightbox-entry-icon{position:absolute;top:50%;left:calc(100% + 10px);width:16px;height:16px;margin:-8px 0 0;color:#fff}
+ .audio-icon.lightbox-entry .lightbox-entry-icon svg{width:16px;height:16px}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind,.lbx-zoom button,.lbx-note,.lbx-sound-play),#imageLightbox .lbx-wave i,.lightbox-entry,.lightbox-entry *,.lightbox-entry::after{transition:none}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-transparency:reduce){
+ #imageLightbox.lightbox-browse{background:#07080bf2;backdrop-filter:none;-webkit-backdrop-filter:none}
+ #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose,#lightboxCaption){background:#1d1f25!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (forced-colors:active){
+ #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose,#lightboxCaption,.lbx-kind,.lbx-note){background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;box-shadow:none}
+ #imageLightbox.lightbox-browse .lbx-kind[aria-pressed="true"]{background:Highlight!important;color:HighlightText!important}
+ #imageLightbox .lbx-wave-fill i{background:Highlight}
+}

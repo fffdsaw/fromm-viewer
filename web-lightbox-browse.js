@@ -87,19 +87,25 @@
   return true;
  }
  function show(dir){
-  const m=current(),kind=kindOf(m),label=captionFor(m);
+  const m=current(),kind=kindOf(m),label=captionFor(m),url=kind==='image'?proxyUrl(m,false):'';
+  const ready=!!url&&!!warm.get(url)?.ready;
+  // A slide still running ends first, so the leaving copy starts from where the item rests.
+  endSlide();
   const ghost=dir&&!reduceMotion.matches?makeGhost():null;
-  endSlide();resetZoom();stopSound();
+  resetZoom();stopSound();
   navigating=true;
   try{
-   if(kind==='image')openImageLightbox(proxyUrl(m,false),label,mediaCardForMessage(m)?.querySelector('img')?.currentSrc||previewUrl(m)||'');
+   if(kind==='image')openImageLightbox(url,label,mediaCardForMessage(m)?.querySelector('img')?.currentSrc||previewUrl(m)||'');
    else if(kind==='video')openVideoLightbox(proxyUrl(m,false),label,mediaCardForMessage(m)?.querySelector('video')?.poster||resolvePreviewUrl(m)||'');
    else{closeImageLightbox();openSound(m,label);}
   }finally{navigating=false;}
+  // A photo prepared ahead shows within a frame or two: skip the loading text for that moment.
+  if(ready&&image.hidden)caption.textContent=label;
   box.classList.add('lightbox-browse');box.classList.toggle('lightbox-sound',kind==='sound');box.dataset.lbxShows=kind;
   sound.hidden=kind!=='sound';
   paint();
-  if(ghost)slideIn(ghost,dir,kind);
+  warmAround();
+  if(ghost)slideIn(ghost,dir,kind,ready);
  }
  function move(delta,button){
   if(!session)return;
@@ -113,7 +119,7 @@
  // Called by closeImageLightbox(); navigation reuses it to reset the previous item.
  function closed(){
   if(navigating||!session)return;
-  session=null;endSlide();resetZoom();stopSound();hideNote();
+  session=null;endSlide();resetZoom();stopSound();hideNote();warmAround();
   box.classList.remove('lightbox-browse','lightbox-sound','lbx-zoomed','lbx-dragging');delete box.dataset.lbxShows;
   sound.hidden=true;closeButton.querySelector('.glass-edge-light')?.remove();
  }
@@ -157,7 +163,7 @@
   const el=visual(),r=el?.getBoundingClientRect();
   if(!r?.width||!r.height)return null;
   let ghost;
-  if(el===image){ghost=new Image();ghost.src=image.currentSrc||image.src;}
+  if(el===image){ghost=new Image();ghost.decoding='sync';ghost.src=image.currentSrc||image.src;}
   else if(el===stage){
    ghost=document.createElement('canvas');ghost.width=Math.round(r.width);ghost.height=Math.round(r.height);
    try{const c=ghost.getContext('2d');c.fillStyle='#080b10';c.fillRect(0,0,ghost.width,ghost.height);
@@ -170,16 +176,57 @@
   Object.assign(ghost.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
   return ghost;
  }
- function slideIn(ghost,dir,kind){
-  const target=kind==='image'?image:kind==='video'?stage:sound,distance=innerWidth+24;
-  chrome.before(ghost);
-  const s={ghost,anims:[ghost.animate([{transform:'none'},{transform:`translateX(${-dir*distance}px)`}],{...SLIDE,fill:'forwards'}),
-   target.animate([{transform:`translateX(${dir*distance}px)`},{transform:'none'}],SLIDE)]};
-  slide=s;s.anims[1].finished.then(()=>{if(slide===s)endSlide();},()=>{});
+ // Both move together only once the new item can be drawn. A photo still loading used to come in hidden and
+ // appear part-way, off center, then glide back (user report 2026-12-09). Now a photo prepared ahead slides in
+ // with the old one; one still loading lets the old one leave and fades in, in place, when it is ready.
+ function slideIn(ghost,dir,kind,ready){
+  const distance=innerWidth+24,s={ghost,anims:[],timer:0,observer:null};
+  chrome.before(ghost);slide=s;
+  // Ends once every part is done (a photo fading in early never cuts the leaving copy short).
+  const finish=anim=>{s.anims.push(anim);Promise.all(s.anims.map(a=>a.finished)).then(()=>{if(slide===s)endSlide();},()=>{});};
+  const leave=()=>{
+   const anim=ghost.animate([{transform:'none'},{transform:`translateX(${-dir*distance}px)`}],{...SLIDE,fill:'forwards'});
+   s.anims.push(anim);anim.finished.then(()=>{if(slide===s)ghost.remove();},()=>{});
+  };
+  const enter=target=>finish(target.animate([{transform:`translateX(${dir*distance}px)`},{transform:'none'}],SLIDE));
+  if(kind!=='image'||!image.hidden){leave();enter(kind==='image'?image:kind==='video'?stage:sound);return;}
+  // openImageLightbox() unhides the photo once it is decoded; this runs before that frame is drawn.
+  s.observer=new MutationObserver(()=>{
+   if(slide!==s||image.hidden)return;
+   s.observer.disconnect();clearTimeout(s.timer);
+   if(!s.anims.length){leave();enter(image);}
+   else finish(image.animate([{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'}));
+  });
+  s.observer.observe(image,{attributes:true,attributeFilter:['hidden']});
+  // The old photo waits briefly only for a photo that is already prepared.
+  if(ready)s.timer=setTimeout(()=>{if(slide===s&&!s.anims.length)leave();},300);else leave();
  }
  function endSlide(){
   if(!slide)return;const s=slide;slide=null;
+  clearTimeout(s.timer);s.observer?.disconnect();
   for(const anim of s.anims)anim.cancel();s.ghost.remove();
+ }
+
+ // Faster moves (user request 2026-12-09): the originals of the photos either side of the one in view are
+ // fetched and decoded ahead, so moving to one shows it at once. Only photos, only the two neighbours, and
+ // none on data saver; leaving the view lets them go.
+ const warm=new Map();
+ function warmAround(){
+  const keep=new Set();
+  if(session){
+   const {list,index}=session,light=constrainedMediaConnection();
+   for(const i of [index,index+1,index-1]){
+    const m=list[i];if(kindOf(m)!=='image'||(i!==index&&light))continue;
+    // The photo in view is already loading in the lightbox: this shares that request and keeps it for going back.
+    const url=proxyUrl(m,false);if(!url)continue;keep.add(url);
+    if(warm.has(url))continue;
+    const img=new Image(),entry={img,ready:false};
+    img.decoding='async';img.fetchPriority=i===index?'auto':'low';
+    img.onload=async()=>{try{await img.decode();}catch{}entry.ready=img.naturalWidth>0;};
+    img.src=url;warm.set(url,entry);
+   }
+  }
+  for(const [url,entry] of warm)if(!keep.has(url)){entry.img.onload=null;entry.img.removeAttribute('src');warm.delete(url);}
  }
 
  // Kind filter (전체 대화 and 미디어 only): one kind stays on; turning off the one in view moves on.
@@ -403,7 +450,9 @@
   if(!session||!box.classList.contains('open')||event.altKey||event.ctrlKey||event.metaKey)return;
   if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
   const target=event.target;
-  if(target!==document.body&&target!==document.documentElement&&!box.contains(target))return;
+  // The view covers the page, so keys from what opened it (a double-clicked gallery card keeps focus) browse
+  // too; another dialog or notice on top keeps its own keys.
+  if(!box.contains(target)&&target.closest?.('dialog,[popover]'))return;
   if(target.closest?.('input,select,textarea,[contenteditable="true"],[role="slider"]'))return;
   event.preventDefault();event.stopPropagation();
   const dir=event.key==='ArrowLeft'?-1:1;
@@ -451,5 +500,5 @@
 
  window.FrommLightboxBrowse=Object.freeze({open,closed,decorate:decorateWithin,move,
   // Tests only: synthetic state introspection.
-  debug:()=>session?{index:session.index,total:session.list.length,kind:box.dataset.lbxShows,chips:session.chips,kinds:{...session.kinds},zoom:zoom.z,shape:wave.dataset.shape||''}:null});
+  debug:()=>session?{index:session.index,total:session.list.length,kind:box.dataset.lbxShows,chips:session.chips,kinds:{...session.kinds},zoom:zoom.z,shape:wave.dataset.shape||'',prepared:[...warm.values()].filter(entry=>entry.ready).length}:null});
 })();

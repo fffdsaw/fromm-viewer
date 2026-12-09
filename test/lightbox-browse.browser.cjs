@@ -2,6 +2,8 @@
 // PC 크게 보기 (web-lightbox-browse.js): ‹ › and ←/→ through the loaded chat media, the kind filter kept per
 // account, the voice card, Shift+←/→ seeking, saving the item in view (folder with existing-file skip, and
 // plain download), photo zoom, 대화에서 보기 keeping the search, and the unchanged phone lightbox.
+// Moving between photos (2026-12-09): neighbours' originals are prepared ahead and reused, a prepared photo
+// slides in with the old one, and one still loading fades in where it rests instead of popping in mid-slide.
 // Synthetic messages, photos, a synthetic WAV and the repository's synthetic clip only.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
@@ -61,6 +63,7 @@ async function setup(browser,url,{width=1440,height=900,folder=true}={}){
  return opened;
 }
 const debug=page=>page.evaluate(()=>FrommLightboxBrowse.debug());
+const innerWidthOf=page=>page.viewportSize().width;
 const caption=page=>page.locator('#lightboxCaption').textContent();
 async function openPhoto(page,id){
  const img=page.locator(`#timeline [data-message-id="${id}"] .media-wrap img`);await img.scrollIntoViewIfNeeded();await img.dblclick();
@@ -86,7 +89,8 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
 
   // Navigation in conversation order, skipping text and emoticons, with no wrap at the ends.
   await openPhoto(page,'p0');
-  assert.deepEqual(await debug(page),{index:0,total:6,kind:'image',chips:true,kinds:{image:true,video:true,sound:true},zoom:1,shape:''});
+  const {prepared,...opened}=await debug(page);assert.equal(typeof prepared,'number');
+  assert.deepEqual(opened,{index:0,total:6,kind:'image',chips:true,kinds:{image:true,video:true,sound:true},zoom:1,shape:''});
   assert.equal(await caption(page),'테스트 아티스트 · 2026-10-09 08:30 · 1 / 6');
   assert.equal(await page.locator('[data-lbx="prev"]').isDisabled(),true);assert.equal(await page.locator('[data-lbx="next"]').isDisabled(),false);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarGutter),'auto','the page gutter does not show beside the dark view');
@@ -140,7 +144,7 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
 
   // Kind filter: kept per account, one stays on, turning off the kind in view moves on.
   await page.locator('.lbx-kind[data-lbx-kind="sound"]').click();
-  assert.deepEqual(await page.evaluate(()=>{const {shape,...rest}=FrommLightboxBrowse.debug();return rest;}),{index:3,total:4,kind:'image',chips:true,kinds:{image:true,video:true,sound:false},zoom:1});
+  assert.deepEqual(await page.evaluate(()=>{const {shape,prepared,...rest}=FrommLightboxBrowse.debug();return rest;}),{index:3,total:4,kind:'image',chips:true,kinds:{image:true,video:true,sound:false},zoom:1});
   assert.equal(await caption(page),'테스트 아티스트 · 2026-10-09 19:55 · 4 / 4');
   assert.deepEqual(JSON.parse(await page.evaluate(k=>localStorage.getItem(k),scope)),{image:true,video:true,sound:false});
   await page.locator('.lbx-kind[data-lbx-kind="image"]').click();await settle(page);
@@ -227,6 +231,63 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   await closeLightbox(page);
   assert.deepEqual(errors,[]);await context.close();
   console.log('1440: order/no wrap/slide, Shift seek, voice card real shape/play/seek, kinds per account, zoom, folder save + skip, 대화에서 보기, tab chips PASS');
+ }
+ {
+  // Moving between photos: prepared ahead and reused; slide only once the new photo can be drawn.
+  // The photos tab lists p2, p1, p0; p0's original answers only when released.
+  const {page,context,errors}=await setup(browser,server.url);
+  const originals={},gate={};let release;gate.wait=new Promise(resolve=>release=resolve);
+  await page.route('**/*',async route=>{
+   let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
+   const m=u.hostname==='fixture.test'&&/^\/photo-(\d)\.png$/.exec(u.pathname);if(!m)return route.fallback();
+   originals[m[1]]=(originals[m[1]]||0)+1;
+   if(m[1]==='0')await gate.wait; // the oldest photo answers late
+   return route.fallback();
+  });
+  // Every frame: is the photo drawn, where, how opaque, and is the leaving copy still there.
+  const record=()=>page.evaluate(()=>{
+   window.__frames=[];const img=document.querySelector('#lightboxImage');
+   const frame=()=>{const ghost=document.querySelector('#imageLightbox .lbx-ghost'),r=img.getBoundingClientRect();
+    window.__frames.push({shown:!img.hidden&&r.width>0,left:r.left,opacity:+getComputedStyle(img).opacity,ghost:!!ghost,caption:document.querySelector('#lightboxCaption').textContent});
+    window.__frame=requestAnimationFrame(frame);};
+   window.__frame=requestAnimationFrame(frame);
+  });
+  const frames=()=>page.evaluate(()=>{cancelAnimationFrame(window.__frame);return window.__frames;});
+  const resting=async()=>{await page.waitForFunction(()=>{const img=document.querySelector('#lightboxImage');return !img.hidden&&!img.getAnimations().length&&!document.querySelector('#imageLightbox .lbx-ghost');});return page.locator('#lightboxImage').evaluate(img=>img.getBoundingClientRect().left);};
+  await page.evaluate(()=>setFilter('image'));await page.waitForTimeout(300);
+  await page.locator('.gallery-image').first().dblclick();await page.waitForFunction(()=>FrommLightboxBrowse.debug()?.kind==='image'&&!document.querySelector('#lightboxImage').hidden);
+  await page.waitForFunction(()=>FrommLightboxBrowse.debug().prepared===2);
+  // The photos tab lists p2, p1, p0 (newest first); p2's original is already loaded for the chat's emoticon.
+  assert.deepEqual([originals[1],originals[0]],[1,undefined],'only the next photo is prepared');
+  assert.equal(await page.evaluate(()=>!!document.activeElement.closest('#timeline .media-card')),true,'the double-clicked card keeps focus, and ←/→ still browse');
+  // A prepared photo: no loading text, and it enters from the side together with the leaving copy.
+  await record();await page.keyboard.press('ArrowRight');
+  const rest=await resting(),run=await frames(),first=run.find(f=>f.shown);
+  assert.equal((await debug(page)).index,1);
+  assert.ok(first.ghost&&first.left>rest+innerWidthOf(page)/2,'the new photo starts at the side with the old one still there: '+JSON.stringify(first));
+  assert.ok(run.filter(f=>f.shown).every((f,i,a)=>i===0||f.left<=a[i-1].left+.5),'it only moves toward its place');
+  assert.equal(run.some(f=>f.caption==='원본 사진 불러오는 중…'),false,'no loading text for a prepared photo');
+  assert.equal(originals[1],1,'the prepared copy is reused, not downloaded again');
+  // A photo still loading: the old one leaves, then the new one fades in where it rests (never off center).
+  await record();await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(()=>!document.querySelector('#imageLightbox .lbx-ghost'));
+  assert.equal(await caption(page),'원본 사진 불러오는 중…');assert.equal(await page.locator('#lightboxImage').isHidden(),true);
+  release();const rest2=await resting(),run2=await frames(),shown=run2.filter(f=>f.shown);
+  assert.equal((await debug(page)).index,2);
+  assert.ok(shown.length&&shown.every(f=>Math.abs(f.left-rest2)<1),'drawn only where it rests: '+JSON.stringify(shown.slice(0,3)));
+  assert.ok(shown[0].opacity<.5,'it fades in');
+  assert.equal(originals[0],1,'the late photo shares the preparing request');
+  // Back: the previous photo was kept ready.
+  await record();await page.keyboard.press('ArrowLeft');await resting();
+  assert.equal((await frames()).some(f=>f.caption==='원본 사진 불러오는 중…'),false);assert.equal(originals[1],1);
+  await closeLightbox(page);
+  // Data saver: only the photo in view.
+  await page.evaluate(()=>Object.defineProperty(navigator,'connection',{configurable:true,value:{saveData:true,effectiveType:'4g'}}));
+  await page.locator('.gallery-image').first().dblclick();await page.waitForFunction(()=>FrommLightboxBrowse.debug()?.prepared===1);
+  await page.waitForTimeout(400);assert.equal((await debug(page)).prepared,1,'nothing prepared ahead on data saver');
+  await closeLightbox(page);
+  assert.deepEqual(errors,[]);await context.close();
+  console.log('1440 moves: neighbours prepared and reused, prepared photo slides in with the old one, late photo fades in place, data saver PASS');
  }
  {
   // Without folder saving: the browser download of the item in view.

@@ -16,8 +16,11 @@ function setup(keyBytes = 64, platform = 'Windows', options = {}) {
     document: options.document || { getElementById: () => null, querySelector: () => null }, TextEncoder, Map, Promise, setTimeout, clearTimeout, setInterval:()=>1, clearInterval(){}, performance: options.performance || performance, requestAnimationFrame: options.requestAnimationFrame || (callback => callback()), cancelAnimationFrame: options.cancelAnimationFrame || (()=>{}),
     state, currentAuth: () => ({ token: 'synthetic-auth', uuid: 'synthetic-device' }), resolveAgoraJoinArgs: () => {},
     decodeLiveEncryptionSalt: () => Array.from({ length: 32 }, (_, i) => i), recordLiveDiagnostic: (event, value) => diagnostics.push({ event, ...value }), liveStatusText() {},
-    liveEncryptionCandidates(room) { if (room.encryptionKey.length > 62) throw new Error('WEB_LIMIT'); return [{ mode: 'web' }]; },
-    connectAgoraLive: async () => { webJoins++; }, stopLivePlayback: async () => { state.live.connectionSeq++; }, resumeLiveAudio() {}, renderLiveView() {} });
+    liveErrorDiagnostic: error => ({ code: error?.code || '' }), liveErrorText: error => String(error?.message || error),
+    // Web join stub: 'none' returns without a client (no token), 'ok' joins, 'fail' rejects, 'crypt' joins and then reports a decryption error.
+    connectAgoraLive: async () => { webJoins++; const mode = options.webJoin || 'none';
+      if (mode === 'fail') throw Object.assign(new Error('synthetic web join failure'), { code: 'SYNTHETIC_WEB_FAIL' });
+      if (mode === 'ok' || mode === 'crypt') { const handlers = new Map(); state.live.client = { on(type, callback) { handlers.set(type, callback); } }; if (mode === 'crypt') setTimeout(() => handlers.get('crypt-error')?.(), 0); } }, stopLivePlayback: async () => { state.live.connectionSeq++; }, resumeLiveAudio() {}, renderLiveView() {} });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../../web-native-live.js'), 'utf8'), context);
   return { context, state, calls, listeners, window, diagnostics, webJoins: () => webJoins };
 }
@@ -34,19 +37,34 @@ test('RTC receive measurements stay separate from web display and arbitrary call
   assert.equal(JSON.stringify(h.diagnostics).includes('DO_NOT_COPY'), false); assert.equal('uid' in m.rtc, false);
   await h.context.stopLivePlayback(); assert.equal(h.window.FrommLiveMetrics().rtc, 'UNAVAILABLE');
 });
-test('64-byte key stays unchanged; Native host receives login context rather than arbitrary RTC secrets', async () => {
-  const h = setup();
-  const candidates = h.context.liveEncryptionCandidates(h.state.live.room);
-  assert.equal(candidates[0].key, 'x'.repeat(64)); assert.equal(candidates[0].salt.length, 32);
+test('64-byte key plays in the browser first and never starts the Native host when the web join works', async () => {
+  for (const platform of ['Windows', 'Macintosh', 'Android']) {
+    const h = setup(64, platform, { webJoin: 'ok' }); await h.context.connectAgoraLive();
+    assert.equal(h.webJoins(), 1); assert.equal(h.calls.length, 0); assert.equal(h.diagnostics.some(d => d.event === 'web-long-key-fallback'), false);
+  }
+});
+test('Windows Native fallback after a failed web join receives login context rather than arbitrary RTC secrets', async () => {
+  const h = setup(64, 'Windows', { webJoin: 'fail' });
   await h.context.connectAgoraLive();
-  assert.equal(h.webJoins(), 0);
+  assert.equal(h.webJoins(), 1);
+  assert.equal(h.diagnostics.find(d => d.event === 'web-long-key-fallback').reason, 'join-failed');
   const join = h.calls.find(v => v.method === 'join');
   assert.deepEqual(Object.keys(join.params).sort(), ['authToken', 'channelId', 'roomId', 'uuid']);
   assert.equal(join.params.roomId, 'room');
   await h.context.stopLivePlayback(); assert.equal(h.calls.at(-1).method, 'leave');
 });
-test('mobile cannot accidentally launch Windows Native path', async () => {
-  const h = setup(64, 'Android'); await assert.rejects(h.context.connectAgoraLive(), /Windows/); assert.equal(h.calls.length, 0);
+test('Windows Native fallback also covers a web decryption error after joining', async () => {
+  const h = setup(64, 'Windows', { webJoin: 'crypt' }); await h.context.connectAgoraLive();
+  for (let i = 0; i < 20 && !h.calls.some(v => v.method === 'join'); i++) await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(h.diagnostics.find(d => d.event === 'web-long-key-fallback').reason, 'crypt-error');
+  assert.deepEqual(Object.keys(h.calls.find(v => v.method === 'join').params).sort(), ['authToken', 'channelId', 'roomId', 'uuid']);
+});
+test('mobile and Mac cannot accidentally launch Windows Native path', async () => {
+  for (const platform of ['Android', 'Macintosh']) {
+    const failed = setup(64, platform, { webJoin: 'fail' }); await assert.rejects(failed.context.connectAgoraLive(), error => error.code === 'SYNTHETIC_WEB_FAIL' && !/Windows/.test(error.message)); assert.equal(failed.calls.length, 0);
+    const crypt = setup(64, platform, { webJoin: 'crypt' }); await crypt.context.connectAgoraLive(); for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0)); assert.equal(crypt.calls.length, 0);
+    const noJoin = setup(64, platform); await noJoin.context.connectAgoraLive(); assert.equal(noJoin.calls.length, 0);
+  }
 });
 test('older Native host or extension is rejected before submitting login credentials', async () => {
   for (const hello of [{backgroundPlayer:false}, {backgroundPlayer:undefined}, {frameAck:false}, {extensionVersion:'1.0.6'}, {targetFps:10}]) {
@@ -125,5 +143,5 @@ test('diagnostics default off, opt in, expire independently and clear on disconn
  send({stage:'native-disconnected'});assert.equal(h.window.FrommLiveMetrics().enabled,false);assert.equal(h.window.FrommLiveMetrics().audio,'UNAVAILABLE');
  assert.equal(JSON.stringify(h.window.FrommLiveMetrics()).includes('SECRET'),false);
  const legacy=setup();await legacy.context.connectAgoraLive();assert.equal(await legacy.window.FrommSetLiveDiagnostics(true),false);
- assert.equal(legacy.calls.some(x=>x.method==='diagnostics'),false);assert.equal(legacy.webJoins(),0);
+ assert.equal(legacy.calls.some(x=>x.method==='diagnostics'),false);assert.equal(legacy.webJoins(),1);assert.equal(legacy.calls.some(x=>x.method==='join'),true);
 });

@@ -35,7 +35,7 @@
 <link rel="preload" as="script" href="web-view-state.js?v=rich-media-live-20261125">
 <link rel="preload" as="script" href="web-glowme.js?v=rail-top-20261206">
 <link rel="preload" as="script" href="web-unread.js?v=multi-room-20261110">
-<link rel="preload" as="script" href="web-native-live.js?v=live-pip-instant-comments-20261128">
+<link rel="preload" as="script" href="web-native-live.js?v=live-long-key-web-20261210">
 <link rel="preload" as="script" href="web-live-pip.js?v=header-ink-20261206">
 <link rel="preload" as="script" href="web-live-chat-probe.js?v=live-pip-instant-comments-20261128">
 <link rel="preload" as="script" href="web-live-controls.js?v=header-ink-20261206">
@@ -3585,7 +3585,10 @@ async function frommApiJson(path, query=null, {signal=null}={}){
 
 
 // ---------- v59 · Fromm Live ----------
-const AGORA_WEB_SDK_URL = "https://download.agora.io/sdk/release/AgoraRTC_N-4.24.8.js";
+// Agora Web SDK 4.24.8 (MIT) with one change, served from this site: with the
+// SDK parameter ENCRYPT_AES false, join sends a long broadcast secret as given
+// (inside the SDK's TLS signalling) instead of the RSA wrap limited to 62 bytes.
+const AGORA_WEB_SDK_URL = "vendor/agora/AgoraRTC_N-4.24.8-plainkey.js?v=plainkey-20261210";
 
 async function frommApiRequest(path,{method="GET",query=null,body=null,base=FROMM_API_BASE,channelId="",signal=null}={}){
   const auth = currentAuth();
@@ -4148,16 +4151,19 @@ function liveEncryptionCandidates(room){
   const key=String(room.encryptionKey);
   const keyBytes=new TextEncoder().encode(key).length;
   // Web SDK 4.24.8 wraps this exact secret with RSA-1024 OAEP/SHA-256 during
-  // join, before signaling. More than 62 bytes produces DOMException code 0.
-  // Native accepts longer secrets; truncating/decoding/hashing changes the key.
-  if(keyBytes>62){
-    const error=new Error(`방송 암호화 키가 ${keyBytes}바이트여서 Agora Web SDK의 62바이트 제한을 초과합니다. 방송 송출 측과 함께 웹 호환 키를 사용하거나, 이 길이를 지원하는 공식 SDK/네이티브 플레이어가 필요합니다. 키를 줄이거나 변환하면 Android와 달라집니다.`);
+  // join, before signaling; more than 62 bytes produces DOMException code 0.
+  // Longer secrets go as given through the site's SDK build (plainSecret);
+  // truncating/decoding/hashing would change the key.
+  if(keyBytes>AGORA_PLAIN_SECRET_MAX_BYTES){
+    const error=new Error(`방송 암호화 키가 ${keyBytes}바이트로 웹에서 보낼 수 있는 길이(${AGORA_PLAIN_SECRET_MAX_BYTES}바이트)를 넘습니다. 키를 줄이거나 변환하면 Android와 달라집니다.`);
     error.code="AGORA_ENCRYPTION_SECRET_TOO_LONG";
     throw error;
   }
   if(!/^[\x00-\x7f]+$/.test(key)) throw new Error("Agora Web SDK 암호화 키는 ASCII 문자열이어야 합니다.");
-  return [{mode:"aes-256-gcm2",key,salt}];
+  return [{mode:"aes-256-gcm2",key,salt,...(keyBytes>62?{plainSecret:true}:{})}];
 }
+
+const AGORA_PLAIN_SECRET_MAX_BYTES=256;
 
 function recordLiveDiagnostic(event,details={}){
   LIVE_DIAGNOSTICS.push({at:new Date().toISOString(),event,...details});
@@ -6516,6 +6522,13 @@ async function connectAgoraLive({candidateIndex=0}={}){
   state.live.phase="encryption";
   if(enc && enc.mode!=="none"){
     try{
+      // A global SDK parameter: set before every join so a short key keeps the RSA wrap.
+      AgoraRTC.setParameter?.("ENCRYPT_AES",!enc.plainSecret);
+      if(enc.plainSecret && AgoraRTC.getParameter?.("ENCRYPT_AES")!==false){
+        const unsupported=new Error("이 Agora SDK는 긴 방송 암호화 키를 보낼 수 없습니다. 페이지를 새로고침해주세요.");
+        unsupported.code="AGORA_ENCRYPTION_SECRET_TOO_LONG";
+        throw unsupported;
+      }
       client.setEncryptionConfig(enc.mode,enc.key,enc.salt || undefined);
     }catch(e){
       const errorDiagnostic=liveErrorDiagnostic(e);
@@ -6529,7 +6542,7 @@ async function connectAgoraLive({candidateIndex=0}={}){
     }
   }
 
-  recordLiveDiagnostic("encryption-configured",{mode:enc.mode,keyBytes:joinDiagnostic.encryptionKeyBytes,saltBytes:enc.salt.length});
+  recordLiveDiagnostic("encryption-configured",{mode:enc.mode,keyBytes:joinDiagnostic.encryptionKeyBytes,saltBytes:enc.salt.length,secretSend:enc.plainSecret?"plain":"rsa"});
   client.on("crypt-error",()=>{
     if(!active()) return;
     recordLiveDiagnostic("crypt-error",{mode:enc.mode});
@@ -12718,7 +12731,7 @@ autoConnectSaved();
 <script src="web-view-state.js?v=rich-media-live-20261125"></script>
 <script src="web-glowme.js?v=rail-top-20261206" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="web-unread.js?v=multi-room-20261110"></script>
-<script src="web-native-live.js?v=live-pip-instant-comments-20261128"></script>
+<script src="web-native-live.js?v=live-long-key-web-20261210"></script>
 <script src="web-live-pip.js?v=header-ink-20261206"></script>
 <script src="web-live-chat-probe.js?v=live-pip-instant-comments-20261128"></script>
 <script src="web-live-controls.js?v=header-ink-20261206"></script>

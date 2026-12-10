@@ -19,7 +19,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.hostname==='thumbnail.test')return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')}).catch(()=>{});
-    if(u.hostname==='viewer.test')return route.fulfill({contentType:u.pathname.endsWith('.js')?'text/javascript':'text/html',body:fs.readFileSync(path.join(root,u.pathname.endsWith('.js')?path.basename(u.pathname):'index.html'))});
+    if(u.hostname==='viewer.test')return route.fulfill({contentType:u.pathname.endsWith('.js')?'text/javascript':'text/html',body:fs.readFileSync(path.join(root,u.pathname.endsWith('.js')?require('./helpers/asset-path.cjs')(u.pathname):'index.html'))});
     if(!u.hostname.endsWith('frommyarti.com'))return route.abort();
     const json=data=>route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data})}).catch(()=>{});
     if(u.pathname!=='/media/posts')return json({liveRooms:[],channels:[]});

@@ -6,6 +6,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
+| [HISTORY.md](HISTORY.md) | 2026-12-10까지의 전체 작업 기록 (예전 CODEX_HANDOFF.md) |
 | [CAPSULE_MATERIALIZE_HANDOFF.md](CAPSULE_MATERIALIZE_HANDOFF.md) | PC capsule materialize — work checkpoint |
 | [CHAT_DOWNLOAD_SELECTION_HANDOFF.md](CHAT_DOWNLOAD_SELECTION_HANDOFF.md) | PC 선택 표시 · 전체대화 개별 다운로드 |
 | [CHAT_LOADING_LATEST_HANDOFF.md](CHAT_LOADING_LATEST_HANDOFF.md) | 전체대화 로딩 중 탭 복귀 시 최신 대화 유지 |

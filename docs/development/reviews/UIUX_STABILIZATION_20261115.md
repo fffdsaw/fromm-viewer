@@ -34,11 +34,11 @@
 
 ## 변경 파일
 
-- `web-compact-player.js`, 기존 compact/선택 관련 브라우저 검사: 재생 컨트롤·Hover 복귀와 선택/미리보기 호환성.
-- `index.html`, `conversation.css`, `glowme.css`, `web-glowme.js`: 카드·사이드바·음파 아이콘·배지 제거. 혼합 CRLF 보존.
-- `web-glass-settings.js`, `settings-panel.css`: 기존 glass preference 키/값을 유지한 설정 UI 확장.
-- `web-themes.js`, `themes.css`: 계정과 무관한 표시 테마 저장. Glow ME 기본 cascade 보존. 실험 광학값 추가 없음.
-- `web-glass.js`, `web-glass-controls.js`: 같은 버전의 설정 singleton을 참조하도록 자산 버전 갱신. 엔진 교체 없음.
+- `js/web-compact-player.js`, 기존 compact/선택 관련 브라우저 검사: 재생 컨트롤·Hover 복귀와 선택/미리보기 호환성.
+- `index.html`, `css/conversation.css`, `css/glowme.css`, `js/web-glowme.js`: 카드·사이드바·음파 아이콘·배지 제거. 혼합 CRLF 보존.
+- `js/web-glass-settings.js`, `css/settings-panel.css`: 기존 glass preference 키/값을 유지한 설정 UI 확장.
+- `js/web-themes.js`, `css/themes.css`: 계정과 무관한 표시 테마 저장. Glow ME 기본 cascade 보존. 실험 광학값 추가 없음.
+- `js/web-glass.js`, `js/web-glass-controls.js`: 같은 버전의 설정 singleton을 참조하도록 자산 버전 갱신. 엔진 교체 없음.
 - `test/settings-themes.browser.cjs`, `test/uiux-cards-sidebar.browser.cjs`, fixture 및 CI: 새 기능과 원래 기능을 함께 검증.
 
 ## 로컬 검증

@@ -14,7 +14,7 @@ const { spawnSync } = require('node:child_process');
 const build = require('../helpers/folder/build.cjs');
 
 const root = path.join(__dirname, '..');
-const dist = path.join(root, 'helpers/folder/dist');
+const dist = path.join(root, 'downloads');
 const ID = '0123456789abcdef0123456789abcdef';
 const OTHER = 'fedcba9876543210fedcba9876543210';
 

@@ -1,7 +1,7 @@
 /* Pinned Meapri LiquidMenu drives only the decorative skin. Real menu buttons
  * stay at their final, untransformed hit boxes; normal triggers are CSS only. */
 let engineModule;
-const loadEngine=()=>engineModule||(engineModule=import('./vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126'));
+const loadEngine=()=>engineModule||(engineModule=import('../vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126'));
 let LiquidGlass,pending=null;
 import {glassPreferences} from './web-glass-settings.js?v=save-tabs-20261207';
 import {createGlass,materialOptions} from './web-glass-material.js?v=droplet-sheet-20261126';

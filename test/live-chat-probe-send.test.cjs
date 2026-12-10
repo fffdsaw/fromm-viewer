@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {sendNormalComment, parseSendAck, inputLimit} = require('../web-live-chat-probe.js');
+const {sendNormalComment, parseSendAck, inputLimit} = require('../js/web-live-chat-probe.js');
 const roomId = 'synthetic-room', token = 'synthetic-chat-token', content = '합성 테스트 댓글';
 const policy = {isFrozen: false, isBanned: false, muteExpiresAt: null};
 const ack = '<?xml version="1.0" encoding="UTF-8"?><SendMessageResponse xmlns="http://queue.amazonaws.com/doc/2012-11-05/"><SendMessageResult><MD5OfMessageBody>0123456789abcdef0123456789abcdef</MD5OfMessageBody><MessageId>synthetic-message-id</MessageId></SendMessageResult><ResponseMetadata><RequestId>synthetic-request-id</RequestId></ResponseMetadata></SendMessageResponse>';

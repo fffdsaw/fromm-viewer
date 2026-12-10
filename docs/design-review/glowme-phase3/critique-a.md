@@ -1,7 +1,7 @@
 # Assessment A — 독립 디자인 평가
 
 - 평가자: `/root/phase3_final_design_a`
-- 대상: `/workspace/fromm-viewer-phase3`의 현재 웹 뷰어. `index.html`, `glowme.css`, `web-glowme.js`, `web-view-state.js`, `web-glass.js`와 관련 UI 코드를 읽었다.
+- 대상: `/workspace/fromm-viewer-phase3`의 현재 웹 뷰어. `index.html`, `css/glowme.css`, `js/web-glowme.js`, `js/web-view-state.js`, `js/web-glass.js`와 관련 UI 코드를 읽었다.
 - 독립성: Assessment B, detector 출력, 이전 평가 보고서를 읽지 않았다. detector를 실행하지 않았다.
 - 관찰 기준: 새 Chromium context, 실제 로컬 HTTP, 합성 데이터. 320×640, 390×844, 844×390, 1440×900, 1440×900 standalone/PWA emulation. 모든 스크린샷은 이번 평가에서 새로 생성했다.
 - 사용자 방향을 기준으로 평가했다: 민트·연두·아쿠아 팔레트, 헤더/사이드바의 물 텍스처 제거, 좁은 고정 레일과 본문을 밀지 않는 확장, 9개 고정 목적지, 독립 아티스트 스크롤, 문맥/프로필/미디어 통계 헤더, 대화 전용 검색, 선택 시 떠오르는 일괄 도구, 재생 화면 보호.
@@ -50,7 +50,7 @@
 
 ### P1 — 기록 준비 중단 상태와 재시도 안내가 화면에서 사라진다
 
-- **위치:** `glowme.css`의 `.glowme-phase3 #scanState`, `web-glowme.js`의 `syncHeader()`, `index.html`의 `updateHistoryStatus()`.
+- **위치:** `css/glowme.css`의 `.glowme-phase3 #scanState`, `js/web-glowme.js`의 `syncHeader()`, `index.html`의 `updateHistoryStatus()`.
 - **재현:** 이미 180개를 불러온 상태에서 `state.hasMoreMessages=true`, `state.historyError`를 설정하고 실제 상태 갱신 함수를 호출했다. `#scanState`의 내용은 `180개 · 기록 준비 일시 중지 · 새로고침으로 재시도`로 정확하지만 `clip-path:inset(50%)`이고, 844×390에서는 `display:none`까지 적용된다. 화면에는 `현재 미디어 71 · …`만 보인다. 오류 설명은 통계 요소의 `title`에만 존재한다.
 - **영향:** 사용자는 목록이 더 있는지, 수집이 계속되는지, 멈췄는지 구별하기 어렵다. 모바일에서는 title을 안정적으로 확인할 방법도 없다. 검색·전체선택·보관 작업을 완전한 기록으로 오인할 수 있다.
 - **수정:** 평상시 헤더의 간결함은 유지하되 오류 발생 시에만 `기록 불러오기가 멈췄어요 · 다시 시도`를 보이는 상태 행과 실제 재시도 동작으로 제공한다. 진행 중·부분 집계·완료도 읽을 수 있는 짧은 표현으로 구별한다.
@@ -68,7 +68,7 @@
 
 ### P2 — 축소 레일에서 두 쌍의 목적지가 같은 아이콘이다
 
-- **위치:** `web-glowme.js`의 `paths.media` / `paths.image`, `paths.video` / `paths.live`.
+- **위치:** `js/web-glowme.js`의 `paths.media` / `paths.image`, `paths.video` / `paths.live`.
 - **관찰:** 미디어와 사진은 같은 그림 아이콘, 영상과 LIVE는 같은 비디오 카메라 아이콘이다. 320/390/1440의 축소 상태에서 각각 같은 모양이 반복된다. 레일을 펼치면 이름을 확인할 수 있으므로 우회는 가능하다.
 - **영향:** 축소 레일을 익힌 사용자도 목적지의 위치를 기억해야 하고, 터치 사용자는 구별을 위해 추가로 펼쳐야 한다.
 - **수정:** 승인된 9개 목적지와 레일 크기는 유지한다. 미디어는 사진+영상 스택, LIVE는 방송 파형/명확한 live 표식처럼 다른 실루엣을 사용한다. accessible name과 확장 라벨은 현재처럼 유지한다.

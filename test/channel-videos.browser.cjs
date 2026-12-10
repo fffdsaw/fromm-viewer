@@ -18,7 +18,7 @@ async function forward(page) {
 }
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const adapter = fs.readFileSync(path.join(root, 'web-native-live.js'), 'utf8');
+const adapter = fs.readFileSync(path.join(root, 'js/web-native-live.js'), 'utf8');
 const output = process.env.CHANNEL_SCREENSHOT_DIR;
 const thumbnail = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440"><defs><linearGradient id="g"><stop stop-color="#25334c"/><stop offset="1" stop-color="#714654"/></linearGradient></defs><rect width="640" height="440" fill="url(#g)"/><circle cx="320" cy="190" r="60" fill="#ffffff" opacity=".12"/><text x="320" y="290" fill="#ffffff" text-anchor="middle" font-family="sans-serif" font-size="24">CHANNEL VIDEO · TEST FIXTURE</text></svg>';
 const upload = (id, title, timestamp = 1791534600000) => ({id, type: 'video', title, displayStartAt: timestamp, isVisible: true, thumbnail: {url: 'https://cdn.example/thumb.svg'}});
@@ -54,9 +54,9 @@ const upload = (id, title, timestamp = 1791534600000) => ({id, type: 'video', ti
         const json = (body, status = 200) => route.fulfill({status, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify(body)});
         if (url.hostname === 'viewer.test') {
           if (url.pathname === '/outside.html') return route.fulfill({contentType: 'text/html', body: '<title>Outside Viewer</title>Previous page'});
-          if (url.pathname.endsWith('/web-live-chat-probe.js')) return route.fulfill({contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'web-live-chat-probe.js'), 'utf8')});
-          if (url.pathname.endsWith('/web-live-controls.js')) return route.fulfill({contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'web-live-controls.js'), 'utf8')});
-          if (url.pathname.endsWith('/web-live-pip.js')) return route.fulfill({contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'web-live-pip.js'), 'utf8')});
+          if (url.pathname.endsWith('/web-live-chat-probe.js')) return route.fulfill({contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'js/web-live-chat-probe.js'), 'utf8')});
+          if (url.pathname.endsWith('/web-live-controls.js')) return route.fulfill({contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'js/web-live-controls.js'), 'utf8')});
+          if (url.pathname.endsWith('/web-live-pip.js')) return route.fulfill({contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'js/web-live-pip.js'), 'utf8')});
           if (url.pathname.endsWith('/web-native-live.js')) return route.fulfill({contentType: 'text/javascript', body: adapter});
           return route.fulfill({contentType: 'text/html', body: html});
         }

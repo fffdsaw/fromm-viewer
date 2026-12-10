@@ -13,9 +13,9 @@ PC에서는 네 종류의 카드에 실제 레이아웃을 유지합니다. 겹�
 ## 변경 파일
 
 - `index.html`: 카드 종류 표시, 미디어 DOM 재사용, 실시간 갤러리 갱신, 변경 자산 버전.
-- `web-view-state.js`: 모든 미디어의 현재 읽기 위치 추적과 카드 재사용.
-- `conversation.css`: PC 미디어 카드의 임시 높이 생략 방지.
-- `web-conversation.js`: PC 갤러리 수신 유지와 목록/통계 갱신.
+- `js/web-view-state.js`: 모든 미디어의 현재 읽기 위치 추적과 카드 재사용.
+- `css/conversation.css`: PC 미디어 카드의 임시 높이 생략 방지.
+- `js/web-conversation.js`: PC 갤러리 수신 유지와 목록/통계 갱신.
 - `test/conversation-rich-media-live.browser.cjs`, `test/fixtures/rich-card.mp4`: 합성 지연 로딩·실시간 수신 회귀 검증과 3.6KB 단색 영상.
 - `test/conversation.browser.cjs`, `test/conversation-refresh-cache.browser.cjs`, `test/desktop-member-latest.browser.cjs`, `.github/workflows/conversation.yml`: PC 수신 유지와 기존 터치 수명주기를 각각 검증하고 새 검증을 브라우저 3종 CI에 포함.
 - `CODEX_HANDOFF.md`, 이 보고서와 PNG 3개: 작업 및 검증 기록.

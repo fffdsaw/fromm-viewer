@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{const browser=await chromium.launch({headless:true});try{
  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>{const u=new URL(route.request().url()),f=u.pathname.split('/').at(-1)||'index.html';
-  if(u.hostname!=='viewer.test'||!['index.html','web-native-live.js','web-live-pip.js','web-live-chat-probe.js','web-live-controls.js','mobile-sync-test.js'].includes(f))return route.abort();
+  if(u.hostname!=='viewer.test'||!['index.html','js/web-native-live.js','js/web-live-pip.js','js/web-live-chat-probe.js','js/web-live-controls.js','js/mobile-sync-test.js'].includes(f))return route.abort();
   return route.fulfill({contentType:f.endsWith('.js')?'text/javascript':'text/html',body:fs.readFileSync(path.join(__dirname,'..',f))});});
  await require('./helpers/shell-assets.cjs')(page);await page.goto('http://viewer.test/');
  assert.equal(await page.locator('#loginGate').getAttribute('role'),'dialog');

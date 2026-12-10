@@ -9,7 +9,7 @@
   인증/다운로드/Native/플레이어 코어는 수정하지 않는다. 새 의존성/버전 변경 없음.
 - 현재 PC 기본 화면에 유리를 켜며 실험 URL 플래그가 필요하지 않다.
   설정의 스위치로 기존 민트 화면으로 복귀 가능. 모바일은 기존 UI/소형 광학 유지.
-- `web-glass-settings.js`: 기존 PC 미디어쿼리, 사이드바 하단 톱니바퀴/접근 가능한
+- `js/web-glass-settings.js`: 기존 PC 미디어쿼리, 사이드바 하단 톱니바퀴/접근 가능한
   native dialog. enabled/refraction/thickness/blur/saturation/opacity/specular만
   `fromm.pcGlass.v1`에 저장. 범위 검증/자동 저장/복원/리셋/탭 간 동기화/저장 불가 대체.
 - `web-header-glass.js`: 같은 public LiquidGlass를 header/sidebar 장식 면에 각각1개.

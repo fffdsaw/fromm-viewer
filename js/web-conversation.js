@@ -15,7 +15,7 @@
  // Standard Unicode emoji remain plain message text, never a Fromm sticker payload.
  const STANDARD_EMOJI=['❤️','🩷','🧡','💛','💚','🩵','💙','💜','🤍','🖤','💕','💞','💖','💗','💘','💝','🥹','😂','🤣','😊','😍','🥰','😘','😭','😢','😆','😁','😄','😃','🙂','😉','😎','🤔','🥺','😳','😱','😴','😮','🤩','😋','😇','🙃','😌','🤗','🫶','🫳','👍','👏','🙌','🙏','💪','👀','🔥','✨','⭐','🌟','🎉','🎊','🎂','🍮','💐','🌸','🌷','🌹','🍀','🌈','☀️'];
  let saveTimer=0,layoutFrame=0,saving=Promise.resolve(),pendingCount=0,resumeIdentityPending=false,latestHideTimer=0,latestEnterTimer=0;
- const sdk=()=>import('./vendor/firebase/conversation-10.12.2.js');
+ const sdk=()=>import('../vendor/firebase/conversation-10.12.2.js');
  const newest=messages=>messages.reduce((time,message)=>Math.max(time,core.messageTime(message)),0);
  const storageKey=account=>'fromm.conversation.storage:'+account;
  const lastRoomKey=account=>'fromm.conversation.lastRoom:'+account;

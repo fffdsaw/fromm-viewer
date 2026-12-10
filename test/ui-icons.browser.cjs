@@ -16,7 +16,7 @@ const shotDir = process.env.UI_ICON_SCREENSHOT_DIR;
       await page.route('**/*',route=>{
         const url=new URL(route.request().url());
         if(url.hostname==='cdn.example') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440"><rect width="640" height="440" fill="#354158"/></svg>'});
-        if(url.hostname==='viewer.test') return route.fulfill({contentType:url.pathname.endsWith('.js')?'text/javascript':'text/html',body:fs.readFileSync(path.join(root,url.pathname.endsWith('.js')?path.basename(url.pathname):'index.html'))});
+        if(url.hostname==='viewer.test') return route.fulfill({contentType:url.pathname.endsWith('.js')?'text/javascript':'text/html',body:fs.readFileSync(path.join(root,url.pathname.endsWith('.js')?require('./helpers/asset-path.cjs')(url.pathname):'index.html'))});
         return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:{posts:[],isLast:true,channels:[],liveRooms:[]}})});
       });
       await require('./helpers/shell-assets.cjs')(page); await page.goto('https://viewer.test/index.html');

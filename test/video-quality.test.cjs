@@ -166,7 +166,7 @@ function runtimeSetup({bodies={}, supported=true, refreshUrl=null}={}) {
     if(value&&typeof value==='object'&&'status' in value)return new Response('',{status:value.status});
     return new Response(value,{headers:{'content-length':Buffer.byteLength(value)}});
   };
-  const c=vm.createContext({FrommVideoDownload:require('../web-video-download.js'),URL,URLSearchParams,AbortController,DOMException,setTimeout,clearTimeout,
+  const c=vm.createContext({FrommVideoDownload:require('../js/web-video-download.js'),URL,URLSearchParams,AbortController,DOMException,setTimeout,clearTimeout,
     fetch:read,localProxyUrl:value=>value,state:{live:{replayPlaylistCache:new Map()}},
     channelVideoSession:()=>()=>active,window:owner,navigator:{userAgent:'desktop fixture'},ensureReplayHlsSdk:async()=>Hls});
   vm.runInContext('const videoQualityPlayers={replay:null,channel:null};const videoPlaybackCatalogCache={entries:new Map(),sameSession:null,timer:null};',c);

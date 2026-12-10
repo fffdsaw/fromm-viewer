@@ -20,7 +20,7 @@
 ## 첫 체크포인트
 
 - ‘전체 대화 함께 보기’ UI/상태 제거. 답장/검색은 항상 전체 대화 안의 이동 대상이며 작성자 판별 및 일치 수 계산은 그대로 유지. 필터 해제 시 맨 위 이동을 예약하지 않음.
-- 변경: `index.html`, 검색 패널 조립의 `web-glowme.js`, 해당 요구사항이 바뀐 답장·달력 테스트.
+- 변경: `index.html`, 검색 패널 조립의 `js/web-glowme.js`, 해당 요구사항이 바뀐 답장·달력 테스트.
 - `node --test test/my-replies.test.cjs`: 12/12 통과.
 - `node test/reply-anchor-context.browser.cjs`: 1440/390 전체 문맥·첫 답장/검색 이동·지연 행 변화·수동 휠 우선 통과.
 - `node test/reply-start-top.browser.cjs`: 1440/390 통과.

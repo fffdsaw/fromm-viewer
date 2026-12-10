@@ -31,7 +31,7 @@ function setup(overrides = {}) {
     },
     back() {historyCalls.push({back: true});},
   };
-  const context = vm.createContext({FrommVideoDownload:require('../web-video-download.js'),bindPostDownloadFeedback(){},showSaveNotice:message=>notices.push(message),setPostDownloadFeedback:(kind,post,b,phase,ratio)=>context.setDownloadButtonFeedback?.(b,phase,ratio),state, history, location: {href: 'https://viewer.test/index.html?v=1.08'}, Map, URL, URLSearchParams, Blob, Uint8Array, DataView, Intl, AbortController,
+  const context = vm.createContext({FrommVideoDownload:require('../js/web-video-download.js'),bindPostDownloadFeedback(){},showSaveNotice:message=>notices.push(message),setPostDownloadFeedback:(kind,post,b,phase,ratio)=>context.setDownloadButtonFeedback?.(b,phase,ratio),state, history, location: {href: 'https://viewer.test/index.html?v=1.08'}, Map, URL, URLSearchParams, Blob, Uint8Array, DataView, Intl, AbortController,
     sleep: async () => {}, viewerDesktop: {matches:true},
     setTimeout, clearTimeout, navigator: {userAgent: 'Windows'},
     document: {querySelector: () => null, body: {contains: () => true}},
@@ -432,7 +432,7 @@ test('Channel photos isolate pages, filter images, and keep the raw cursor acros
 
 test('photo detail validates permission/type/album URLs and original URLs only change for official content hosts',async()=>{
   const h=setup();await h.context.loadChannelVideos();h.s.mediaType='image';
-  vm.runInContext(fs.readFileSync(path.join(root,'web-channel-photos.js'),'utf8'),h.context);
+  vm.runInContext(fs.readFileSync(path.join(root,'js/web-channel-photos.js'),'utf8'),h.context);
   const post={id:'album',type:'image',_channelId:'a'};
   h.context.frommApiRequest=async()=>({data:{post:{...post,urls:['https://fixture.test/photo.webp']}}});
   assert.equal((await h.context.fetchChannelPhotoDetail(post)).urls.length,1);
@@ -449,7 +449,7 @@ test('photo detail validates permission/type/album URLs and original URLs only c
 
 test('album folder save keeps partial selection, skips identical retries, and preserves different files with the same name',async()=>{
   const h=setup();await h.context.loadChannelVideos();h.s.mediaType='image';
-  vm.runInContext(fs.readFileSync(path.join(root,'web-channel-photos.js'),'utf8'),h.context);
+  vm.runInContext(fs.readFileSync(path.join(root,'js/web-channel-photos.js'),'utf8'),h.context);
   vm.runInContext(fn('replayDatePrefix'),h.context);
   for(const name of ['subscribedSaveArtists','saveArtistForPost','saveMemberName','saveTabForPost','saveMemberForPost','openViewerSaveFolder','prepareViewerSaveFolders'])vm.runInContext(fn(name),h.context);
   const post={id:'album',_channelId:'a',title:'Album',displayStartAt:Date.parse('2026-09-07T15:00:00Z')},files=new Map(),notices=[];let failSecond=true,writes=0;

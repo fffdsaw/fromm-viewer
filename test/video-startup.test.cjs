@@ -65,14 +65,14 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
  }
  const lf=s=>s.replace(/\r\n/g,'\n');
  const slice=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end));
- for(const file of ['web-native-live.js','web-live-pip.js','web-live-chat-probe.js']){
-  const current=lf(fs.readFileSync(path.join(root,file),'utf8')),previous=lf(execFileSync('git',['show',`b78f2b1:${file}`],{cwd:root,encoding:'utf8'}));
-  if(file==='web-native-live.js'){
+ for(const file of ['js/web-native-live.js','js/web-live-pip.js','js/web-live-chat-probe.js']){
+  const current=lf(fs.readFileSync(path.join(root,file),'utf8')),previous=lf(execFileSync('git',['show',`b78f2b1:${file.replace(/^js\//,'')}`],{cwd:root,encoding:'utf8'}));
+  if(file==='js/web-native-live.js'){
    assert.equal(slice(current,'  function call(','  window.addEventListener'),slice(previous,'  function call(','  window.addEventListener'),'Native bridge requests preserved');
    // The Encryption wrapper was removed with the 2026-12-10 web long-key join; the frame path ends where it began.
    const frame=s=>slice(s,"    if (value?.type === 'frame'",s.includes('  const originalEncryption')?'  const originalEncryption':'  const originalConnect').replace('max-height:75vh','max-height:100%');
    assert.equal(frame(current),frame(previous),'Native receive/decode/ACK unchanged except image fit');
-  }else if(file==='web-live-chat-probe.js')assert.equal(slice(current,'  async function sendNormalComment','  async function probe'),slice(previous,'  async function sendNormalComment','  async function probe'),'fresh permission check and single-POST protocol preserved');
+  }else if(file==='js/web-live-chat-probe.js')assert.equal(slice(current,'  async function sendNormalComment','  async function probe'),slice(previous,'  async function sendNormalComment','  async function probe'),'fresh permission check and single-POST protocol preserved');
   else {
    // Only change: away from LIVE, leaving PiP first checks for "back to tab".
    assert.equal(slice(current,'  function nativeSource()','  function sync()').replace("      if (canvasPlayer === player) leftPip(video, () => { if (canvasPlayer === player) close(); sync(); });\n","      if (canvasPlayer === player) { close(); sync(); }\n"),slice(previous,'  function nativeSource()','  function sync()'),'PiP validation, capture and disposal protocol');
@@ -82,13 +82,15 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
  }
 
  // Reuse the attached controls when the PiP stage is kept. The remaining readiness and stop wiring stay fixed.
- const controls=lf(fs.readFileSync(path.join(root,'web-live-controls.js'),'utf8')),oldControls=lf(execFileSync('git',['show','b78f2b1:web-live-controls.js'],{cwd:root,encoding:'utf8'}));
+ const controls=lf(fs.readFileSync(path.join(root,'js/web-live-controls.js'),'utf8')),oldControls=lf(execFileSync('git',['show','b78f2b1:web-live-controls.js'],{cwd:root,encoding:'utf8'}));
  const marker='  const originalRender=renderLiveView';assert.ok(controls.includes(marker)&&oldControls.includes(marker));
  assert.equal(controls.slice(controls.indexOf(marker)).replace('if(!window.FrommLivePip?.keepsStage())dispose();','dispose();'),
   oldControls.slice(oldControls.indexOf(marker)),'LIVE cleanup and receive readiness preserved around the same-session render guard');
- // web-live.test.cjs checks the page wrapper (web-native-live.js), which now tries the browser first for long keys; the Native host itself stays unchanged.
+ // web-live.test.cjs checks the page wrapper (js/web-native-live.js), which now tries the browser first for long keys; the Native host itself stays unchanged.
  const folderRelay=[':(exclude)chrome_extension/manifest.json',':(exclude)chrome_extension/native-background.js',':(exclude)chrome_extension/native-content.js'];
- assert.equal(execFileSync('git',['diff','b78f2b1','--','native-live/','chrome_extension/',':(exclude)chrome_extension/rules.json',':(exclude)native-live/test/web-live.test.cjs',...folderRelay],{cwd:root,encoding:'utf8'}),'');
+ assert.equal(execFileSync('git',['diff','b78f2b1','--','native-live/','chrome_extension/',':(exclude)chrome_extension/rules.json',':(exclude)native-live/test/web-live.test.cjs',':(exclude)native-live/src/frame-benchmark-main.cjs',...folderRelay],{cwd:root,encoding:'utf8'}),'');
+ // The page scripts moved to js/: the benchmark serves js/web-native-live.js (or the packaged root copy); nothing else changes.
+ assert.equal(lf(fs.readFileSync(path.join(root,'native-live/src/frame-benchmark-main.cjs'),'utf8')).replace("[path.join(root, '../js/web-native-live.js'), path.join(root, '../web-native-live.js')].find(f => fs.existsSync(f))","path.join(root, '../web-native-live.js')"),lf(execFileSync('git',['show','b78f2b1:native-live/src/frame-benchmark-main.cjs'],{cwd:root,encoding:'utf8'})));
  // Extension 1.1.0 adds the folder helper relay (폴더 바로 열기) next to LIVE: the LIVE code is kept as it was.
  const was=file=>lf(execFileSync('git',['show',`b78f2b1:chrome_extension/${file}`],{cwd:root,encoding:'utf8'})),now=file=>lf(fs.readFileSync(path.join(root,'chrome_extension',file),'utf8'));
  assert.ok(now('native-background.js').startsWith(was('native-background.js')),'LIVE background unchanged; the folder relay is appended');

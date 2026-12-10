@@ -140,7 +140,7 @@ async function checkPlainTransport(controls){
    await page.evaluate(()=>{window.FrommVideoPlaylist=undefined;state.filter='live';state.live.centerMode='channel';});
    await page.evaluate(()=>playChannelVideo('c1'));await page.waitForFunction(()=>document.querySelector('#channelVideo')?.readyState>=2);
    assert.equal(await page.locator('.video-playlist-toggle').count(),0);
-   await page.addScriptTag({url:host.url+'web-video-playlist.js?late-asset-fixture=1'});
+   await page.addScriptTag({url:host.url+'js/web-video-playlist.js?late-asset-fixture=1'});
    assert.equal(await page.getByRole('button',{name:'재생목록',exact:true}).count(),1,'late asset attaches to the restored player');
    await page.getByRole('button',{name:'재생목록',exact:true}).click();await page.getByRole('button',{name:'재생목록 닫기'}).click();
    await page.evaluate(()=>stopChannelVideoPlayback());

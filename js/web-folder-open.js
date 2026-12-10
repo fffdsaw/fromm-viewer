@@ -14,11 +14,11 @@
   const PREF = 'fromm.folderHelper.v1';
   const MARKER = '.fromm-viewer-folder';
   const EXTENSION_VERSION = '1.1.0';
-  const EXTENSION_ZIP = 'https://raw.githubusercontent.com/fffdsaw/fromm-viewer/main/chrome_extension.zip';
+  const EXTENSION_ZIP = 'https://raw.githubusercontent.com/fffdsaw/fromm-viewer/main/downloads/chrome_extension.zip';
   const viewer = platform === 'mac' ? 'Finder' : '탐색기';
   const downloads = {
-    mac: {href: 'helpers/folder/dist/Fromm-Folder-Helper-Mac.zip', file: 'Fromm-Folder-Helper-Mac.zip'},
-    windows: {href: 'helpers/folder/dist/Fromm-Folder-Helper-Windows.cmd', file: 'Fromm-Folder-Helper-Windows.cmd'}
+    mac: {href: 'downloads/Fromm-Folder-Helper-Mac.zip', file: 'Fromm-Folder-Helper-Mac.zip'},
+    windows: {href: 'downloads/Fromm-Folder-Helper-Windows.cmd', file: 'Fromm-Folder-Helper-Windows.cmd'}
   };
   const pref = () => {try {return localStorage.getItem(PREF) === 'on';} catch {return false;}};
   const setPref = on => {try {localStorage.setItem(PREF, on ? 'on' : 'off');} catch {}};

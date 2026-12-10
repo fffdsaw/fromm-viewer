@@ -3,7 +3,7 @@
 // account), the voice card, Shift+←/→ seeking, saving the item in view with the round 저장 (folder with
 // existing-file skip, and plain download), photo zoom, 대화에서 보기 keeping the search, the chat ↓ following the
 // folder save, and the unchanged phone lightbox.
-// Moving between photos (2026-12-09): neighbours' originals are prepared ahead and reused, a prepared photo
+// Moving between photos (2026-12-09, range widened 2026-12-10): originals around are prepared ahead and reused, a prepared photo
 // slides in with the old one, and one still loading fades in where it rests instead of popping in mid-slide.
 // Synthetic messages, photos, a synthetic WAV and the repository's synthetic clip only.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
@@ -322,7 +322,8 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   await page.locator('.gallery-image').first().dblclick();await page.waitForFunction(()=>FrommLightboxBrowse.debug()?.kind==='image'&&!document.querySelector('#lightboxImage').hidden);
   await page.waitForFunction(()=>FrommLightboxBrowse.debug().prepared===2);
   // The photos tab lists p2, p1, p0 (newest first); p2's original is already loaded for the chat's emoticon.
-  assert.deepEqual([originals[1],originals[0]],[1,undefined],'only the next photo is prepared');
+  // Since 2026-12-10 three photos ahead are prepared, so p0 is requested too (and answers late).
+  assert.deepEqual([originals[1],originals[0]],[1,1],'the photos ahead are prepared, not only the next one');
   assert.equal(await page.evaluate(()=>!!document.activeElement.closest('#timeline .media-card')),true,'the double-clicked card keeps focus, and ←/→ still browse');
   // A prepared photo: no loading text, and it enters from the side together with the leaving copy.
   await record();await page.keyboard.press('ArrowRight');

@@ -45,7 +45,7 @@
 <link rel="preload" as="script" href="js/web-compact-player.js?v=card-preview-20261207">
 <link rel="preload" as="script" href="js/web-card-preview.js?v=card-length-fast-20261207">
 <link rel="preload" as="script" href="js/web-channel-photos.js?v=save-folder-open-20261209">
-<link rel="preload" as="script" href="js/web-lightbox-browse.js?v=lightbox-filter-20261209">
+<link rel="preload" as="script" href="js/web-lightbox-browse.js?v=lightbox-warm-20261210">
 <link rel="preload" as="script" href="js/web-pwa.js">
 <link rel="modulepreload" href="js/web-glass.js?v=lightbox-filter-20261209" fetchpriority="low">
 <link rel="modulepreload" href="js/web-morph-menu.js?v=lightbox-filter-20261209" fetchpriority="low">
@@ -3175,8 +3175,12 @@ function resetPreviewWork(){
   for(const owner of previewOwners) owner.abort();
   state.prefetching.clear();
 }
+// PC: the enlarged photo has the connection to itself; card previews wait until it closes.
+function lightboxHoldsPreviews(){
+  return pcMediaPresentation() && document.documentElement.classList.contains("image-lightbox-open");
+}
 function drainPreviewQueue(){
-  if(document.hidden || state.mediaBulkSaving || state.postBulkSaving || state.filter==="live") return;
+  if(document.hidden || state.mediaBulkSaving || state.postBulkSaving || state.filter==="live" || lightboxHoldsPreviews()) return;
   const limit=constrainedMediaConnection()?1:2;
   while(previewActive<limit && previewQueue.length){
     const item=previewQueue.shift();
@@ -9907,6 +9911,9 @@ function openImageLightbox(src, caption="", preview=""){
     if(originalFirst)showPreview();
     if(originalFirst||box.classList.contains("preview-loading"))label.textContent=[caption,"원본 이미지를 불러오지 못했습니다."].filter(Boolean).join(" · ");
   };
+  // PC: the photo being waited for goes first. A hidden image would otherwise start at low priority, which
+  // cannot be raised once the download is under way.
+  image.fetchPriority=originalFirst ? "high" : "auto";
   image.src=src;
   box.classList.add("open");
   box.setAttribute("aria-hidden","false");
@@ -9954,6 +9961,8 @@ function closeImageLightbox(){
   if(!lightboxPipKept)video.removeAttribute("poster");
   document.documentElement.classList.remove("image-lightbox-open");
   window.FrommLightboxBrowse?.closed?.();
+  // Moving between items reopens at once; only a real close lets card previews continue.
+  queueMicrotask(drainPreviewQueue);
 }
 // The kept video ends with its PiP window, or when another video starts.
 let lightboxPipKept=false;
@@ -12809,7 +12818,7 @@ autoConnectSaved();
 <script src="js/web-compact-player.js?v=card-preview-20261207"></script>
 <script src="js/web-card-preview.js?v=card-length-fast-20261207"></script>
 <script src="js/web-channel-photos.js?v=save-folder-open-20261209"></script>
-<script src="js/web-lightbox-browse.js?v=lightbox-filter-20261209"></script>
+<script src="js/web-lightbox-browse.js?v=lightbox-warm-20261210"></script>
 <script>
 (function () {
   // The background-sync experiment belongs to mobile devices only.

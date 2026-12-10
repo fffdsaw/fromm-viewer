@@ -1,0 +1,27 @@
+name: Folder helper
+# 폴더 바로 열기: the one-time installers and the helper's native messaging
+# protocol on real macOS (osascript/JXA) and Windows (Windows PowerShell 5.1),
+# plus pwsh on Linux. Synthetic temporary folders only; no Finder/Explorer
+# window or folder dialog opens and the registry is not changed.
+on:
+  pull_request:
+    paths: ['helpers/folder/**', 'chrome_extension/**', 'test/folder-helper.test.cjs', 'test/folder-extension.test.cjs', '.github/workflows/folder-helper.yml']
+  push:
+    branches: [main]
+    paths: ['helpers/folder/**', 'chrome_extension/**', 'test/folder-helper.test.cjs', 'test/folder-extension.test.cjs', '.github/workflows/folder-helper.yml']
+permissions:
+  contents: read
+jobs:
+  helper:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Installers, helper protocol and extension relay
+        run: node --test test/folder-helper.test.cjs test/folder-extension.test.cjs

@@ -34,6 +34,22 @@
     // Reconnect only the transport. Never replay credentials or resume a join.
     disconnected();
   });
+  // Folder helper (1.1.0): one request, one answer, relayed to the background.
+  window.addEventListener('message', event => {
+    const m = event.data;
+    if (event.source !== window || event.origin !== location.origin || m?.protocol !== 'fromm-folder-v1' || m.direction !== 'page') return;
+    const request = m.value, id = request?.id;
+    if (!Number.isSafeInteger(id)) return;
+    const answer = value => window.postMessage({ protocol: 'fromm-folder-v1', direction: 'extension', value: { ...value, id } }, location.origin);
+    if (request.method === 'extension') { answer({ ok: true, extensionVersion: chrome.runtime.getManifest().version }); return; }
+    if (!['hello', 'link', 'reveal'].includes(request.method)) return;
+    try {
+      chrome.runtime.sendMessage({ type: 'fromm-folder', method: request.method, params: request.params }, response => {
+        void chrome.runtime.lastError;
+        answer(response && typeof response === 'object' ? response : { ok: false, code: 'EXTENSION_FAILED' });
+      });
+    } catch { answer({ ok: false, code: 'EXTENSION_FAILED' }); }
+  });
   window.addEventListener('message', event => {
     const m = event.data;
     if (event.source !== window || event.origin !== location.origin || m?.protocol !== 'fromm-native-v1' || m.direction !== 'page') return;

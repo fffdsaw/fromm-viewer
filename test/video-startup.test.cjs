@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const path=require('node:path'),root=path.resolve(__dirname,'..');
+const {undoLongKeyChange}=require('./helpers/live-long-key-change.cjs');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const fn=(name,source=html)=>source.match(new RegExp('^(?:async )?function '+name+'\\([^]*?^}', 'm'))[0];
 function fixture(observer=true){
@@ -49,6 +50,7 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
  const names=['frommApiRequest','resolveAgoraJoinArgs','requestViewerToken','renewLiveToken','liveEncryptionCandidates','subscribeLiveUser','connectAgoraLive','resumeLiveAudio','stopLivePlayback','rewriteReplayMediaPlaylist','replaySignedUrl','replayAuthParams','bindVideoListAuto','fetchChannelVideoDetail','fetchReplayPostDetail'];
  for(const name of names){
   let actual=fn(name);
+  if(name==='liveEncryptionCandidates'||name==='connectAgoraLive')actual=undoLongKeyChange(name,actual);
   if(name==='subscribeLiveUser'||name==='connectAgoraLive')actual=actual.replace(
    /\&\&\r?\n    \(\(state\.filter==="live" && state\.live\.centerMode==="live"\) \|\| window\.FrommLivePip\?\.isParked\(\)\);/,
    '&& state.filter==="live" && state.live.centerMode==="live";');
@@ -67,7 +69,8 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
   const current=lf(fs.readFileSync(path.join(root,file),'utf8')),previous=lf(execFileSync('git',['show',`b78f2b1:${file}`],{cwd:root,encoding:'utf8'}));
   if(file==='web-native-live.js'){
    assert.equal(slice(current,'  function call(','  window.addEventListener'),slice(previous,'  function call(','  window.addEventListener'),'Native bridge requests preserved');
-   const frame=s=>slice(s,"    if (value?.type === 'frame'",'  const originalEncryption').replace('max-height:75vh','max-height:100%');
+   // The Encryption wrapper was removed with the 2026-12-10 web long-key join; the frame path ends where it began.
+   const frame=s=>slice(s,"    if (value?.type === 'frame'",s.includes('  const originalEncryption')?'  const originalEncryption':'  const originalConnect').replace('max-height:75vh','max-height:100%');
    assert.equal(frame(current),frame(previous),'Native receive/decode/ACK unchanged except image fit');
   }else if(file==='web-live-chat-probe.js')assert.equal(slice(current,'  async function sendNormalComment','  async function probe'),slice(previous,'  async function sendNormalComment','  async function probe'),'fresh permission check and single-POST protocol preserved');
   else {
@@ -83,7 +86,16 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
  const marker='  const originalRender=renderLiveView';assert.ok(controls.includes(marker)&&oldControls.includes(marker));
  assert.equal(controls.slice(controls.indexOf(marker)).replace('if(!window.FrommLivePip?.keepsStage())dispose();','dispose();'),
   oldControls.slice(oldControls.indexOf(marker)),'LIVE cleanup and receive readiness preserved around the same-session render guard');
- assert.equal(execFileSync('git',['diff','b78f2b1','--','native-live/','chrome_extension/',':(exclude)chrome_extension/rules.json'],{cwd:root,encoding:'utf8'}),'');
+ // web-live.test.cjs checks the page wrapper (web-native-live.js), which now tries the browser first for long keys; the Native host itself stays unchanged.
+ const folderRelay=[':(exclude)chrome_extension/manifest.json',':(exclude)chrome_extension/native-background.js',':(exclude)chrome_extension/native-content.js'];
+ assert.equal(execFileSync('git',['diff','b78f2b1','--','native-live/','chrome_extension/',':(exclude)chrome_extension/rules.json',':(exclude)native-live/test/web-live.test.cjs',...folderRelay],{cwd:root,encoding:'utf8'}),'');
+ // Extension 1.1.0 adds the folder helper relay (폴더 바로 열기) next to LIVE: the LIVE code is kept as it was.
+ const was=file=>lf(execFileSync('git',['show',`b78f2b1:chrome_extension/${file}`],{cwd:root,encoding:'utf8'})),now=file=>lf(fs.readFileSync(path.join(root,'chrome_extension',file),'utf8'));
+ assert.ok(now('native-background.js').startsWith(was('native-background.js')),'LIVE background unchanged; the folder relay is appended');
+ const content=now('native-content.js'),relayStart=content.indexOf('  // Folder helper (1.1.0)'),relayEnd=content.indexOf("  window.addEventListener('message', event => {\n    const m = event.data;\n    if (event.source !== window || event.origin !== location.origin || m?.protocol !== 'fromm-native-v1'");
+ assert.ok(relayStart>0&&relayEnd>relayStart);assert.equal(content.slice(0,relayStart)+content.slice(relayEnd),was('native-content.js'),'LIVE content relay unchanged around the inserted folder relay');
+ const manifest=JSON.parse(now('manifest.json')),oldManifest=JSON.parse(was('manifest.json'));
+ assert.equal(manifest.version,'1.1.0');assert.deepEqual({...manifest,version:oldManifest.version,description:oldManifest.description},oldManifest,'same permissions, hosts, key and scripts');
  const rules=JSON.parse(fs.readFileSync(path.join(root,'chrome_extension/rules.json'),'utf8')),oldRules=JSON.parse(execFileSync('git',['show','b78f2b1:chrome_extension/rules.json'],{cwd:root,encoding:'utf8'}));
  const preserved=JSON.parse(JSON.stringify(rules.slice(0,oldRules.length)));delete preserved[3].condition.excludedRequestDomains;
  assert.deepEqual(preserved,oldRules,'existing API, media and LIVE transport rules preserved except native Firebase CORS');

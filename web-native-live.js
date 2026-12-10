@@ -158,16 +158,9 @@
       image.src = value.jpeg;
     }
   });
-  const originalEncryption = liveEncryptionCandidates;
   const originalConnect = connectAgoraLive;
   const originalStop = stopLivePlayback;
   const originalAudio = resumeLiveAudio;
-  liveEncryptionCandidates = room => {
-    if (typeof room?.encryptionKey === 'string' && new TextEncoder().encode(room.encryptionKey).length > 62) {
-      return [{ mode: 'aes-256-gcm2', key: room.encryptionKey, salt: decodeLiveEncryptionSalt(room.encryptionSalt), native: true }];
-    }
-    return originalEncryption(room);
-  };
   stopLivePlayback = async options => {
     const wasNative = nativeSequence;
     if (repaintFrame !== undefined) cancelAnimationFrame(repaintFrame);
@@ -178,19 +171,48 @@
     if (wasNative) { try { await call('leave', {}, 3000); } catch {} }
     await stopping;
   };
+  // Long broadcast keys now join in the browser first (site SDK build, see
+  // AGORA_WEB_SDK_URL). The Windows PC LIVE tool stays as the fallback when the
+  // browser join fails or the stream cannot be decrypted.
+  const longKey = room => typeof room?.encryptionKey === 'string' && new TextEncoder().encode(room.encryptionKey).length > 62;
+  const nativeFallback = () => /Windows/i.test(navigator.userAgent);
   connectAgoraLive = async options => {
     const room = state.live.room;
-    if (!room || typeof room.encryptionKey !== 'string' || new TextEncoder().encode(room.encryptionKey).length <= 62) return originalConnect(options);
-    if (!/Windows/i.test(navigator.userAgent)) throw new Error('이 방송은 Windows PC LIVE 연결 도구로 시청할 수 있습니다.');
+    if (!longKey(room)) return originalConnect(options);
+    const requestSeq = state.live.requestSeq;
+    let webError = null;
+    try { await originalConnect(options); } catch (error) { webError = error; }
+    if (requestSeq !== state.live.requestSeq) return;
+    // Without a viewer token the browser cannot join at all; the PC tool enters on its own.
+    if (!webError && !state.live.client && state.filter === 'live' && nativeFallback()) {
+      recordLiveDiagnostic('web-long-key-fallback', { reason: 'no-web-join' });
+      return connectNative();
+    }
+    if (!webError) {
+      const client = state.live.client;
+      client?.on?.('crypt-error', () => {
+        if (!nativeFallback() || state.live.client !== client || requestSeq !== state.live.requestSeq) return;
+        recordLiveDiagnostic('web-long-key-fallback', { reason: 'crypt-error' });
+        connectNative().catch(error => { liveStatusText(liveErrorText(error), true); });
+      });
+      return;
+    }
+    if (!nativeFallback()) throw webError;
+    recordLiveDiagnostic('web-long-key-fallback', { reason: 'join-failed', error: liveErrorDiagnostic(webError) });
+    return connectNative();
+  };
+  const connectNative = async () => {
+    const room = state.live.room;
+    if (!room) return;
     resolveAgoraJoinArgs(room, state.live.tokenInfo, state.live.currentLiveRoomId);
     const requestSeq = state.live.requestSeq, generation = state.scanGeneration;
     await stopLivePlayback();
     if (requestSeq !== state.live.requestSeq || generation !== state.scanGeneration || state.filter !== 'live') return;
     const hello = await call('hello', {}, 4000);
-    if (!hello.backgroundPlayer || !hello.frameAck || hello.targetFps !== 30 || !['1.0.7', '1.0.8', '1.0.9'].includes(hello.extensionVersion)) throw new Error('백그라운드 30fps 재생에는 PC LIVE 도구 0.4.0과 최신 확장이 필요합니다. PC LIVE 설치로 업데이트해 주세요.');
+    if (!hello.backgroundPlayer || !hello.frameAck || hello.targetFps !== 30 || !['1.0.7', '1.0.8', '1.0.9', '1.1.0'].includes(hello.extensionVersion)) throw new Error('백그라운드 30fps 재생에는 PC LIVE 도구 0.4.0과 최신 확장이 필요합니다. PC LIVE 설치로 업데이트해 주세요.');
     const auth = currentAuth();
     const seq = ++state.live.connectionSeq; nativeSequence = seq; frames = 0;
-    metricsSupported=hello.receiveMetrics===true && hello.extensionVersion==='1.0.9';
+    metricsSupported=hello.receiveMetrics===true && ['1.0.9', '1.1.0'].includes(hello.extensionVersion);
     state.live.phase = 'native-join';
     state.live.audioBlocked = false;
     liveStatusText('PC LIVE 연결 중...');

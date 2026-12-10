@@ -8,12 +8,13 @@ Fromm 계정으로 대화·사진·영상·음성을 확인하고 저장하는 �
 
 ### 1. 사용할 기능에 맞게 다운로드
 
-Windows LIVE 패키지에는 기본 확장프로그램이 포함되어 있습니다. **실시간 대화 수신은 아래 단독 확장 ZIP의 최신 파일로 확장만 추가 갱신해주세요.** LIVE 도구를 다시 설치할 필요는 없으며, 확장 버전 표기는 기존 1.0.9를 유지합니다.
+Windows LIVE 패키지에는 기본 확장프로그램 1.0.9가 포함되어 있습니다. **실시간 대화 수신과 폴더 바로 열기는 아래 단독 확장 ZIP(1.1.0)으로 확장만 추가 갱신해주세요.** LIVE 도구를 다시 설치할 필요는 없습니다. 64바이트 키 LIVE도 이제 브라우저에서 바로 재생하며, Windows LIVE 도구는 웹 재생이 안 될 때의 예비 수단입니다.
 
 | 사용할 기능 | 다운로드 | 사용 환경 |
 | --- | --- | --- |
-| 대화·미디어·투표·Replay·Channel | [Chrome 확장프로그램 1.0.9](https://raw.githubusercontent.com/fffdsaw/fromm-viewer/main/chrome_extension.zip) | PC Chrome·Edge |
-| 위 기능 + Windows Native LIVE | [확장프로그램 1.0.9 + LIVE 도구 0.5.0](https://github.com/fffdsaw/fromm-viewer/releases/download/native-live-0.5.0/fromm-native-live-windows-x64.zip) | Windows 64비트 Chrome·Edge |
+| 대화·미디어·투표·LIVE·Replay·Channel | [Chrome 확장프로그램 1.1.0](https://raw.githubusercontent.com/fffdsaw/fromm-viewer/main/chrome_extension.zip) | PC Chrome·Edge |
+| (선택) 폴더 바로 열기 도우미 | [Mac](https://fffdsaw.github.io/fromm-viewer/helpers/folder/dist/Fromm-Folder-Helper-Mac.zip) · [Windows](https://fffdsaw.github.io/fromm-viewer/helpers/folder/dist/Fromm-Folder-Helper-Windows.cmd) — Viewer의 설정 › 저장 위치 › **폴더 바로 열기 켜기**에서도 받을 수 있습니다 | PC Chrome·Edge |
+| (예비) Windows Native LIVE | [확장프로그램 1.0.9 + LIVE 도구 0.5.0](https://github.com/fffdsaw/fromm-viewer/releases/download/native-live-0.5.0/fromm-native-live-windows-x64.zip) | Windows 64비트 Chrome·Edge |
 
 macOS·Linux에서는 PC Chrome·Edge에 확장프로그램을 설치해 일반 기능을 이용할 수 있습니다. **Native 도구가 필요한 LIVE는 Windows PC 전용**입니다. 모바일·Safari에는 이 확장프로그램 설치 절차를 적용할 수 없으며, 별도 설치 방법이나 전체 기능 호환성을 보장하지 않습니다.
 
@@ -24,7 +25,7 @@ Windows LIVE에는 위 배포 ZIP을 사용하세요. GitHub의 **Code → Downl
 1. 받은 ZIP을 계속 사용할 폴더에 압축 해제합니다. ZIP 안에서 바로 실행하지 마세요.
 2. 브라우저 주소창에 Chrome은 `chrome://extensions`, Edge는 `edge://extensions`를 입력합니다.
 3. **개발자 모드**를 켜고 **압축해제된 확장프로그램을 로드**를 눌러 `chrome_extension` 폴더를 선택합니다. ZIP 전체 폴더가 아닌 `manifest.json`이 들어 있는 폴더입니다.
-4. 확장 목록에서 **Fromm Stream Nexus Proxy**가 켜져 있고 버전이 **1.0.9**인지 확인합니다. 이전 Fromm 확장프로그램이 있다면 꺼서 **하나만 활성화**합니다. Chrome과 Edge를 모두 사용한다면 각 브라우저에 설치합니다.
+4. 확장 목록에서 **Fromm Stream Nexus Proxy**가 켜져 있고 버전이 **1.1.0**인지 확인합니다(Windows LIVE 패키지만 받았다면 1.0.9). 이전 Fromm 확장프로그램이 있다면 꺼서 **하나만 활성화**합니다. Chrome과 Edge를 모두 사용한다면 각 브라우저에 설치합니다.
 5. **Windows Native LIVE를 사용할 때만** 같은 패키지의 `native-live/Install-Web-LIVE.cmd`를 실행합니다. 현재 Windows 사용자에게 Chrome·Edge 연결을 등록하며, 관리자 권한이나 별도 Node.js 설치는 필요하지 않습니다.
 6. [Viewer](https://fffdsaw.github.io/fromm-viewer/)를 열고 다음 로그인 절차를 진행합니다. 설치 전에 열어 둔 Viewer 탭은 새로고침합니다.
 
@@ -34,7 +35,7 @@ Windows LIVE에는 위 배포 ZIP을 사용하세요. GitHub의 **Code → Downl
 
 1. 재생 중인 LIVE를 종료하고 Viewer 탭을 모두 닫습니다.
 2. 위 표에서 필요한 최신 ZIP을 받습니다. 기존 **같은 경로**를 유지한다면 새 파일로 교체합니다. 새 폴더를 쓴다면 앞으로도 유지할 경로에 압축 해제합니다.
-3. 확장 관리 화면에서 기존 폴더를 갱신했다면 해당 확장 카드의 **새로고침**을 누릅니다. 새 경로라면 이전 확장을 끈 뒤 새 `chrome_extension` 폴더를 로드합니다. 버전 **1.0.9**와 중복 활성화 여부를 확인합니다.
+3. 확장 관리 화면에서 기존 폴더를 갱신했다면 해당 확장 카드의 **새로고침**을 누릅니다. 새 경로라면 이전 확장을 끈 뒤 새 `chrome_extension` 폴더를 로드합니다. 버전 **1.1.0**과 중복 활성화 여부를 확인합니다.
 4. **Windows LIVE 도구를 교체했거나 폴더를 옮겼다면** 새 파일의 `native-live/Install-Web-LIVE.cmd`를 다시 실행합니다. 확장만 교체한 경우에는 필요하지 않습니다.
 5. Viewer를 다시 열어 강력 새로고침합니다. Windows·Linux는 **Ctrl+F5**, macOS는 **⌘+Shift+R**을 사용합니다. 로그인 화면이 나타나면 아래 절차로 로그인합니다.
 
@@ -72,6 +73,7 @@ Windows LIVE에는 위 배포 ZIP을 사용하세요. GitHub의 **Code → Downl
 - 사진·영상은 **한 번 클릭해 선택**, **두 번 클릭해 확대·재생**합니다. 음성은 항목의 재생 컨트롤을 사용합니다.
 - 여러 항목을 선택한 뒤 상단 **저장**을 누릅니다. **전체선택**도 사용할 수 있으며, PC에서는 **Shift+클릭**으로 범위를 선택하거나 마우스로 영역을 드래그할 수 있습니다.
 - 폴더 저장을 지원하는 브라우저에서는 저장 폴더를 선택하고 기존 파일을 건너뜁니다. 그 외에는 파일별 다운로드를 사용하며, 이 방식은 기존 폴더의 중복 파일 검사를 보장하지 않습니다.
+- PC에서 저장 뒤 **폴더 열기**를 누르면 기본으로는 그 폴더의 파일 창이 열립니다. 설정 › 저장 위치 › **폴더 바로 열기**를 켜고 작은 도우미를 한 번 설치하면 Finder·탐색기가 열리고 방금 저장한 파일이 선택됩니다. [폴더 바로 열기 안내](docs/guides/FOLDER-OPEN.md)
 - Replay·Channel 목록에서도 여러 영상을 선택해 저장할 수 있습니다. 이때 **전체선택**은 현재 채널·필터에서 **이미 불러온 영상**을 대상으로 합니다.
 
 남은 대화·미디어 정보는 백그라운드에서 준비하며, 원본 파일을 미리 전부 내려받지는 않습니다. [선택 조작](docs/guides/DIRECT-SELECTION.md), [폴더 저장·재시도](docs/guides/MEDIA-BULK-SAVE.md), [로딩·백업 호환성](docs/guides/MEDIA-PERFORMANCE.md)에 자세한 내용을 정리했습니다.
@@ -88,7 +90,7 @@ Windows LIVE에는 위 배포 ZIP을 사용하세요. GitHub의 **Code → Downl
 
 | 탭 | 내용과 조작 |
 | --- | --- |
-| **LIVE** | 진행 중인 방송을 선택해 시청합니다. Native 도구가 필요한 방송은 Windows 설치를 먼저 완료해야 합니다. |
+| **LIVE** | 진행 중인 방송을 선택해 시청합니다. 64바이트 키 방송도 브라우저에서 바로 재생하며, Windows에서 웹 재생이 안 되면 설치된 LIVE 도구로 넘어갑니다. |
 | **Replay** | 다시보기 영상을 선택하고 재생 버튼으로 엽니다. |
 | **Channel** | 구독 채널에서 **영상 / 사진**을 선택해 봅니다. 사진은 앨범 단위로 열고 저장합니다. 대화의 미디어 탭과는 별도 목록입니다. |
 
@@ -124,7 +126,8 @@ Replay·Channel은 목록 아래쪽으로 스크롤하면 다음 영상을 자�
 | `docs/development/` | 개발 기록, 이전 인수인계, 검토 보고서 |
 | `docs/design-review/`, `docs/performance/` | 화면 비교·성능 검증 자료 |
 | `chrome_extension/`, `chrome_extension.zip` | 확장프로그램 소스와 배포 파일 |
-| `native-live/` | Windows Native LIVE 도구 |
+| `native-live/` | Windows Native LIVE 도구 (예비) |
+| `helpers/folder/` | 폴더 바로 열기 도우미 원본과 Mac·Windows 설치 파일(`dist/`) |
 | `assets/`, `vendor/` | 화면 자산과 외부 라이브러리·라이선스 |
 | `test/`, `.github/workflows/` | 자동 검사와 배포 검증 |
 | 루트의 `index.html`, JS·CSS, manifest·service worker | GitHub Pages 웹 실행 파일 |

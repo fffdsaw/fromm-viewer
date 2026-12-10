@@ -1,8 +1,18 @@
 # 웹 LIVE 적용
 
-웹은 Viewer 1.08로 업데이트된다. 로그인·채팅·미디어·Replay는 기존 UI를 유지한다. 62바이트 이하 키는 기존 Agora Web 경로로 재생하고, 64바이트 키 방송은 정상 로그인 계정으로 `/enter`하는 Windows Native 도구를 사용한다. 원본 1.06은 Git 기록과 `native-live/vendor/index.html`에 보존했다.
+웹은 Viewer 1.08로 업데이트된다. 로그인·채팅·미디어·Replay는 기존 UI를 유지한다. 원본 1.06은 Git 기록과 `native-live/vendor/index.html`에 보존했다.
 
-## 한 번 설치
+## 2026-12-10: 64바이트 키도 브라우저에서 먼저 재생
+
+64바이트 키 방송도 이제 Windows·Mac Chrome 웹에서 바로 연다. 따로 설치할 것은 없다.
+
+- 웹은 `vendor/agora/AgoraRTC_N-4.24.8-plainkey.js`를 사용한다. npm `agora-rtc-sdk-ng@4.24.8`(MIT) 원본에서 한 식만 바꿨다. 원래 SDK는 접속 전에 암호화 키를 RSA-1024로 감싸므로 62바이트까지만 보낼 수 있다. 바꾼 식은 `ENCRYPT_AES` 설정이 꺼져 있으면 키를 감싸지 않고 그대로 보낸다.
+- 62바이트 이하 키는 예전처럼 감싸서 보낸다(`ENCRYPT_AES` 켬, 진단 `secretSend:"rsa"`). 63~256바이트 키만 감싸지 않고 보낸다(`ENCRYPT_AES` 끔, 진단 `secretSend:"plain"`). 키와 salt는 자르거나 바꾸지 않는다. 256바이트를 넘으면 접속하지 않고 안내한다.
+- 바뀐 SDK가 아니어서 설정이 적용되지 않으면 키를 보내기 전에 멈추고 새로고침을 안내한다.
+- Windows에서는 아래 PC 도구를 **예비**로 남겼다. 웹 접속이 실패하거나, 접속 후 복호화 오류(`crypt-error`)가 나거나, 웹이 접속하지 않으면 설치된 PC 도구로 넘어간다(진단 `web-long-key-fallback`). Mac·모바일은 PC 도구를 실행하지 않고 웹 오류를 그대로 보여준다.
+- 한계: 실제 방송으로는 아직 확인하지 못했다. Agora 서버가 나중에 감싸지 않은 키를 거부하면 Windows는 PC 도구로 넘어가고, Mac은 재생되지 않는다. 자동 검사는 가짜 SDK와 실제 SDK 파일 로딩만 확인한다(`test/live-long-key.browser.cjs`).
+
+## (예비) Windows PC 도구 한 번 설치
 
 1. [Windows LIVE 연결 도구 0.5.0](https://github.com/fffdsaw/fromm-viewer/releases/download/native-live-0.5.0/fromm-native-live-windows-x64.zip)를 내려받아 고정된 폴더에 압축을 푼다.
 2. `native-live/Install-Web-LIVE.cmd`를 실행한다. 현재 사용자 Chrome/Edge에 Native Messaging host를 등록한다. 관리자 권한은 필요하지 않다.
@@ -44,7 +54,7 @@ GitHub Pages는 main의 웹 파일을 사용한다. Windows 패키지는 main �
 
 공식 근거: [Chrome Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging), [Agora Electron SDK](https://github.com/AgoraIO-Extensions/Electron-SDK), [EncryptionConfig](https://api-ref.agora.io/en/video-sdk/electron/4.x/API/class_encryptionconfig.html), [Electron 숨김 렌더링과 Page Visibility](https://www.electronjs.org/docs/latest/api/browser-window#page-visibility).
 
-확장은 API/미디어와 LIVE 연결을 함께 제공하는 1.0.9 하나를 사용한다. 페이지가 BFCache에 들어갈 때 content/background의 onDisconnect에서 runtime.lastError를 소비하고 기존 연결을 정리한다. 복귀하면 확장 통신만 다시 연결하며 로그인 정보나 기존 join 요청을 저장하거나 재전송하지 않는다. LIVE는 상단 새로고침해 다시 연결한다. 웹은 기존 1.0.7과 수정 버전 1.0.8 모두 같은 30fps 프로토콜로 허용한다.
+확장은 API/미디어와 LIVE 연결을 함께 제공하는 1.0.9 하나를 사용한다(2026-12-10의 1.1.0은 LIVE 부분이 같고 폴더 바로 열기 전달만 더했다). 페이지가 BFCache에 들어갈 때 content/background의 onDisconnect에서 runtime.lastError를 소비하고 기존 연결을 정리한다. 복귀하면 확장 통신만 다시 연결하며 로그인 정보나 기존 join 요청을 저장하거나 재전송하지 않는다. LIVE는 상단 새로고침해 다시 연결한다. 웹은 기존 1.0.7과 수정 버전 1.0.8 모두 같은 30fps 프로토콜로 허용한다.
 
 ## LIVE 진단 (0.5.0)
 

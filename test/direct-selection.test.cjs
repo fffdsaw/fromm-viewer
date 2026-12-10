@@ -6,6 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
+const {undoLongKeyChange} = require('./helpers/live-long-key-change.cjs');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 function fn(name, source = html) {
   const match = source.match(new RegExp('^(?:async )?function ' + name + '\\([^]*?^}', 'm'));
@@ -204,7 +205,7 @@ test('Channel detail/download and LIVE entry sources are preserved; media save r
   const baseline = execFileSync('git', ['show', 'd876793:index.html'], {cwd: root, encoding: 'utf8', maxBuffer: 4e6});
   for (const name of ['fetchChannelVideoDetail',
     'fetchLiveEntrances', 'refreshLiveStatus', 'connectAgoraLive']) {
-    const current=fn(name).replace(
+    const current=(name==='connectAgoraLive'?undoLongKeyChange(name,fn(name)):fn(name)).replace(
       /&&\r?\n    \(\(state\.filter==="live" && state\.live\.centerMode==="live"\) \|\| window\.FrommLivePip\?\.isParked\(\)\);/,
       '&& state.filter==="live" && state.live.centerMode==="live";');
     assert.equal(current, fn(name, baseline), name);

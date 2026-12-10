@@ -1,0 +1,61 @@
+/* 폴더 바로 열기 (2026-12-10, mockup 나): the settings row, the one-time
+   install sheet and the hint under 폴더 열기. PC only; the sheet follows the
+   save question's frosted panel. */
+#glassSettingsDialog .folder-open-row .save-folder-copy p{display:flex;align-items:center;gap:6px}
+.folder-open-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--theme-muted)}
+.folder-open-row[data-state="on"] .folder-open-dot{background:#2fb36f}
+.folder-open-row[data-state="missing"] .folder-open-dot{background:#e5a331}
+.folder-open-new{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;background:var(--theme-accent);color:var(--theme-on-accent,#fff);font-size:11px;font-weight:700;vertical-align:1px}
+.folder-open-new[hidden]{display:none}
+#glassSettingsDialog .folder-open-row .folder-open-primary{border-color:var(--theme-accent);background:var(--theme-accent)!important;color:var(--theme-on-accent,#fff);font-weight:700}
+
+#folderHelperDialog[open]{display:flex;flex-direction:column;gap:14px;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:22px;box-sizing:border-box;border:1px solid var(--theme-line);border-radius:22px;background:var(--theme-card);color:var(--theme-text);box-shadow:0 24px 64px #0f233433,0 2px 8px #0f233414;font-family:inherit}
+#folderHelperDialog::backdrop{background:#1a2f4426;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+:root[data-fromm-theme='classic'] #folderHelperDialog::backdrop{background:#0000005c}
+#folderHelperDialog [hidden]{display:none!important}
+#folderHelperDialog h2{margin:2px 0 4px;font-size:17px}
+#folderHelperDialog p{margin:0;font-size:13px;color:var(--theme-muted)}
+.folder-helper-head{display:flex;align-items:flex-start;gap:12px}
+.folder-helper-head>div{flex:1;min-width:0}
+.folder-helper-close{display:grid;place-items:center;width:34px;height:34px;flex:none;padding:0;border:1px solid var(--theme-line);border-radius:50%;background:var(--theme-card);color:var(--theme-text);cursor:pointer}
+.folder-helper-close svg{width:16px;height:16px}
+.folder-helper-tabs{display:flex;gap:6px}
+.folder-helper-tabs button{min-height:30px;padding:3px 14px;border:1px solid var(--theme-line);border-radius:999px;background:transparent;color:var(--theme-muted);font:inherit;font-size:12.5px;cursor:pointer}
+.folder-helper-tabs button[aria-pressed="true"]{border-color:var(--theme-accent);background:color-mix(in srgb,var(--theme-accent) 16%,transparent);color:var(--theme-text);font-weight:700}
+.folder-helper-extension{display:grid;gap:6px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--theme-accent) 45%,transparent);border-radius:14px;background:color-mix(in srgb,var(--theme-accent) 10%,transparent);font-size:13px}
+.folder-helper-extension span{color:var(--theme-muted);font-size:12.5px}
+.folder-helper-extension .btn{justify-self:start}
+.folder-helper-steps{display:grid;gap:14px;margin:0;padding:16px;list-style:none;counter-reset:folder-step;border:1px solid var(--theme-line);border-radius:16px;background:var(--theme-soft)}
+.folder-helper-steps li{counter-increment:folder-step;position:relative;display:grid;gap:4px;padding-left:36px;font-size:12.5px;color:var(--theme-muted);overflow-wrap:anywhere}
+.folder-helper-steps li::before{content:counter(folder-step);position:absolute;left:0;top:-1px;display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--theme-line);border-radius:50%;background:var(--theme-card);color:var(--theme-text);font-size:12px;font-weight:700}
+.folder-helper-steps li[data-done="true"]::before{content:"✓";border-color:transparent;background:#2fb36f;color:#fff}
+.folder-helper-steps b{font-size:14px;color:var(--theme-text)}
+.folder-helper-steps .btn{justify-self:start;margin-top:4px;min-height:32px;padding:4px 14px;border-radius:999px;text-decoration:none}
+.folder-helper-steps a.btn{border:1px solid var(--theme-accent);background:var(--theme-accent);color:var(--theme-on-accent,#fff);font-weight:700}
+.folder-helper-steps button.btn:disabled{opacity:.5;cursor:default}
+.folder-helper-warn{display:block;margin-top:4px;padding:8px 10px;border:1px solid #e5a33159;border-radius:10px;background:#e5a3311a;color:var(--theme-text);font-size:12px}
+.folder-helper-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.folder-helper-foot [data-status]{display:flex;align-items:center;gap:8px}
+.folder-helper-foot [data-status][data-waiting="true"]::before{content:"";width:11px;height:11px;flex:none;border:2px solid var(--theme-line);border-top-color:var(--theme-accent);border-radius:50%;animation:folder-helper-spin 1s linear infinite}
+.folder-helper-later{min-height:34px;padding:4px 14px;border-radius:999px}
+#folderHelperDialog :is(button,a):focus-visible{outline:2px solid var(--theme-accent);outline-offset:2px}
+@keyframes folder-helper-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.folder-helper-foot [data-status]::before{animation:none}}
+
+.save-result-folder-hint{margin:6px 0 0;font-size:12px;opacity:.8}
+.save-result-folder-hint[hidden]{display:none}
+.save-result-folder-hint button{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.save-result-folder-hint button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (not (prefers-reduced-transparency:reduce)) and (not (forced-colors:active)){
+ :root:not(.glass-disabled) #folderHelperDialog[open]{background:color-mix(in srgb,var(--theme-card) 84%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);border-color:#ffffffe6;box-shadow:0 18px 44px #203c5433,0 2px 6px #203c5414,inset 0 1px 0 #fff}
+ :root:not(.glass-disabled) #folderHelperDialog .folder-helper-steps{background:color-mix(in srgb,var(--theme-card) 62%,transparent);border-color:#fffffff2;box-shadow:0 1px 3px #203c540f,inset 0 1px 0 #fff}
+ :root:not(.glass-disabled) #folderHelperDialog .folder-helper-close{background:color-mix(in srgb,var(--theme-card) 50%,transparent);border-color:#fffffff2;box-shadow:0 2px 6px #203c541f,inset .9px 1.2px 1px #fff}
+ :root[data-fromm-theme='classic']:not(.glass-disabled) #folderHelperDialog[open]{border-color:var(--theme-line);box-shadow:0 18px 44px #0007,inset 0 1px 0 #ffffff14}
+ :root[data-fromm-theme='classic']:not(.glass-disabled) #folderHelperDialog :is(.folder-helper-steps,.folder-helper-close){border-color:var(--theme-line);box-shadow:inset 0 1px 0 #ffffff0f}
+}
+@media(forced-colors:active){
+ #folderHelperDialog[open],.folder-helper-steps{background:Canvas;color:CanvasText;border-color:CanvasText}
+ #folderHelperDialog::backdrop{backdrop-filter:none}
+ .folder-open-dot,.folder-helper-steps li[data-done="true"]::before{forced-color-adjust:none;background:Highlight;color:HighlightText}
+}

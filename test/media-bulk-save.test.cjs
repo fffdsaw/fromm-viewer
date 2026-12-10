@@ -373,6 +373,21 @@ test('unreadable backup scan aborts before any media request or writable', async
   assert.equal(h.notices.length, 1); unlocked(h);
 });
 
+test('entries that disappear during the backup scan are skipped, not a stop (NotFoundError with an unchanged folder)', async () => {
+  // A broken alias/shortcut, a browser .crswap temp file or a sync app's file can be listed and gone a moment later.
+  const h = setup();
+  h.root.children.set('2026-10-15_9.jpg.crswap', {kind: 'file', async getFile() {throw fakeError('NotFoundError');}});
+  h.root.children.set('gone-folder', {kind: 'directory', async *entries() {throw fakeError('NotFoundError');}});
+  await h.context.saveSelectedToFolder();
+  assert.equal(h.notices.length, 0, 'no 미디어 저장 중단 notice');
+  assert.equal(h.results.length, 1); assert.equal(h.results[0].ok, 3); assert.equal(h.records.length, 3); unlocked(h);
+});
+
+test('a missing-folder error is explained in Korean instead of the browser English text', () => {
+  const h = setup();
+  assert.match(h.context.cleanFailureReason('A requested file or directory could not be found at the time an operation was processed.'), /저장 폴더를 찾을 수 없어요/);
+});
+
 test('changing artist after a failed batch prevents retry using the previous room destination', async () => {
   const h = setup({fetchFailure: () => new Error('synthetic unavailable')});
   await h.context.saveSelectedToFolder();

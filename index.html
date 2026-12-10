@@ -19,9 +19,9 @@
 <link rel="preload" as="style" href="themes.css?v=chat-arrows-20261207">
 <link rel="preload" as="style" href="settings-panel.css?v=save-tabs-20261207">
 <link rel="preload" as="style" href="channel-photos.css?v=album-slide-20261208">
-<link rel="preload" as="style" href="glowme-controls.css?v=rail-unread-20261207">
+<link rel="preload" as="style" href="glowme-controls.css?v=lightbox-filter-20261209">
 <link rel="preload" as="style" href="card-preview.css?v=time-left-20261207">
-<link rel="preload" as="style" href="lightbox-browse.css?v=lightbox-move-20261209">
+<link rel="preload" as="style" href="lightbox-browse.css?v=lightbox-filter-20261209">
 <link rel="preload" as="style" href="video-playlist.css?v=full-queue-20261117">
 <link rel="preload" as="script" href="web-video-download.js?v=pool-20261109">
 <link rel="preload" as="script" href="web-save-folder.js?v=save-tabs-20261207">
@@ -43,10 +43,10 @@
 <link rel="preload" as="script" href="web-compact-player.js?v=card-preview-20261207">
 <link rel="preload" as="script" href="web-card-preview.js?v=card-length-fast-20261207">
 <link rel="preload" as="script" href="web-channel-photos.js?v=save-folder-open-20261209">
-<link rel="preload" as="script" href="web-lightbox-browse.js?v=lightbox-move-20261209">
+<link rel="preload" as="script" href="web-lightbox-browse.js?v=lightbox-filter-20261209">
 <link rel="preload" as="script" href="web-pwa.js">
-<link rel="modulepreload" href="web-glass.js?v=save-tabs-20261207" fetchpriority="low">
-<link rel="modulepreload" href="web-morph-menu.js?v=save-tabs-20261207" fetchpriority="low">
+<link rel="modulepreload" href="web-glass.js?v=lightbox-filter-20261209" fetchpriority="low">
+<link rel="modulepreload" href="web-morph-menu.js?v=lightbox-filter-20261209" fetchpriority="low">
 <link rel="modulepreload" href="web-glass-settings.js?v=save-tabs-20261207" fetchpriority="low">
 <link rel="modulepreload" href="web-artist-folder-switch.js?v=glass-preferences-20261127" fetchpriority="low">
 <link rel="modulepreload" href="web-glass-material.js?v=droplet-sheet-20261126" fetchpriority="low">
@@ -1284,9 +1284,9 @@ body.download-marquee-active{user-select:none;cursor:default}
 <link rel="stylesheet" href="themes.css?v=chat-arrows-20261207">
 <link rel="stylesheet" href="settings-panel.css?v=save-tabs-20261207">
 <link rel="stylesheet" href="channel-photos.css?v=album-slide-20261208">
-<link rel="stylesheet" href="glowme-controls.css?v=rail-unread-20261207">
+<link rel="stylesheet" href="glowme-controls.css?v=lightbox-filter-20261209">
 <link rel="stylesheet" href="card-preview.css?v=time-left-20261207">
-<link rel="stylesheet" href="lightbox-browse.css?v=lightbox-move-20261209">
+<link rel="stylesheet" href="lightbox-browse.css?v=lightbox-filter-20261209">
 <script src="web-themes.js?v=controls-live-20261116"></script>
 <script src="web-conversation-core.js?v=composer-20261109"></script>
 <script src="web-conversation.js?v=glass-preferences-20261127"></script>
@@ -10177,7 +10177,7 @@ function renderMediaCard(m){
     downloadBtn.onclick = (e)=>{
       e.preventDefault();
       e.stopPropagation();
-      downloadSingleMedia(m,downloadBtn);
+      void saveSingleMedia(m,downloadBtn);
     };
   }
 
@@ -10361,7 +10361,7 @@ function renderMessage(m){
     chatDownload.onclick = async (e)=>{
       e.preventDefault();
       e.stopPropagation();
-      await downloadSingleMedia(m,chatDownload);
+      await saveSingleMedia(m,chatDownload);
     };
   }
 
@@ -11519,6 +11519,21 @@ async function downloadSingleMedia(m,button=null){
   }
 }
 
+// One item from its own ↓ (chat bubble, media card, lightbox 저장; user request 2026-12-09): the artist's media
+// follows the folder save like the bulk save (tab folders, first-save question, existing-file skip). Fans' media
+// and browsers without folder access keep the browser download.
+// keepSelection: the enlarged view leaves the selection alone; a card or bubble ↓ clears its own item from the
+// selection once saved, as its browser download always did.
+async function saveSingleMedia(m,button=null,{keepSelection=false}={}){
+  if(button?.getAttribute("aria-busy")==="true") return null;
+  if(!supportsDirectorySave()||!isArtist(m)){
+    await downloadSingleMedia(m,button);
+    return button?.dataset.downloadPhase==="handed-off"?{ok:1,skipped:0,failures:[],browser:true}:null;
+  }
+  if(state.mediaBulkSaving||state.postBulkSaving){showSaveNotice("다른 저장이 끝나면 다시 눌러 주세요.");return null;}
+  return saveSelectedToFolder({selected:new Set([String(m?.messageId??m?.id??"")]),single:true,button,confirm:!keepSelection});
+}
+
 function positionSaveResultSheet(){
   const sheet=$("#saveResultModal");
   if(!sheet?.classList.contains("open"))return;
@@ -11911,7 +11926,9 @@ async function saveOneMediaItem(m, root,onProgress=null,current=()=>true){
   }
 }
 
-async function runMediaSaveBatch(items,root,btn,current=()=>true,{confirm=true}={}){
+async function runMediaSaveBatch(items,root,btn,current=()=>true,{confirm=true,feedback=null}={}){
+  // A single save also shows its ring on the button that was pressed (chat ↓, lightbox 저장).
+  const visual=(m,phase,ratio=null)=>{setMediaDownloadVisual(m,phase,ratio);if(feedback&&feedback!==mediaCardForMessage(m)?.querySelector(".card-download"))setDownloadButtonFeedback(feedback,phase,ratio);};
   let next=0,completed=0,ok=0,rateLimited=false;
   const failures=[];
   const update=()=>{
@@ -11924,18 +11941,18 @@ async function runMediaSaveBatch(items,root,btn,current=()=>true,{confirm=true}=
     while(current() && !rateLimited && next<items.length){
       const m=items[next++];
       try{
-        setMediaDownloadVisual(m,"active",null);
+        visual(m,"active",null);
         await saveOneMediaItem(m,root,ratio=>{
           assertMediaSaveCurrent(current);
-          setMediaDownloadVisual(m,"active",ratio);
+          visual(m,"active",ratio);
         },current);
         if(current()){
-          setMediaDownloadVisual(m,"done",1);
+          visual(m,"done",1);
           if(confirm)confirmDownloadSelection("media",m);
         }
         ok++;
       }catch(e){
-        if(current()) setMediaDownloadVisual(m,"error");
+        if(current()) visual(m,"error");
         failures.push(saveFailureRecord(m,e));
         if(e?.status===429) rateLimited=true;
       }finally{
@@ -12275,7 +12292,7 @@ async function saveSelectedDirect(){
 
 // single: the lightbox's 저장 saves one item with the same folder rules and existing-file skip,
 // leaving the selection and the bulk save button alone. Returns {ok,skipped,failures} when it ran.
-async function saveSelectedToFolder({selected:only=null,single=false}={}){
+async function saveSelectedToFolder({selected:only=null,single=false,button:feedback=null,confirm=!single}={}){
   if(state.mediaBulkSaving || state.postBulkSaving) return null;
   const selected=new Set(only || state.selected),current=mediaSaveSession();
   if(!selectedMediaForSave(selected).length){
@@ -12291,6 +12308,7 @@ async function saveSelectedToFolder({selected:only=null,single=false}={}){
   const saveBtn=single ? null : $("#saveSelectedBtn");
   const oldText = saveBtn?.textContent || "저장";
   state.mediaBulkSaving=true;
+  if(feedback)setDownloadButtonFeedback(feedback,"picker");
   if(saveBtn){
     saveBtn.disabled = true;
     setBulkSaveButtonProgress(saveBtn,0);
@@ -12307,6 +12325,7 @@ async function saveSelectedToFolder({selected:only=null,single=false}={}){
       throw new Error("저장 폴더 쓰기 권한을 허용해주세요.");
     }
     if(saveBtn) saveBtn.textContent="준비 중";
+    if(feedback)setDownloadButtonFeedback(feedback,"queued");
     const prepared=await Promise.allSettled([
       stableSelectedMediaForSave(selected,current),
       existingMediaNames(root,null,current)
@@ -12315,17 +12334,18 @@ async function saveSelectedToFolder({selected:only=null,single=false}={}){
     for(const result of prepared) if(result.status==="rejected") throw result.reason;
     const items=prepared[0].value,existing=prepared[1].value;
     const {pending,skipped} = splitExistingItems(items,existing);
-    for(const m of skipped){if(!single)confirmDownloadSelection("media",m);noteSavedFile(baseName(m),{folder:saveFolderPlace(root,mediaFolder(m.type)),detail:`${mediaLocationLabel(normType(m.type))} · ${dateKey(m)}`,existing:true});}
+    for(const m of skipped){if(confirm)confirmDownloadSelection("media",m);noteSavedFile(baseName(m),{folder:saveFolderPlace(root,mediaFolder(m.type)),detail:`${mediaLocationLabel(normType(m.type))} · ${dateKey(m)}`,existing:true});}
     state.lastSaveRoot=root;
     state.lastSaveCurrent=current;
 
     if(!pending.length){
       if(!single)window.FrommGlowME?.showBulkSaveDone?.();
+      if(feedback)setDownloadButtonFeedback(feedback,"done",1);
       showSaveResult(0,[],items.length,skipped.length);
       return {ok:0,skipped:skipped.length,failures:[]};
     }
 
-    const result=await runMediaSaveBatch(pending,root,saveBtn,current,{confirm:!single});
+    const result=await runMediaSaveBatch(pending,root,saveBtn,current,{confirm,feedback});
     if(current()){
       if(!result.failures.length && !single)window.FrommGlowME?.showBulkSaveDone?.();
       showSaveResult(result.ok,result.failures,items.length,skipped.length);
@@ -12333,8 +12353,11 @@ async function saveSelectedToFolder({selected:only=null,single=false}={}){
     return {ok:result.ok,skipped:skipped.length,failures:result.failures};
   }catch(e){
     if(current()) showSaveNotice(`미디어 저장 중단: ${cleanFailureReason(e?.message || e)}`);
+    if(feedback)setDownloadButtonFeedback(feedback,"error");
   }finally{
     state.mediaBulkSaving=false;
+    // A cancelled folder question or a left view lets the pressed button go back to its arrow.
+    if(["picker","queued","active"].includes(feedback?.dataset.downloadPhase))setDownloadButtonFeedback(feedback);
     drainPreviewQueue();scheduleHistoryBackground();
     if(saveBtn){
       setBulkSaveButtonProgress(saveBtn,null);
@@ -12704,7 +12727,7 @@ autoConnectSaved();
 <script src="web-compact-player.js?v=card-preview-20261207"></script>
 <script src="web-card-preview.js?v=card-length-fast-20261207"></script>
 <script src="web-channel-photos.js?v=save-folder-open-20261209"></script>
-<script src="web-lightbox-browse.js?v=lightbox-move-20261209"></script>
+<script src="web-lightbox-browse.js?v=lightbox-filter-20261209"></script>
 <script>
 (function () {
   // The background-sync experiment belongs to mobile devices only.
@@ -12717,6 +12740,6 @@ autoConnectSaved();
 })();
 </script>
 <script src="web-pwa.js"></script>
-<script type="module" src="web-glass.js?v=save-tabs-20261207"></script>
+<script type="module" src="web-glass.js?v=lightbox-filter-20261209"></script>
 </body>
 </html>

@@ -52,7 +52,11 @@ function syncReveal(owner){
   if(owner.reveal===reveal && animation.startTime!==null)reveal.startTime=animation.startTime;
  }).catch(()=>{});
 }
-async function open(trigger,{items,onSelect,label='필터 선택'}={}){
+// The ✓ of a multi-select row; pathLength lets the stroke draw in and out.
+const CHECK='<span class="morph-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>';
+// multi: rows are checkboxes and the menu stays open while picking (PC lightbox 필터, 2026-12-09). onToggle
+// returns the new {value:on} map, or false to refuse (the row shakes). Outside click, Esc or the trigger close it.
+async function open(trigger,{items,onSelect,onToggle,multi=false,skinClass='',label='필터 선택'}={}){
  if(owner?.trigger===trigger){owner.focus=true;owner.menu.toggle();sync(owner);return;}
  if(owner)close(false,true);
  const request={trigger};pending=request;trigger.setAttribute('aria-busy','true');
@@ -65,9 +69,19 @@ async function open(trigger,{items,onSelect,label='필터 선택'}={}){
  const skin=document.createElement('div');skin.className='morph-menu-skin morph-menu-glass';skin.setAttribute('aria-hidden','true');skin.inert=true;
  if(vertical)skin.classList.add('morph-menu-vertical');
  const content=document.createElement('div');content.className='morph-menu-content';if(vertical)content.classList.add('morph-menu-vertical');content.setAttribute('role','menu');content.setAttribute('aria-label',label);
+ if(multi)content.classList.add('morph-menu-multi');
+ for(const el of [skin,content])if(skinClass)el.classList.add(skinClass);
  for(const item of items){
-  const button=document.createElement('button');button.type='button';button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked',String(!!item.selected));button.textContent=item.label;button.dataset.morphValue=item.value;
-  button.onclick=()=>{if(owner!==o)return;close(true);void onSelect(item.value);};content.append(button);
+  const button=document.createElement('button');button.type='button';button.setAttribute('role',multi?'menuitemcheckbox':'menuitemradio');button.setAttribute('aria-checked',String(!!item.selected));button.dataset.morphValue=item.value;
+  if(multi){const text=document.createElement('span');text.textContent=item.label;button.append(text);button.insertAdjacentHTML('beforeend',CHECK);}else button.textContent=item.label;
+  button.onclick=()=>{
+   if(owner!==o)return;
+   if(!multi){close(true);void onSelect(item.value);return;}
+   const next=onToggle?.(item.value);
+   if(next===false){button.classList.remove('morph-refused');void button.offsetWidth;button.classList.add('morph-refused');return;}
+   if(next)for(const row of content.querySelectorAll('[data-morph-value]'))row.setAttribute('aria-checked',String(!!next[row.dataset.morphValue]));
+  };
+  content.append(button);
  }
  document.body.append(skin,content);
  const width=Math.min(vertical?150:280,innerWidth-20);
@@ -155,4 +169,7 @@ for(const query of [motion,opaque,contrast])query.addEventListener('change',()=>
 for(const name of ['resize','pagehide'])window.addEventListener(name,()=>close(false,true));
 window.addEventListener('scroll',()=>{if(owner)close(false,true);},{passive:true});
 new MutationObserver(()=>{if(owner&&(!owner.trigger.isConnected||!owner.trigger.checkVisibility()))close(false,true);}).observe(document.body,{childList:true,subtree:true});
-window.FrommMorphMenus=Object.freeze({open,close,openChannel,get snapshot(){return {open:!!owner?.menu.isOpen,live:owner?.glass?1:0,builds,disposed};}});
+// A trigger outside the Channel bar (the lightbox 필터): the first press opens; once open, LiquidMenu's own
+// trigger listener folds it (the plain fallback is toggled here).
+function press(trigger,build){if(owner?.trigger!==trigger)return open(trigger,build());if(owner.fallback){owner.menu.toggle();sync(owner);}}
+window.FrommMorphMenus=Object.freeze({open,close,press,openChannel,get snapshot(){return {open:!!owner?.menu.isOpen,live:owner?.glass?1:0,builds,disposed};}});

@@ -87,6 +87,8 @@ async function press(p,selector){
     };
    });
   }
+  // With folder access an artist's ↓ follows the folder save (lightbox-browse covers it); this checks the browser download.
+  await p.evaluate(()=>{window.__folderPicker=window.showDirectoryPicker;delete window.showDirectoryPicker;});
   const dl=p.waitForEvent('download');dl.catch(()=>{});await p.locator('.card-download').first().focus();await p.keyboard.press('Enter');
   if(opt.width===1440){
    const button=p.locator('.card-download').first();
@@ -114,7 +116,7 @@ async function press(p,selector){
    assert.equal(await p.locator('.card-download-panel').count(),0);
    await p.evaluate(()=>window.finishDownloadFixture());
   }
-  assert.ok(fs.statSync(await(await dl).path()).size>0,'original download returns fixture bytes');
+  assert.ok(fs.statSync(await(await dl).path()).size>0,'original download returns fixture bytes');await p.evaluate(()=>{if(window.__folderPicker)window.showDirectoryPicker=window.__folderPicker;});
   assert.equal(await p.locator('.card-download .download-feedback-check').first().isVisible(),false,'browser handoff is not a confirmed save');
   await p.evaluate(()=>scrollTo(0,900));await p.locator('#scrollTopBtn.visible').waitFor();await lens(p,'#scrollTopBtn');await press(p,'#scrollTopBtn');await p.locator('#scrollTopBtn').click();await p.waitForFunction(()=>scrollY<2);
   for(const mode of ['replay','channel']){

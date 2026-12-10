@@ -1,7 +1,8 @@
 'use strict';
-// PC 크게 보기 (web-lightbox-browse.js): ‹ › and ←/→ through the loaded chat media, the kind filter kept per
-// account, the voice card, Shift+←/→ seeking, saving the item in view (folder with existing-file skip, and
-// plain download), photo zoom, 대화에서 보기 keeping the search, and the unchanged phone lightbox.
+// PC 크게 보기 (web-lightbox-browse.js): ‹ › and ←/→ through the loaded chat media, the 필터 menu (kinds kept per
+// account), the voice card, Shift+←/→ seeking, saving the item in view with the round 저장 (folder with
+// existing-file skip, and plain download), photo zoom, 대화에서 보기 keeping the search, the chat ↓ following the
+// folder save, and the unchanged phone lightbox.
 // Moving between photos (2026-12-09): neighbours' originals are prepared ahead and reused, a prepared photo
 // slides in with the old one, and one still loading fades in where it rests instead of popping in mid-slide.
 // Synthetic messages, photos, a synthetic WAV and the repository's synthetic clip only.
@@ -149,24 +150,56 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   for(let i=0;i<5;i++)await key(page,'ArrowRight');
   assert.deepEqual([(await debug(page)).index,await page.locator('[data-lbx="next"]').isDisabled()],[5,true],'no wrap after the last item');
 
-  // Kind filter: kept per account, one stays on, turning off the kind in view moves on.
-  await page.locator('.lbx-kind[data-lbx-kind="sound"]').click();
+  // Kind filter (필터, choice 나안): one capsule opens the Channel-style glass menu; its rows tick on and off and
+  // the menu stays open while ticking. Kept per account, one stays on, turning off the kind in view moves on.
+  const filter=page.locator('[data-lbx="filter"]'),menu=page.locator('.morph-menu-content.morph-menu-lbx');
+  const row=kind=>menu.locator(`[data-morph-value="${kind}"]`);
+  const ticks=()=>menu.locator('button').evaluateAll(b=>b.map(x=>[x.textContent,x.getAttribute('role'),x.getAttribute('aria-checked')]));
+  const capsule=()=>filter.evaluate(b=>{const r=b.getBoundingClientRect();return {text:b.textContent,width:Math.round(r.width),height:r.height,top:r.top,rim:!!b.querySelector(':scope>.glass-edge-light'),blur:getComputedStyle(b).backdropFilter,dot:new DOMMatrixReadOnly(getComputedStyle(b.querySelector('.lbx-filter-dot')).transform).a,label:b.getAttribute('aria-label')};});
+  await page.mouse.move(720,450);await page.waitForTimeout(400); // off the hover swell
+  const plain=await capsule();
+  assert.ok(plain.text==='필터'&&plain.height===40&&plain.top===22&&plain.rim&&/blur/.test(plain.blur)&&plain.dot===0&&plain.label==='필터: 모두 보기',JSON.stringify(plain));
+  await filter.click();await menu.waitFor();await page.waitForFunction(()=>document.querySelector('.morph-menu-content.morph-menu-lbx')?.classList.contains('is-open'));
+  assert.equal(await filter.getAttribute('aria-expanded'),'true');
+  assert.deepEqual(await ticks(),[['사진','menuitemcheckbox','true'],['영상','menuitemcheckbox','true'],['음성','menuitemcheckbox','true']]);
+  await page.waitForTimeout(400);await shot(page,'1440-filter-open');
+  await row('sound').click();
   assert.deepEqual(await page.evaluate(()=>{const {shape,prepared,...rest}=FrommLightboxBrowse.debug();return rest;}),{index:3,total:4,kind:'image',chips:true,kinds:{image:true,video:true,sound:false},zoom:1});
   assert.equal(await caption(page),'테스트 아티스트 · 2026-10-09 19:55 · 4 / 4');
   assert.deepEqual(JSON.parse(await page.evaluate(k=>localStorage.getItem(k),scope)),{image:true,video:true,sound:false});
-  // Chips (choice C without ○): each its own glass droplet, standing apart; a ✓ only on the kinds that are on.
-  await page.mouse.move(720,450);await page.waitForTimeout(500); // off the hover swell
-  const chips=await page.locator('.lbx-kind').evaluateAll(list=>list.map(b=>{const r=b.getBoundingClientRect(),check=b.querySelector('.lbx-check');
-   return {name:b.textContent,left:r.left,right:r.right,height:r.height,rim:!!b.querySelector(':scope>.glass-edge-light'),blur:getComputedStyle(b).backdropFilter,check:check.getBoundingClientRect().width,drawn:parseFloat(getComputedStyle(check.querySelector('svg')).strokeDashoffset)};}));
-  assert.deepEqual(chips.map(c=>[c.name,c.check,c.drawn]),[['사진',16,0],['영상',16,0],['음성',0,1]]);
-  assert.ok(chips.every((c,i)=>c.height===48&&c.rim&&/blur/.test(c.blur)&&(i===0||c.left-chips[i-1].right>=9)),'separate glass chips: '+JSON.stringify(chips));
-  await page.locator('.lbx-kind[data-lbx-kind="image"]').click();await settle(page);
+  assert.equal(await menu.evaluate(m=>m.classList.contains('is-open')),true,'the menu stays open while ticking');
+  // The ✓ draws itself out of an unticked row and stays drawn in the others.
+  await page.waitForFunction(()=>[...document.querySelectorAll('.morph-menu-lbx .morph-check path')].every(p=>!p.getAnimations().length));
+  assert.deepEqual(await menu.locator('.morph-check path').evaluateAll(p=>p.map(x=>parseFloat(getComputedStyle(x).strokeDashoffset))),[0,0,1]);
+  assert.deepEqual((await ticks()).map(t=>t[2]),['true','true','false']);
+  await row('image').click();await settle(page);
   assert.deepEqual([(await debug(page)).kind,(await debug(page)).total],['video',1],'no next item: the previous one');
-  await page.locator('.lbx-kind[data-lbx-kind="video"]').click();
+  // The last kind on cannot be turned off: its row shakes and the note says why.
+  await row('video').click();
   assert.equal(await page.locator('.lbx-note').textContent(),'하나는 켜 두어야 해요');assert.equal((await debug(page)).kinds.video,true);
-  await page.locator('.lbx-kind[data-lbx-kind="image"]').click();
-  assert.ok(await page.evaluate(()=>document.querySelector('.lbx-kind[data-lbx-kind="image"] .lbx-check svg').getAnimations().some(a=>a.transitionProperty==='stroke-dashoffset')),'the ✓ draws itself in');
-  assert.deepEqual(await page.locator('.lbx-kind').evaluateAll(b=>b.map(x=>x.getAttribute('aria-pressed'))),['true','true','false']);
+  assert.equal(await row('video').evaluate(b=>b.classList.contains('morph-refused')&&b.getAttribute('aria-checked')),'true');
+  await row('image').click();
+  assert.ok(await row('image').evaluate(b=>b.querySelector('.morph-check path').getAnimations().some(a=>a.transitionProperty==='stroke-dashoffset')),'the ✓ draws itself in');
+  assert.deepEqual((await ticks()).map(t=>t[2]),['true','true','false']);
+  // The capsule never changes width; a dot tells that some kind is off.
+  const filtered=await capsule();
+  assert.ok(filtered.width===plain.width&&filtered.text==='필터'&&filtered.label==='필터: 사진·영상만 보기',JSON.stringify(filtered));
+  await page.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.lbx-filter-dot')).transform).a===1);
+  // Esc folds only the menu; a click outside folds it without closing the view; the trigger opens and folds it.
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.morph-menu-content.morph-menu-lbx.is-open'));
+  assert.equal(await page.locator('#imageLightbox.open').count(),1,'Esc folds the menu, not the view');
+  await page.waitForFunction(()=>!document.querySelector('.morph-menu-content.morph-menu-lbx'));
+  await filter.click();await page.waitForFunction(()=>document.querySelector('.morph-menu-content.morph-menu-lbx')?.classList.contains('is-open'));
+  await page.mouse.click(720,450);await page.waitForFunction(()=>!document.querySelector('.morph-menu-content.morph-menu-lbx.is-open'));
+  assert.equal(await page.locator('#imageLightbox.open').count(),1,'a click outside folds the menu, not the view');
+  await page.waitForFunction(()=>!document.querySelector('.morph-menu-content.morph-menu-lbx'));
+  await filter.click();await page.waitForFunction(()=>document.querySelector('.morph-menu-content.morph-menu-lbx')?.classList.contains('is-open'));
+  await filter.click();await page.waitForFunction(()=>!document.querySelector('.morph-menu-content.morph-menu-lbx.is-open'));
+  assert.equal(await filter.getAttribute('aria-expanded'),'false');
+  // The top row is 40px high, on one middle line.
+  await page.mouse.move(720,450);await page.waitForFunction(()=>!document.querySelector('[data-lbx="filter"]').getAnimations().length);await page.waitForTimeout(250); // off the hover swell
+  const tops=await page.evaluate(()=>['[data-lbx="filter"]','[data-lbx="goto"]','[data-lbx="save"]','#lightboxClose'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [Math.round(r.height),Math.round(r.top+r.height/2)];}));
+  assert.deepEqual(tops,[[40,42],[40,42],[40,42],[40,42]]);
   await closeLightbox(page);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarGutter),'stable');
   await openPhoto(page,'p0');assert.equal((await debug(page)).total,4,'the kinds come back from storage');
@@ -195,6 +228,7 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   assert.equal((await debug(page)).zoom,1);assert.equal(await page.locator('.lbx-zoom output').textContent(),'100%');assert.equal(await page.locator('#lightboxImage').evaluate(e=>e.style.transform),'');
 
   // Save into the folder: the bulk save's rules for the item in view only; the second time it is skipped.
+  // 저장 (choice 나) is a round 40px button: arrow → ring → a ✓ that stays for the saved item; its size never changes.
   await page.locator('[data-lbx="next"]').click();await settle(page);await page.locator('[data-lbx="next"]').click();await settle(page);await page.locator('[data-lbx="next"]').click();await settle(page);
   assert.equal((await debug(page)).index,3);
   const save=page.locator('[data-lbx="save"]'),sheet=page.locator('#saveResultModal'),ask=page.locator('#saveFolderAskDialog');
@@ -219,14 +253,19 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   }
   // The Windows file window cannot be driven here: record where it would start, then cancel as a person would.
   await page.evaluate(()=>{window.showOpenFilePicker=async options=>{window.__startIn=options.startIn;throw new DOMException('closed','AbortError');};});
+  const look=()=>save.evaluate(b=>{const r=b.getBoundingClientRect(),shown=s=>getComputedStyle(b.querySelector(s)).display!=='none';return {size:[Math.round(r.width),Math.round(r.height)],arrow:shown('.download-feedback-arrow'),check:shown('.download-feedback-check'),label:b.getAttribute('aria-label')};});
+  assert.deepEqual(await look(),{size:[40,40],arrow:true,check:false,label:'저장'});
+  // The ring shows while the file is written.
+  await page.evaluate(()=>{window.__phases=[];new MutationObserver(()=>window.__phases.push(document.querySelector('[data-lbx="save"]').dataset.downloadPhase||'')).observe(document.querySelector('[data-lbx="save"]'),{attributes:true,attributeFilter:['data-download-phase']});});
   let text=await saved();
-  assert.equal(await save.textContent(),'저장됨');assert.equal(await page.locator('#imageLightbox.open').count(),1);
+  assert.ok(await page.evaluate(()=>window.__phases.includes('active')),'the ring showed: '+await page.evaluate(()=>window.__phases.join()));
+  assert.deepEqual(await look(),{size:[40,40],arrow:false,check:true,label:'저장됨'});assert.equal(await page.locator('#imageLightbox.open').count(),1);
   const files=()=>page.evaluate(async()=>{const out=[];async function walk(dir,prefix){for await(const [name,handle] of dir.entries()){if(handle.kind==='directory')await walk(handle,prefix+name+'/');else out.push(prefix+name);}}await walk(await navigator.storage.getDirectory(),'');return out.sort();});
   let stored=await files();assert.equal(stored.length,1,stored.join());assert.match(stored[0],/^Lightbox-fixture\//);
   assert.deepEqual(await page.evaluate(()=>[...state.selected]),['synthetic-selected'],'the selection is untouched');
-  await key(page,'ArrowLeft');assert.equal(await save.textContent(),'저장');await key(page,'ArrowRight');assert.equal(await save.textContent(),'저장됨');
+  await key(page,'ArrowLeft');assert.equal(await save.getAttribute('aria-label'),'저장');await key(page,'ArrowRight');assert.equal(await save.getAttribute('aria-label'),'저장됨');
   await closeLightbox(page);await openPhoto(page,'p1');
-  text=await saved();assert.match(text,/새 파일 없음 · 기존 파일 1개는 이미 저장되어 있습니다/);assert.equal(await save.textContent(),'저장됨');
+  text=await saved();assert.match(text,/새 파일 없음 · 기존 파일 1개는 이미 저장되어 있습니다/);assert.equal((await look()).label,'저장됨');
   assert.deepEqual(await files(),stored,'nothing written twice');
   await closeLightbox(page);
 
@@ -243,11 +282,11 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   // Kinds show only in 전체 대화 and 미디어; the voice tab's card icon opens the voice.
   await page.evaluate(()=>setFilter('image'));await page.waitForTimeout(300);
   await page.locator('.gallery-image').first().dblclick();await page.waitForFunction(()=>FrommLightboxBrowse.debug()?.kind==='image');
-  assert.deepEqual([(await debug(page)).chips,(await debug(page)).total,await page.locator('.lbx-kinds').isVisible()],[false,3,false]);
+  assert.deepEqual([(await debug(page)).chips,(await debug(page)).total,await page.locator('[data-lbx="filter"]').isVisible()],[false,3,false]);
   await closeLightbox(page);
   await page.evaluate(()=>setFilter('media'));await page.waitForTimeout(300);
   await page.locator('.gallery-image').first().dblclick();await page.waitForFunction(()=>FrommLightboxBrowse.debug());
-  assert.deepEqual([(await debug(page)).chips,(await debug(page)).total,await page.locator('.lbx-kinds').isVisible()],[true,6,true]);
+  assert.deepEqual([(await debug(page)).chips,(await debug(page)).total,await page.locator('[data-lbx="filter"]').isVisible()],[true,6,true]);
   await closeLightbox(page);
   await page.evaluate(()=>setFilter('sound'));await page.waitForTimeout(300);
   const icon=page.locator('.media-card .audio-icon.lightbox-entry');assert.equal(await icon.count(),2);
@@ -320,10 +359,54 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   await openPhoto(page,'p1');
   const download=page.waitForEvent('download');await page.locator('[data-lbx="save"]').click();
   const file=await (await download).path();assert.ok(fs.statSync(file).size>0);
-  await page.waitForFunction(()=>document.querySelector('[data-lbx="save"]').textContent==='저장됨');
+  await page.waitForFunction(()=>document.querySelector('[data-lbx="save"]').getAttribute('aria-label')==='저장됨');
   await page.locator('#saveResultModal').waitFor();assert.equal(await onTop(page),true,'the save notice shows above the dark view');
   assert.deepEqual(errors,[]);await context.close();
   console.log('1440 download: item in view, notice above the view PASS');
+ }
+ {
+  // Chat ↓ (user request 2026-12-09): the artist's media follows the folder save like the lightbox 저장 (first-save
+  // question, tab folder, existing-file skip) with the ↓'s own ring and ✓; a fan's media stays a browser download.
+  const {page,context,errors}=await setup(browser,server.url);
+  await page.evaluate(()=>{state.messages.push({messageId:'f1',type:'image',userType:'fan',content:'https://fixture.test/photo-1.png',thumbnail:'https://fixture.test/photo-1-thumb.png',createdAt:Date.parse('2026-10-09T20:30:00+09:00')});state.chatMessages=state.messages;render();});
+  await page.waitForTimeout(300);
+  const sheet=page.locator('#saveResultModal'),ask=page.locator('#saveFolderAskDialog');
+  const files=()=>page.evaluate(async()=>{const out=[];async function walk(dir,prefix){for await(const [name,handle] of dir.entries()){if(handle.kind==='directory')await walk(handle,prefix+name+'/');else out.push(prefix+name);}}await walk(await navigator.storage.getDirectory(),'');return out.sort();});
+  async function press(id){
+   const dl=page.locator(`#timeline [data-message-id="${id}"] .dl`);await dl.scrollIntoViewIfNeeded();
+   await page.evaluate(id=>{window.__phases=[];const b=document.querySelector(`#timeline [data-message-id="${id}"] .dl`);new MutationObserver(()=>window.__phases.push(b.dataset.downloadPhase||'')).observe(b,{attributes:true,attributeFilter:['data-download-phase']});},id);
+   await dl.hover();await dl.click();
+   await page.waitForFunction(()=>document.querySelector('#saveFolderAskDialog')?.open||!document.querySelector('#saveResultModal').hidden);
+   if(await ask.isVisible()){await ask.locator('[name="saveAskChoice"][value="recommended"]').check();await ask.locator('.save-ask-confirm').click();}
+   await sheet.waitFor();const text=await sheet.textContent();
+   await page.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
+   return {text,phases:await page.evaluate(()=>window.__phases)};
+  }
+  let r=await press('p2');
+  assert.ok(r.phases.includes('active')&&r.phases.includes('done'),'ring then ✓ on the ↓: '+r.phases.join());
+  const stored=await files();assert.equal(stored.length,1,stored.join());assert.match(stored[0],/^Lightbox-fixture\/Chat\//);
+  r=await press('p2');assert.match(r.text,/기존 파일 1개는 이미 저장되어 있습니다/);assert.ok(r.phases.includes('done'),r.phases.join());
+  assert.deepEqual(await files(),stored,'nothing written twice');
+  // A media card's ↓ does the same and, as its browser download did, takes its own item out of the selection.
+  // (p0: its name cannot be taken for the earlier photo's under the legacy numbering the existing-file check also reads.)
+  await page.evaluate(()=>setFilter('media'));await page.waitForTimeout(300);
+  await page.evaluate(()=>{state.selected=new Set(['p1','p0']);render();});
+  const cardDl=await page.evaluateHandle(()=>mediaCardForMessage(state.messages.find(x=>x.messageId==='p0')).querySelector('.card-download'));
+  await page.evaluate(b=>{b.scrollIntoView({block:'center'});window.__phases=[];new MutationObserver(()=>window.__phases.push(b.dataset.downloadPhase||'')).observe(b,{attributes:true,attributeFilter:['data-download-phase']});b.click();},cardDl);
+  await sheet.waitFor();const cardText=(await sheet.textContent()).replace(/\s+/g,' ');assert.match(cardText,/새로 저장 1개/,cardText);
+  await page.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
+  assert.ok(await page.evaluate(()=>window.__phases.includes('active')&&window.__phases.includes('done')),await page.evaluate(()=>window.__phases.join()));
+  const afterCard=await files();assert.equal(afterCard.length,2,afterCard.join());assert.ok(afterCard.every(f=>f.startsWith('Lightbox-fixture/')),afterCard.join());
+  assert.deepEqual(await page.evaluate(()=>[...state.selected]),['p1'],'the saved card leaves the selection');
+  await page.evaluate(()=>{state.selected.clear();setFilter('all');});await page.waitForTimeout(300);
+  // Fans' bubbles and cards have no ↓; a fan photo saved from the enlarged view stays a browser download.
+  assert.equal(await page.locator('#timeline [data-message-id="f1"] .dl').count(),0);
+  await openPhoto(page,'f1');
+  const download=page.waitForEvent('download');await page.locator('[data-lbx="save"]').click();
+  assert.ok(fs.statSync(await (await download).path()).size>0);
+  assert.deepEqual(await files(),afterCard,'a fan photo is not written to the folder');
+  assert.deepEqual(errors,[]);await context.close();
+  console.log('1440 chat ↓: artist media into the folder with ring/✓ and skip, card ↓ too (selection cleared); fan photo from the enlarged view as a browser download PASS');
  }
  {
   // Phones keep the plain lightbox and the decorative waveform.

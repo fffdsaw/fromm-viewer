@@ -18,28 +18,38 @@
   backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-sizing:border-box;
  }
  /* With the PC glass light on, the moving rim (.glass-edge-light) replaces the resting one. */
- :root.glass-light.pc-layout #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose,.lbx-kind){box-shadow:0 4px 16px #0005}
+ :root.glass-light.pc-layout #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose){box-shadow:0 4px 16px #0005}
  #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose) button{font:inherit}
 
- /* Top: kinds on the left; 대화에서 보기 · 저장 · × on the right, all 48px high and 18px/28px in from the edges. */
- /* Kinds (user choice C without ○, 2026-12-09): each its own glass droplet 10px apart; a kind that is on is
-    filled with the accent and carries a ✓ that draws itself in (the chip widens to make room). */
- #imageLightbox.lightbox-browse .lbx-kinds{position:fixed;top:18px;left:28px;z-index:3;display:flex;gap:10px}
- #imageLightbox.lightbox-browse .lbx-kind{position:relative;display:inline-flex;align-items:center;box-sizing:border-box;font:inherit;height:48px;padding:0 20px;border:1px solid var(--lbx-rim);border-radius:999px;background:var(--lbx-glass);box-shadow:var(--lbx-drop);color:#fff;font-size:15px;font-weight:650;cursor:pointer;backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
- #imageLightbox.lightbox-browse .lbx-kind:not([aria-pressed="true"]):hover{background:#ffffff26}
- #imageLightbox.lightbox-browse .lbx-kind[aria-pressed="true"]{border-color:transparent;background:var(--theme-accent);color:var(--theme-on-accent,#fff)}
- #imageLightbox .lbx-check{display:grid;flex:none;width:0;margin-right:0;overflow:hidden;transition:width .2s cubic-bezier(.22,.75,.2,1) .06s,margin-right .2s cubic-bezier(.22,.75,.2,1) .06s}
- #imageLightbox .lbx-check svg{width:16px;height:16px;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .12s ease-in}
- #imageLightbox [aria-pressed="true"]>.lbx-check{width:16px;margin-right:7px;transition-delay:0s}
- #imageLightbox [aria-pressed="true"]>.lbx-check svg{stroke-dashoffset:0;transition:stroke-dashoffset .3s cubic-bezier(.3,0,.2,1) .12s}
- #imageLightbox.lightbox-browse .lbx-actions{position:fixed;top:18px;right:84px;z-index:3;display:flex;gap:8px}
- #imageLightbox.lightbox-browse .lbx-button{position:relative;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 18px;border-radius:999px;font-size:15px;font-weight:650;white-space:nowrap;cursor:pointer}
+ /* Top (smaller, user request 2026-12-09): 필터 on the left; 대화에서 보기 · 저장 · × on the right, all 40px high,
+    22px from the top (the same middle line as the 48px arrows' old row) and 28px in from the sides. */
+ /* 필터 (나안): fixed text and the three shrinking lines; a dot appears while some kind is off. The menu itself
+    is web-morph-menu.js's glass panel (.morph-menu-lbx below). */
+ #imageLightbox.lightbox-browse .lbx-filter{position:fixed;top:22px;left:28px;z-index:3;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 17px 0 14px;border-radius:999px;font:inherit;font-size:14px;font-weight:650;white-space:nowrap;cursor:pointer}
+ #imageLightbox.lightbox-browse .lbx-filter svg{flex:none;width:18px;height:18px}
+ #imageLightbox.lightbox-browse .lbx-filter-dot{position:absolute;top:6px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--theme-accent);box-shadow:0 0 0 1.5px #0007;transform:scale(0);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+ #imageLightbox.lightbox-browse .lbx-filter.lbx-filtered .lbx-filter-dot{transform:scale(1)}
+ #imageLightbox.lightbox-browse .lbx-filter[aria-expanded="true"]{background:#ffffff26!important}
+ #imageLightbox.lightbox-browse .lbx-actions{position:fixed;top:22px;right:76px;z-index:3;display:flex;gap:8px}
+ #imageLightbox.lightbox-browse .lbx-button{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:650;white-space:nowrap;cursor:pointer}
  #imageLightbox.lightbox-browse .lbx-button svg{flex:none;width:18px;height:18px}
- #imageLightbox.lightbox-browse .lbx-save-icon{display:grid}
  #imageLightbox.lightbox-browse .lbx-button:disabled{cursor:default}
- #imageLightbox.lightbox-browse .lbx-button[data-lbx-state="busy"]{cursor:progress}
- #imageLightbox.lightbox-browse #lightboxClose{top:18px;right:28px;z-index:3;width:48px;height:48px;border-radius:50%}
- #imageLightbox.lightbox-browse #lightboxClose svg{width:22px;height:22px}
+ /* 저장 (나): a round button with the chat ↓ feedback, arrow → accent ring → ✓; a saved item keeps its ✓. */
+ #imageLightbox.lightbox-browse .lbx-round{--download-ring-color:var(--theme-accent);position:relative;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%;cursor:pointer}
+ #imageLightbox.lightbox-browse .lbx-round .download-feedback-icon{width:26px;height:26px}
+ #imageLightbox.lightbox-browse .lbx-round:disabled{cursor:progress}
+ #imageLightbox.lightbox-browse .lbx-round[data-lbx-state="saved"]:not([data-download-phase]) .download-feedback-arrow{display:none}
+ #imageLightbox.lightbox-browse .lbx-round:is([data-lbx-state="saved"]:not([data-download-phase]),[data-download-phase="done"]) .download-feedback-check{display:inline;stroke:var(--theme-accent);stroke-width:2.4}
+ #imageLightbox.lightbox-browse .lbx-round.lbx-save-draw .download-feedback-check{stroke-dasharray:1;animation:lbx-check-draw .34s cubic-bezier(.3,0,.2,1) both}
+ @keyframes lbx-check-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+ #imageLightbox.lightbox-browse #lightboxClose{top:22px;right:28px;z-index:3;width:40px;height:40px;border-radius:50%}
+ #imageLightbox.lightbox-browse #lightboxClose svg{width:20px;height:20px}
+
+ /* The 필터 menu (body-level, so outside #imageLightbox): the Channel menu's glass, tinted dark like the view. */
+ :root[data-fromm-theme] .morph-menu-skin.morph-menu-vertical.morph-menu-lbx[class]{background-color:rgb(24 26 31/.5)!important;border-color:#ffffff40}
+ .morph-menu-content.morph-menu-vertical.morph-menu-lbx button{color:#fff;text-shadow:0 0 10px #00000080}
+ .morph-menu-content.morph-menu-vertical.morph-menu-lbx button[aria-checked='true']{background:#1d2029c4}
+ .morph-menu-content.morph-menu-vertical.morph-menu-lbx button:not([aria-checked='true']):hover{background:#ffffff14}
 
  /* Sides and bottom: arrows mid-height, the caption centered, zoom at the bottom right. */
  #imageLightbox.lightbox-browse .lbx-arrow{position:fixed;top:50%;z-index:3;display:grid;place-items:center;width:48px;height:48px;margin-top:-24px;padding:0;border-radius:50%;cursor:pointer}
@@ -85,11 +95,11 @@
  #imageLightbox .lbx-sound-error{margin:10px 0 0;color:var(--theme-muted,#4d6780);font-size:13px}
 
  /* Press like the album's glass: a slight swell on hover, squashed while held (keys flash .lbx-pressed). */
- #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind,.lbx-zoom button){transition:transform 160ms ease,box-shadow 160ms ease,background-color 160ms ease}
- #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind):not(:disabled):hover{transform:scale(1.04)}
- #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind,.lbx-zoom button):not(:disabled):is(:active,.lbx-pressed){transform:scale(1.04,.88);transition-duration:90ms}
- #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind):not(:disabled):is(:active,.lbx-pressed){box-shadow:inset 0 2px 4px #0006,inset 0 -1px 0 #ffffff80,0 2px 8px #0004}
- #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind,.lbx-zoom button):focus-visible{outline:2px solid #fff;outline-offset:2px}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-filter,.lbx-round,.lbx-arrow,#lightboxClose,.lbx-zoom button){transition:transform 160ms ease,box-shadow 160ms ease,background-color 160ms ease}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-filter,.lbx-round,.lbx-arrow,#lightboxClose):not(:disabled):hover{transform:scale(1.04)}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-filter,.lbx-round,.lbx-arrow,#lightboxClose,.lbx-zoom button):not(:disabled):is(:active,.lbx-pressed){transform:scale(1.04,.88);transition-duration:90ms}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-filter,.lbx-round,.lbx-arrow,#lightboxClose):not(:disabled):is(:active,.lbx-pressed){box-shadow:inset 0 2px 4px #0006,inset 0 -1px 0 #ffffff80,0 2px 8px #0004}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-filter,.lbx-round,.lbx-arrow,#lightboxClose,.lbx-zoom button):focus-visible{outline:2px solid #fff;outline-offset:2px}
 
  /* Voice entries (가안): the bubble's small waveform turns into a soft pill and its last bars make room
     for ⤢; the voice card's icon does the same on the dark thumb. Normal state unchanged. */
@@ -112,16 +122,15 @@
  .audio-icon.lightbox-entry .lightbox-entry-icon svg{width:16px;height:16px}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
- #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-arrow,#lightboxClose,.lbx-kind,.lbx-zoom button,.lbx-note,.lbx-sound-play),#imageLightbox :is(.lbx-wave i,.lbx-check,.lbx-check svg),.lightbox-entry,.lightbox-entry *,.lightbox-entry::after{transition:none}
+ #imageLightbox.lightbox-browse :is(.lbx-button,.lbx-filter,.lbx-filter-dot,.lbx-round,.lbx-arrow,#lightboxClose,.lbx-zoom button,.lbx-note,.lbx-sound-play),#imageLightbox .lbx-wave i,.lightbox-entry,.lightbox-entry *,.lightbox-entry::after{transition:none}
+ #imageLightbox.lightbox-browse .lbx-round.lbx-save-draw .download-feedback-check{animation:none}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-transparency:reduce){
  #imageLightbox.lightbox-browse{background:#07080bf2;backdrop-filter:none;-webkit-backdrop-filter:none}
  #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose,#lightboxCaption){background:#1d1f25!important;backdrop-filter:none;-webkit-backdrop-filter:none}
- #imageLightbox.lightbox-browse .lbx-kind{backdrop-filter:none;-webkit-backdrop-filter:none}
- #imageLightbox.lightbox-browse .lbx-kind:not([aria-pressed="true"]){background:#1d1f25}
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (forced-colors:active){
- #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose,#lightboxCaption,.lbx-kind,.lbx-note){background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;box-shadow:none}
- #imageLightbox.lightbox-browse .lbx-kind[aria-pressed="true"]{background:Highlight!important;color:HighlightText!important}
+ #imageLightbox.lightbox-browse :is(.lbx-glass,#lightboxClose,#lightboxCaption,.lbx-note){background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;box-shadow:none}
+ #imageLightbox.lightbox-browse .lbx-filter-dot{background:Highlight;box-shadow:none}
  #imageLightbox .lbx-wave-fill i{background:Highlight}
 }

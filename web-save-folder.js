@@ -187,6 +187,12 @@
     async useTabDefault(account, tab) {await forget(tabKey(account, tab));markAsked(account, tab);},
     // Path parts for a folder this module returned, and folders earlier saves used.
     path(folder) {return paths.get(folder) || null;},
+    // Every chosen folder of the account, base first (폴더 바로 열기 finds which one holds a save).
+    roots(account) {
+      const own = key => {if (key === account) return true;try {const parts = JSON.parse(key);return Array.isArray(parts) && parts[1] === account;} catch {return false;}};
+      const base = folders.get(account);
+      return [...new Set([base, ...[...folders].filter(([key]) => own(key)).map(([, folder]) => folder)].filter(Boolean))];
+    },
     earlier(folder) {return earlier.get(folder) || [];},
     legacyArtistCount(account) {const prefix = JSON.stringify(['artist', account, '']).slice(0, -3);return [...folders.keys()].filter(key => key.startsWith(prefix)).length;},
     ready,

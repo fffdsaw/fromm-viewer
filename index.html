@@ -18,13 +18,15 @@
 <link rel="preload" as="style" href="compact-player.css?v=controls-live-20261116">
 <link rel="preload" as="style" href="themes.css?v=chat-arrows-20261207">
 <link rel="preload" as="style" href="settings-panel.css?v=save-tabs-20261207">
+<link rel="preload" as="style" href="folder-open.css?v=folder-open-20261210">
 <link rel="preload" as="style" href="channel-photos.css?v=album-slide-20261208">
 <link rel="preload" as="style" href="glowme-controls.css?v=lightbox-filter-20261209">
 <link rel="preload" as="style" href="card-preview.css?v=time-left-20261207">
 <link rel="preload" as="style" href="lightbox-browse.css?v=lightbox-filter-20261209">
 <link rel="preload" as="style" href="video-playlist.css?v=full-queue-20261117">
 <link rel="preload" as="script" href="web-video-download.js?v=pool-20261109">
-<link rel="preload" as="script" href="web-save-folder.js?v=save-tabs-20261207">
+<link rel="preload" as="script" href="web-save-folder.js?v=folder-open-20261210">
+<link rel="preload" as="script" href="web-folder-open.js?v=folder-open-20261210">
 <link rel="preload" as="script" href="web-artists.js?v=artist-order-20261203">
 <link rel="preload" as="script" href="web-themes.js?v=controls-live-20261116">
 <link rel="preload" as="script" href="web-conversation-core.js?v=conflict-fields-20261210">
@@ -1277,12 +1279,14 @@ body.download-marquee-active{user-select:none;cursor:default}
 </style>
 <link rel="stylesheet" href="glowme.css?v=rail-top-20261206">
 <script src="web-video-download.js?v=pool-20261109"></script>
-<script src="web-save-folder.js?v=save-tabs-20261207"></script>
+<script src="web-save-folder.js?v=folder-open-20261210"></script>
+<script src="web-folder-open.js?v=folder-open-20261210"></script>
 <script src="web-artists.js?v=artist-order-20261203"></script>
 <link rel="stylesheet" href="conversation.css?v=chat-arrows-20261207">
 <link rel="stylesheet" href="compact-player.css?v=controls-live-20261116">
 <link rel="stylesheet" href="themes.css?v=chat-arrows-20261207">
 <link rel="stylesheet" href="settings-panel.css?v=save-tabs-20261207">
+<link rel="stylesheet" href="folder-open.css?v=folder-open-20261210">
 <link rel="stylesheet" href="channel-photos.css?v=album-slide-20261208">
 <link rel="stylesheet" href="glowme-controls.css?v=lightbox-filter-20261209">
 <link rel="stylesheet" href="card-preview.css?v=time-left-20261207">
@@ -11630,11 +11634,15 @@ function showSavedFile(log){
   // PC, folder saves only: the Windows file window at that folder.
   const open=$("#saveResultOpenFolder");
   savedFolderPlace=file.place&&typeof window.showOpenFilePicker==="function"&&pcMediaPresentation()?file.place:null;
+  savedFolderName=file.name;
   if(open)open.hidden=!savedFolderPlace;
+  window.FrommFolderOpen?.decorate(open);
 }
-let savedFolderPlace=null;
+let savedFolderPlace=null,savedFolderName="";
 async function openSavedFolder(){
   const place=savedFolderPlace;if(!place)return;
+  // 폴더 바로 열기: Finder/Explorer with the file selected, when the helper is on.
+  if(window.FrommFolderOpen?.active()&&await window.FrommFolderOpen.reveal(place,savedFolderName))return;
   let folder=place.handle;
   for(const name of place.below){try{folder=await folder.getDirectoryHandle(name);}catch{break;}}
   // A page cannot open Explorer; the file window starts in the folder, and choosing a file just closes it.

@@ -209,10 +209,10 @@
     await stopLivePlayback();
     if (requestSeq !== state.live.requestSeq || generation !== state.scanGeneration || state.filter !== 'live') return;
     const hello = await call('hello', {}, 4000);
-    if (!hello.backgroundPlayer || !hello.frameAck || hello.targetFps !== 30 || !['1.0.7', '1.0.8', '1.0.9'].includes(hello.extensionVersion)) throw new Error('백그라운드 30fps 재생에는 PC LIVE 도구 0.4.0과 최신 확장이 필요합니다. PC LIVE 설치로 업데이트해 주세요.');
+    if (!hello.backgroundPlayer || !hello.frameAck || hello.targetFps !== 30 || !['1.0.7', '1.0.8', '1.0.9', '1.1.0'].includes(hello.extensionVersion)) throw new Error('백그라운드 30fps 재생에는 PC LIVE 도구 0.4.0과 최신 확장이 필요합니다. PC LIVE 설치로 업데이트해 주세요.');
     const auth = currentAuth();
     const seq = ++state.live.connectionSeq; nativeSequence = seq; frames = 0;
-    metricsSupported=hello.receiveMetrics===true && hello.extensionVersion==='1.0.9';
+    metricsSupported=hello.receiveMetrics===true && ['1.0.9', '1.1.0'].includes(hello.extensionVersion);
     state.live.phase = 'native-join';
     state.live.audioBlocked = false;
     liveStatusText('PC LIVE 연결 중...');

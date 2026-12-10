@@ -96,7 +96,7 @@ test('web acknowledges decoded frames only and ignores stale playback after leav
   const src=image.src; await h.context.stopLivePlayback(); dispatch(2); assert.equal(image.src,src);
 });
 test('extension background accepts only the official Viewer top frame', () => {
-  const context = vm.createContext({ URL, chrome: { runtime: { onConnect: { addListener() {} } } } });
+  const context = vm.createContext({ URL, chrome: { runtime: { onConnect: { addListener() {} }, onMessage: { addListener() {} } } } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../../chrome_extension/native-background.js'), 'utf8'), context);
   assert.equal(context.allowedSender({ frameId: 0, tab: { id: 1 }, url: 'https://fffdsaw.github.io/fromm-viewer/?v=1.07' }), true);
   for (const url of ['https://evil.example/fromm-viewer/', 'https://fffdsaw.github.io/other/', 'http://fffdsaw.github.io/fromm-viewer/']) assert.equal(context.allowedSender({ frameId: 0, tab: { id: 1 }, url }), false);

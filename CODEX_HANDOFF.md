@@ -1,4 +1,46 @@
-## LIVE: 64-byte-key broadcasts join in the browser first; the Windows PC tool is a fallback — 2026-12-10 Korea (latest)
+## 폴더 바로 열기: Finder/Explorer with the saved file selected, through a one-time helper — 2026-12-10 Korea (latest)
+
+- Same branch and PR (#201) as the LIVE entry below. User request after the mockup (scratch only): "시안대로 만들고 병합배포 까지 해줘 확장파일이랑 도우미 는 다하면 깃에 다시 올려주고" — this is the user's approval to merge and deploy PR #201 (LIVE web method + this) once CI is green.
+- Design (PC Chrome/Edge on Mac/Windows only; phones and Linux unchanged; off by default):
+  - **Helper** (`helpers/folder/`): `folder-helper.js` (macOS, JXA via `/usr/bin/osascript -l JavaScript`) and `folder-helper.ps1` (Windows PowerShell 5.1). It is a native messaging host `com.fromm.viewer.folder`: one request per launch (`hello` / `link` / `reveal`), one answer, exit.
+    - `link` shows the OS folder dialog. It remembers the chosen folder only when `<folder>/.fromm-viewer-folder` holds the page's random id; it asks up to 3 times, then answers `MISMATCH` or `CANCELLED`.
+    - `reveal` takes a folder id and path parts. It rejects `..`, separators, control characters and more than 32 parts, and checks the target stays inside the linked folder. It selects the file, or opens the deepest existing folder. If the marker no longer matches, it answers `NOT_LINKED`.
+    - Config lives in `folders.json`: `~/Library/Application Support/FrommViewer/FolderHelper` on Mac, `%LOCALAPPDATA%\FrommViewer\FolderHelper` on Windows.
+    - Test hooks: `FROMM_FOLDER_HELPER_HOME`, `_TEST_PICK` (`|`-separated picks; an empty pick means cancel), `_TEST_NO_OPEN`, `_INSTALL_ROOT`, `_SKIP_REGISTRY`.
+  - **Installers** (`helpers/folder/dist/`, reproducible from `node helpers/folder/build.cjs`; `--check` and the unit test catch stale files):
+    - Mac: `Fromm-Folder-Helper-Mac.zip` holds an executable `.command` (bash heredocs). It registers Chrome, plus Chrome Beta/Edge/Brave/Chromium if present.
+    - Windows: `Fromm-Folder-Helper-Windows.cmd`, an ASCII batch head that runs the PowerShell part of the same file. It writes the helper with a UTF-8 BOM, a `folder-host.cmd` launcher, the manifest, and HKCU keys for Chrome/Edge/Brave/Chromium. No admin rights.
+    - `allowed_origins` is the extension id from the manifest key (`emaebcomffbnmhnpeacgclckjgoedopn`). `.gitattributes` keeps `dist/*` byte-exact.
+  - **Extension 1.1.0** (`chrome_extension/`, `chrome_extension.zip` rebuilt):
+    - The content script handles `fromm-folder-v1`. It answers `extension` (version) itself and forwards only `hello`/`link`/`reveal`.
+    - The background accepts only the Viewer top frame. It rebuilds each request from checked fields, calls `sendNativeMessage`, and reduces answers to `ok/code/version/platform/selected`. "not found" maps to `HELPER_NOT_INSTALLED`.
+    - LIVE code is byte-identical: the contract test checks that the background is a prefix and the content script equals the old one around the inserted block, and that the manifest differs only in version and description.
+    - `web-native-live.js` accepts `1.1.0` in the Native hello and metrics checks. The Windows LIVE release ZIP keeps 1.0.9; the workflow does not replace an existing asset.
+  - **Page** (`web-folder-open.js` + `folder-open.css`, `?v=folder-open-20261210`, preload hints added):
+    - The settings row 폴더 바로 열기 sits in 저장 위치 before 멤버별 폴더. It shows 꺼짐/켜기, 켜짐/끄기, or 도우미를 찾지 못했어요/다시 설치. It is inserted when `#glassSettingsDialog` is added to `<body>`; `web-glass-settings.js` is unchanged.
+    - The install sheet has Mac/Windows tabs, 3 steps, the Gatekeeper/SmartScreen notes, an extension-update banner for versions below 1.1.0, and a 2.5 s status poll.
+    - `openSavedFolder` in `index.html` calls `FrommFolderOpen.reveal(place, name)` when on. It finds the chosen root via `FrommSaveFolder.roots(account)` (new) + `resolve()`, then writes the marker if missing.
+    - `NOT_LINKED` asks once for that folder. On failure it falls back to the file window with the notice "도우미가 응답하지 않아 파일 창으로 열었어요 · 설정 › 저장에서 다시 설치할 수 있어요".
+    - While off, a hint line "지금은 파일 창으로 열려요 · Finder/탐색기에서 바로 열기 켜기" sits under 폴더 열기.
+  - Workflows:
+    - new `folder-helper.yml` runs the helper/installer/relay tests on macos-latest, windows-latest and ubuntu-latest.
+    - `channel-videos.yml` runs `test/folder-open.browser.cjs` and watches the new files.
+    - `pages-verify.yml` checks the deployed module, CSS, both installers and `chrome_extension.zip`.
+  - Docs: `docs/guides/FOLDER-OPEN.md` (new), README (extension 1.1.0, helper links, LIVE fallback wording), docs index, WEB-LIVE note.
+- Tests (synthetic folders only):
+  - `test/folder-helper.test.cjs`: installers up to date, origin, CRLF/ASCII batch head, ZIP mode 755, Mac install layout. Windows protocol via pwsh here, and Windows PowerShell 5.1 through the real `.cmd` on CI. Mac protocol on CI only.
+  - `test/folder-extension.test.cjs`
+  - `test/folder-open.browser.cjs`: Mac and Windows UA, axe on the sheet, marker + link, reveal in base and outside folders, fallback, off hint, old extension, phone.
+- Results here: (Node 22.23.5, bundled Playwright 1.63.0 headless Chromium; pwsh 7.5.4 for the Windows helper here) units `node --test test/*.test.cjs native-live/test/*.test.cjs` 347 passed, 3 skipped (no pwsh on PATH / macOS-only); `test/folder-helper.test.cjs` with `FROMM_PWSH` 3 passed (Mac protocol skipped). `test/folder-open.browser.cjs` passed. Full browser list (channel-videos + media-bulk-save + artist-folder-settings) was still running at this checkpoint.
+- Known gaps: not tried with real Chrome launching the helper on a real Mac/Windows. Not covered:
+  - whether the folder dialog comes to the front
+  - the Gatekeeper/SmartScreen steps
+  - a possible macOS privacy prompt when the helper reads the marker in Documents/Downloads
+  - the Windows dialog is the classic FolderBrowserDialog
+  The Windows installer is an unsigned `.cmd`, so the browser and SmartScreen may warn.
+- Resume: `git fetch origin && git checkout claude/fromweb-security-audit-owlkv6 && node helpers/folder/build.cjs --check && node --test test/folder-*.test.cjs && node test/folder-open.browser.cjs`.
+
+## LIVE: 64-byte-key broadcasts join in the browser first; the Windows PC tool is a fallback — 2026-12-10 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PR #200 (merged, deployed as `654b7d1`). User request: "그럼 라이브 웹방식으로 바꾸고 …" (another site plays these broadcasts with only an extension; the user wants no second install on Windows).
 - Why the web failed before: Agora Web SDK 4.24.8 always wraps the encryption secret with RSA-1024 OAEP/SHA-256 before join, so a secret over 62 bytes throws (DOMException code 0). 4.24.10 (latest checked) does the same.

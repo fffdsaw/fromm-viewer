@@ -10,6 +10,7 @@
 | [내 글에 온 답장](guides/MY-REPLIES.md) | 내 글에 온 답장 |
 | [미디어 선택 조작](guides/DIRECT-SELECTION.md) | 미디어 직접 선택과 Channel 공간 확보 |
 | [폴더 저장·재시도](guides/MEDIA-BULK-SAVE.md) | Media bulk save: first-click destination and bounded streaming |
+| [폴더 바로 열기](guides/FOLDER-OPEN.md) | 저장한 파일을 Finder·탐색기에서 바로 보여주는 선택 도우미 |
 | [미디어 로딩·저장 성능](guides/MEDIA-PERFORMANCE.md) | 미디어 로딩·저장 성능 |
 | [투표 조회](guides/VOTES.md) | 읽기 전용 투표 |
 | [Channel 영상](guides/CHANNEL-VIDEOS.md) | Channel 업로드 영상 |

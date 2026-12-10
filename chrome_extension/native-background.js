@@ -42,3 +42,36 @@ chrome.runtime.onConnect.addListener(port => {
     nativePort?.disconnect(); nativePort = null;
   });
 });
+// Folder helper (1.1.0): the page asks a small helper the user installed to open
+// Finder/Explorer at a saved file. Only these three requests and fields pass.
+const FOLDER_HOST = 'com.fromm.viewer.folder';
+const folderId = value => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
+const folderPart = value => typeof value === 'string' && value.length >= 1 && value.length <= 255 && value !== '.' && value !== '..' && !/[\\/\x00-\x1f]/.test(value);
+function folderRequest(method, params) {
+  if (method === 'hello') return { op: 'hello' };
+  if (method === 'link' && folderId(params?.folderId) && typeof params.name === 'string' && params.name.length <= 255 && !/[\x00-\x1f]/.test(params.name)) return { op: 'link', folderId: params.folderId, name: params.name };
+  if (method === 'reveal' && folderId(params?.folderId) && Array.isArray(params.path) && params.path.length >= 1 && params.path.length <= 32 && params.path.every(folderPart)) return { op: 'reveal', folderId: params.folderId, path: [...params.path] };
+  return null;
+}
+function folderAnswer(value) {
+  if (!value || typeof value !== 'object') return { ok: false, code: 'HELPER_FAILED' };
+  const answer = { ok: value.ok === true };
+  if (typeof value.code === 'string' && /^[A-Z_]{1,40}$/.test(value.code)) answer.code = value.code;
+  if (typeof value.version === 'string' && /^[0-9.]{1,20}$/.test(value.version)) answer.version = value.version;
+  if (value.platform === 'mac' || value.platform === 'windows') answer.platform = value.platform;
+  if (typeof value.selected === 'boolean') answer.selected = value.selected;
+  return answer;
+}
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== 'fromm-folder') return false;
+  const request = allowedSender(sender) ? folderRequest(message.method, message.params) : null;
+  if (!request) { sendResponse({ ok: false, code: 'BAD_REQUEST' }); return false; }
+  try {
+    chrome.runtime.sendNativeMessage(FOLDER_HOST, request, response => {
+      const error = chrome.runtime.lastError;
+      if (error) sendResponse({ ok: false, code: /not found|not registered/i.test(error.message || '') ? 'HELPER_NOT_INSTALLED' : 'HELPER_FAILED' });
+      else sendResponse(folderAnswer(response));
+    });
+  } catch { sendResponse({ ok: false, code: 'HELPER_FAILED' }); }
+  return true;
+});

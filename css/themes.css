@@ -162,8 +162,9 @@
 }
 /* Clear voice controls still need readable foregrounds on a light chat card. */
 :root[data-fromm-theme].glowme-phase3.pc-layout #timeline .chat-sound-bubble .chat-audio-player :is(.chat-audio-play,.chat-sound-download){color:var(--theme-text)!important}
-/* With 투명 유리 off the white rim vanished on a light card too: draw it in the text color. */
-:root[data-fromm-theme].glowme-phase3.pc-layout.glass-disabled #timeline .chat-sound-bubble .chat-audio-player :is(.chat-audio-play,.chat-sound-download){--clear-control-line:color-mix(in srgb,var(--theme-text) 28%,transparent)}
+/* The white rim and dark text shadow vanished/smeared on a light card, with or without 투명 유리:
+   draw the rim in the text color and drop the shadow meant for photos. */
+:root[data-fromm-theme].glowme-phase3.pc-layout #timeline .chat-sound-bubble .chat-audio-player :is(.chat-audio-play,.chat-sound-download){--clear-control-line:color-mix(in srgb,var(--theme-text) 28%,transparent);--voice-glass-rim:color-mix(in srgb,var(--theme-text) 28%,transparent);text-shadow:none!important}
 @media(forced-colors:active){:root[data-fromm-theme].glowme-phase3.pc-layout #timeline .chat-sound-bubble .chat-audio-player :is(.chat-audio-play,.chat-sound-download){color:ButtonText!important}}
 
 /* The menu lens stays clear and follows the pointer without deforming controls. */

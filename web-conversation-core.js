@@ -5,6 +5,33 @@
  const messageTime=m=>new Date(m?.createdAt).getTime()||0;
  const stableValue=value=>Array.isArray(value)?`[${value.map(stableValue).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${stableValue(value[key])}`).join(',')}}`:JSON.stringify(value);
  const sameMessage=(a,b)=>{try{return stableValue(a)===stableValue(b);}catch{return false;}};
+ // fuller carries every field of base with the same value (nested objects may also gain fields; lists must match).
+ const covers=(fuller,base)=>{
+  if(fuller&&base&&typeof fuller==='object'&&typeof base==='object'&&!Array.isArray(fuller)&&!Array.isArray(base)){
+   for(const key of Object.keys(base))if(base[key]!==undefined&&(!Object.hasOwn(fuller,key)||!covers(fuller[key],base[key])))return false;
+   return true;
+  }
+  return stableValue(fuller)===stableValue(base);
+ };
+ // How next stands to base: 'same'; 'adds' when the server only added fields (a new empty birthdayCard on every
+ // message, user report 2026-12-10); 'lacks' when next is such an older copy; otherwise 'differs', a real conflict.
+ const relateMessages=(base,next)=>{try{
+  if(stableValue(base)===stableValue(next))return 'same';
+  if(covers(next,base))return 'adds';
+  if(covers(base,next))return 'lacks';
+ }catch{}return 'differs';};
+ // The fullest copy among versions that only add fields is the message; only real conflicts stay candidates.
+ function settleCandidates(canonical,candidates){
+  let base=canonical;const pool=candidates.filter(Boolean);
+  for(let grew=!!base;grew;){grew=false;for(const value of pool)if(relateMessages(base,value)==='adds'){base=value;grew=true;}}
+  const kept=[];
+  for(const value of pool){
+   if(base&&relateMessages(base,value)!=='differs')continue;
+   const at=kept.findIndex(other=>relateMessages(other,value)!=='differs');
+   if(at<0)kept.push(value);else if(relateMessages(kept[at],value)==='adds')kept[at]=value;
+  }
+  return {canonical:base,candidates:kept};
+ }
  const candidateMessage=candidate=>candidate?.message||candidate;
  const MAX_CONFLICT_CANDIDATES_PER_MESSAGE=16;
  const MAX_CONFLICT_CANDIDATE_BYTES=16*1024*1024;
@@ -85,10 +112,18 @@
         for(const item of batch){
          const {id,preferredCanonical}=item,rowKey=[...key,id],request=store.get(rowKey);
          request.onsuccess=()=>{
-          const existing=request.result,canonical=existing?.message||preferredCanonical||item.message,priorCandidates=(existing?.conflicts||[]).map(candidateMessage),candidates=priorCandidates.slice(),candidateValues=[item.message,...item.candidates],hadOverflow=existing?.conflictOverflow===true,hadConflict=priorCandidates.length>0||hadOverflow;let overflow=hadOverflow||item.overflow===true,changed=!existing||item.overflow===true&&!hadOverflow,addedConflict=item.overflow===true&&!hadConflict;
+          const existing=request.result,stored=existing?.message||preferredCanonical||item.message,priorCandidates=(existing?.conflicts||[]).map(candidateMessage),candidateValues=[item.message,...item.candidates],hadOverflow=existing?.conflictOverflow===true,hadConflict=priorCandidates.length>0||hadOverflow;let overflow=hadOverflow||item.overflow===true,changed=!existing||item.overflow===true&&!hadOverflow,addedConflict=item.overflow===true&&!hadConflict;
           if(item.overflow)overflowIds.add(id);
-          for(const message of candidateValues){
-           if(!message||sameMessage(canonical,message)||candidates.some(candidate=>sameMessage(candidate,message)))continue;
+          // A version that only adds fields updates the stored message; stored candidates that were only such
+          // versions are settled (nothing is lost: the kept message carries all of their fields and values).
+          const settled=settleCandidates(stored,[...priorCandidates,...candidateValues]),canonical=settled.canonical,candidates=[];
+          if(canonical!==stored)changed=true;
+          for(const message of priorCandidates){
+           if(settled.candidates.includes(message)){candidates.push(message);continue;}
+           candidateCount=Math.max(0,candidateCount-1);candidateByteCount=Math.max(0,candidateByteCount-candidateBytes(message));statsChanged=true;changed=true;
+          }
+          for(const message of settled.candidates){
+           if(candidates.includes(message)||candidates.some(candidate=>sameMessage(candidate,message)))continue;
            const size=candidateBytes(message);
            if(candidates.length>=MAX_CONFLICT_CANDIDATES_PER_MESSAGE||candidateByteCount+size>MAX_CONFLICT_CANDIDATE_BYTES){
             overflow=true;addedConflict=true;overflowIds.add(id);
@@ -96,6 +131,7 @@
            }
            candidates.push(message);candidateCount++;candidateByteCount+=size;statsChanged=true;conflictIds.add(id);addedConflict=true;changed=true;
           }
+          if(hadConflict&&!candidates.length&&!overflow)newConflicts--;
           if(changed){
            if(overflow&&!hadOverflow)newOverflows++;
            if(!hadConflict&&addedConflict)newConflicts++;
@@ -230,5 +266,5 @@
    get active(){return!stopped;},get busy(){return running;}
   };
  }
- return Object.freeze({createStore,createFeed,readRules,validateText,messageKey,messageTime,sameMessage,conflictCandidateBytes:candidateBytes,conflictCandidateLimits:Object.freeze({perMessage:MAX_CONFLICT_CANDIDATES_PER_MESSAGE,bytes:MAX_CONFLICT_CANDIDATE_BYTES}),cleanEmoticon,readEmoticonPacks,readEmoticonItems});
+ return Object.freeze({createStore,createFeed,readRules,validateText,messageKey,messageTime,sameMessage,relateMessages,settleCandidates,conflictCandidateBytes:candidateBytes,conflictCandidateLimits:Object.freeze({perMessage:MAX_CONFLICT_CANDIDATES_PER_MESSAGE,bytes:MAX_CONFLICT_CANDIDATE_BYTES}),cleanEmoticon,readEmoticonPacks,readEmoticonItems});
 });

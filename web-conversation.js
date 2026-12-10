@@ -55,7 +55,7 @@
   id=String(id||'');if(!id)return false;
   const previous=c.conflicts.get(id),base=previous?.canonical||canonical||null,values=[...(previous?.candidates||[])];let changed=false,overflowed=!!(previous?.overflow||overflow),added=[];
   for(const candidate of candidates){
-   if(!candidate||base&&core.sameMessage(base,candidate)||values.some(value=>core.sameMessage(value,candidate)))continue;
+   if(!candidate||base&&core.relateMessages(base,candidate)!=='differs'||values.some(value=>core.sameMessage(value,candidate)))continue;
    const bytes=core.conflictCandidateBytes(candidate),overLimit=values.length>=core.conflictCandidateLimits.perMessage||c.conflictCandidateBytes+c.pendingConflictCandidateBytes+c.volatileConflictCandidateBytes+bytes>core.conflictCandidateLimits.bytes;
    if(overLimit){overflowed=true;c.conflictOverflowIds.add(id);changed=true;continue;}
    values.push(candidate);added.push(candidate);c.pendingConflictCandidateBytes+=bytes;changed=true;
@@ -319,8 +319,17 @@
     if(cached&&Array.isArray(cached.messages)){
      const diskMessages=cached.messages.filter(m=>core.messageKey(m)&&core.messageTime(m)&&(!m.hostChatRoomId||String(m.hostChatRoomId)===c.host)).sort((a,b)=>compareMessages(a,b,'asc'));
      for(const conflict of cached.conflicts||[]){
-      c.conflicts.set(String(conflict.messageId),{...conflict,candidates:Array.isArray(conflict.candidates)?conflict.candidates:[]});
-      if(conflict.overflow)c.conflictOverflowIds.add(String(conflict.messageId));
+      const id=String(conflict.messageId),stored=Array.isArray(conflict.candidates)?conflict.candidates:[];
+      // Versions stored before 2026-12-10 that only added fields (an empty birthdayCard) are the same message:
+      // show the fullest copy and let the next save settle the stored row. Real conflicts stay as they are.
+      const settled=core.settleCandidates(conflict.canonical,stored);
+      if(settled.canonical!==conflict.canonical||settled.candidates.length!==stored.length){
+       const at=diskMessages.findIndex(message=>core.messageKey(message)===id);if(at>=0&&settled.canonical)diskMessages[at]=settled.canonical;
+       c.pendingConflictCandidates.set(id,{messageId:id,canonical:settled.canonical,candidates:[],overflow:false});
+      }
+      if(!settled.candidates.length&&!conflict.overflow)continue;
+      c.conflicts.set(id,{...conflict,canonical:settled.canonical,candidates:settled.candidates});
+      if(conflict.overflow)c.conflictOverflowIds.add(id);
      }
      c.conflictCandidateCount=Number(cached.meta.conflictCandidateCount)||0;c.conflictCandidateBytes=Number(cached.meta.conflictCandidateBytes)||0;
      const hotComplete=state.chatHistoryComplete===true,diskById=new Map(diskMessages.map(message=>[core.messageKey(message),message])),merged=new Map(diskById),hotCanonicalUpdates=[];
@@ -328,8 +337,12 @@
      // variant as an unresolved candidate without replacing the rendered row.
      for(const message of state.messages){
       if(!core.messageKey(message)||!core.messageTime(message)||(message.hostChatRoomId&&String(message.hostChatRoomId)!==c.host))continue;
-      const disk=diskById.get(core.messageKey(message));
-      if(disk&&!core.sameMessage(disk,message)){
+      const disk=diskById.get(core.messageKey(message)),relation=disk?core.relateMessages(disk,message):'';
+      // The page's copy only adds fields: it is the newer form of the stored message and is saved over it.
+      if(relation==='adds'){merged.set(core.messageKey(message),message);continue;}
+      // The stored copy is the fuller one: it replaces the page's copy as a conflict's stored value would.
+      if(relation==='lacks'){if(hotComplete)hotCanonicalUpdates.push(disk);continue;}
+      if(disk&&relation!=='same'){
        rememberConflict(c,core.messageKey(message),disk,[message],{pending:true});
        if(hotComplete)hotCanonicalUpdates.push(disk);
        continue;
@@ -445,7 +458,7 @@
  }
  async function merge(c,rows,{source='unverified'}={}){
   if(!roomCurrent(c))return;
-  const oldList=state.infiniteList,follow=atLatest(),byId=new Map(state.messages.map(m=>[core.messageKey(m),m])),changes=[];let reconciled=false,conflicted=false;
+  const oldList=state.infiniteList,follow=atLatest(),byId=new Map(state.messages.map(m=>[core.messageKey(m),m])),changes=[];let reconciled=false,conflicted=false,updated=false;
   for(let row of rows){
    const key=core.messageKey(row);if(!key||!core.messageTime(row)||(row.hostChatRoomId&&String(row.hostChatRoomId)!==c.host))continue;
    const previous=byId.get(key),emoticonId=String(row.emoticonItemId??'');
@@ -454,7 +467,13 @@
    if(emoticonId&&image&&!resolveEmoticonUrl(row))row={...row,emoticonItem:{imageUrl:image}};
    if(c.outbox&&row.code===c.outbox.code){clearSentEmoticon(c,c.outbox.emoticon);if(input.value.trim()===c.outbox.content){input.value='';c.draft='';}c.outbox=null;reconciled=true;}
    const accepted=c.accepted.filter(message=>message.code!==row.code);if(accepted.length!==c.accepted.length){c.accepted=accepted;reconciled=true;}
-   if(previous&&core.sameMessage(previous,row))continue;
+   const relation=previous?core.relateMessages(previous,row):'';
+   if(relation==='same'||relation==='lacks')continue;
+   // The server only added fields (e.g. an empty birthdayCard): the same message, updated where it is listed.
+   if(relation==='adds'){
+    for(const list of new Set([state.messages,state.chatMessages,state.infiniteList])){const at=Array.isArray(list)?list.indexOf(previous):-1;if(at>=0)list[at]=row;}
+    byId.set(key,row);updated=true;continue;
+   }
    if(previous){
     // A repeated server response is not revision proof. Keep the row already
     // displayed and store every distinct version as an unresolved candidate.
@@ -466,6 +485,7 @@
    byId.set(key,row);changes.push(row);
   }
   if(reconciled)c.notice='';
+  if(updated){chatMatchCache=null;saveRoomCache();saveSoon();}
   if(!changes.length){if(reconciled||conflicted){if(conflicted)saveSoon();paint();}return;}
   state.messages=mergeSortedMessages(state.messages,changes);
   if(state.chatHistoryComplete){state.chatMessages=state.messages;state.chatCache.set(chatCacheKey(),state.chatMessages);}

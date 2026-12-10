@@ -1406,7 +1406,7 @@ body.download-marquee-active{user-select:none;cursor:default}
       <div class="spacer"></div>
       <span class="stats" id="counts">0개</span>
       <span class="selected-count" id="selectedCount">선택 0개</span>
-      <button class="btn" id="selectAllBtn">전체선택</button>
+      <button class="btn" id="selectAllBtn" aria-keyshortcuts="Meta+A Control+A">전체선택</button>
       <button class="btn good" id="saveSelectedBtn" title="폴더를 한 번 선택하면 기존 파일을 건너뛰고 선택 항목을 자동 저장">저장</button>
 
       <div id="chatMatchNav" class="chat-match-nav" aria-label="찾은 대화 이동" hidden>
@@ -12525,6 +12525,22 @@ $("#scanBtn").onclick=async ()=>{
   }
 };
 $("#selectAllBtn").onclick=selectAllMedia;
+// PC: ⌘A / Ctrl+A selects every item where the 전체선택 button applies, with nothing selected yet
+// (user choice 2026-12-10). Typing fields, open dialogs and the enlarged view keep their own ⌘A.
+function keyboardSelectAllActive(){
+  if(["media","image","video","sound"].includes(state.filter)) return true;
+  return state.filter==="live"&&((state.live.centerMode==="replay"&&!state.live.replaySelected)||(state.live.centerMode==="channel"&&!channelVideoState.selected));
+}
+document.addEventListener("keydown",e=>{
+  if(!(e.metaKey||e.ctrlKey)||e.altKey||e.shiftKey||e.isComposing||e.key?.toLowerCase()!=="a"||!viewerDesktop.matches||!keyboardSelectAllActive())return;
+  if(e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
+  if(document.querySelector("dialog[open]")||$("#imageLightbox")?.classList.contains("open"))return;
+  e.preventDefault();
+  const btn=$("#selectAllBtn");
+  // Select, never toggle: a second ⌘A leaves everything selected.
+  if(e.repeat||!btn||btn.disabled||btn.getAttribute("aria-pressed")==="true")return;
+  selectAllMedia();
+});
 initDownloadMarqueeSelection();
 
 let chatSearchTimer = null;

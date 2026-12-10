@@ -93,6 +93,56 @@ const message=(content,id='same-id')=>({messageId:id,userType:'star',type:'text'
   assert.deepEqual(serverMatch.conflicts[0].candidates.map(candidate=>candidate.content),['unverified-value']);
   assert.equal(serverMatch.meta.conflictCount,1);
 
+  // A server version that only adds fields (for example a new null field) is
+  // the same message: it updates the stored copy instead of becoming a conflict.
+  await write('cache-conflict-added-field',[message('same')],meta(1));
+  await write('cache-conflict-added-field',[{...message('same'),syntheticCard:null}],meta(1));
+  const addedField=await read('cache-conflict-added-field');
+  assert.equal(Object.hasOwn(addedField.messages[0],'syntheticCard'),true,'the fuller copy becomes the stored message');
+  assert.deepEqual({conflicts:addedField.conflicts.length,conflictCount:addedField.meta.conflictCount,complete:addedField.meta.complete},{conflicts:0,conflictCount:0,complete:true});
+  // An older copy that lacks the field never replaces the fuller stored copy.
+  await write('cache-conflict-added-field',[message('same')],meta(1));
+  const lackingField=await read('cache-conflict-added-field');
+  assert.equal(Object.hasOwn(lackingField.messages[0],'syntheticCard'),true);
+  assert.equal(lackingField.conflicts.length,0);
+  // A real value change next to an added field is still preserved as a conflict.
+  await write('cache-conflict-added-field',[{...message('changed'),syntheticCard:null,extra:1}],meta(1));
+  const realChange=await read('cache-conflict-added-field');
+  assert.equal(realChange.messages[0].content,'same');
+  assert.deepEqual(realChange.conflicts[0].candidates.map(candidate=>candidate.content),['changed']);
+  assert.equal(realChange.meta.conflictCount,1);
+
+  // Candidates stored by earlier versions that only added fields are settled on
+  // the next write without losing data; real conflicts in the same room stay.
+  const legacySettle=await page.evaluate(async()=>{
+   const name='cache-conflict-legacy-added-field',scope=['synthetic-account','synthetic-room'],base={messageId:'same-id',userType:'star',type:'text',content:'same',createdAt:1791534600000},fuller={...base,syntheticCard:null};
+   const other={messageId:'other-id',userType:'star',type:'text',content:'kept',createdAt:1791534600001},otherCandidate={...other,content:'different'};
+   const store=FrommConversationCore.createStore({name});
+   await store.write(...scope,[base,other],{count:2,complete:true,cursorEnd:new Date(0).toISOString()});await store.close();
+   await new Promise((resolve,reject)=>{const request=indexedDB.open(name,2);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction(['rooms','messages'],'readwrite');
+    tx.objectStore('messages').put({key:[...scope,'same-id'],scope,message:base,conflicts:[{message:fuller}]});
+    tx.objectStore('messages').put({key:[...scope,'other-id'],scope,message:other,conflicts:[{message:otherCandidate}]});
+    tx.objectStore('rooms').put({scope,count:2,complete:false,cursorEnd:new Date(0).toISOString(),conflictCount:2,conflictOverflowCount:0,conflictCandidateCount:2,conflictCandidateBytes:JSON.stringify(fuller).length+JSON.stringify(otherCandidate).length});
+    tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error);}});
+   const again=FrommConversationCore.createStore({name});
+   try{
+    const before=await again.read(...scope);
+    await again.write(...scope,[],{count:2,complete:false,cursorEnd:new Date(0).toISOString()},{conflictCandidates:[{messageId:'same-id',canonical:fuller,candidates:[]}]});
+    const after=await again.read(...scope);
+    return{before:before.meta.conflictCount,conflicts:after.conflicts.map(conflict=>[conflict.messageId,conflict.candidates.map(row=>row.content)]),conflictCount:after.meta.conflictCount,candidateCount:after.meta.conflictCandidateCount,fuller:Object.hasOwn(after.messages.find(row=>row.messageId==='same-id'),'syntheticCard'),other:after.messages.find(row=>row.messageId==='other-id').content};
+   }finally{await again.close()}
+  });
+  assert.deepEqual(legacySettle,{before:2,conflicts:[['other-id',['different']]],conflictCount:1,candidateCount:1,fuller:true,other:'kept'});
+  const relations=await page.evaluate(()=>{const base={messageId:'x',content:'a',meta:{a:1}};return[
+   FrommConversationCore.relateMessages(base,{...base}),
+   FrommConversationCore.relateMessages(base,{...base,card:null}),
+   FrommConversationCore.relateMessages({...base,card:null},base),
+   FrommConversationCore.relateMessages(base,{...base,meta:{a:1,b:2}}),
+   FrommConversationCore.relateMessages(base,{...base,meta:{a:2}}),
+   FrommConversationCore.relateMessages(base,{...base,content:'b',card:null})
+  ]});
+  assert.deepEqual(relations,['same','adds','lacks','adds','differs','differs']);
+
   // A failed multi-chunk write followed by an identical retry is not a second
   // server observation and cannot promote or delete either stored value.
   const retry=await page.evaluate(async()=>{

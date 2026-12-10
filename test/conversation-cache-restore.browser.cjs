@@ -7,7 +7,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
  const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
  try{
   const {page,context,errors}=await open(browser,server.url,{login:true});
-  let identity='cache-test-user',cacheHistoryRequests=0,cacheRequests=0,cacheServerRows=[],releaseCacheSync;
+  let identity='cache-test-user',cacheHistoryRequests=0,cacheRequests=0,cacheServerRows=[],legacyServerRows=[],releaseCacheSync;
   const cacheSyncGate=new Promise(resolve=>releaseCacheSync=resolve);
   const baseRows=Array.from({length:4},(_,i)=>({messageId:`base-${i}`,userType:'star',type:'text',content:`기준 ${i}`,createdAt:Date.now()-120000+i*1000}));
   page.on('dialog',dialog=>dialog.accept());
@@ -22,6 +22,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
     const host=match[1];
     const start=Date.parse(url.searchParams.get('findStartAt')),end=Date.parse(url.searchParams.get('findEndAt')),limit=Number(url.searchParams.get('limit'));
     if(host==='cache-host'){cacheRequests++;if(start<946684800001)cacheHistoryRequests++;await cacheSyncGate;return answer({success:true,data:{messages:cacheServerRows.filter(row=>row.createdAt>=start&&row.createdAt<=end).sort((a,b)=>b.createdAt-a.createdAt).slice(0,limit)}});}
+    if(host==='legacy-host')return answer({success:true,data:{messages:legacyServerRows.filter(row=>row.createdAt>=start&&row.createdAt<=end).sort((a,b)=>b.createdAt-a.createdAt).slice(0,limit)}});
     return answer({success:true,data:{messages:baseRows.filter(row=>row.createdAt>=start&&row.createdAt<=end).sort((a,b)=>b.createdAt-a.createdAt).slice(0,limit)}});
    }
    return route.fallback();
@@ -103,6 +104,29 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   console.log('Reader after conflict flush: '+JSON.stringify({top:dualAfter.top,y:dualAfter.y,scrollHeight:dualAfter.scrollHeight,dockHeight:dualAfter.dockHeight,statusHeight:dualAfter.statusHeight,mainPaddingBottom:dualAfter.mainPaddingBottom}));
   console.log(`Memory/disk conflict flush reader-anchor delta: ${anchorDelta.toFixed(2)} CSS px`);
   assert.ok(anchorDelta<2,`flushing a memory/disk conflict keeps the reading anchor within 2 CSS px (${dualPosition.top} -> ${dualAfter.top})`);
+  // A cache saved by an earlier version may hold candidates that differ only
+  // by a field the server added later (e.g. a new null field). Opening the room
+  // settles them without deleting data, and no conflict notice is shown.
+  const legacyRows=Array.from({length:6},(_,i)=>({messageId:`legacy-${i}`,hostChatRoomId:'legacy-host',userType:'star',type:i===2?'image':'text',content:`예전 ${i}`,createdAt:Date.now()-60000+i*1000}));
+  legacyServerRows=legacyRows.map(row=>({...row,syntheticCard:null}));
+  await page.evaluate(async({legacyRows,legacyServerRows})=>{
+   await FrommConversation.flush();
+   const name='fromm-conversations-v1',scope=['user:cache-test-user','legacy-host'],store=FrommConversationCore.createStore();
+   try{await store.write(...scope,legacyRows,{count:legacyRows.length,complete:true,cursorEnd:new Date(legacyRows[0].createdAt-1).toISOString(),pageRequestLimit:500})}finally{await store.close()}
+   await new Promise((resolve,reject)=>{const request=indexedDB.open(name,2);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction(['rooms','messages'],'readwrite'),rooms=tx.objectStore('rooms'),meta=rooms.get(scope);
+    meta.onsuccess=()=>{rooms.put({...meta.result,conflictCount:1,conflictCandidateCount:1,conflictCandidateBytes:JSON.stringify(legacyServerRows[2]).length});tx.objectStore('messages').put({key:[...scope,'legacy-2'],scope,message:legacyRows[2],conflicts:[{message:legacyServerRows[2]}]});};
+    tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error);}});
+   const room={id:'legacy-room',hostChatRoomId:'legacy-host',host:{nick:'예전 충돌 캐시'}};state.rooms.push(room);
+   const button=document.createElement('button');button.className='room';button.textContent=room.host.nick;button.onclick=()=>selectRoom(state.rooms.length-1,button);document.querySelector('#rooms').append(button);
+   selectRoom(state.rooms.length-1,button,{restoreHistoryPosition:true});
+  },{legacyRows,legacyServerRows});
+  await page.waitForFunction(()=>state.room?.hostChatRoomId==='legacy-host'&&FrommConversation.status.phase==='connected'&&state.messages.filter(message=>message.messageId?.startsWith('legacy-')).every(message=>Object.hasOwn(message,'syntheticCard')),null,{timeout:5000});
+  const legacyNotice=await page.evaluate(()=>document.querySelector('#conversationStatus')?.textContent||'');
+  assert.equal(legacyNotice.includes('충돌'),false,'field-only differences never show the conflict notice');
+  await page.evaluate(()=>FrommConversation.flush());
+  const legacyAfter=await page.evaluate(async()=>{const store=FrommConversationCore.createStore();try{const value=await store.read('user:cache-test-user','legacy-host');return{count:value.messages.length,complete:value.meta.complete,conflictCount:value.meta.conflictCount,candidateCount:value.meta.conflictCandidateCount,conflicts:value.conflicts.length,fuller:value.messages.every(message=>Object.hasOwn(message,'syntheticCard')),contents:value.messages.map(message=>message.content).sort()}}finally{await store.close()}});
+  assert.deepEqual(legacyAfter,{count:6,complete:true,conflictCount:0,candidateCount:0,conflicts:0,fuller:true,contents:legacyRows.map(row=>row.content).sort()});
+  assert.equal(await page.evaluate(()=>(document.querySelector('#conversationStatus')?.textContent||'').includes('충돌')),false);
   assert.deepEqual(errors,[]);
   console.log('Complete disk restore + ID merge/dedupe + server update/new message + saved reader anchor + zero history requests PASS');
   await context.close();

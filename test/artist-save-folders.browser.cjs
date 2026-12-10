@@ -20,7 +20,12 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
  async function answer(expect,{choice='recommended'}={}){
   await ask.waitFor();
   for(const [selector,text] of Object.entries(expect))assert.equal(await ask.locator(selector).textContent(),text);
-  await ask.locator(`[name="saveAskChoice"][value="${choice}"]`).check();await ask.locator('.save-ask-confirm').click();await ask.waitFor({state:'hidden'});
+  // A queued question reuses this dialog and can reopen it within milliseconds,
+  // faster than a visibility poll; the dialog's own close event proves this
+  // question was answered and closed.
+  await ask.evaluate(dialog=>{dialog.__answered=false;dialog.addEventListener('close',()=>{dialog.__answered=true;},{once:true});});
+  await ask.locator(`[name="saveAskChoice"][value="${choice}"]`).check();await ask.locator('.save-ask-confirm').click();
+  await page.waitForFunction(()=>document.querySelector('#saveFolderAskDialog')?.__answered===true);
  }
  async function result(){const sheet=page.locator('#saveResultModal');await sheet.waitFor();const summary=await sheet.locator('#saveResultSummary').textContent(),text=await sheet.textContent();await sheet.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});return {summary,text};}
  const tree=()=>page.evaluate(async()=>{const result=[];async function walk(dir,prefix){for await(const[name,handle]of dir.entries()){if(handle.kind==='directory')await walk(handle,prefix+name+'/');else if(/fixture|old|pick/.test(prefix))result.push(prefix+name+(((await handle.getFile()).size)?'':' (empty)'));}}await walk(await navigator.storage.getDirectory(),'');return result.sort();});

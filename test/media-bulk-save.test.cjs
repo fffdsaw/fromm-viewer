@@ -180,7 +180,7 @@ function setup(options = {}) {
     }
   });
   const helperNames = ['messageStableKey', 'compareMessages', 'mediaSequenceKey', 'baseName',
-    'legacyBaseName', 'typeLegacyBaseName', 'mediaFolder', 'contentTypeExt', 'buildMediaSequences',
+    'legacyBaseName', 'typeLegacyBaseName', 'mediaFolder', 'imageMimeFromBytes', 'contentTypeExt', 'buildMediaSequences',
     'filenameStem', 'normalizeFrommBackupStem', 'backupTypeFromFilename', 'collectExistingMediaStems',
     'existingMediaNames', 'splitExistingItems', 'cleanFailureReason', 'responseErrorReason',
     'downloadSelectionKey', 'downloadSelectionSet', 'confirmDownloadSelection', 'saveFailureRecord', 'mediaSaveSession', 'assertMediaSaveCurrent', 'saveOneMediaItem', 'runMediaSaveBatch', 'stableSelectedMediaForSave',

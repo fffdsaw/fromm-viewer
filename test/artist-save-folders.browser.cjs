@@ -96,6 +96,11 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
  const chat=(await tree()).filter(name=>name.startsWith('Default-fixture/Chat/'));
  assert.equal(chat.length,3);assert.equal(chat.filter(name=>name.startsWith('Default-fixture/Chat/송하영/audio/')).length,1);assert.ok(chat.every(name=>name.startsWith('Default-fixture/Chat/송하영/')&&!name.endsWith('(empty)')));
  assert.deepEqual(await page.evaluate(()=>askCalls),['media','chat','chat']);
+ // A former per-artist folder deleted on disk since then is skipped, not a stop (save notice NotFoundError).
+ await page.evaluate(async()=>{await(await navigator.storage.getDirectory()).removeEntry('Jiwon-old',{recursive:true});state.room=state.rooms[1];state.selected=new Set(state.messages.map(m=>m.messageId));render();});
+ await page.locator('#saveSelectedBtn').click();done=await result();assert.match(done.summary,/새로 저장 3개/);
+ assert.equal((await tree()).filter(name=>name.startsWith('Default-fixture/Chat/박지원/')).length,3);
+ await page.evaluate(()=>{state.room=state.rooms[0];});
  // Another account starts without folders. Two questions in one batch come one at a time;
  // closing the first cancels the one behind it.
  await page.evaluate(()=>{setActiveAuth('other-synthetic','other-device','other-account');pickerCalls.length=0;});await artists();await watchAsk();
@@ -109,5 +114,16 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
  done=await result();assert.match(done.summary,/저장 완료 · 2장/);
  const other=(await tree()).filter(name=>name.startsWith('Other-fixture/'));
  assert.equal(other.length,2);assert.equal(other.filter(name=>name.startsWith('Other-fixture/Artist/송하영/')).length,1);assert.equal(other.filter(name=>name.startsWith('Other-fixture/Media/')).length,1);
- assert.deepEqual(errors,[]);await context.close();console.log('PC tab folders: first-save questions, numbered member reuse, former per-artist and base-root duplicates, mixed batch, IDB reload, denial before details, other folder and 기본으로, chat cancel and member audio, queued questions and account isolation PASS');
+ // The remembered base folder was moved or deleted: forget it and ask again, saying so, instead of stopping.
+ await page.evaluate(async()=>{await(await navigator.storage.getDirectory()).removeEntry('Other-fixture',{recursive:true});folderName='Other-moved';pickerCalls.length=0;});
+ await click('folder-h');
+ await answer({'#saveAskLead':'전에 고른 Other-fixture 폴더를 찾을 수 없어요. 다시 골라주세요','[data-ask-path]':'기본 폴더 › Artist'});
+ done=await result();assert.match(done.summary,/저장 완료/);assert.match(done.text,/Other-moved › Artist › 송하영/);
+ assert.deepEqual(await page.evaluate(()=>pickerCalls.map(call=>call.name)),['Other-moved']);
+ done=await save('folder-m');assert.match(done.summary,/저장 완료/);assert.match(done.text,/Other-moved › Media/);
+ assert.equal(await page.evaluate(()=>FrommSaveFolder.name(currentAccountScope())),'Other-moved');
+ // The next question in this account has the usual lead again.
+ await page.evaluate(async()=>{await setFilter('media');state.chatHistoryComplete=true;state.hasMoreMessages=false;state.messages=state.chatMessages=['image'].map((type,i)=>({messageId:'artist-file-other-'+i,type,userType:'star',createdAt:1791534700000+i*1000,content:location.origin+'/artist-file/'+type}));state.selected=new Set(state.messages.map(m=>m.messageId));buildMediaSequences();render();});await page.locator('#saveSelectedBtn').click();
+ await answer({'#saveAskLead':'어디에 저장할까요? 한 번만 물어볼게요','[data-ask-path]':'Other-moved › Chat'});await result();
+ assert.deepEqual(errors,[]);await context.close();console.log('PC tab folders: first-save questions, numbered member reuse, former per-artist and base-root duplicates, mixed batch, IDB reload, denial before details, other folder and 기본으로, chat cancel and member audio, queued questions, account isolation and moved/deleted folders PASS');
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

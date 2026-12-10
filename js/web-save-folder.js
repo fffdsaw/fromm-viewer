@@ -21,6 +21,7 @@
   const askedTabs = account => String(pref(ASKED + account) || '').split(',').filter(tab => TABS[tab]);
   const isAsked = (account, tab) => askedTabs(account).includes(tab);
   const markAsked = (account, tab) => {if (!isAsked(account, tab)) setPref(ASKED + account, [...askedTabs(account), tab].join(','));};
+  const unmarkAsked = (account, tab) => {if (isAsked(account, tab)) setPref(ASKED + account, askedTabs(account).filter(item => item !== tab).join(','));};
   const memberSplit = account => pref(SPLIT + account) !== 'off';
   // Where a returned folder sits (for notices) and where earlier saves went (to skip files saved there).
   const paths = new WeakMap(), earlier = new WeakMap(), asking = new Map();
@@ -88,6 +89,12 @@
     });
     channel?.postMessage(key);
   }
+  // A remembered folder that was moved, renamed or deleted on disk still loads
+  // from IndexedDB; reading it is the only way to learn that it is gone.
+  async function exists(handle) {
+    try {for await (const _ of handle.keys()) break;return true;}
+    catch (error) {if (error?.name === 'NotFoundError') return false;throw error;}
+  }
   const denied = () => new DOMException('저장 폴더 쓰기 권한을 허용하거나 설정에서 폴더를 다시 선택해주세요.', 'NotAllowedError');
   // A member's folder inside a tab folder: the same name, the name after a
   // numbering prefix ("1.하영"), or the only folder containing it; else a new one.
@@ -111,6 +118,7 @@
       try {
         if (typeof handle.isSameEntry === 'function' && await handle.isSameEntry(folder)) continue;
         if (typeof handle.queryPermission === 'function' && await handle.queryPermission(mode) !== 'granted') continue;
+        if (!await exists(handle)) continue;
       } catch { continue; }
       found.push({folder: handle, deep});
     }
@@ -133,7 +141,7 @@
   async function answerTab(account, tab, member) {
     const key = tabKey(account, tab);
     const ask = window.FrommSaveFolderAsk;
-    const answer = ask ? await ask({tab, folder: TABS[tab], base: folders.get(account)?.name || '', member: safeName(member), split: memberSplit(account)})
+    const answer = ask ? await ask({tab, folder: TABS[tab], base: folders.get(account)?.name || '', member: safeName(member), split: memberSplit(account), missing: missing.get(account) || ''})
       : {choice: 'recommended', split: memberSplit(account)};
     if (answer.split !== memberSplit(account)) setPref(SPLIT + account, answer.split ? 'on' : 'off');
     let root;
@@ -148,17 +156,27 @@
       root = await base.getDirectoryHandle(TABS[tab], {create: true});
       paths.set(root, [base.name, TABS[tab]]);
     }
-    markAsked(account, tab);
+    markAsked(account, tab);missing.delete(account);
     return root;
   }
+  // Name of a remembered folder that disappeared, shown once in the next question.
+  const missing = new Map();
   async function openTab(account, tab, artist, member) {
     const override = folders.get(tabKey(account, tab)), base = folders.get(account), target = override || base;
     let root;
     if (isAsked(account, tab) && target) {
       // The permission request comes first, while the Save click still counts.
       if (await target.requestPermission(mode) !== 'granted') throw denied();
-      root = override || await base.getDirectoryHandle(TABS[tab], {create: true});
-      paths.set(root, override ? [override.name] : [base.name, TABS[tab]]);
+      if (await exists(target)) {
+        root = override || await base.getDirectoryHandle(TABS[tab], {create: true});
+        paths.set(root, override ? [override.name] : [base.name, TABS[tab]]);
+      } else {
+        // Forget only the vanished folder and ask again, with its name in the question.
+        missing.set(account, target.name);
+        await forget(override ? tabKey(account, tab) : account);
+        unmarkAsked(account, tab);
+        root = await askTab(account, tab, member);
+      }
     } else root = await askTab(account, tab, member);
     const folder = member && memberSplit(account) ? await memberFolder(root, member) : root;
     if (folder !== root) paths.set(folder, [...(paths.get(root) || [root.name]), folder.name]);
@@ -216,8 +234,11 @@
       const remembered = !change && (folders.get(key) || folders.get(account));
       // Call the native API while this Save or Choose button still has user activation.
       if (remembered) {
-        if (await remembered.requestPermission(mode) === 'granted') return remembered;
-        throw new DOMException('저장 폴더 쓰기 권한을 허용하거나 설정에서 폴더를 다시 선택해주세요.', 'NotAllowedError');
+        if (await remembered.requestPermission(mode) !== 'granted') throw new DOMException('저장 폴더 쓰기 권한을 허용하거나 설정에서 폴더를 다시 선택해주세요.', 'NotAllowedError');
+        if (await exists(remembered)) return remembered;
+        // Moved or deleted: forget it, so the next Save click opens the folder picker.
+        await forget(folders.get(key) === remembered ? key : account);
+        throw new DOMException(`전에 고른 저장 폴더(${remembered.name})를 찾을 수 없어요. 다시 저장을 누르면 새 폴더를 골라요.`, 'NotFoundError');
       }
       const folder = await window.showDirectoryPicker(mode);
       await remember(change ? key : account, folder);

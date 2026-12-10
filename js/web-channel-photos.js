@@ -90,10 +90,10 @@ function channelPhotoOriginal(url) {
   parsed.pathname=parsed.pathname.replace(/(?:_\d+x\d+)?\.[^/.]+$/,'.jpg');
   return parsed.href;
 }
-function channelPhotoFilename(post,index,contentType) {
+function channelPhotoFilename(post,index,contentType,ext=contentTypeExt(contentType,'image')) {
   const date=replayDatePrefix(post.displayStartAt??'')||replayDatePrefix(post.createdAt??'')||'날짜없음';
   const title=String(post.title||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim().slice(0,70).replace(/[\uD800-\uDBFF]$/,'').trim()||'사진';
-  return `${date}_${title}_${String(index+1).padStart(3,'0')}${contentTypeExt(contentType,'image')}`;
+  return `${date}_${title}_${String(index+1).padStart(3,'0')}${ext}`;
 }
 async function sameChannelPhotoFile(file,blob,current){
   if(file.size!==blob.size)return false;
@@ -108,22 +108,28 @@ async function sameChannelPhotoFile(file,blob,current){
 }
 // PC tab folders: the same photo already saved in the base or a former
 // per-artist folder (before the tab folders) counts as saved.
-async function channelPhotoSavedEarlier(directory,filename,blob,current){
+async function channelPhotoSameIn(folder,filename,blob,current){
   const sequence=filename.lastIndexOf('_');
-  for(const {folder} of window.FrommSaveFolder?.earlier?.(directory)||[]){
-    for(let suffix=1;current();suffix++){
-      const name=suffix===1?filename:`${filename.slice(0,sequence)} (${suffix})${filename.slice(sequence)}`;
-      let handle;
-      try{handle=await folder.getFileHandle(name);}
-      catch(error){if(error.name!=='NotFoundError')throw error;break;}
-      const file=await handle.getFile();
-      if(file.size&&await sameChannelPhotoFile(file,blob,current))return true;
-    }
+  for(let suffix=1;current();suffix++){
+    const name=suffix===1?filename:`${filename.slice(0,sequence)} (${suffix})${filename.slice(sequence)}`;
+    let handle;
+    try{handle=await folder.getFileHandle(name);}
+    catch(error){if(error.name!=='NotFoundError')throw error;return false;}
+    const file=await handle.getFile();
+    if(file.size&&await sameChannelPhotoFile(file,blob,current))return true;
   }
   return false;
 }
-async function channelPhotoSaveHandle(directory,filename,blob,current){
-  if(await channelPhotoSavedEarlier(directory,filename,blob,current))return null;
+async function channelPhotoSavedEarlier(directory,filenames,blob,current){
+  for(const {folder} of window.FrommSaveFolder?.earlier?.(directory)||[])
+    for(const filename of filenames)if(await channelPhotoSameIn(folder,filename,blob,current))return true;
+  return false;
+}
+// legacy: the name from the served type, which earlier saves used (a PNG saved as .jpg).
+async function channelPhotoSaveHandle(directory,filename,blob,current,legacy=''){
+  const names=[...new Set([filename,legacy].filter(Boolean))];
+  if(await channelPhotoSavedEarlier(directory,names,blob,current))return null;
+  for(const name of names.slice(1))if(await channelPhotoSameIn(directory,name,blob,current))return null;
   const sequence=filename.lastIndexOf('_');
   for(let suffix=1;current();suffix++){
     const name=suffix===1?filename:`${filename.slice(0,sequence)} (${suffix})${filename.slice(sequence)}`;
@@ -160,10 +166,10 @@ async function saveChannelPhotoContents(post,{directory,current,index=null,onPro
     if(!detail.urls[i]){failed++;continue;}
     onProgress?.(i+1,detail.urls.length);let writable;
     try{
-      const {blob,contentType}=await fetchChannelPhotoBlob(detail.urls[i],current);if(!current())break;
-      const filename=channelPhotoFilename(detail,i,contentType);
+      const {blob,contentType,servedType}=await fetchChannelPhotoBlob(detail.urls[i],current);if(!current())break;
+      const filename=channelPhotoFilename(detail,i,contentType),legacy=servedType?channelPhotoFilename(detail,i,servedType):'';
       if(directory){
-        const handle=await channelPhotoSaveHandle(directory,filename,blob,current);
+        const handle=await channelPhotoSaveHandle(directory,filename,blob,current,legacy);
         if(!current())break;
         if(!handle){skipped++;window.FrommSavedFiles?.note(filename,{folder:window.FrommSavedFiles.place(directory),detail:'채널 사진',existing:true});onPhoto?.();continue;}
         writable=await handle.createWritable();if(!current())throw new Error('SESSION_CHANGED');

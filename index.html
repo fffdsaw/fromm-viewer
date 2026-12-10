@@ -3075,6 +3075,22 @@ function legacyMediaFolders(t){
 
   return [mediaFolder(t)];
 }
+// The photo's real format from its first bytes. Servers can label PNG/WebP files
+// image/jpeg; a .jpg name on PNG bytes breaks the macOS Finder preview.
+function imageMimeFromBytes(bytes){
+  const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
+  const ascii=(start,len)=>String.fromCharCode(...b.subarray(start,start+len));
+  if(b.length>=8&&b[0]===0x89&&ascii(1,3)==="PNG"&&b[4]===0x0D&&b[5]===0x0A&&b[6]===0x1A&&b[7]===0x0A) return "image/png";
+  if(b.length>=3&&b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF) return "image/jpeg";
+  if(b.length>=6&&/^GIF8[79]a$/.test(ascii(0,6))) return "image/gif";
+  if(b.length>=12&&ascii(0,4)==="RIFF"&&ascii(8,4)==="WEBP") return "image/webp";
+  if(b.length>=12&&ascii(4,4)==="ftyp"){
+    const brand=ascii(8,4);
+    if(/^(avif|avis)$/.test(brand)) return "image/avif";
+    if(/^(heic|heix|heim|heis|hevc|hevx|mif1|msf1)$/.test(brand)) return "image/heic";
+  }
+  return "";
+}
 function contentTypeExt(ct,t){
   ct = String(ct||"").split(";")[0].trim().toLowerCase();
   const map = {
@@ -11341,11 +11357,15 @@ async function fetchMediaBlob(m,onProgress=null){
 
   const ab = await responseArrayBufferWithProgress(r,onProgress);
   const prefix = new Uint8Array(ab,0,Math.min(64,ab.byteLength));
-  const type = sniffMediaMime(prefix,r.headers.get("content-type"),m.type);
+  const served = String(r.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  // Photos take the format their bytes show, so the saved extension matches the file.
+  const real = (served.startsWith("image/")||!served&&normType(m.type)==="image") ? imageMimeFromBytes(prefix) : "";
+  const type = real || sniffMediaMime(prefix,r.headers.get("content-type"),m.type);
 
   return {
     blob:new Blob([ab],{type}),
-    contentType:type
+    contentType:type,
+    servedType:served
   };
 }
 
@@ -11720,6 +11740,8 @@ function restoreSaveResultHost(host){
 }
 
 function cleanFailureReason(value){
+  // Chromium's NotFoundError text for a moved/renamed/deleted folder or file.
+  if(/could not be found at the time an operation was processed/i.test(String(value||""))) return "저장 폴더를 찾을 수 없어요. 폴더를 옮기거나 이름을 바꾸거나 지웠다면 다시 저장을 눌러 폴더를 골라주세요.";
   const s = String(value || "알 수 없는 오류")
     .replace(/https?:\/\/[^\s<>"']+/gi,"[media-url-redacted]")
     .replace(/Bearer\s+[^\s,;]+/gi,"Bearer [redacted]")
@@ -11788,7 +11810,9 @@ async function collectExistingMediaStems(dirHandle,index,depth=0,current=()=>tru
     assertMediaSaveCurrent(current);
     const stem=normalizeFrommBackupStem(filenameStem(name));
     if(!stem) return;
-    if(handle.getFile && (await handle.getFile()).size===0) return;
+    // A file removed while the folder is listed (a temporary .crswap, Finder/sync churn) is not saved.
+    try{ if(handle.getFile && (await handle.getFile()).size===0) return; }
+    catch(e){ if(e?.name==="NotFoundError") return; throw e; }
     assertMediaSaveCurrent(current);
     index.all.add(stem);
     const type=backupTypeFromFilename(name);
@@ -11806,7 +11830,8 @@ async function collectExistingMediaStems(dirHandle,index,depth=0,current=()=>tru
         if(descend&&!descend(name)) continue;
         await Promise.all(pending);
         if(failure) throw failure;
-        await collectExistingMediaStems(handle,index,depth+1,current);
+        try{ await collectExistingMediaStems(handle,index,depth+1,current); }
+        catch(e){ if(e?.name!=="NotFoundError") throw e; }
       }
     }
   }finally{await Promise.all(pending);}
@@ -11819,7 +11844,11 @@ async function existingMediaNames(root,items,current=()=>true){
   await collectExistingMediaStems(root,index,0,current);
   // PC tab folders: files saved before them, in the base folder (its own type
   // folders only) or a former per-artist folder, still count as saved.
-  for(const {folder,deep} of window.FrommSaveFolder?.earlier?.(root)||[])await collectExistingMediaStems(folder,index,0,current,deep?null:name=>/^(audio|photos|videos)$/i.test(name));
+  // An earlier folder that was moved or deleted since then holds nothing to skip.
+  for(const {folder,deep} of window.FrommSaveFolder?.earlier?.(root)||[]){
+    try{ await collectExistingMediaStems(folder,index,0,current,deep?null:name=>/^(audio|photos|videos)$/i.test(name)); }
+    catch(e){ if(e?.name!=="NotFoundError") throw e; }
+  }
   return index;
 }
 
@@ -11893,7 +11922,11 @@ async function saveOneMediaItem(m, root,onProgress=null,current=()=>true){
       error.status=r.status;
       throw error;
     }
-    const ext=contentTypeExt(r.headers.get("content-type"),m.type);
+    // Photos: read the first chunk before naming the file, so their bytes decide the extension.
+    let head=null;
+    if(r.body?.getReader){reader=r.body.getReader();if(normType(m.type)==="image"){head=await reader.read();assertMediaSaveCurrent(current);}}
+    const served=r.headers.get("content-type"),real=head?.value?imageMimeFromBytes(head.value):"";
+    const ext=contentTypeExt(real||served,m.type);
     const folderName=mediaFolder(m.type);
     const targetDir=folderName ? await root.getDirectoryHandle(folderName,{create:true}) : root;
     assertMediaSaveCurrent(current);
@@ -11905,14 +11938,14 @@ async function saveOneMediaItem(m, root,onProgress=null,current=()=>true){
     assertMediaSaveCurrent(current);
     writable=await fh.createWritable();
     assertMediaSaveCurrent(current);
-    if(r.body?.getReader){
-      reader=r.body.getReader();
+    if(reader){
       const total=Number(r.headers?.get?.("content-length")) || 0;
       let loaded=0;
 
       while(true){
         assertMediaSaveCurrent(current);
-        const {done,value}=await reader.read();
+        const {done,value}=head||await reader.read();
+        head=null;
         assertMediaSaveCurrent(current);
         if(done) break;
         if(!value?.byteLength) continue;

@@ -1,5 +1,5 @@
 'use strict';
-// PC 크게 보기 (web-lightbox-browse.js): ‹ › and ←/→ through the loaded chat media, the 필터 menu (kinds kept per
+// PC 크게 보기 (js/web-lightbox-browse.js): ‹ › and ←/→ through the loaded chat media, the 필터 menu (kinds kept per
 // account), the voice card, Shift+←/→ seeking, saving the item in view with the round 저장 (folder with
 // existing-file skip, and plain download), photo zoom, 대화에서 보기 keeping the search, the chat ↓ following the
 // folder save, and the unchanged phone lightbox.

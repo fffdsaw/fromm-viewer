@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {probe, messageStore, applyMessages} = require('../web-live-chat-probe.js');
+const {probe, messageStore, applyMessages} = require('../js/web-live-chat-probe.js');
 const token = 'synthetic-chat-token';
 const roomId = 'synthetic-live-room';
 const room = {success: true, data: {liveChatRoom: {isFrozen: false, isBanned: false, muteExpiresAt: null}}};

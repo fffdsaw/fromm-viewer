@@ -20,9 +20,9 @@ async function fixture(browser,variant='after',width=1440){
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.hostname==='viewer.test'){
-   const file=url.pathname.split('/').pop()||'index.html';
+   const file=require('./helpers/asset-path.cjs')(url.pathname)||'index.html';
    if(file==='index.html')return route.fulfill({contentType:'text/html',body:variant==='before'?baseline:current});
-   if(['web-native-live.js','web-live-pip.js', 'web-live-controls.js','web-live-chat-probe.js'].includes(file))return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file))});
+   if(['js/web-native-live.js','js/web-live-pip.js', 'js/web-live-controls.js','js/web-live-chat-probe.js'].includes(file))return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,file))});
    return route.abort();
   }
   if(url.hostname.endsWith('frommyarti.com')){

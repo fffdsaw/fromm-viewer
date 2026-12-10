@@ -35,7 +35,7 @@ function update(){
  const scene=enabled&&glassPC.matches?document.querySelector('#glassSettingsDialog[open] .glass-preview-scene'):null;
  const samples=scene?.checkVisibility()?[...scene.querySelectorAll('.glass-preview-menu,.glass-preview-card')]:[];
  if(!samples.length)releasePreview();
- if((targets.length||showSave||samples.length)&&!Engine){if(!loading&&!importFailed)loading=import('./vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126').then(module=>{Engine=module.LiquidGlass;}).catch(()=>{importFailed=true;}).finally(()=>{loading=null;if(Engine)sync();});return;}
+ if((targets.length||showSave||samples.length)&&!Engine){if(!loading&&!importFailed)loading=import('../vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126').then(module=>{Engine=module.LiquidGlass;}).catch(()=>{importFailed=true;}).finally(()=>{loading=null;if(Engine)sync();});return;}
  if(showSave&&saveSettings!==preferences){
   saveSettings=preferences;
   saveDesktop=glassPC.matches;

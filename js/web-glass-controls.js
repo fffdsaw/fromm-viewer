@@ -111,7 +111,7 @@ function sync(){
  for(const el of targets)if(!faces.has(el))create(el,relative.has(el));
  if(!useEngine){for(const item of faces.values()){releaseEngine(item);stopInteractive(item);}return;}
  if(!module){
-  if(!loading&&!importFailed)loading=import('./vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126').then(m=>{module=m;}).catch(()=>{importFailed=true;}).finally(()=>{loading=null;if(module)schedule();});
+  if(!loading&&!importFailed)loading=import('../vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126').then(m=>{module=m;}).catch(()=>{importFailed=true;}).finally(()=>{loading=null;if(module)schedule();});
   return;
  }
  // Prepare one viewport ahead. Retain completed maps on connected controls;

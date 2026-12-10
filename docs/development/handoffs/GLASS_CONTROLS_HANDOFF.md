@@ -6,7 +6,7 @@
 - `web-header-glass.js`: rail motion suspend→destroy→idle rebuild 경로 제거.
   같은 인스턴스/실제 SVG 필터를 전 프레임 유지하고 SDK ResizeObserver가
   맵을 갱신. 영상 재생/접근성/미지원 대체는 유지.
-- `web-glass-controls.js`: pinned MIT Meapri `LiquidGlass`, `LiquidInteractive`,
+- `js/web-glass-controls.js`: pinned MIT Meapri `LiquidGlass`, `LiquidInteractive`,
   core PointerField 재사용. 근거는 upstream demo Controls, `Interactive.ts`,
   `styles/liquid-glass.css`; `LiquidSelection`은 클릭 상태를 소유하므로 기존
   메뉴/아티스트 라우팅을 보존하기 위해 사용하지 않음. 기존 단일 hover 표시에
@@ -19,10 +19,10 @@
   영상 재생 중 소형 렌즈도 해제. 화면 밖/로그인/페이지 종료 시 정리.
 - 새 의존성/CDN/프레임워크/앱 버전 변경 없음. vendor/worker/MIT 바이너리,
   인증/다운로드/플레이어 코어/선택 범위/배치/모바일 디자인 변경 없음.
-- `glowme.css`: 실제 배경 면 z0와 콘텐츠 z1을 명시하여 Chromium에서
+- `css/glowme.css`: 실제 배경 면 z0와 콘텐츠 z1을 명시하여 Chromium에서
   중첩한 소형 필터가 부모의 글자를 샘플링하지 않게 함. 고정 영역/모서리
   주변 가림 유지. relative 앵커는 기존 static 버튼에만 적용.
-- `web-glowme.js`: ResizeObserver로 펼치기 도중 hover 배경 폭도 추적.
+- `js/web-glowme.js`: ResizeObserver로 펼치기 도중 hover 배경 폭도 추적.
 - 소형 렌즈 DOM 관찰은 style을 제외하고 실제 의미 있는 변경만 반영.
   새 버튼 위치 측정은 DOM 추가 전 일괄 실행해 스크롤 중 layout 반복 방지.
 - 새 `test/glass-controls.browser.cjs`:1440/760/900 standalone 레이아웃,

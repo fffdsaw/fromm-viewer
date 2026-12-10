@@ -3,4 +3,4 @@ native-live/vendor/index.html -text
 vendor/firebase/conversation-10.12.2.js whitespace=-blank-at-eol
 vendor/firebase/conversation-10.12.2.js.LEGAL.txt whitespace=-blank-at-eol
 # Folder helper installers are served byte-exact (the Windows one is CRLF, the Mac one a ZIP).
-helpers/folder/dist/* -text
+downloads/* -text

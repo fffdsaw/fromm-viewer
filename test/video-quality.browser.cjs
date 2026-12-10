@@ -52,7 +52,7 @@ const post = (id,type='live_record') => ({id,type,title:`${id} · 긴 제목과 
         const serve=(body,contentType,status=200)=>route.fulfill({status,contentType,headers:{'access-control-allow-origin':'*'},body}).catch(()=>{});
         const json=data=>serve(JSON.stringify({success:true,data}),'application/json');
         if(url.hostname==='viewer.test') {
-          if(url.pathname.endsWith('.js')) return serve(fs.readFileSync(path.join(root,path.basename(url.pathname))),'text/javascript');
+          if(url.pathname.endsWith('.js')) return serve(fs.readFileSync(path.join(root,require('./helpers/asset-path.cjs')(url.pathname))),'text/javascript');
           return serve(html,'text/html');
         }
         if(/(?:jsdelivr\.net|unpkg\.com)$/.test(url.hostname)&&url.pathname.includes('hls.js@1.5.18')) return serve(script,'text/javascript');

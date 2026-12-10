@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),{webcrypto,createHash}=require('node:crypto');
-const {create}=require('../web-video-download.js');
+const {create}=require('../js/web-video-download.js');
 const {context}=require('./helpers/replay-download-runtime.cjs');
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function fixture(t,respond){

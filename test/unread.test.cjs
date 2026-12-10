@@ -47,7 +47,7 @@ test('unread badges are scoped per account, deduplicate across push/REST and kee
   setTimeout:()=>0,clearTimeout(){},clearInterval(){},
   console
  };
- vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web-unread.js'),'utf8'),context,{filename:'web-unread.js'});
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../js/web-unread.js'),'utf8'),context,{filename:'js/web-unread.js'});
  const unread=context.window.FrommUnread;
  async function settle(){for(let i=0;i<24;i++)await Promise.resolve();}
  await settle();

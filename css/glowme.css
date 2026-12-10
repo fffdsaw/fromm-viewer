@@ -169,8 +169,8 @@
 /* Liquid Glass: a shared static optical material, curved specular faces and
    inset rims. No live distortion, large-area filter or layer over video/text. */
 .glowme {
-  --liquid-water:url("assets/glowme/liquid-header.webp");
-  --liquid-reflections:url("assets/glowme/liquid-reflections.webp");
+  --liquid-water:url("../assets/glowme/liquid-header.webp");
+  --liquid-reflections:url("../assets/glowme/liquid-reflections.webp");
   --liquid-face:
     radial-gradient(ellipse 42% 65% at 25% -9%,#fff 4%,#ffffffb3 28%,#ffffff00 75%),
     radial-gradient(ellipse 75% 55% at 66% 120%,#fff 12%,#ffffff70 48%,#ffffff00 76%),

@@ -71,7 +71,7 @@ PLAYWRIGHT_CHANNEL=msedge node test/video-download-engine.browser.cjs
 
 ## 수정 범위와 검증
 
-`web-video-download.js`: bounded worker pool, 암호화/전송/재시도/취소/순서 기록.
+`js/web-video-download.js`: bounded worker pool, 암호화/전송/재시도/취소/순서 기록.
 `index.html`: `downloadReplayStream`, `resolveReplayMediaPlaylist`의 다운로드 전용 transport/cache 주입, OPFS staging, 개별·일괄 호출의 session 연결, 게시물별 진행 표시 복원, 파일명 예약.
 레이아웃·Glow ME CSS·다운로드 버튼 디자인·선택 대상·플레이어·인증/서명 URL 파서·버전은 변경하지 않았다.
 

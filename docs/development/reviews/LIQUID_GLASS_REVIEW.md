@@ -48,7 +48,7 @@
 
 ## 검증 범위와 남은 확인
 
-- 생산 코드 변경은 `glowme.css`와 새 장식 WebP입니다. `index.html`, 기능 JS, Native/확장, manifest/SW/아이콘은 기준 커밋과 동일합니다.
+- 생산 코드 변경은 `css/glowme.css`와 새 장식 WebP입니다. `index.html`, 기능 JS, Native/확장, manifest/SW/아이콘은 기준 커밋과 동일합니다.
 - Node 277개 통과(로컬 실제 Agora 타입 포함). 최종 커밋의 원격 CI 상태는 PR 최신 Checks를 기준으로 확인합니다.
 - 실제 앱 설치는 임시 프로필 CDP에서 시도했으나 제공 Chromium에 `PWA.install` 프로토콜이 없어 실행할 수 없었습니다. 검증 우회/설치 도구 변경은 하지 않았습니다.
 - 실제 Chrome 설치·업데이트/OS 창, Fromm 인증 스트림·실방송·Native 연결, 물리 모바일/iOS/Safari는 미검증입니다.

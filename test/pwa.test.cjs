@@ -41,7 +41,7 @@ test('private API, HTML, scripts, media, signed and authenticated requests are n
   const {handlers} = worker();
   const base = 'https://fffdsaw.github.io/fromm-viewer/';
   const requests = [
-    [base, 'GET'], [base+'index.html','GET'], [base+'web-native-live.js','GET'],
+    [base, 'GET'], [base+'index.html','GET'], [base+'js/web-native-live.js','GET'],
     ['https://api.frommyarti.com/chat', 'GET'], ['https://cdn.example/clip.m3u8?Signature=x','GET'],
     [base+'assets/glowme/logo.png?token=private','GET'],
     [base+'assets/glowme/logo.png','POST'],

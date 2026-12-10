@@ -44,7 +44,7 @@ function syncMaterial(){
   if(relative)el.classList.add('fixed-glass-relative');el.classList.add('fixed-glass-control');el.prepend(face);surfaces.set(el,{face,glass:null});
  }
  if(!visibility||document.hidden||motion.matches)return;
- if(!engine){if(!loading&&surfaces.size)loading=import('./vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126').then(m=>{engine=m.LiquidGlass;scheduleMaterial();}).catch(()=>{});return;}
+ if(!engine){if(!loading&&surfaces.size)loading=import('../vendor/meapri/liquid-glass.js?v=droplet-sheet-20261126').then(m=>{engine=m.LiquidGlass;scheduleMaterial();}).catch(()=>{});return;}
  for(const el of near){const item=surfaces.get(el);if(!item||item.glass||item.failed||!el.checkVisibility())continue;
   try{item.glass=createGlass(engine,item.face,{variant:'clear',profile:'control',preset:'balanced',radius:'auto',applyRadius:false,edges:false,fallbackFilter:'none',respectReducedMotion:true,...materialOptions(fixedPreset)});builds++;}catch{item.failed=true;/* Keep the immediate CSS rim; retry only with a new surface owner. */}
  }

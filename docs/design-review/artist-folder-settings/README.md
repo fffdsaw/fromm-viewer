@@ -30,11 +30,11 @@ Node.js 24.22.3, Playwright 1.62.1, Chromium 151.0.7922.34의 full Chromium에�
 - 기존 `artist-save-folders`, `settings-themes`, `glass-settings`, `media-bulk-save-folder`, `selection-save-ui` 브라우저 검증 통과. 파일명·중복·권한 거부·취소·부분 실패·사진/영상 루트와 기존 소문자 `audio/` 하위 폴더를 유지합니다.
 - 새 검증은 Conversation의 Chromium·Chrome·Edge CI에 포함하고, 배포 검증에 새 모듈 해시를 추가했습니다. 최종 원격 검사와 배포 결과는 PR에 기록합니다.
 
-파일 쓰기·변환·중복 검사 함수는 변경하지 않았습니다. `web-save-folder.js` 변경은 계정별 활성화 값과 경로 설명, 활성화 값에 따른 기존 폴더 선택에 한정됩니다. 실제 OS 선택 창의 표시 방식, 서비스 로그인, 물리 기기/GPU, 브라우저가 제공하지 않는 절대 경로는 검증 범위 밖입니다. 이번 기능은 PC에 적용하며 모바일 설정 동작은 유지합니다.
+파일 쓰기·변환·중복 검사 함수는 변경하지 않았습니다. `js/web-save-folder.js` 변경은 계정별 활성화 값과 경로 설명, 활성화 값에 따른 기존 폴더 선택에 한정됩니다. 실제 OS 선택 창의 표시 방식, 서비스 로그인, 물리 기기/GPU, 브라우저가 제공하지 않는 절대 경로는 검증 범위 밖입니다. 이번 기능은 PC에 적용하며 모바일 설정 동작은 유지합니다.
 
 ## 변경 파일
 
-설정 UI: `web-glass-settings.js`, `settings-panel.css`. 토글: `web-artist-folder-switch.js`. 폴더 설정 연결: `web-save-folder.js`. 그룹 조회: `web-artists.js`. 동일 모듈 인스턴스 및 캐시 갱신용 URL: `index.html`, `web-glass.js`, `web-glass-controls.js`, `web-clear-controls.js`, `web-morph-menu.js`, `web-capsule-materialize.js`. 검증: `test/artist-folder-settings.browser.cjs`, `test/artist-save-folders.browser.cjs`, `test/helpers/shell-assets.cjs`, 관련 CI/배포 검증 workflow. 보고: `CODEX_HANDOFF.md`와 이 디렉터리.
+설정 UI: `js/web-glass-settings.js`, `css/settings-panel.css`. 토글: `js/web-artist-folder-switch.js`. 폴더 설정 연결: `js/web-save-folder.js`. 그룹 조회: `js/web-artists.js`. 동일 모듈 인스턴스 및 캐시 갱신용 URL: `index.html`, `js/web-glass.js`, `js/web-glass-controls.js`, `js/web-clear-controls.js`, `js/web-morph-menu.js`, `js/web-capsule-materialize.js`. 검증: `test/artist-folder-settings.browser.cjs`, `test/artist-save-folders.browser.cjs`, `test/helpers/shell-assets.cjs`, 관련 CI/배포 검증 workflow. 보고: `CODEX_HANDOFF.md`와 이 디렉터리.
 
 ## 실제 화면과 토글 기록
 

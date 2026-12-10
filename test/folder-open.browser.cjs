@@ -57,7 +57,7 @@ const root = path.join(__dirname, '..');
       await sheet.waitFor();
       assert.equal(await sheet.locator(`[data-os="${os}"]`).getAttribute('aria-pressed'), 'true');
       const href = await sheet.locator('[data-download]').getAttribute('href');
-      assert.equal(href, os === 'mac' ? 'helpers/folder/dist/Fromm-Folder-Helper-Mac.zip' : 'helpers/folder/dist/Fromm-Folder-Helper-Windows.cmd');
+      assert.equal(href, os === 'mac' ? 'downloads/Fromm-Folder-Helper-Mac.zip' : 'downloads/Fromm-Folder-Helper-Windows.cmd');
       const served = await page.evaluate(async href => [...new Uint8Array(await (await fetch(href)).arrayBuffer())].length, href);
       assert.equal(served, fs.statSync(path.join(root, href)).size, 'the installer is served from the site');
       await page.waitForFunction(() => document.querySelector('#folderHelperDialog [data-status]')?.textContent === '도우미 연결 기다리는 중…');

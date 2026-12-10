@@ -26,7 +26,7 @@ const post=(id,kind)=>({id,type:kind==='channel'?'video':'live_record',title:`Sy
    page.on('pageerror',e=>errors.push(e.message));
    await page.addInitScript(()=>{
     // Card lengths are already remembered, so the background length reader
-    // (web-card-preview.js) stays idle and the cold numbers measure the player alone.
+    // (js/web-card-preview.js) stays idle and the cold numbers measure the player alone.
     try{localStorage.setItem('fromm.cardLengths.v1',JSON.stringify(Array.from({length:60},(_,i)=>[[`replay:a:${i+1}`,16],[`channel:${i+1}`,16]]).flat()));}catch{}
     window.startupFrames=[];
     new MutationObserver(()=>{for(const video of document.querySelectorAll('#replayVideo,#channelVideo')){
@@ -39,7 +39,7 @@ const post=(id,kind)=>({id,type:kind==='channel'?'video':'live_record',title:`Sy
    await page.route('**/*',async route=>{
     const url=new URL(route.request().url());let body,type='text/javascript',delay=0;
     if(url.hostname==='viewer.test'){
-     body=url.pathname.endsWith('.js')?fs.readFileSync(path.join(root,path.basename(url.pathname))):html;
+     body=url.pathname.endsWith('.js')?fs.readFileSync(path.join(root,require('./helpers/asset-path.cjs')(url.pathname))):html;
      type=url.pathname.endsWith('.js')?'text/javascript':'text/html';
     }else if(url.pathname.includes('hls.js@1.5.18')){body=script;delay=profile==='slow'?800:400;}
     else if(url.hostname==='channel-api.frommyarti.com'){

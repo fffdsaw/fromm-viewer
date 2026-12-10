@@ -1,53 +1,31 @@
-# Native LIVE receive and pipeline diagnostics (0.5.0)
+# LIVE 진단 (Windows LIVE 도구 0.5.0)
 
-## Integration and compatibility
+Windows LIVE 도구로 재생할 때 영상 아래 **LIVE 진단**을 펼치면 측정을 켜고, 접으면 끕니다. **진단 JSON 복사**로 숫자만 복사합니다(콘솔: `FrommLiveMetrics()`).
 
-PR #10 (`codex/live-receive-diagnostics`, last commit `2da8d71`) was based on the pre-0.4.0 visible/2D benchmark player. Main subsequently introduced hidden SDK rendering, audio playout/lifecycle verification and configurable 360×640/720×1280 synthetic fixtures. The conflicts were in the Windows workflow, frame benchmark, player preload and browser cache URL.
+- 5초마다 묶어서 계산하고, 화면은 1초에 한 번까지만 갱신합니다.
+- 받지 못했거나 6.5초보다 오래된 값은 UNAVAILABLE로 표시합니다.
+- 계정·방 ID·기기 ID·토큰·키·대화는 내보내지 않습니다.
+- 필요 조건: LIVE 도구 0.5.0 + 확장 1.0.9 이상. 0.4.0은 재생만 되고 진단은 안 됩니다.
 
-The two diagnostic implementation commits were reused on main `5f47f97`. Conflict resolution retains the **0.4.0 hidden player, Agora renderer input, audio, teardown/recreation and 30fps/ACK paths**. The current chat/media/vote/Replay/Channel application is preserved. The old PR #10 branch is not rebased: PR #11 depends on it and remains a separate unmerged prototype. Its head and base are preserved.
+## 각 숫자의 뜻
 
-The optional diagnostic command extends Native protocol version 3 without changing join/authentication/ACK inputs. Native 0.4.0 plus extension 1.0.7/1.0.8 remains playback-compatible. Collection requires **Native 0.5.0 + extension 1.0.9**; capability negotiation prevents sending the new command to an older host. The extension ID/key remains the same.
-
-## Operation and privacy
-
-Open **LIVE 진단** under the Native LIVE video to enable collection. It starts closed. Closing it disables Native measurement callbacks/timer and web timing aggregation. There is no additional encoder, unbounded frame queue or per-frame diagnostic IPC: samples are bounded interval sum/count/max aggregates, emitted every five seconds. The display refreshes at most once per second while enabled. Existing frame/ACK transport continues independently.
-
-**진단 JSON 복사** copies only allowlisted numeric/boolean measurements and constant descriptions. Console: `FrommLiveMetrics()`. Missing fields, no reception, stopped sessions and samples older than 6.5 seconds are unavailable; audio/video/pipeline freshness is independent. Collapse, stop, disconnect and reconnect clear samples. No original sender resolution is inferred.
-
-No raw SDK callback, uid, channel/room identity, Device ID, account, credentials, tokens, encryption key/salt, RTC authorization or personal messages are exported. SDK console output/file logging remains disabled. Error paths use fixed stage/code values. The UI copy payload does not include the video frame itself.
-
-## Meaning and source
-
-| Measurement | Source / limits |
+| 항목 | 뜻 |
 | --- | --- |
-| Received resolution | `RemoteVideoStats.width/height`, pixels of the **received** stream. Original broadcaster resolution **UNAVAILABLE**. |
-| Decoder / Native renderer FPS | `decoderOutputFrameRate` / `rendererOutputFrameRate`; SDK output counters, distinct from capture and web updates. |
-| Video bitrate | `receivedBitrate`, **Kbps**, not bytes/s. |
-| Loss | SDK `frameLossRate` and `packetLossRate`, %. SDK describes the latter after anti-loss techniques. |
-| High / Low | `rxStreamType`, enum 0 / 1; absent values are unavailable. |
-| Capture + JPEG | FramePump capture start through synchronous canvas JPEG completion; interval average/max ms. Canvas copy and encoding are combined, not separately measured. |
-| Native IPC | Player IPC send timestamp → Native main receipt; host clock estimate in ms. |
-| Frame delivery | Native main receipt → web page message receipt, including serialization/relay/extension. Cross-process clock estimate; **not** network or camera-to-screen latency. Negative/outlier intervals are discarded. |
-| Image load/decode | Page receipt → image onload + completed `decode()`; explicit `decode()` wait reported separately, not the entire decoder CPU cost. |
-| Repaint wait | Last decoded image → coalesced `requestAnimationFrame`. Actual compositor/monitor presentation time **UNAVAILABLE**. |
-| Web display FPS | Decoded-image rAF update frequency over five seconds, a page update proxy. Several images decoded before one repaint count once. Not original broadcast FPS. |
-| ACK RTT | Native capture/send completion → matching returned ACK; includes IPC/extension/image decoding, excludes capture time and later rAF wait. Late ACKs cannot release newer frames. |
-| Audio receiving | SDK `onRemoteAudioStateChanged`, when observed during collection. Audio bitrate/stats provide separate evidence; no claim of physical speaker audibility. |
-| Audio delays | `RemoteAudioStats.networkTransportDelay`, `jitterBufferDelay`, `e2eDelay`, ms. Jitter-buffer delay is not a network-jitter measurement and SDK documents audience-mode limitations. |
-| Video E2E | `RemoteVideoStats.e2eDelay`, SDK Native capture-to-render estimate, excludes the later JPEG/web path. |
-| Native AV sync | `avSyncTimeMs`, ms: positive means audio leads video, negative means audio lags video. Does **not** measure the eventual web-image/PC-audio offset. |
+| 받은 해상도 | **받은** 영상의 크기. 방송 원본 해상도는 알 수 없음 |
+| 디코더·렌더러 FPS | SDK가 풀고 그린 초당 장수 |
+| 영상 비트레이트 | Kbps (바이트 아님) |
+| 손실률 | SDK의 프레임·패킷 손실 % |
+| High / Low | 받은 화질 종류 (0 / 1) |
+| 캡처+JPEG | 도구가 화면을 찍어 JPEG로 만드는 시간 (ms) |
+| 전달 시간 | 도구 → 웹 페이지 도착까지. 네트워크나 카메라→화면 지연은 아님 |
+| 이미지 풀기 | 웹이 JPEG를 받아 표시 준비하는 시간 |
+| 그리기 대기 | 표시 준비 → 다음 화면 갱신까지. 실제 모니터 표시 시각은 알 수 없음 |
+| 웹 표시 FPS | 웹 화면이 새 장면으로 바뀐 초당 횟수. 방송 원본 FPS는 아님 |
+| ACK 왕복 | 도구가 보낸 장면에 웹이 "받았음"을 돌려주기까지 |
+| 소리 상태·지연 | SDK가 알려 준 소리 수신 상태와 네트워크·버퍼·전체 지연 |
+| 영상 전체 지연 | SDK 기준 송출 → 도구 화면까지. 웹 표시 구간은 빠짐 |
+| 소리·영상 차이 | 양수면 소리가 먼저. 웹 화면과 PC 소리의 실제 차이는 아님 |
 
-Synthetic pipeline samples carry `synthetic: true` and are never labeled as authenticated LIVE measurements. Synthetic tests do not fabricate RTC receive stats.
+## 검증 한계
 
-## Validation
-
-- Node tests cover actual 4.6.2 declarations (mandatory when installed on Windows), field units, redaction, bounded aggregates, matching/stale ACKs, timeout, shutdown/recreation, default-off/legacy compatibility, independent expiry, disconnect and opt-in.
-- Chromium desktop/mobile tests run the production page/adapter with synthetic bridge data, real 720×1280 JPEG decode/ACK, collapsed controls, clipboard JSON, secret rejection and reconnect/stop. Existing LIVE comments/PiP, Replay, Channel, chat/search/votes, background metadata, save filename/duplicate and selection tests remain enabled.
-- Windows Actions runs the Native self-test and relay handshake; a 360×640 SDK renderer/audio/30fps frame benchmark **with diagnostics off and on using the same gates**; and a full **720×1280 delivery-only** run. The latter checks real decoded dimensions/changing frames/lifecycle on a software VM, with `throughputValidated:false`; it does not relax or replace the existing 30fps throughput gates. All reports label synthetic input and unverified physical audio.
-- Actual Fromm broadcast resolution/FPS/loss/latency/AV measurements, physical hardware audio/AV sync and real-server encrypted reception remain **unverified**. No account data or live credentials are used in automated validation.
-
-## Deployment
-
-GitHub Pages updates the web code only. The Windows workflow builds a new `native-live-0.5.0` Release ZIP from the merged commit after Windows tests; it never replaces the 0.4.0 release/tag. The standalone extension ZIP is updated to 1.0.9.
-
-To update the PC: close LIVE/browser sessions, download the **Release ZIP** (not GitHub source ZIP), extract to a fixed folder, run `native-live/Install-Web-LIVE.cmd`, replace/reload the bundled `chrome_extension` (1.0.9), then Ctrl+F5 Viewer. Pages deployment does not update installed binaries. Reverting to the preserved 0.4.0 package keeps playback but disables the new diagnostic capability.
+자동 검사는 합성 데이터만 씁니다(`synthetic: true` 표시). 실제 방송의 해상도·FPS·지연·소리 싱크는 확인하지 않았습니다. Windows CI에서 도구 자체 검사와 30fps 전달 벤치마크를 진단 켜고·끄고 같은 기준으로 돌립니다.

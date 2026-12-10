@@ -17,7 +17,9 @@ const hints=tags.filter(t=>t.kind==='link'&&['preload','modulepreload'].includes
 const file=url=>path.join(root,url.split('?')[0]);
 // Static imports only; dynamic import() loads on demand and is not hinted here.
 function staticImports(url,seen){
- for(const [,next] of fs.readFileSync(file(url),'utf8').matchAll(/^import\s+(?:[^'"]*?\sfrom\s+)?['"]\.\/([^'"]+)['"]/gm)){
+ const dir=path.posix.dirname(url.split('?')[0]);
+ for(const [,name] of fs.readFileSync(file(url),'utf8').matchAll(/^import\s+(?:[^'"]*?\sfrom\s+)?['"]\.\/([^'"]+)['"]/gm)){
+  const next=path.posix.join(dir,name);
   if(!seen.includes(next)){seen.push(next);staticImports(next,seen);}
  }
  return seen;

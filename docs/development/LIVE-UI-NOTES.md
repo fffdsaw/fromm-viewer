@@ -9,7 +9,7 @@ Branch: `codex/live-header-video-pip`. On 2026-10-16 the user explicitly approve
 
 - Desktop: LIVE badge, title and artist/start time share one compact row. Long text uses ellipsis with the full original text retained in the DOM and title tooltip.
 - Narrow screens: title and metadata can occupy two compact lines without colliding with the badge or PiP button.
-- Native JPEG LIVE: `web-live-pip.js` uses Document PiP to display a separate image. It observes the original JPEG source without moving the player or changing its load/decode/ACK handlers. The PiP document contains only an image, with no title, artist labels, comments or input.
+- Native JPEG LIVE: `js/web-live-pip.js` uses Document PiP to display a separate image. It observes the original JPEG source without moving the player or changing its load/decode/ACK handlers. The PiP document contains only an image, with no title, artist labels, comments or input.
 - Web video LIVE: uses the browser's video PiP API when the actual decoded video supports it.
 - Unsupported browsers or a stream that has not arrived keep PiP disabled. Closing PiP keeps the original player; leaving LIVE, stopping playback or replacing the source closes PiP. A delayed PiP request is discarded after a room, connection or screen change.
 - The helper 0.4.0, extension, Native adapter, audio and 30fps background configuration remain byte-for-byte unchanged. Mirroring adds a JPEG decode in the PiP window; actual broadcast performance still needs a live-account check.

@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {createFeed,createStore,readRules,validateText}=require('../web-conversation-core.js');
+const {createFeed,createStore,readRules,validateText}=require('../js/web-conversation-core.js');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(predicate){for(let i=0;i<1000&&!predicate();i++)await wait(4);assert.ok(predicate(),'expected condition before deadline');}
 const rules=()=>({success:true,data:{chatRoom:{sendChatRules:{chatMaxLength:8,maxSendChatCount:5,chatCountInterval:86400,forbiddenWords:['금지','BLOCK']}}}});
@@ -59,13 +59,13 @@ test('a saturated tie exactly at the existing watermark is not silently marked s
  assert.equal(request.start,time-120000);assert.ok(request.end>=time);assert.equal(request.limit,3);
 });
 test('production integration uses verified send fields, fresh rules and a single explicit POST',()=>{
- const js=fs.readFileSync(require.resolve('../web-conversation.js'),'utf8');
+ const js=fs.readFileSync(require.resolve('../js/web-conversation.js'),'utf8');
  assert.match(js,/\/v2\/chat\/fanChatRooms\//);assert.match(js,/\/replies/);assert.match(js,/const body=\{code,chatRoomId:c\.roomId,content:text\}/);assert.match(js,/if\(emoticon\)body\.emoticonItemId=emoticon\.apiId/);assert.match(js,/getRules\(c,\{fresh:true\}\)/);assert.match(js,/isComposing/);assert.match(js,/inMemoryPersistence/);
  assert.equal((js.match(/method:'POST'/g)||[]).length,1,'no background or retry send path');
 });
 
 test('emoticon payloads use verified envelopes and allow text-free sends only with a selection',()=>{
- const {cleanEmoticon,readEmoticonPacks,readEmoticonItems}=require('../web-conversation-core.js'),rule=readRules(rules());
+ const {cleanEmoticon,readEmoticonPacks,readEmoticonItems}=require('../js/web-conversation-core.js'),rule=readRules(rules());
  assert.throws(()=>validateText('',rule));assert.equal(validateText('',rule,{allowEmpty:true}),'');assert.throws(()=>validateText('금지',rule,{allowEmpty:true}));
  assert.throws(()=>readEmoticonPacks({data:{packs:[]}}));assert.throws(()=>readEmoticonItems({data:{items:[]}},'p'));
  assert.deepEqual(readEmoticonPacks({data:{emoticonPacks:[]}}),[]);assert.equal(readEmoticonPacks({data:{emoticonPacks:[{id:'p',titleNameOverseas:{ko:'인사'},tabIconUrl:'https://fixture.test/tab.svg'}]}})[0].name,'인사');

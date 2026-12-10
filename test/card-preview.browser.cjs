@@ -42,7 +42,7 @@ async function open(browser,script,viewport,{slowMaster=0}={}){
   const serve=(body,contentType)=>route.fulfill({contentType,headers:{'access-control-allow-origin':'*'},body}).catch(()=>{});
   const json=data=>serve(JSON.stringify({success:true,data}),'application/json');
   if(url.hostname==='viewer.test'){
-   if(/\.(js|css)$/.test(url.pathname)&&fs.existsSync(path.join(root,path.basename(url.pathname))))return serve(fs.readFileSync(path.join(root,path.basename(url.pathname))),url.pathname.endsWith('.css')?'text/css':'text/javascript');
+   if(/\.(js|css)$/.test(url.pathname)&&fs.existsSync(path.join(root,require('./helpers/asset-path.cjs')(url.pathname))))return serve(fs.readFileSync(path.join(root,require('./helpers/asset-path.cjs')(url.pathname))),url.pathname.endsWith('.css')?'text/css':'text/javascript');
    return serve(html,'text/html');
   }
   if(/(?:jsdelivr\.net|unpkg\.com)$/.test(url.hostname)&&url.pathname.includes('hls.js@1.5.18'))return serve(script,'text/javascript');

@@ -1,10 +1,10 @@
 name: Windows LIVE connection tool
 on:
   pull_request:
-    paths: ['native-live/**', 'chrome_extension/**', 'web-native-live.js', '.github/workflows/native-live-windows.yml']
+    paths: ['native-live/**', 'chrome_extension/**', 'js/web-native-live.js', '.github/workflows/native-live-windows.yml']
   push:
     branches: [main]
-    paths: ['native-live/**', 'chrome_extension/**', 'web-native-live.js', '.github/workflows/native-live-windows.yml']
+    paths: ['native-live/**', 'chrome_extension/**', 'js/web-native-live.js', '.github/workflows/native-live-windows.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -41,7 +41,7 @@ jobs:
       - name: Bundle the connection tool and extension
         shell: pwsh
         run: |
-          Compress-Archive -Path native-live,chrome_extension,web-native-live.js -DestinationPath fromm-native-live-windows-x64.zip -CompressionLevel Optimal
+          Compress-Archive -Path native-live,chrome_extension,js/web-native-live.js -DestinationPath fromm-native-live-windows-x64.zip -CompressionLevel Optimal
       - uses: actions/upload-artifact@v4
         with:
           name: fromm-native-live-windows-x64

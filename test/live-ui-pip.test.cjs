@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const code = fs.readFileSync(path.join(__dirname, '..', 'web-live-pip.js'), 'utf8');
+const code = fs.readFileSync(path.join(__dirname, '..', 'js/web-live-pip.js'), 'utf8');
 const jpeg = 'data:image/jpeg;base64,AQ==';
 function element(tag) {
   return {tagName: tag.toUpperCase(), children: [], listeners: new Map(), attributes: {}, style: {}, src: '', textContent: '',
@@ -216,7 +216,7 @@ test('LIVE presentation initialization failures preserve render/stop results, re
   const marker={},promise=Promise.resolve('stopped'),receiver={},calls=[];
   const timeline={querySelector:()=>({contains:()=>true}),addEventListener(){}},grid={};
   const c=vm.createContext({window:{addEventListener(){}},document:{getElementById:id=>id==='timeline'?timeline:id==='liveVideoGrid'?grid:null,createElement(){throw new Error('synthetic UI setup failure');}},state:{filter:'live',live:{centerMode:'live'}},MutationObserver:class {observe(){}},renderLiveView:function(...args){calls.push({kind:'render',receiver:this,args});return marker;},stopLivePlayback:function(...args){calls.push({kind:'stop',receiver:this,args});return promise;}});
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','web-live-controls.js'),'utf8'),c);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js/web-live-controls.js'),'utf8'),c);
   assert.strictEqual(c.renderLiveView.call(receiver,'render-argument'),marker);assert.strictEqual(c.stopLivePlayback.call(receiver,{clearRoom:true}),promise);
   assert.strictEqual(calls[0].receiver,receiver);assert.deepEqual(calls[0].args,['render-argument']);assert.strictEqual(calls[1].receiver,receiver);assert.equal(calls[1].args[0].clearRoom,true);
 });

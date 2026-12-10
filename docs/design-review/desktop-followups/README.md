@@ -74,7 +74,7 @@ Node 24.22.3 / Playwright 1.62.1 / Chromium 151.0.7922.34. 웹 및 Native 단위
 
 ## 변경 파일 목록
 
-- 동작 및 UI: `index.html`, `web-artists.js`, `web-save-folder.js`, `web-glass-settings.js`, `web-channel-photos.js`, `web-conversation.js`, `web-view-state.js`, `web-morph-menu.js`, `glowme-controls.css`, `conversation.css`, `settings-panel.css`.
-- 동일 설정 모듈의 캐시 버전 연결만 변경: `web-glass.js`, `web-glass-controls.js`, `web-clear-controls.js`, `web-capsule-materialize.js`. 엔진·재질 값과 초기화 로직은 유지한다.
+- 동작 및 UI: `index.html`, `js/web-artists.js`, `js/web-save-folder.js`, `js/web-glass-settings.js`, `js/web-channel-photos.js`, `js/web-conversation.js`, `js/web-view-state.js`, `js/web-morph-menu.js`, `css/glowme-controls.css`, `css/conversation.css`, `css/settings-panel.css`.
+- 동일 설정 모듈의 캐시 버전 연결만 변경: `js/web-glass.js`, `js/web-glass-controls.js`, `js/web-clear-controls.js`, `js/web-capsule-materialize.js`. 엔진·재질 값과 초기화 로직은 유지한다.
 - 검증: `test/conversation-image-scroll.browser.cjs`, `test/artist-save-folders.browser.cjs`, `test/desktop-member-latest.browser.cjs`, `test/startup-parallel.browser.cjs`, `test/direct-selection.test.cjs`, `test/channel-videos.test.cjs`, `test/helpers/shell-assets.cjs`; `.github/workflows/conversation.yml`, `media-bulk-save.yml`, `pages-verify.yml`.
 - 보고: `CODEX_HANDOFF.md`, 이 디렉터리의 보고서·합성 스크린샷·GIF.

@@ -15,8 +15,8 @@
 ## 변경 파일
 
 - `index.html`: UI 진행/완료 콜백과 UI 자산 캐시 키
-- `web-glowme.js`: PC 표시 상태, 고정 장식 콘텐츠, 선택 개수 강조
-- `glowme-controls.css`: PC 선택 바·전환 애니메이션·공통 헤더
+- `js/web-glowme.js`: PC 표시 상태, 고정 장식 콘텐츠, 선택 개수 강조
+- `css/glowme-controls.css`: PC 선택 바·전환 애니메이션·공통 헤더
 - `.github/workflows/media-bulk-save.yml`: 새 브라우저 회귀 검증 실행
 - `test/selection-save-ui.browser.cjs`: 실제 쓰기와 UI 상태 회귀 검증
 - `test/capsule-materialize.browser.cjs`, `test/capsule-states.browser.cjs`, `test/channel-photos.browser.cjs`, `test/collection-header.browser.cjs`, `test/direct-selection.browser.cjs`, `test/video-download-engine.browser.cjs`, `test/pc-layout.browser.cjs`, `test/glass-controls-clear.browser.cjs`: 변경된 PC 디자인 기대값 갱신
@@ -24,7 +24,7 @@
 
 ## 저장 방식과 폴더 조사
 
-파일 선택·권한 유지·기본 폴더·파일명·확장자·중복 검사·변환·일괄 저장·실제 쓰기는 변경하지 않았다. `index.html`에는 표시 상태를 받는 선택적 콜백과 변경된 UI 자산의 캐시 키만 추가했다. `web-save-folder.js`, `web-video-download.js`, `web-channel-photos.js`, 저장/결과 알림 함수와 광학 엔진 파일은 변경하지 않았다.
+파일 선택·권한 유지·기본 폴더·파일명·확장자·중복 검사·변환·일괄 저장·실제 쓰기는 변경하지 않았다. `index.html`에는 표시 상태를 받는 선택적 콜백과 변경된 UI 자산의 캐시 키만 추가했다. `js/web-save-folder.js`, `js/web-video-download.js`, `js/web-channel-photos.js`, 저장/결과 알림 함수와 광학 엔진 파일은 변경하지 않았다.
 
 요청의 `Audio`와 달리 현재 코드의 정확한 경로는 **소문자 `audio`**다. `git blame`은 이 `mediaFolder()` 규칙을 `14a8b53`(2026-10-08, v61 업로드)으로 추적하며, 현재 `main`까지 유지되어 있다. 확인한 전체 브랜치 이력의 `return "Audio"` 검색에서도 대문자 규칙 변경을 찾지 못했다. 최근 작업에서 경로가 바뀌었다는 증거는 없으며 이번에는 대소문자를 바꾸지 않았다. 사진·영상은 선택 폴더 바로 아래, 음성은 기존 `audio/` 아래로 쓰는 것을 합성 파일로 확인했다. 멤버별 별도 경로 설정의 존재나 실제 사용자 폴더는 이번에 확인하지 않았다.
 

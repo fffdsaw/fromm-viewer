@@ -14,7 +14,7 @@
 
 2. **[P2] 접힌 내비게이션에서 일부 목적지가 시각적으로 구분되지 않습니다.**
    - `영상`과 `LIVE`는 동일한 camera SVG를 사용하고, `미디어`와 `사진`도 작은 크기에서는 거의 같은 산 모양입니다. 기본 접힌 rail에는 텍스트가 보이지 않아 첫 이용자는 확장하거나 hover 해야 구분합니다. 데스크톱과 390px 모바일 화면에서 확인했습니다.
-   - 위치: `web-glowme.js:10`의 icon mapping, `glowme.css:425`의 label 숨김. 증거: `chat-desktop.png`, `search-mobile.png`, `nav-accessibility.json`.
+   - 위치: `js/web-glowme.js:10`의 icon mapping, `css/glowme.css:425`의 label 숨김. 증거: `chat-desktop.png`, `search-mobile.png`, `nav-accessibility.json`.
    - 모든 항목에 `aria-label`과 `title`이 있고 활성 항목에 `aria-current="page"`도 있으므로 **접근성 이름 누락으로 보고하지 않습니다**. 버튼 또는 rail을 확장하는 우회 방법이 있어 P2입니다. 권장: LIVE에는 방송 고유 표시를 사용하고 미디어/사진을 서로 구분할 수 있는 아이콘으로 바꿉니다.
 
 ## 재사용한 CLI 결과
@@ -37,7 +37,7 @@
 
 - CLI `low-contrast` 25개는 오래된 어두운 inline CSS 배경과 현재 텍스트 토큰을 조합한 결과를 포함합니다. 실제 현재 mint 화면의 적용된 CSS와 일치하지 않아 25개를 현재 화면 결함으로 합산하지 않습니다. 브라우저에서 확정한 대비 문제는 위의 별도 상태 두 종류입니다. 보호된 player 등 미검토 화면까지 모두 오탐이라고 단정하지 않습니다.
 - `broken-image` 2개는 동적으로 채워지는 `#artistProfileImage`와 숨겨진 `#lightboxImage`의 초기 src 부재입니다 (`index.html:1370` 부근 및 `index.html:1505` 부근). 검사한 세 화면에서 보이는 broken image는 없었습니다.
-- `tiny-text` 3개는 현재 일반 대화 본문 결함으로 재현되지 않았습니다. `.meta`는 현재 12px로 override됩니다 (`glowme.css:484`). 모바일 11px 토큰 잔여시간과 시각적으로 숨겨진 10.5px `#scanState`를 body text 결함으로 합산하지 않습니다. 다른 player 상세 화면은 이 검사 범위 밖입니다.
+- `tiny-text` 3개는 현재 일반 대화 본문 결함으로 재현되지 않았습니다. `.meta`는 현재 12px로 override됩니다 (`css/glowme.css:484`). 모바일 11px 토큰 잔여시간과 시각적으로 숨겨진 10.5px `#scanState`를 body text 결함으로 합산하지 않습니다. 다른 player 상세 화면은 이 검사 범위 밖입니다.
 - `pulsing-dot`은 `.live-badge::before`의 실제 LIVE 상태 표시입니다 (`index.html:432`). 장식 목적의 가짜 liveness로 단정할 수 없습니다. 현재 세 화면에서는 해당 live badge가 나타나지 않았습니다.
 - `marquee` 4개는 download indeterminate 및 toolbar loading progress animation입니다. 자동으로 흘러가는 콘텐츠 marquee가 아니라 진행 상황 표시이므로 의미상 오탐입니다.
 - `dark-glow`는 이전 download progress span의 blue shadow입니다 (`index.html:76`). 현재 세 기본 화면에서는 보이지 않았으며, 현재 화면의 광범위한 glow 결함으로 취급하지 않습니다.

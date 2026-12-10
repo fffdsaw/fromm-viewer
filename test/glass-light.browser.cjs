@@ -5,7 +5,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
 // The tone is decided by position only: the module never reads or copies pixels.
-assert.doesNotMatch(require('node:fs').readFileSync(require('node:path').join(__dirname,'..','web-glass-light.js'),'utf8'),/getImageData|toDataURL|toBlob|drawImage|captureStream|html2canvas/);
+assert.doesNotMatch(require('node:fs').readFileSync(require('node:path').join(__dirname,'..','js/web-glass-light.js'),'utf8'),/getImageData|toDataURL|toBlob|drawImage|captureStream|html2canvas/);
 const edgeVars=el=>['--edge-x','--edge-y','--edge-a'].map(name=>el.style.getPropertyValue(name));
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{

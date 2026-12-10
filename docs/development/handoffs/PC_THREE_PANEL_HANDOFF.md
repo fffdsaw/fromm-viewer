@@ -3,7 +3,7 @@
 - 브랜치 `feature/pc-three-panel-layout`, 기준 main `6dad252c93a13d1f918529a082f332b579a67085`.
 - 사용자 검토 후 오케이 승인: PC 고정 full-height 사이드바, 아티스트 헤더 76–84px, LIVE/Replay/Channel 전용 56–64px 헤더, 기존 도구 줄에 선택 캡슐, 민트 위계.
 - **이번 승인에는 버전 번호 변경·main 병합·공개 배포가 포함되지 않는다. 이전 자동 병합 승인보다 이 제한이 우선한다.** React/새 의존성/엔진 개편/모바일 개편 없음.
-- 현재 web-glowme.js / glowme.css만 제품 코드 수정. index.html, 버전 query, 인증·저장·영상·Native·확장은 변경하지 않음.
+- 현재 js/web-glowme.js / glowme.css만 제품 코드 수정. index.html, 버전 query, 인증·저장·영상·Native·확장은 변경하지 않음.
 - 원래 필터/개수/새로고침 DOM과 이벤트를 PC 헤더로 옮긴다. 목록 renderer 진입 전 원위치에 돌려 기존 incremental patch/이벤트 바인딩을 보존한다. 선택 컨트롤은 재사용하며 복제하지 않는다.
 - sidebar top12/bottom12, 브랜드 행 높이 고정. header는 sidebar 오른쪽. PC 전용 CSS/기존 breakpoint 사용. 모바일 DOM/배치는 유지.
 - 미디어 도구 줄은 48px, collection 헤더 60px. 목록 위치를 움직이는 여백 애니메이션 없음. 캡슐 enter180ms/exit140ms, 4px, inert/초점 복귀, reduced motion 지원.
@@ -23,7 +23,7 @@
 - PC 전체 대화 axe WCAG2A/AA·2.1AA 자동 검사 위반 0. 접근성 자동 검사만으로 전반적인 실사용 접근성을 보증하지 않음.
 - 모바일 최소 확인: 390px 대화·미디어의 기존 헤더/기본 조작/넘침 확인. 기존 필수 Channel 회귀 검사의 모바일 기본 사례도 통과. 모바일 디자인 변경 없음.
 - 상태 검증은 합성 데이터 및 로딩/오류 상태, 기존 요청 generation/cancel 회귀 검사 기반. 실제 Fromm 계정/인증 스트림/Native LIVE/물리 Windows·Mac·모바일/PWA 설치 실기는 미검증.
-- 제품 변경은 web-glowme.js/glowme.css 두 파일. index.html/버전 query/SW/manifest/패키지 파일 변경 없음.
+- 제품 변경은 js/web-glowme.js/glowme.css 두 파일. index.html/버전 query/SW/manifest/패키지 파일 변경 없음.
 
 ## 동일 화면 전후 비교
 

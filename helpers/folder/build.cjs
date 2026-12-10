@@ -1,7 +1,7 @@
 'use strict';
 // Builds the two one-time installers from the helper sources:
-//   dist/Fromm-Folder-Helper-Mac.zip   (Fromm-Folder-Helper-Install.command inside, executable)
-//   dist/Fromm-Folder-Helper-Windows.cmd
+//   downloads/Fromm-Folder-Helper-Mac.zip   (Fromm-Folder-Helper-Install.command inside, executable)
+//   downloads/Fromm-Folder-Helper-Windows.cmd
 // Output is byte-for-byte reproducible; `node helpers/folder/build.cjs --check`
 // fails when the committed installers are out of date.
 const fs = require('node:fs');
@@ -127,8 +127,8 @@ function zip(entries) {
 }
 
 const outputs = {
-  'dist/Fromm-Folder-Helper-Mac.zip': zip([{ name: 'Fromm-Folder-Helper-Install.command', data: Buffer.from(macInstaller(), 'utf8'), mode: 0o755 }]),
-  'dist/Fromm-Folder-Helper-Windows.cmd': Buffer.from(windowsInstaller(), 'utf8'),
+  '../../downloads/Fromm-Folder-Helper-Mac.zip': zip([{ name: 'Fromm-Folder-Helper-Install.command', data: Buffer.from(macInstaller(), 'utf8'), mode: 0o755 }]),
+  '../../downloads/Fromm-Folder-Helper-Windows.cmd': Buffer.from(windowsInstaller(), 'utf8'),
 };
 module.exports = { EXTENSION_ID, HOST, macInstaller, windowsInstaller, outputs };
 

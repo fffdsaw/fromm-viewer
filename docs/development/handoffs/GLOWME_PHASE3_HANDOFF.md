@@ -40,18 +40,18 @@
 재개 프롬프트: `fffdsaw/fromm-viewer의 feature/glowme-uiux-phase3와 기존 Draft PR에서 docs/GLOWME_PHASE3_HANDOFF.md를 읽고 마지막 체크포인트부터 이어서 1~4차 구현·검증을 완료해 줘. 기존 변경 보존, 새 PR/기존 PR 병합/main 병합/공개 배포/Hooks·Native·확장 변경 금지.`
 
 ## P1 체크포인트
-- `web-ui-a11y.js`: 로그인 gate의 dialog 의미/초기 초점/Tab 순환/배경 inert/복귀. `index.html`은 UI 표시 함수에서 동기화 및 스크립트 연결만 변경. 인증·토큰 흐름 동일.
-- `glowme.css`: 인용 원문 #244c42. 보수적인 밝은 배경 #d2e6dc 대비 계산 및 실제 Chromium computed color 확인.
+- `js/web-ui-a11y.js`: 로그인 gate의 dialog 의미/초기 초점/Tab 순환/배경 inert/복귀. `index.html`은 UI 표시 함수에서 동기화 및 스크립트 연결만 변경. 인증·토큰 흐름 동일.
+- `css/glowme.css`: 인용 원문 #244c42. 보수적인 밝은 배경 #d2e6dc 대비 계산 및 실제 Chromium computed color 확인.
 - `test/glowme-phase3-a11y.browser.cjs`: 390px 초기 초점·양방향 Tab·재개방/복귀·inert 해제·인용 대비·로그인 axe 통과. 로그 `/tmp/fromm-phase3/p1.log`.
 - 다음: 플로팅 레일/헤더/독립 스크롤, Meapri 소형 컨트롤 시험.
 
 ## 1차 레이아웃 체크포인트 (2026-11-04 재개)
 - `/tmp` 파일은 실행 환경 갱신으로 사라짐. 추적 파일/커밋은 보존되었으며 최신 원격은 여전히 main 552bc55 / Draft #53. 새 증거는 `/workspace/scratch/fromm-phase3/`에 기록. 이전 검사를 완료했다고 새로 주장하지 않음.
-- `web-glowme.js`: 9개 고정 탐색 레일, hover 지연/터치/키보드/Escape, 아티스트 프로필·독립 스크롤, 실제 데이터 헤더, 중복 상단 탭 제거. 넓은 PWA도 레일 정책 사용, 대화에서만 오른쪽 검색 고정.
+- `js/web-glowme.js`: 9개 고정 탐색 레일, hover 지연/터치/키보드/Escape, 아티스트 프로필·독립 스크롤, 실제 데이터 헤더, 중복 상단 탭 제거. 넓은 PWA도 레일 정책 사용, 대화에서만 오른쪽 검색 고정.
 - `index.html`: 셸 초점/헤더/탐색 연결만 추가. 인증·영상·다운로드 코어 미변경. 헤더는 문서 흐름을 사용하여 유리 모서리 아래 비침 제거. 창 스크롤 기반 날짜/미디어 이동을 유지하며 불투명 마스크/사진 클리핑을 추가하지 않음.
-- `glowme.css`: 고정된 좁은 레일/겹쳐 확장/낮은 화면 3×3 탐색/남은 아티스트 공간. 민트·그린 헤더, 실 통계. 단순 색상 모의가 아닌 Meapri Regular SVG 굴절은 현재 레일 토글/검색 버튼에만 시험 적용.
+- `css/glowme.css`: 고정된 좁은 레일/겹쳐 확장/낮은 화면 3×3 탐색/남은 아티스트 공간. 민트·그린 헤더, 실 통계. 단순 색상 모의가 아닌 Meapri Regular SVG 굴절은 현재 레일 토글/검색 버튼에만 시험 적용.
 - `vendor/meapri/`: MIT LICENSE 및 출처/재현 빌드 기록. 고정 upstream 1613f831. ESM/Worker 정적 자산. WebGL/backdropSource/인증 콘텐츠 캡처 없음. SW의 공개 이미지 allowlist는 유지, 엔진을 오프라인 캐시한다고 주장하지 않음.
-- `web-glass.js`: 2개 소형 컨트롤, balanced 단일 굴절·색수차0, 감소 모션/투명도/고대비/숨김 문서 제외. 브라우저 fallback 유지.
+- `js/web-glass.js`: 2개 소형 컨트롤, balanced 단일 굴절·색수차0, 감소 모션/투명도/고대비/숨김 문서 제외. 브라우저 fallback 유지.
 - `test/glowme-phase3.browser.cjs` + fixture: 실제 HTTP Chromium 320/390/844×390/1440/설치 배치 모의 통과. 본문 너비 불변, 9개 메뉴, 아티스트 스크롤 복원, 키보드 진입/복귀, 실제 SVG filter 적용, 모션 감소 해제 확인. 가로 넘침/JS 오류 없음.
 - P1 재검증 통과: 새 레일 초기 inert 상태가 로그인 복귀를 막던 문제 수정. quote 7.36:1 계산/로그인 axe 0.
 - 화면 `/workspace/scratch/fromm-phase3/layout-*.png` 확인. 초기에 기존 CSS 고정 height가 헤더 통계를 잘랐고 hidden span이 아이콘을 밀었음 → auto height/접힌 span display:none으로 수정 후 재촬영.
@@ -59,10 +59,10 @@
 
 ## 2차 탐색·스크롤 체크포인트
 - 1차 Node 회귀: 277 중 276 통과/실패0/skip1 (실행 환경 갱신 후 Agora 타입 파일 미설치). 이전 실 SDK 검증을 이번 실행으로 주장하지 않음.
-- `web-view-state.js`: 아티스트/필터별 메모리 전용 위치(최대120), 페이지 변경과 재렌더 연결, 충분한 갤러리 배치를 준비한 후 복원, 긴 대화는 기존 renderChatWindow 재사용. 날짜·검색 결과/사용자 휠·터치/키 입력이 비동기 복원보다 우선. 계정 초기화 시 삭제, 메시지 내용 저장 없음.
+- `js/web-view-state.js`: 아티스트/필터별 메모리 전용 위치(최대120), 페이지 변경과 재렌더 연결, 충분한 갤러리 배치를 준비한 후 복원, 긴 대화는 기존 renderChatWindow 재사용. 날짜·검색 결과/사용자 휠·터치/키 입력이 비동기 복원보다 우선. 계정 초기화 시 삭제, 메시지 내용 저장 없음.
 - 원인: 전체 대화 재진입 autoTop과 DOM 재생성, 갤러리 첫 배치가 짧아 저장 위치가 바닥으로 clamp됨. 위치가 도달 가능할 때까지 기존 append를 재사용하며 무조건 scrollTo 차단하지 않음.
 - 대화 전용 검색/날짜/답장 통합, Escape 초점 복귀. 실제 선택 시에만 일괄 도구를 겹쳐 표시해 본문 이동 방지. 아티스트 변경의 기존 선택 초기화 유지.
-- `glowme.css`: 가로/터치 플레이어 버튼44px 목표와 탐색/음량28px 입력영역, 표시 트랙4px 유지. 작은 화면 컨트롤 줄바꿈. 날짜·검색 강조 민트. 영상 원본 비율/검정 배경 유지.
+- `css/glowme.css`: 가로/터치 플레이어 버튼44px 목표와 탐색/음량28px 입력영역, 표시 트랙4px 유지. 작은 화면 컨트롤 줄바꿈. 날짜·검색 강조 민트. 영상 원본 비율/검정 배경 유지.
 - Chromium 1440/390 필터 왕복: 대화1800→1800, 사진1200→1200, 선택 도구/날짜·검색/초점 검사 통과. `/workspace/scratch/fromm-phase3/navigation.log`.
 - 기존 Channel 12개/Replay 13개 뷰포트 가로·세로 MP4 디코딩/컨트롤/목록 복귀 통과(터치 입력영역 최종 CSS 후 조작 회귀는 4차에서 재확인). 로그 channel.log/replay.log.
 - 기존 검사 클릭 경로만 새 레일 helper로 변경. 삭제된 상단 중복 탭 대신 실제 레일 내비게이션을 검증. 모든 핵심 재생/저장 assertions 유지.
@@ -109,7 +109,7 @@
 ## 4차 최종 화면·성능 및 CI 결함 수정 체크포인트
 - 직전 안전 SHA `2be3eade2f37f6b5c29494322cd320b105d9bf33`를 확인한 뒤 미커밋 화면/성능 자료와 코드를 모두 보존했다.
 - `docs/design-review/glowme-phase3/README.md`, 실제 전후 PNG 12개, `performance.json`, `core-integrity.json`, 독립 critique A/B 보고서에 최종 증거를 통합. 이미지 자료는 실제 Chromium에 동일 합성 자료를 렌더링한 결과이며 설치 PWA는 배치 모의이다.
-- `web-glass.js`: IntersectionObserver로 화면 밖 작은 헤더 렌즈를 해제. 기존 최대5개/저사양/숨김/감소 모션·투명도/고대비 대체 유지. `test/glowme-phase3-review.browser.cjs`에서 해제 확인. `test/glowme-phase3.browser.cjs`에 감소 투명도/강제 색상 검사 추가, 모두 통과.
+- `js/web-glass.js`: IntersectionObserver로 화면 밖 작은 헤더 렌즈를 해제. 기존 최대5개/저사양/숨김/감소 모션·투명도/고대비 대체 유지. `test/glowme-phase3-review.browser.cjs`에서 해제 확인. `test/glowme-phase3.browser.cjs`에 감소 투명도/강제 색상 검사 추가, 모두 통과.
 - 독립 평가와 최종 대비/검색/달력 회귀 완료. CLI 재실행이나 1~3차 재구현 없음. Hooks 미변경.
 - 최신 CI 2be3ead: Media bulk save Node/브라우저 성공, Channel Node 성공, browser 실패. https://github.com/fffdsaw/fromm-viewer/actions/runs/41985463178 . 원인은 실제 두 줄 모바일 컨트롤에서 설정 팝업이 재생 버튼을 덮은 것.
 - `index.html`의 UI `placeSettings()`만 수정: 전체 컨트롤 행 위로 팝업을 배치하고 남는 높이로 제한, 메뉴 내부 스크롤. 인증·HLS·화질·재생 코어는 미변경.
@@ -121,7 +121,7 @@
 
 ## 4차 미지원 브라우저 대체 회귀 수정
 - 저장된 구현/증거 SHA: `0605cdd320e6b2f02b9270d76bbeb6353b03dd24`. Media Node/브라우저 및 Channel Node CI 성공. Channel browser: https://github.com/fffdsaw/fromm-viewer/actions/runs/42027060162 에서 기존 `channel-videos.browser.cjs`가 IntersectionObserver를 제거한 환경을 검사하다 실패.
-- 원인: 화면 밖 렌즈 해제용 새 Observer 생성에 지원 검사가 없었음. `web-glass.js`에서 미지원 시 렌즈만 정적 대체 표현으로 전환; 목록의 기존 미지원 경로/검사는 그대로 유지.
+- 원인: 화면 밖 렌즈 해제용 새 Observer 생성에 지원 검사가 없었음. `js/web-glass.js`에서 미지원 시 렌즈만 정적 대체 표현으로 전환; 목록의 기존 미지원 경로/검사는 그대로 유지.
 - 수정 후 `node test/channel-videos.browser.cjs` 데스크톱1440/모바일390 전체 통과. 실제 Back/Forward/재진입/연속 재생/필터·페이지/선택/403·503/정리/Replay·LIVE 격리/로그아웃/헤더 검사 유지. `verified-observer-fallback.log` 보존.
 - 정상 Chromium 경로·픽셀 결과·성능은 이전 체크포인트와 동일해 불필요한 스크린샷/3회 측정을 반복하지 않음. 다음: 이 체크포인트의 전체 CI 확인 후 최종 문서 갱신. Draft/별도 시각 마감 상태 유지.
 

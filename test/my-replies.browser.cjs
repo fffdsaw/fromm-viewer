@@ -28,8 +28,8 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
    await page.route('**/*',async route=>{
     const url=new URL(route.request().url());
     if(url.hostname==='viewer.test'){
-     const file=url.pathname.split('/').pop()||'index.html';
-     if(!['index.html','web-native-live.js','web-live-pip.js', 'web-live-controls.js','web-live-chat-probe.js','mobile-sync-test.js'].includes(file)) return route.abort();
+     const file=require('./helpers/asset-path.cjs')(url.pathname)||'index.html';
+     if(!['index.html','js/web-native-live.js','js/web-live-pip.js', 'js/web-live-controls.js','js/web-live-chat-probe.js','js/mobile-sync-test.js'].includes(file)) return route.abort();
      return route.fulfill({contentType:file.endsWith('.js')?'text/javascript':'text/html',body:fs.readFileSync(path.join(root,file))});
     }
     if(url.hostname.endsWith('frommyarti.com')){

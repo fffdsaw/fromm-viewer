@@ -330,10 +330,12 @@ function mountSaveFolderAsk(){
  askDialog.querySelector('.save-ask-confirm').onclick=()=>askTurn?.({choice:askDialog.querySelector('[name="saveAskChoice"]:checked').value,split:askDialog.querySelector('#saveAskSplit').getAttribute('aria-checked')==='true'});
  askDialog.addEventListener('cancel',event=>{event.preventDefault();askTurn?.(null);});
 }
-window.FrommSaveFolderAsk=({tab,folder:name,base,member,split})=>new Promise((resolve,reject)=>{
+window.FrommSaveFolderAsk=({tab,folder:name,base,member,split,missing})=>new Promise((resolve,reject)=>{
  if(!askDialog)mountSaveFolderAsk();
  const copy=saveTabs[tab]||saveTabs.media;
  askDialog.querySelector('#saveAskTitle').textContent=copy.ask;
+ // A remembered folder that was moved or deleted: say so instead of the usual lead.
+ askDialog.querySelector('#saveAskLead').textContent=missing?`전에 고른 ${missing} 폴더를 찾을 수 없어요. 다시 골라주세요`:'어디에 저장할까요? 한 번만 물어볼게요';
  askDialog.querySelector('.save-ask-icon').innerHTML=folderSvg(tab in folderIcons?tab:'folder');
  askDialog.querySelector('[data-ask-path]').textContent=[base||'기본 폴더',name].join(' › ');
  askDialog.querySelector('[data-ask-hint]').textContent=base?`기본 폴더 안에 ${name} 폴더 (이미 있으면 그대로 써요)`:`저장을 누르면 기본 폴더를 고르고, 그 안에 ${name} 폴더를 만들어요`;

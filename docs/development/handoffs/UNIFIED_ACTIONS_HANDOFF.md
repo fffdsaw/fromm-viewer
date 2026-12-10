@@ -27,7 +27,7 @@
 - Replay/Channel의 media-action-gap을 제거. 저장 캡슐은 기존 목록 필터·영상 개수 줄 오른쪽에 배치하며 선택 중에 개수·새로고침 자리를 사용. 선택 여부로 줄 높이나 영상 위치를 변경하지 않음. 목록 toolbar도 헤더 바로 아래에서 sticky 유지. LIVE/영상 플레이어에는 적용하지 않음.
 - 목록 live-card의 overflow:hidden이 toolbar sticky에 별도 스크롤 기준을 만드는 것을 확인하여 PC 영상 목록에만 overflow:clip 적용. 둥근 모서리 클리핑 유지.
 - 선택 해제 시 180ms opacity/translate 종료 애니메이션. 즉시 inert로 조작 차단, 전환 종료 후 hidden. 다시 선택하면 종료 취소, 모드 변경 시 전환 정리. prefers-reduced-motion은 즉시 숨김. 중복 컨트롤/복제 DOM을 사용하지 않음.
-- web-glowme.js, glowme.css, index.html의 정적 query(list-polish-20261107), 영향받는 unified-actions 브라우저 검사 수정. 데이터/인증/저장/재생/Native/확장 로직 변경 없음.
+- js/web-glowme.js, css/glowme.css, index.html의 정적 query(list-polish-20261107), 영향받는 unified-actions 브라우저 검사 수정. 데이터/인증/저장/재생/Native/확장 로직 변경 없음.
 - 로컬 Chromium unified-actions 및 media-action-dock 통과. Replay/Channel 24개 합성 목록, 선택 전후 위치·종료 애니메이션·inert·동작 감소·스크롤 후 고정 헤더 확인. 기존 media PC 동작 및 390px 기본 깨짐 검사 통과. 전체 Node/브라우저 검사는 CI에서 검증 예정.
 - 화면: docs/design-review/list-polish/ (channel/replay-empty 및 선택 후 스크롤). 로컬 로그 /workspace/scratch/fromm-list-polish/.
 - Work에 물어볼 프롬프트는 사용자에게 먼저 제공했으며 외부 메시지 전송은 하지 않음.

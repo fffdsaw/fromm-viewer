@@ -26,7 +26,7 @@ const root = path.resolve(__dirname, '..');
       await page.route('**/*', async route => {
         const url = new URL(route.request().url());
         if (url.hostname === 'localhost') {
-          const file = ['web-native-live.js', 'web-live-pip.js', 'web-live-controls.js', 'web-live-chat-probe.js'].find(name => url.pathname === '/' + name);
+          const file = ['js/web-native-live.js', 'js/web-live-pip.js', 'js/web-live-controls.js', 'js/web-live-chat-probe.js'].find(name => url.pathname === '/' + name);
           return route.fulfill({contentType: file ? 'text/javascript' : 'text/html', body: fs.readFileSync(path.join(root, file || 'index.html'))});
         }
         if (url.hostname === 'live-chat-api.frommyarti.com') {

@@ -21,7 +21,7 @@ function setup(keyBytes = 64, platform = 'Windows', options = {}) {
     connectAgoraLive: async () => { webJoins++; const mode = options.webJoin || 'none';
       if (mode === 'fail') throw Object.assign(new Error('synthetic web join failure'), { code: 'SYNTHETIC_WEB_FAIL' });
       if (mode === 'ok' || mode === 'crypt') { const handlers = new Map(); state.live.client = { on(type, callback) { handlers.set(type, callback); } }; if (mode === 'crypt') setTimeout(() => handlers.get('crypt-error')?.(), 0); } }, stopLivePlayback: async () => { state.live.connectionSeq++; }, resumeLiveAudio() {}, renderLiveView() {} });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../web-native-live.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../js/web-native-live.js'), 'utf8'), context);
   return { context, state, calls, listeners, window, diagnostics, webJoins: () => webJoins };
 }
 test('web-compatible keys keep original Web playback path', async () => {

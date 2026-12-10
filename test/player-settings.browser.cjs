@@ -21,7 +21,7 @@ const media=fs.readFileSync(path.join(temp,'fixture.mp4'));
    await page.route('**/*',route=>{
     const u=new URL(route.request().url());if(u.hostname!=='viewer.test')return route.abort();
     if(u.pathname==='/fixture.mp4')return route.fulfill({body:media,contentType:'video/mp4'});
-    return route.fulfill({body:fs.readFileSync(path.join(root,u.pathname.endsWith('.js')?path.basename(u.pathname):'index.html')),contentType:u.pathname.endsWith('.js')?'text/javascript':'text/html'});
+    return route.fulfill({body:fs.readFileSync(path.join(root,u.pathname.endsWith('.js')?require('./helpers/asset-path.cjs')(u.pathname):'index.html')),contentType:u.pathname.endsWith('.js')?'text/javascript':'text/html'});
    });
    await require('./helpers/shell-assets.cjs')(page); await page.goto('https://viewer.test/');
    await page.evaluate(({kind,height})=>{

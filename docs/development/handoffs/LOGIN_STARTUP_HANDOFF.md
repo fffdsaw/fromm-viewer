@@ -4,8 +4,8 @@
 - 요청: 사용자 최종 수정: 로그인 배경도 현재 웹의 옅은 민트색, 저장된 로그인 복원/새로고침 중 입력창 깜빡임 제거. 공통 로그인 화면에만 적용한다. 로그인 후 PC/모바일 배치, 캡슐·헤더는 미변경.
 - 원인: 초기 HTML에 로그인 입력창이 기본 노출되고 기존 `connectSavedAuth()`의 비동기 방 조회가 끝난 후에야 숨겨졌다.
 - `index.html`: 첫 페인트 전 `auth-pending`으로 입력창을 가린 민트 확인 화면. 기존 show/hide 함수에서 표시 상태만 정리한다. `login-screen` 동안 배경 스크롤 잠금; 낮은 화면에서는 로그인 영역 자체가 스크롤된다. 토큰 읽기/유효시간/복원/요청/재시도/저장/암호화/로그아웃 로직 미변경. 줄바꿈 혼합 파일은 bytes 치환으로 최소 변경했다.
-- `glowme.css`: 로그인 배경만 현재 웹과 같은 불투명 민트(PC #f0f8f3/기존 좁은 화면 #edf8f0)으로 분리. 저장 결과 모달 스타일 미변경.
-- `web-ui-a11y.js`: visibility:hidden 입력창을 초점 후보에서 제외. 확인 중에는 gate에 초점을 두고 재로그인이 필요해지면 이메일로 이동. 기존 inert·초점 트랩·복귀 유지.
+- `css/glowme.css`: 로그인 배경만 현재 웹과 같은 불투명 민트(PC #f0f8f3/기존 좁은 화면 #edf8f0)으로 분리. 저장 결과 모달 스타일 미변경.
+- `js/web-ui-a11y.js`: visibility:hidden 입력창을 초점 후보에서 제외. 확인 중에는 gate에 초점을 두고 재로그인이 필요해지면 이메일로 이동. 기존 inert·초점 트랩·복귀 유지.
 - `test/login-startup.browser.cjs`: 합성 저장값/API로 신규/정상 저장/실제 reload/401/만료/503/구형 키/저장소 차단을 확인. 정상 복원 중 및 완료 후 requestAnimationFrame에서 입력창 표시 프레임0. 확인 중 배경 inert·Tab·민트, 오류 시 이메일 초점, 844×390 짧은 화면 조작 접근, 390px 배경 스크롤 띠 없음 통과. 테스트를 기존 Channel CI에 추가했다.
 - 로컬: 위 브라우저7경우 PASS. 기존 로그인 초점·인용 대비·axe 검사 PASS(위반0). Node281개 중280 PASS/0 FAIL/기존 Agora 타입 미설치 skip1. whitespace PASS. `/workspace/scratch/fromm-login-startup/` 로그 보존.
 - [로그인 화면](../../design-review/login-startup/login.png), [복원 확인 화면](../../design-review/login-startup/restoring.png): 실제 Chromium 촬영, 합성 자료만 사용. 실제 계정·토큰·개인 대화 저장 없음.

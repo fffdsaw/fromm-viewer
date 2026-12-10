@@ -92,7 +92,8 @@
   // A remembered folder that was moved, renamed or deleted on disk still loads
   // from IndexedDB; reading it is the only way to learn that it is gone.
   async function exists(handle) {
-    try {for await (const _ of handle.keys()) break;return true;}
+    if (typeof handle?.entries !== 'function') return true;
+    try {for await (const _ of handle.entries()) break;return true;}
     catch (error) {if (error?.name === 'NotFoundError') return false;throw error;}
   }
   const denied = () => new DOMException('저장 폴더 쓰기 권한을 허용하거나 설정에서 폴더를 다시 선택해주세요.', 'NotAllowedError');

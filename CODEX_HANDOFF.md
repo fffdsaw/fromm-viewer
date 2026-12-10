@@ -1,4 +1,11 @@
-## Conflict notice: versions that only add fields are updates, not conflicts — 2026-12-10 Korea (latest)
+## PR #200 merged and deployed — 2026-12-10 Korea (latest)
+
+- With the user's approval ("응 그렇게 고쳐줘 다하면 병합배포까지해"), PR #200 (head `5015465`, all 10 CI checks green after the `artist-save-folders` test fix, mergeable clean) merged into `main` as `654b7d1`; the branch was fast-forwarded to it.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `654b7d1` (the production page itself cannot be fetched from this container).
+- Contents: field-only message versions count as updates, stored field-only conflicts settle on the next open of the room (entry below), and the save-question test waits for the dialog's close event.
+- Next, still being decided with the user (no code yet): 폴더 열기 opening Finder/Explorer directly. Proposal under discussion: one shared extension; on Windows add an "open folder" method to the existing LIVE connection program (no second install), on Mac a small folder helper; the helper asks once for the Fromm folder and verifies it against a marker written by the page. The user also shared another site's extension (single extension that also plays LIVE) for comparison.
+
+## Conflict notice: versions that only add fields are updates, not conflicts — 2026-12-10 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PR #199 (merged, deployed as `2eaee0a`). The user's read-only console check showed 15 stored conflicts in one room, each being the same message plus a server-added `birthdayCard: null` (10 text, 5 image), behind the notice "메시지 내용 충돌 15건 · 최신 여부 미확인". User request: "응 그렇게 고쳐줘 다하면 병합배포까지해" (merge and deploy approved for this fix once tests pass).
 - Rule (`web-conversation-core.js`): `relateMessages(a,b)` returns `same`, `adds` (b has every field of a with equal values, plus more), `lacks` (the reverse) or `differs` (nested objects compared the same way; arrays and values must be equal). `settleCandidates(canonical, candidates)` keeps the fullest copy among versions that are only `adds`/`lacks` of each other and returns only the real `differs` versions as candidates. Nothing is lost: the kept copy carries every field and value of the copies it replaces.

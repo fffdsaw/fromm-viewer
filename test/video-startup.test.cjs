@@ -90,7 +90,7 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
  const folderRelay=[':(exclude)chrome_extension/manifest.json',':(exclude)chrome_extension/native-background.js',':(exclude)chrome_extension/native-content.js'];
  assert.equal(execFileSync('git',['diff','b78f2b1','--','native-live/','chrome_extension/',':(exclude)chrome_extension/rules.json',':(exclude)native-live/test/web-live.test.cjs',...folderRelay],{cwd:root,encoding:'utf8'}),'');
  // Extension 1.1.0 adds the folder helper relay (폴더 바로 열기) next to LIVE: the LIVE code is kept as it was.
- const was=file=>execFileSync('git',['show',`b78f2b1:chrome_extension/${file}`],{cwd:root,encoding:'utf8'}),now=file=>fs.readFileSync(path.join(root,'chrome_extension',file),'utf8');
+ const was=file=>lf(execFileSync('git',['show',`b78f2b1:chrome_extension/${file}`],{cwd:root,encoding:'utf8'})),now=file=>lf(fs.readFileSync(path.join(root,'chrome_extension',file),'utf8'));
  assert.ok(now('native-background.js').startsWith(was('native-background.js')),'LIVE background unchanged; the folder relay is appended');
  const content=now('native-content.js'),relayStart=content.indexOf('  // Folder helper (1.1.0)'),relayEnd=content.indexOf("  window.addEventListener('message', event => {\n    const m = event.data;\n    if (event.source !== window || event.origin !== location.origin || m?.protocol !== 'fromm-native-v1'");
  assert.ok(relayStart>0&&relayEnd>relayStart);assert.equal(content.slice(0,relayStart)+content.slice(relayEnd),was('native-content.js'),'LIVE content relay unchanged around the inserted folder relay');

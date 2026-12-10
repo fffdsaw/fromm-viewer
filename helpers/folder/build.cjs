@@ -53,7 +53,7 @@ for browser in "Google/Chrome" "Google/Chrome Beta" "Microsoft Edge" "BraveSoftw
   fi
 done
 echo ""
-echo "폴더 바로 열기 도우미를 설치했어요 (브라우저 $registered곳)."
+echo "폴더 바로 열기 도우미를 설치했어요 (브라우저 \${registered}곳)."
 echo "Fromm Viewer로 돌아가면 자동으로 연결돼요. 이 창은 닫아도 됩니다."
 `;
 }

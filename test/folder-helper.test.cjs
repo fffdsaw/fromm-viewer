@@ -42,7 +42,7 @@ function unzipFirst(buffer) {
   return { name: buffer.subarray(30, 30 + nameLength).toString('utf8'), data: buffer.subarray(30 + nameLength, 30 + nameLength + size) };
 }
 function synthetic() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'fromm-folder-helper-'));
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'fromm-folder-helper-')));
   const saveRoot = path.join(base, 'Fromm'), wrong = path.join(base, 'Other');
   fs.mkdirSync(path.join(saveRoot, 'Artist', 'Member'), { recursive: true });
   fs.mkdirSync(wrong, { recursive: true });

@@ -8,27 +8,27 @@
 - 확장프로그램 1.1.0 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
-- 최근 병합: PR #201 (LIVE 64바이트 키 웹 재생, 폴더 바로 열기)
+- 최근 병합: PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택), 그 전 PR #201 (LIVE 64바이트 키 웹 재생, 폴더 바로 열기)
 
-## 진행 중: 저장소 정리 (브랜치 `claude/fromweb-security-audit-owlkv6`)
+## 진행 중: 음성 버튼(유리 켬)·눌림 효과·파일 이름·크게 보기 미리 받기 (브랜치 `claude/fromweb-security-audit-owlkv6`, PR #203)
 
-- 페이지 스크립트 `web-*.js`, `mobile-sync-test.js` → `js/`; 스타일 `*.css` → `css/`; 확장 ZIP·도우미 설치 파일 → `downloads/`. `index.html`, `sw.js`, `manifest.webmanifest`는 맨 위에 그대로 둡니다(사이트 주소·앱 설치 범위 유지).
-- 같이 바꾼 곳: `index.html` 경로, 모듈의 `../vendor/` 동적 import, `css/glowme.css`의 `../assets/`, 도우미 빌드 출력, `.gitattributes`, 워크플로 경로·배포 확인 목록, 테스트 경로, 문서 링크.
-- 옛 커밋을 읽는 테스트(`git show <옛커밋>:web-….js`, `git archive`)는 옛 경로를 그대로 씁니다.
-- 테스트 서버는 `test/helpers/asset-path.cjs`로 URL을 파일 위치로 바꿉니다. 옮기기 전 HTML(비교 기준)이 맨 위 경로로 요청해도 찾아 줍니다.
-- Windows LIVE 벤치마크(`native-live/src/frame-benchmark-main.cjs`)는 `js/web-native-live.js`를 먼저 찾고, 없으면 패키지의 맨 위 파일을 씁니다. 계약 테스트는 이 한 줄 차이만 허용합니다.
-- README·docs 목록·기능 안내서 12개를 짧게 다시 썼습니다.
-- 외부 영향: 예전 확장 ZIP 주소(`…/main/chrome_extension.zip`)는 이 정리 후 404가 됩니다. 사이트·문서의 링크는 새 주소로 바꿨습니다.
-
-## 같은 브랜치 추가: 저장 오류·음성 버튼·사진 확장자 (2026-12-10)
-
-- 폴더 저장 "A requested file or directory could not be found": 기억한 저장 폴더가 옮겨지거나 지워진 경우입니다. `js/web-save-folder.js`가 폴더가 아직 있는지 확인하고, 없으면 그 폴더만 잊은 뒤 "전에 고른 ○○ 폴더를 찾을 수 없어요" 문구로 다시 묻습니다. 예전 아티스트별·기본 폴더가 사라졌으면 건너뛰고, 검사 중 사라진 파일(.crswap 등)도 건너뜁니다. 남은 경우의 영어 오류는 한국어 안내로 바꿉니다.
-- 사용자 확인: 폴더를 옮기지 않았는데도 같은 오류가 났습니다. 폴더 안 항목이 목록에는 있다가 읽는 순간 없는 경우(깨진 바로가기·별칭, Chrome 저장 중 임시 `.crswap`, 동기화 앱이 바꾸는 파일)도 같은 NotFoundError로 저장 전체가 멈췄습니다. 검사가 이런 항목을 건너뛰도록 한 수정이 이 경우를 고칩니다(`test/media-bulk-save.test.cjs`에 재현 검사, 수정 전 코드에서 실패 확인).
-- 설정에서 "투명 유리"를 끄면 전체대화 음성 카드의 재생·다운 아이콘이 흰색이라 밝은 테마에서 안 보이던 문제: 글자색과 테두리를 테마 글자색으로 (`css/themes.css`).
-- 사진 확장자: 서버가 PNG·WebP를 `image/jpeg`로 알려줘도 파일 첫 바이트로 실제 형식을 보고 이름을 짓습니다(`imageMimeFromBytes`). 채널 사진은 예전에 `.jpg`로 저장한 같은 사진을 그대로 인정해 다시 받지 않습니다. 채팅 사진은 스트리밍 저장 때 첫 조각을 먼저 읽고 이름을 정합니다(영상·음성 순서는 그대로).
-- 테스트: `test/artist-save-folders.browser.cjs`(사라진 기본·예전 폴더), `test/small-player-layout.browser.cjs`(유리 끔 음성 버튼), 새 `test/photo-real-format.browser.cjs`(워크플로 media-bulk-save에 추가). 세 검사 모두 수정 전 코드에서 실패하는 것을 확인했습니다(사용자가 본 오류 문구가 그대로 재현됨).
-- 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 유닛 294 통과·0 실패. 워크플로의 화면 테스트 102개 중 99 통과, `lightbox-browse`는 폴더 확인을 `entries()`로 바꾼 뒤(e720b55) 다시 통과, `channel-photos`·`votes`는 아래 환경 문제. CI의 media-bulk-save 실패(테스트용 가짜 폴더에 `keys()`가 없음)도 e720b55로 해결.
-- 사용자 선택(2026-12-10): 2번은 PC ⌘A / Ctrl+A 단축키로 전체선택(미디어·사진·영상·음성·Channel/Replay 목록, 입력칸·열린 창·확대 보기·전체대화·휴대폰은 그대로, 다시 눌러도 해제하지 않음). 3번은 보던 곳 유지 — 지금 동작이 이미 그렇고 Channel 다녀온 뒤 미디어·전체대화가 같은 항목으로 돌아오는 것을 `test/select-all-shortcut.browser.cjs`로 고정.
+- 사용자 보고(2026-12-10): 유리 효과를 켜도 밝은 테마에서 전체대화 음성 카드의 재생·다운 동그라미가 안 보이고 ↓에 어두운 그림자가 번짐. PR #202는 유리 끔만 고쳤습니다. 원인은 유리 켬 때의 흰 테두리(`#ffffffa0`, `--voice-glass-rim`)와 사진용 `text-shadow`.
+- 시안 A안 선택: 테두리를 테마 글자색 28%로, 그림자 없음 — 유리 켬·끔 모두 (`css/themes.css`). `test/small-player-layout.browser.cjs`가 유리 켬·끔 둘 다 검사하고 수정 전 CSS에서 "glow voice rim drawn (glass on)"으로 실패하는 것을 확인했습니다.
+- 눌림 효과(사용자 요청): PC 상단 새로고침(`#scanBtn`, `#channelRefresh`)과 저장 결과 ✕(`#saveResultClose`)가 Channel 앨범 버튼처럼 마우스를 올리면 살짝 커지고(1.04) 누르는 동안 납작해집니다(1.04×0.88). 상단 버튼은 "움직이지 않기"(`transform:none!important`)로 고정돼 있어 이 세 버튼만 더 구체적인 규칙으로 풉니다(`css/glowme-controls.css`, 움직임 줄이기 설정이면 전환 없음, 휴대폰 그대로). 새 `test/press-effect.browser.cjs`(워크플로 channel-videos에 추가).
+- 파일 이름(사용자 요청, 설정 화면 없이 기본 이름만 바꿈):
+  - 채팅 사진·영상·음성 `2026-12-09_1.jpg` → `261209_01.jpg`. 번호는 두 자리, 100번째부터 저절로 세 자리(`261209_123`). 순서 매기기는 안에서 그대로 `YYYY-MM-DD_N`으로 하고(`mediaSequenceStem`), 저장·표시 때만 `frommSaveStem`으로 바꿉니다. `normalizeFrommBackupStem`이 `261209_01`과 예전 `2026-12-09_1`을 같은 항목으로 읽어서, 예전 이름으로 받은 파일도 다시 받지 않습니다.
+  - 아티스트·미디어(채널 사진) `261209_제목_001` → `261209_제목_01`(100장부터 세 자리). 이미 받은 사진은 예전 세 자리 이름과 서버가 알려준 형식의 이름까지 같이 확인합니다(`channelPhotoSaveHandle`의 legacy 목록). 영상(`261209 제목.mp4`)과 라이브는 번호가 없어 그대로입니다.
+  - 이미 저장된 파일 이름은 바꾸지 않습니다. 카드 제목·저장 결과 창에도 새 이름이 보입니다.
+  - CI에서 `background-media`가 기록을 다 불러온 뒤 카드 제목을 예전 형식(`2026-10-20_999`)으로 되돌리는 것을 잡아, 제목을 다시 쓰는 두 곳(`index.html`)도 `frommSaveStem`을 거치게 고쳤습니다(99d5c86). 이 테스트의 main 대비 이름 비교는 같은 항목인지(`normalizeFrommBackupStem`)로 봅니다.
+- 크게 보기 미리 받기(사용자 결정 "나안만"): PC에서 마우스가 대화 사진이나 미디어 카드 사진 위에 0.15초 머물면 원본을 미리 받기 시작합니다(`js/web-lightbox-browse.js`의 `hoverWarm`). 이웃 사진 미리 받기와 같은 `warm` 목록을 써서 더블클릭한 크게 보기가 그 요청을 그대로 이어 받습니다. 화면 모양(원본만, 썸네일 대신 표시 없음)은 그대로이고, 스쳐 지나가면 받지 않으며, 최근 3장만 기억하고, 크게 보기가 열려 있거나 데이터 절약 모드·휴대폰이면 하지 않습니다. 새 `test/lightbox-hover-warm.browser.cjs`(워크플로 conversation에 추가): 원본을 1.5초 늦게 주는 조건에서 미리 받은 사진 52ms, 안 받은 사진 1531ms에 뜸. 수정 전 코드에서는 "resting on a photo starts its original"로 실패함을 확인.
+- 크게 보기 들어갈 때·넘길 때 병목 점검과 개선(사용자 요청 "데이터 많이 써도 상관없어"):
+  - 찾은 병목: ① 보고 있는 원본이 숨겨진 상태로 받기 시작해 '낮음' 우선순위였고, 진행 중 요청은 나중에 우선순위를 올려도 바뀌지 않음(Chromium에서 확인). ② 옆 사진은 앞뒤 1장씩만 미리 받아 빨리 넘기면 따라가지 못함. ③ 크게 보기를 연 동안에도 카드 썸네일 미리 받기 대기열(`drainPreviewQueue`, 최대 60장, 2개씩)이 계속 돌아 회선을 나눠 씀. ④ 지난 커밋에서 스크립트 버전 꼬리표(`?v=`)를 안 올려 브라우저가 예전 `web-lightbox-browse.js`를 쓸 수 있었음. 중복 다운로드는 없었고(같은 주소는 한 번만 요청), 동영상 미리 받기나 서비스워커가 원본을 막는 곳도 없었음.
+  - 고친 것: PC 크게 보기 원본은 `fetchPriority='high'`(`openImageLightbox`), 미리 받기는 앞 3장·뒤 3장을 가까운 순서·넘기는 방향 우선으로, 보고 있는 사진을 받는 동안에는 옆 1장만 같이, 다 받은 뒤에는 2장씩(`warmAround`). 마우스 올림 미리 받기도 '높음'. 크게 보기가 열린 동안(PC) 썸네일 대기열은 멈추고 닫으면 이어감. 버전 꼬리표 `lightbox-warm-20261210`.
+  - 측정(합성, 이 환경): 원본마다 서버 대기 1.5초인 조건에서 1초씩 보며 6번 넘기기 — 예전 0.01~0.5초 빈 화면이 섞임 → 모두 0.02초 이하. 회선 4MB/s·사진 3MB 조건 — 열기 2.7초 → 1.9초, 넘기기는 한 번 0.7초 외 모두 0.1초 이하. "보고 있는 사진만 먼저" 방식은 열기 1.1초였지만 처음 두 번 넘길 때 0.9초씩 비어서, "옆 1장만 같이" 방식을 골랐습니다.
+  - 테스트: `test/lightbox-hover-warm.browser.cjs`에 요청 순서·우선순위·범위·중복 없음·썸네일 대기열 멈춤 검사 추가(수정 전 코드에서 "the photo in view starts with only the next one beside it" 단계에서 실패). `test/lightbox-browse.browser.cjs`의 "다음 1장만 미리 받기" 기대값을 새 범위(앞쪽 사진들도 요청)로 바꿈.
+- 보류·취소(사용자 결정): 전체선택 화면 표시(시안 가~자안)는 하지 않음. 파일 이름 형식 설정 화면은 "굳이"라 하지 않음.
+- 테스트: `test/media-bulk-save.test.cjs`에 새 이름·두 자리→세 자리·예전/새 이름 모두 건너뛰기 검사를 추가하고, 새로 저장되는 이름의 기대값을 바꿨습니다(이미 있던 파일로 쓰는 예전 이름은 그대로 두어 예전 이름 인식을 계속 검사). `channel-photos`, `channel-videos.test`, `photo-real-format`도 새 이름으로(예전 `_002.jpg`는 건너뛰는지 확인).
+- 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 병목 개선 뒤 유닛 298 통과·0 실패, `lightbox-hover-warm`(3번 반복)·`lightbox-browse`(단독 2번·동시 실행)·`media-preview-opening`·`background-media`(main 비교 포함)·`chat-download-selection`·`chat-history-progressive` 통과. `conversation-rich-media-live`는 동시 실행 한 번 "late mixed-media layout drift"로 실패했고 단독 2번·동시 실행 재시도 통과(예전 코드도 같은 조건 통과, 시간에 민감한 테스트). 마우스 올림 미리 받기 때: 유닛 298 통과·0 실패, 화면 테스트 `lightbox-hover-warm`·`media-preview-opening`·`background-media`(main 비교 포함)·`chat-download-selection`·`media-action-dock`·`pc-layout` 통과. `lightbox-browse`는 3개 동시 실행 때 한 번 "the save notice shows above the dark view"(0.4초 기다림)로 실패했고 단독으로는 두 번 다 통과(수정 전 코드도 단독 통과). 그 전: 유닛 297 통과·0 실패. 음성·눌림 관련 화면 테스트 29개 모두 통과(새 `press-effect` 포함). 이름 변경 뒤 저장 관련 화면 테스트 12개 중 11개 통과, `channel-photos`는 새 이름 확인(110·150줄)을 지난 뒤 아래 알려진 환경 문제(`download` 이름)로 실패.
 
 ## 테스트 방법
 

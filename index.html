@@ -45,7 +45,7 @@
 <link rel="preload" as="script" href="js/web-compact-player.js?v=card-preview-20261207">
 <link rel="preload" as="script" href="js/web-card-preview.js?v=card-length-fast-20261207">
 <link rel="preload" as="script" href="js/web-channel-photos.js?v=save-folder-open-20261209">
-<link rel="preload" as="script" href="js/web-lightbox-browse.js?v=lightbox-filter-20261209">
+<link rel="preload" as="script" href="js/web-lightbox-browse.js?v=lightbox-warm-20261210">
 <link rel="preload" as="script" href="js/web-pwa.js">
 <link rel="modulepreload" href="js/web-glass.js?v=lightbox-filter-20261209" fetchpriority="low">
 <link rel="modulepreload" href="js/web-morph-menu.js?v=lightbox-filter-20261209" fetchpriority="low">
@@ -3041,14 +3041,23 @@ function timeLabel(m){
 function mediaSequenceKey(m){
   return String(m?.messageId ?? m?.id ?? m?.starChatId ?? messageStableKey(m));
 }
-function baseName(m){
+// Sequences stay "YYYY-MM-DD_N" inside the viewer and when recognizing saved files;
+// new files are named "YYMMDD_NN" (two digits, a third appears by itself past 99).
+function mediaSequenceStem(m){
   return state.mediaSequence.get(mediaSequenceKey(m)) || `${dateKey(m)}_1`;
 }
+function frommSaveStem(stem){
+  const parts=/^\d{2}(\d{2})-(\d{2})-(\d{2})_(\d+)$/.exec(String(stem));
+  return parts ? `${parts[1]}${parts[2]}${parts[3]}_${parts[4].padStart(2,"0")}` : String(stem);
+}
+function baseName(m){
+  return frommSaveStem(mediaSequenceStem(m));
+}
 function legacyBaseName(m){
-  return state.legacyMediaSequence.get(mediaSequenceKey(m)) || baseName(m);
+  return state.legacyMediaSequence.get(mediaSequenceKey(m)) || mediaSequenceStem(m);
 }
 function typeLegacyBaseName(m){
-  return state.typeMediaSequence.get(mediaSequenceKey(m)) || baseName(m);
+  return state.typeMediaSequence.get(mediaSequenceKey(m)) || mediaSequenceStem(m);
 }
 function mediaFolder(t){
   t = normType(t);
@@ -3166,8 +3175,12 @@ function resetPreviewWork(){
   for(const owner of previewOwners) owner.abort();
   state.prefetching.clear();
 }
+// PC: the enlarged photo has the connection to itself; card previews wait until it closes.
+function lightboxHoldsPreviews(){
+  return pcMediaPresentation() && document.documentElement.classList.contains("image-lightbox-open");
+}
 function drainPreviewQueue(){
-  if(document.hidden || state.mediaBulkSaving || state.postBulkSaving || state.filter==="live") return;
+  if(document.hidden || state.mediaBulkSaving || state.postBulkSaving || state.filter==="live" || lightboxHoldsPreviews()) return;
   const limit=constrainedMediaConnection()?1:2;
   while(previewActive<limit && previewQueue.length){
     const item=previewQueue.shift();
@@ -8315,7 +8328,7 @@ async function publishCompleteHistory(current=()=>true){
   // Replace only provisional filename text; keep media/player/selection nodes intact.
   if(!["all","live","vote"].includes(state.filter)){
     for(const card of document.querySelectorAll("#timeline > .media-card")){
-      const title=card.querySelector(".card-title"),name=state.mediaSequence.get(card.dataset.messageId);
+      const title=card.querySelector(".card-title"),sequence=state.mediaSequence.get(card.dataset.messageId),name=sequence&&frommSaveStem(sequence);
       if(title && name) title.textContent=name;
     }
   }
@@ -9752,7 +9765,7 @@ function refreshLiveGallery(nextList){
   for(const node of [...tl.childNodes])if(!wanted.has(node))node.remove();
   let position=tl.firstChild;
   for(const node of nodes){if(node!==position)tl.insertBefore(node,position);position=node.nextSibling;}
-  for(const card of nodes){const title=card.querySelector('.card-title'),name=state.mediaSequence.get(card.dataset.messageId);if(title&&name)title.textContent=name;}
+  for(const card of nodes){const title=card.querySelector('.card-title'),sequence=state.mediaSequence.get(card.dataset.messageId),name=sequence&&frommSaveStem(sequence);if(title&&name)title.textContent=name;}
   if(atTop)scrollTo({top:0,behavior:"instant"});
   else if(anchor?.isConnected&&Number.isFinite(offset)){
     scrollBy({top:anchor.getBoundingClientRect().top-offset,behavior:"instant"});
@@ -9898,6 +9911,9 @@ function openImageLightbox(src, caption="", preview=""){
     if(originalFirst)showPreview();
     if(originalFirst||box.classList.contains("preview-loading"))label.textContent=[caption,"원본 이미지를 불러오지 못했습니다."].filter(Boolean).join(" · ");
   };
+  // PC: the photo being waited for goes first. A hidden image would otherwise start at low priority, which
+  // cannot be raised once the download is under way.
+  image.fetchPriority=originalFirst ? "high" : "auto";
   image.src=src;
   box.classList.add("open");
   box.setAttribute("aria-hidden","false");
@@ -9945,6 +9961,8 @@ function closeImageLightbox(){
   if(!lightboxPipKept)video.removeAttribute("poster");
   document.documentElement.classList.remove("image-lightbox-open");
   window.FrommLightboxBrowse?.closed?.();
+  // Moving between items reopens at once; only a real close lets card previews continue.
+  queueMicrotask(drainPreviewQueue);
 }
 // The kept video ends with its PiP window, or when another video starts.
 let lightboxPipKept=false;
@@ -11784,7 +11802,10 @@ function normalizeFrommBackupStem(stem){
   // Chrome may append " (1)" when an older direct-download run hit a duplicate.
   // Treat that suffix as the same backup item for duplicate detection.
   const cleaned=raw.replace(/\s*\(\d+\)$/,"" );
-  return /^\d{4}-\d{2}-\d{2}_\d+$/i.test(cleaned) ? cleaned : "";
+  if(/^\d{4}-\d{2}-\d{2}_\d+$/i.test(cleaned)) return cleaned;
+  // "261209_01" (current names) reads as the same item as "2026-12-09_1".
+  const short=/^(\d{2})(\d{2})(\d{2})_(\d+)$/.exec(cleaned);
+  return short ? `20${short[1]}-${short[2]}-${short[3]}_${Number(short[4])}` : "";
 }
 
 function looksLikeFrommBackupStem(stem){
@@ -11858,7 +11879,7 @@ function splitExistingItems(items, existing){
   const byType=existing?.byType || {};
 
   for(const m of items){
-    const currentStem=String(baseName(m)).toLowerCase();
+    const currentStem=String(mediaSequenceStem(m)).toLowerCase();
     const allMediaLegacyStem=String(legacyBaseName(m)).toLowerCase();
     const typeLegacyStem=String(typeLegacyBaseName(m)).toLowerCase();
     const typeSet=byType[normType(m.type)];
@@ -12797,7 +12818,7 @@ autoConnectSaved();
 <script src="js/web-compact-player.js?v=card-preview-20261207"></script>
 <script src="js/web-card-preview.js?v=card-length-fast-20261207"></script>
 <script src="js/web-channel-photos.js?v=save-folder-open-20261209"></script>
-<script src="js/web-lightbox-browse.js?v=lightbox-filter-20261209"></script>
+<script src="js/web-lightbox-browse.js?v=lightbox-warm-20261210"></script>
 <script>
 (function () {
   // The background-sync experiment belongs to mobile devices only.

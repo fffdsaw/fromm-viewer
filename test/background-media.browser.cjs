@@ -115,7 +115,7 @@ async function preparation(browser,variant,trial){
     await f.page.waitForFunction(()=>!state.hasMoreMessages && state.chatHistoryComplete && !state.loadingMessages,null,{timeout:20000});
     const final=await f.page.evaluate(()=>({count:state.messages.length,same:window.savedCard===document.querySelector('.media-card'),y:scrollY,
      selected:state.selected.size,shared:state.chatMessages===state.messages,previews:state.prefetching.size,queued:previewQueue.length,previewActive}));
-    assert.equal(await f.page.evaluate(()=>document.querySelector('.media-card .card-title').textContent===state.mediaSequence.get(document.querySelector('.media-card').dataset.messageId)),true,'provisional filename label updates without replacing the card');
+    assert.equal(await f.page.evaluate(()=>document.querySelector('.media-card .card-title').textContent===frommSaveStem(state.mediaSequence.get(document.querySelector('.media-card').dataset.messageId))),true,'provisional filename label updates without replacing the card');
     assert.equal(final.count,3000);assert.equal(final.same,true);assert.equal(final.y,initial.y);assert.equal(final.selected,1);assert.equal(final.shared,true);
     assert.ok(final.previews<=256);assert.ok(final.queued<=60);assert.ok(final.previewActive<=2);
     assert.equal(f.metrics.history,8);assert.equal(f.metrics.maxActive,1);assert.equal(f.metrics.originals,0,'no speculative originals/audio/video');
@@ -155,7 +155,9 @@ async function preparation(browser,variant,trial){
    report.improvementPercent=(1-report.afterMs/report.beforeMs)*100;
    report.baselineAlreadyOptimized=baseline.includes('historyJob: null');
    if(!report.baselineAlreadyOptimized) assert.ok(report.afterMs<report.beforeMs*.7,'prepared Save should reduce click-to-request delay by at least 30% in controlled fixture');
-   assert.equal(before[0].filename,after[0].filename,'backup filename numbering stays byte-compatible');
+   // Names went from 2026-10-20_999 to 261020_999 (user request 2026-12-10); the item number must not change.
+   const sameItem=name=>{const short=/^(\d{2})(\d{2})(\d{2})_(\d+)$/.exec(name);return short?`20${short[1]}-${short[2]}-${short[3]}_${Number(short[4])}`:name;};
+   assert.equal(sameItem(before[0].filename),sameItem(after[0].filename),'backup filename numbering stays compatible');
   }
   console.log(JSON.stringify(report,null,2));
   if(process.env.MEDIA_PREP_REPORT_PATH){fs.mkdirSync(path.dirname(process.env.MEDIA_PREP_REPORT_PATH),{recursive:true});fs.writeFileSync(process.env.MEDIA_PREP_REPORT_PATH,JSON.stringify(report,null,2));}

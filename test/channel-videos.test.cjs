@@ -474,9 +474,9 @@ test('album folder save keeps partial selection, skips identical retries, and pr
   h.context.fetchChannelPhotoBlob=async()=>({blob:new Blob(['synthetic IMAGE']),contentType:'image/jpeg'});
   await h.context.saveChannelPhotoPosts([other]);
   assert.equal(writes,4);
-  assert.deepEqual([...files.keys()],['260908_Album_001.jpg','260908_Album_002.jpg','260908_Album (2)_001.jpg','260908_Album (2)_002.jpg']);
-  assert.equal(await files.get('260908_Album_001.jpg').text(),'synthetic image');
-  assert.equal(await files.get('260908_Album (2)_001.jpg').text(),'synthetic IMAGE');
+  assert.deepEqual([...files.keys()],['260908_Album_01.jpg','260908_Album_02.jpg','260908_Album (2)_01.jpg','260908_Album (2)_02.jpg']);
+  assert.equal(await files.get('260908_Album_01.jpg').text(),'synthetic image');
+  assert.equal(await files.get('260908_Album (2)_01.jpg').text(),'synthetic IMAGE');
   await h.context.saveChannelPhotoPosts([other]);assert.equal(writes,4);
   assert.match(notices.at(-1),/기존 파일 2장 건너뜀/);assert.deepEqual(h.alerts,[]);
 });

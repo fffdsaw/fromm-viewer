@@ -90,10 +90,11 @@ function channelPhotoOriginal(url) {
   parsed.pathname=parsed.pathname.replace(/(?:_\d+x\d+)?\.[^/.]+$/,'.jpg');
   return parsed.href;
 }
-function channelPhotoFilename(post,index,contentType,ext=contentTypeExt(contentType,'image')) {
+// Numbered _01, _02…; past 99 the number grows to three digits by itself. width 3 rebuilds earlier names.
+function channelPhotoFilename(post,index,contentType,ext=contentTypeExt(contentType,'image'),width=2) {
   const date=replayDatePrefix(post.displayStartAt??'')||replayDatePrefix(post.createdAt??'')||'날짜없음';
   const title=String(post.title||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim().slice(0,70).replace(/[\uD800-\uDBFF]$/,'').trim()||'사진';
-  return `${date}_${title}_${String(index+1).padStart(3,'0')}${ext}`;
+  return `${date}_${title}_${String(index+1).padStart(width,'0')}${ext}`;
 }
 async function sameChannelPhotoFile(file,blob,current){
   if(file.size!==blob.size)return false;
@@ -125,9 +126,9 @@ async function channelPhotoSavedEarlier(directory,filenames,blob,current){
     for(const filename of filenames)if(await channelPhotoSameIn(folder,filename,blob,current))return true;
   return false;
 }
-// legacy: the name from the served type, which earlier saves used (a PNG saved as .jpg).
-async function channelPhotoSaveHandle(directory,filename,blob,current,legacy=''){
-  const names=[...new Set([filename,legacy].filter(Boolean))];
+// legacy: names earlier saves used — the served type (a PNG saved as .jpg) and the three-digit _001.
+async function channelPhotoSaveHandle(directory,filename,blob,current,legacy=[]){
+  const names=[...new Set([filename,...[].concat(legacy)].filter(Boolean))];
   if(await channelPhotoSavedEarlier(directory,names,blob,current))return null;
   for(const name of names.slice(1))if(await channelPhotoSameIn(directory,name,blob,current))return null;
   const sequence=filename.lastIndexOf('_');
@@ -167,7 +168,7 @@ async function saveChannelPhotoContents(post,{directory,current,index=null,onPro
     onProgress?.(i+1,detail.urls.length);let writable;
     try{
       const {blob,contentType,servedType}=await fetchChannelPhotoBlob(detail.urls[i],current);if(!current())break;
-      const filename=channelPhotoFilename(detail,i,contentType),legacy=servedType?channelPhotoFilename(detail,i,servedType):'';
+      const filename=channelPhotoFilename(detail,i,contentType),legacy=[contentType,servedType].filter(Boolean).flatMap(type=>[2,3].map(width=>channelPhotoFilename(detail,i,type,undefined,width)));
       if(directory){
         const handle=await channelPhotoSaveHandle(directory,filename,blob,current,legacy);
         if(!current())break;

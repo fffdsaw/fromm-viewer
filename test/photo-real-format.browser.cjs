@@ -34,7 +34,7 @@ const webp=Buffer.concat([Buffer.from('RIFF'),Buffer.from([40,0,0,0]),Buffer.fro
  await page.evaluate(()=>{channelVideoState.mediaType='image';channelVideoState.pages.set(channelVideoPageKey(),{loaded:true,isLast:true,posts:[{id:'real-photo',_channelId:'a',type:'image',title:'형식',displayStartAt:1791534600000,thumbnail:{url:'https://fixture.test/photo.svg'}}]});renderLiveView();});
  await page.locator('[data-channel-photo-download="real-photo"]').click();
  const sheet=page.locator('#saveResultModal');await sheet.waitFor();await sheet.locator('#saveResultClose').click();await sheet.waitFor({state:'hidden'});
- assert.deepEqual(await tree(),['Media/261009_형식_001.png','Media/261009_형식_002.jpg'],'PNG bytes saved as .png; the WebP already saved as .jpg is not saved twice');
+ assert.deepEqual(await tree(),['Media/261009_형식_002.jpg','Media/261009_형식_01.png'],'PNG bytes saved as .png (two-digit number); the WebP saved earlier as _002.jpg is not saved twice');
  // Chat photos: the streamed save reads the first bytes before naming the file.
  await page.evaluate(async()=>{await setFilter('media');state.chatHistoryComplete=true;state.hasMoreMessages=false;state.messages=state.chatMessages=[{messageId:'chat-real',type:'image',userType:'star',createdAt:1791534600000,content:'https://fixture.test/chat-real.jpg'}];state.selected=new Set(['chat-real']);buildMediaSequences();render();});
  await page.locator('#saveSelectedBtn').click();await sheet.waitFor();assert.match(await sheet.locator('#saveResultSummary').textContent(),/새로 저장 1개/);await sheet.locator('#saveResultClose').click();

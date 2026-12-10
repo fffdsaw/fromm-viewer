@@ -179,7 +179,7 @@ function setup(options = {}) {
       };
     }
   });
-  const helperNames = ['messageStableKey', 'compareMessages', 'mediaSequenceKey', 'baseName',
+  const helperNames = ['messageStableKey', 'compareMessages', 'mediaSequenceKey', 'mediaSequenceStem', 'frommSaveStem', 'baseName',
     'legacyBaseName', 'typeLegacyBaseName', 'mediaFolder', 'imageMimeFromBytes', 'contentTypeExt', 'buildMediaSequences',
     'filenameStem', 'normalizeFrommBackupStem', 'backupTypeFromFilename', 'collectExistingMediaStems',
     'existingMediaNames', 'splitExistingItems', 'cleanFailureReason', 'responseErrorReason',
@@ -213,10 +213,10 @@ test('one original click opens destination before history lookup and saves mixed
   assert.equal(h.metrics.history, 1);
   assert.equal(h.metrics.fetches, 3);
   assert.deepEqual(h.records.map(record => record.destination).sort(), [
-    'backup/2026-10-15_1.jpg', 'backup/2026-10-15_2.mp4', 'backup/audio/2026-10-15_1.m4a'
+    'backup/261015_01.jpg', 'backup/261015_02.mp4', 'backup/audio/261015_01.m4a'
   ]);
   // Each written file reaches the save notice's last-file log with its folder.
-  assert.deepEqual(h.savedNotes.map(note => note.name).sort(), ['2026-10-15_1.jpg', '2026-10-15_1.m4a', '2026-10-15_2.mp4']);
+  assert.deepEqual(h.savedNotes.map(note => note.name).sort(), ['261015_01.jpg', '261015_01.m4a', '261015_02.mp4']);
   assert.ok(h.savedNotes.every(note => note.folder && !note.existing));
   assert.equal(h.results[0].ok, 3); unlocked(h);
 });
@@ -250,7 +250,7 @@ test('selection is snapshotted before awaiting destination and history', async (
   h.state.selected = new Set(['2']);
   picker.resolve(h.root); await saving;
   assert.equal(h.metrics.fetches, 1);
-  assert.deepEqual(h.records.map(record => record.destination), ['backup/2026-10-15_1.jpg']);
+  assert.deepEqual(h.records.map(record => record.destination), ['backup/261015_01.jpg']);
   assert.deepEqual([...h.state.selected], ['2']); unlocked(h);
 });
 
@@ -284,7 +284,7 @@ test('full history fixes filenames before legacy duplicate detection and skips w
   await h.context.saveSelectedToFolder();
   assert.equal(h.results[0].skipped, 2); assert.equal(h.results[0].ok, 1);
   assert.equal(h.metrics.fetches, 1);
-  assert.deepEqual(h.records.map(record => record.destination), ['backup/2026-10-15_3.mp4']); unlocked(h);
+  assert.deepEqual(h.records.map(record => record.destination), ['backup/261015_03.mp4']); unlocked(h);
 });
 
 test('legacy same-number photo never suppresses a video and all existing items avoid media fetch', async () => {
@@ -293,7 +293,7 @@ test('legacy same-number photo never suppresses a video and all existing items a
   photos.children.set('2026-10-15_1.jpg', {kind: 'file'});
   await h.context.saveSelectedToFolder();
   assert.equal(h.metrics.fetches, 1); assert.equal(h.results[0].skipped, 1);
-  assert.deepEqual(h.records.map(record => record.destination), ['backup/2026-10-15_2.mp4']);
+  assert.deepEqual(h.records.map(record => record.destination), ['backup/261015_02.mp4']);
   assert.equal(h.state.selected.size,0);
   h.state.selected=new Set(h.media.map(m=>String(m.messageId)));
   await h.context.saveSelectedToFolder();
@@ -320,7 +320,7 @@ test('normal save downloads an empty entry left by an aborted partial write whil
   }});
   await h.context.saveSelectedToFolder();
   assert.equal(h.results[0].ok, 2); assert.equal(h.results[0].failures.length, 1);
-  const empty = h.root.children.get('2026-10-15_2.mp4');
+  const empty = h.root.children.get('261015_02.mp4');
   assert.equal(empty.kind, 'file'); assert.equal((await empty.getFile()).size, 0);
   assert.equal(h.metrics.aborts, 1);
   const before = h.metrics.fetches;
@@ -489,7 +489,7 @@ test('failed buffered fallback releases its slot so other files and retry can fi
 test('large file streams with backpressure and never allocates a full-file Blob', async () => {
   const h = setup({types: ['video'], chunks: 4096, chunkBytes: 65536});
   const filename = await h.context.saveOneMediaItem(h.media[0], h.root);
-  assert.equal(filename, '2026-10-15_1.mp4');
+  assert.equal(filename, '261015_01.mp4');
   assert.equal(h.records[0].bytes, 256 * 1024 * 1024);
   assert.equal(h.metrics.maxPendingWrites, 1); assert.equal(h.metrics.blobCalls, 0);
   assert.equal(h.metrics.readers, 1); assert.equal(h.metrics.releases, 1); assert.equal(h.metrics.active, 0);
@@ -500,7 +500,7 @@ test('empty streamed response aborts its writable and never counts as a saved fi
   await assert.rejects(h.context.saveOneMediaItem(h.media[0], h.root));
   assert.equal(h.records.length, 0); assert.equal(h.metrics.aborts, 1);
   assert.equal(h.metrics.cancels, 1); assert.equal(h.metrics.releases, 1); assert.equal(h.metrics.active, 0);
-  const empty = h.root.children.get('2026-10-15_1.mp4');
+  const empty = h.root.children.get('261015_01.mp4');
   assert.equal((await empty.getFile()).size, 0);
 });
 
@@ -510,7 +510,7 @@ test('empty buffered response aborts its writable and never counts as a saved fi
     headers: {get: name => name === 'content-type' ? 'audio/mp4' : '0'}, blob: async () => ({size: 0})});
   await assert.rejects(h.context.saveOneMediaItem(h.media[0], h.root));
   assert.equal(h.records.length, 0); assert.equal(h.metrics.aborts, 1);
-  const audio = h.root.children.get('audio'), empty = audio.children.get('2026-10-15_1.m4a');
+  const audio = h.root.children.get('audio'), empty = audio.children.get('261015_01.m4a');
   assert.equal((await empty.getFile()).size, 0);
 });
 
@@ -568,7 +568,7 @@ test('mobile mixed-media path preserves filenames and completes without a folder
   const h = setup({mobile: true, history: true});
   await h.context.saveSelectedDirect();
   assert.equal(h.events.includes('picker'), false); assert.equal(h.metrics.blobFetches, 3);
-  assert.deepEqual(h.downloads, ['2026-10-15_1.jpg', '2026-10-15_2.mp4', '2026-10-15_1.m4a']);
+  assert.deepEqual(h.downloads, ['261015_01.jpg', '261015_02.mp4', '261015_01.m4a']);
   assert.equal(h.results[0].ok, 3); unlocked(h);
 });
 
@@ -581,7 +581,7 @@ test('mobile second click during history preparation is ignored and uses origina
   await h.context.saveSelectedDirect();
   assert.equal(h.metrics.history, 1); assert.equal(h.metrics.blobFetches, 0);
   history.resolve(); await first;
-  assert.equal(h.metrics.blobFetches, 1); assert.deepEqual(h.downloads, ['2026-10-15_1.jpg']);
+  assert.equal(h.metrics.blobFetches, 1); assert.deepEqual(h.downloads, ['261015_01.jpg']);
   assert.deepEqual([...h.state.selected], ['2']); unlocked(h);
 });
 
@@ -633,7 +633,7 @@ test('mobile batch freezes filenames before asynchronous buffering changes seque
   await tick();
   h.state.mediaSequence.set('1', 'synthetic-changed-name');
   blob.resolve(); await saving;
-  assert.deepEqual(h.downloads, ['2026-10-15_1.mp4']); unlocked(h);
+  assert.deepEqual(h.downloads, ['261015_01.mp4']); unlocked(h);
 });
 
 test('mobile save guard respects an active post batch without history or media requests', async () => {
@@ -660,9 +660,22 @@ test('fresh folder scan bounds file metadata reads to four and never reuses a st
  h.root.children.set('2026-10-15_1.jpg',{kind:'file',async getFile(){return{size:17};}});
  await h.context.saveSelectedToFolder();assert.equal(h.metrics.fetches,0);assert.equal(h.results[0].skipped,1);
 });
+test('chat files are named YYMMDD_NN and both new and earlier names count as saved',async()=>{
+ const h=setup({types:['image','video']});
+ assert.equal(h.context.frommSaveStem('2026-10-15_7'),'261015_07');
+ assert.equal(h.context.frommSaveStem('2026-10-15_123'),'261015_123','past 99 the number grows to three digits');
+ assert.equal(h.context.frommSaveStem('unknown-date_1'),'unknown-date_1');
+ for(const [a,b] of [['261015_07','2026-10-15_7'],['261015_123','2026-10-15_123'],['261015_07 (1)','2026-10-15_7'],['2026-10-15_7','2026-10-15_7']])
+  assert.equal(h.context.normalizeFrommBackupStem(a),b);
+ assert.equal(h.context.normalizeFrommBackupStem('261015_앨범_001'),'','Channel photo names are not chat backups');
+ // A new-style photo and an earlier-style video already in the folder: nothing is fetched again.
+ h.root.children.set('261015_01.jpg',{kind:'file',async getFile(){return{size:17};}});
+ h.root.children.set('2026-10-15_2.mp4',{kind:'file',async getFile(){return{size:17};}});
+ await h.context.saveSelectedToFolder();assert.equal(h.metrics.fetches,0);assert.equal(h.results[0].skipped,2);
+});
 test('file added after duplicate scan is protected by a final size check before opening writable',async()=>{
  let h;h=setup({types:['image'],fetchHook:async()=>{
-  h.root.children.set('2026-10-15_1.jpg',{kind:'file',async getFile(){return{size:41};}});
+  h.root.children.set('261015_01.jpg',{kind:'file',async getFile(){return{size:41};}});
  }});
  await h.context.saveSelectedToFolder();assert.equal(h.records.length,0);assert.equal(h.results[0].failures.length,1);
  assert.match(h.results[0].failures[0].reason,/기존 파일/);unlocked(h);

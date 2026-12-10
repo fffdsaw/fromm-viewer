@@ -3041,14 +3041,23 @@ function timeLabel(m){
 function mediaSequenceKey(m){
   return String(m?.messageId ?? m?.id ?? m?.starChatId ?? messageStableKey(m));
 }
-function baseName(m){
+// Sequences stay "YYYY-MM-DD_N" inside the viewer and when recognizing saved files;
+// new files are named "YYMMDD_NN" (two digits, a third appears by itself past 99).
+function mediaSequenceStem(m){
   return state.mediaSequence.get(mediaSequenceKey(m)) || `${dateKey(m)}_1`;
 }
+function frommSaveStem(stem){
+  const parts=/^\d{2}(\d{2})-(\d{2})-(\d{2})_(\d+)$/.exec(String(stem));
+  return parts ? `${parts[1]}${parts[2]}${parts[3]}_${parts[4].padStart(2,"0")}` : String(stem);
+}
+function baseName(m){
+  return frommSaveStem(mediaSequenceStem(m));
+}
 function legacyBaseName(m){
-  return state.legacyMediaSequence.get(mediaSequenceKey(m)) || baseName(m);
+  return state.legacyMediaSequence.get(mediaSequenceKey(m)) || mediaSequenceStem(m);
 }
 function typeLegacyBaseName(m){
-  return state.typeMediaSequence.get(mediaSequenceKey(m)) || baseName(m);
+  return state.typeMediaSequence.get(mediaSequenceKey(m)) || mediaSequenceStem(m);
 }
 function mediaFolder(t){
   t = normType(t);
@@ -11784,7 +11793,10 @@ function normalizeFrommBackupStem(stem){
   // Chrome may append " (1)" when an older direct-download run hit a duplicate.
   // Treat that suffix as the same backup item for duplicate detection.
   const cleaned=raw.replace(/\s*\(\d+\)$/,"" );
-  return /^\d{4}-\d{2}-\d{2}_\d+$/i.test(cleaned) ? cleaned : "";
+  if(/^\d{4}-\d{2}-\d{2}_\d+$/i.test(cleaned)) return cleaned;
+  // "261209_01" (current names) reads as the same item as "2026-12-09_1".
+  const short=/^(\d{2})(\d{2})(\d{2})_(\d+)$/.exec(cleaned);
+  return short ? `20${short[1]}-${short[2]}-${short[3]}_${Number(short[4])}` : "";
 }
 
 function looksLikeFrommBackupStem(stem){
@@ -11858,7 +11870,7 @@ function splitExistingItems(items, existing){
   const byType=existing?.byType || {};
 
   for(const m of items){
-    const currentStem=String(baseName(m)).toLowerCase();
+    const currentStem=String(mediaSequenceStem(m)).toLowerCase();
     const allMediaLegacyStem=String(legacyBaseName(m)).toLowerCase();
     const typeLegacyStem=String(typeLegacyBaseName(m)).toLowerCase();
     const typeSet=byType[normType(m.type)];

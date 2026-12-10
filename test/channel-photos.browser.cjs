@@ -107,7 +107,7 @@ async function checkArtistMedia(page) {
   const photoDownload=page.waitForEvent('download');
   await page.getByRole('button',{name:'이 사진 저장',exact:true}).click();
   const savedPhoto=await photoDownload;
-  assert.equal(savedPhoto.suggestedFilename(),'260908_Artist 앨범_002.svg');
+  assert.equal(savedPhoto.suggestedFilename(),'260908_Artist 앨범_02.svg');
   assert.ok(fs.readFileSync(await savedPhoto.path(),'utf8').includes('<svg'));
   await page.keyboard.press('Escape');
   await videoCard.locator('.replay-title').dblclick();
@@ -147,7 +147,7 @@ async function checkArtistMedia(page) {
     for await(const [name,handle] of directory.entries())result[name]=Array.from(new Uint8Array(await (await handle.getFile()).arrayBuffer()));
     return result;
   });
-  assert.deepEqual(Object.keys(files).sort(),['260907 Artist 영상.mp4','260908_Artist 앨범_001.svg','260908_Artist 앨범_002.svg']);
+  assert.deepEqual(Object.keys(files).sort(),['260907 Artist 영상.mp4','260908_Artist 앨범_01.svg','260908_Artist 앨범_02.svg']);
   assert.deepEqual(Buffer.from(files['260907 Artist 영상.mp4']),bytes);
 
   await page.route('**/artist.m3u8',route=>route.fulfill({contentType:'application/vnd.apple.mpegurl',headers:{'access-control-allow-origin':'*'},body:'#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nartist.ts\n#EXT-X-ENDLIST\n'}));
@@ -306,14 +306,14 @@ async function checkArtistMedia(page) {
   }
   await page.locator('[data-photo-action="save"]').click();
   await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);
-  assert.equal(downloads.length,1);assert.equal(downloads[0].name,'260908_앨범 p1_001.svg');assert.ok(downloads[0].bytes.includes(Buffer.from('<svg')));
+  assert.equal(downloads.length,1);assert.equal(downloads[0].name,'260908_앨범 p1_01.svg');assert.ok(downloads[0].bytes.includes(Buffer.from('<svg')));
   const viewerNotice=page.locator('.channel-photo-dialog #saveResultModal.open #saveResultSummary');
   await viewerNotice.waitFor();
   assert.match(await viewerNotice.textContent(),/다운로드 요청 완료.*1장/);
   if(width===1440)await page.screenshot({path:`${output}/album-save-notice.png`});
   const allButton=page.locator('[data-photo-action="all"]'),allWidth=await allButton.evaluate(el=>el.getBoundingClientRect().width);
   await allButton.click();await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);
-  assert.equal(downloads.length,3);assert.equal(downloads[2].name,'260908_앨범 p1_002.svg');
+  assert.equal(downloads.length,3);assert.equal(downloads[2].name,'260908_앨범 p1_02.svg');
   assert.match(await viewerNotice.textContent(),/다운로드 요청 완료.*2장/);
   if(width===1440){
     // PC: the button keeps its width, shows the result for 1.5s, then its label returns.

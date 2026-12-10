@@ -10,7 +10,7 @@
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
 - 최근 병합: PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택), 그 전 PR #201 (LIVE 64바이트 키 웹 재생, 폴더 바로 열기)
 
-## 진행 중: 음성 버튼(유리 켬)·눌림 효과 (브랜치 `claude/fromweb-security-audit-owlkv6`, PR #202 병합 뒤 새 PR)
+## 진행 중: 음성 버튼(유리 켬)·눌림 효과·파일 이름·크게 보기 미리 받기 (브랜치 `claude/fromweb-security-audit-owlkv6`, PR #203)
 
 - 사용자 보고(2026-12-10): 유리 효과를 켜도 밝은 테마에서 전체대화 음성 카드의 재생·다운 동그라미가 안 보이고 ↓에 어두운 그림자가 번짐. PR #202는 유리 끔만 고쳤습니다. 원인은 유리 켬 때의 흰 테두리(`#ffffffa0`, `--voice-glass-rim`)와 사진용 `text-shadow`.
 - 시안 A안 선택: 테두리를 테마 글자색 28%로, 그림자 없음 — 유리 켬·끔 모두 (`css/themes.css`). `test/small-player-layout.browser.cjs`가 유리 켬·끔 둘 다 검사하고 수정 전 CSS에서 "glow voice rim drawn (glass on)"으로 실패하는 것을 확인했습니다.
@@ -19,9 +19,11 @@
   - 채팅 사진·영상·음성 `2026-12-09_1.jpg` → `261209_01.jpg`. 번호는 두 자리, 100번째부터 저절로 세 자리(`261209_123`). 순서 매기기는 안에서 그대로 `YYYY-MM-DD_N`으로 하고(`mediaSequenceStem`), 저장·표시 때만 `frommSaveStem`으로 바꿉니다. `normalizeFrommBackupStem`이 `261209_01`과 예전 `2026-12-09_1`을 같은 항목으로 읽어서, 예전 이름으로 받은 파일도 다시 받지 않습니다.
   - 아티스트·미디어(채널 사진) `261209_제목_001` → `261209_제목_01`(100장부터 세 자리). 이미 받은 사진은 예전 세 자리 이름과 서버가 알려준 형식의 이름까지 같이 확인합니다(`channelPhotoSaveHandle`의 legacy 목록). 영상(`261209 제목.mp4`)과 라이브는 번호가 없어 그대로입니다.
   - 이미 저장된 파일 이름은 바꾸지 않습니다. 카드 제목·저장 결과 창에도 새 이름이 보입니다.
+  - CI에서 `background-media`가 기록을 다 불러온 뒤 카드 제목을 예전 형식(`2026-10-20_999`)으로 되돌리는 것을 잡아, 제목을 다시 쓰는 두 곳(`index.html`)도 `frommSaveStem`을 거치게 고쳤습니다(99d5c86). 이 테스트의 main 대비 이름 비교는 같은 항목인지(`normalizeFrommBackupStem`)로 봅니다.
+- 크게 보기 미리 받기(사용자 결정 "나안만"): PC에서 마우스가 대화 사진이나 미디어 카드 사진 위에 0.15초 머물면 원본을 미리 받기 시작합니다(`js/web-lightbox-browse.js`의 `hoverWarm`). 이웃 사진 미리 받기와 같은 `warm` 목록을 써서 더블클릭한 크게 보기가 그 요청을 그대로 이어 받습니다. 화면 모양(원본만, 썸네일 대신 표시 없음)은 그대로이고, 스쳐 지나가면 받지 않으며, 최근 3장만 기억하고, 크게 보기가 열려 있거나 데이터 절약 모드·휴대폰이면 하지 않습니다. 새 `test/lightbox-hover-warm.browser.cjs`(워크플로 conversation에 추가): 원본을 1.5초 늦게 주는 조건에서 미리 받은 사진 52ms, 안 받은 사진 1531ms에 뜸. 수정 전 코드에서는 "resting on a photo starts its original"로 실패함을 확인.
 - 보류·취소(사용자 결정): 전체선택 화면 표시(시안 가~자안)는 하지 않음. 파일 이름 형식 설정 화면은 "굳이"라 하지 않음.
 - 테스트: `test/media-bulk-save.test.cjs`에 새 이름·두 자리→세 자리·예전/새 이름 모두 건너뛰기 검사를 추가하고, 새로 저장되는 이름의 기대값을 바꿨습니다(이미 있던 파일로 쓰는 예전 이름은 그대로 두어 예전 이름 인식을 계속 검사). `channel-photos`, `channel-videos.test`, `photo-real-format`도 새 이름으로(예전 `_002.jpg`는 건너뛰는지 확인).
-- 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 유닛 297 통과·0 실패. 음성·눌림 관련 화면 테스트 29개 모두 통과(새 `press-effect` 포함). 이름 변경 뒤 저장 관련 화면 테스트 12개 중 11개 통과, `channel-photos`는 새 이름 확인(110·150줄)을 지난 뒤 아래 알려진 환경 문제(`download` 이름)로 실패.
+- 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 미리 받기 뒤 유닛 298 통과·0 실패, 화면 테스트 `lightbox-hover-warm`·`media-preview-opening`·`background-media`(main 비교 포함)·`chat-download-selection`·`media-action-dock`·`pc-layout` 통과. `lightbox-browse`는 3개 동시 실행 때 한 번 "the save notice shows above the dark view"(0.4초 기다림)로 실패했고 단독으로는 두 번 다 통과(수정 전 코드도 단독 통과). 그 전: 유닛 297 통과·0 실패. 음성·눌림 관련 화면 테스트 29개 모두 통과(새 `press-effect` 포함). 이름 변경 뒤 저장 관련 화면 테스트 12개 중 11개 통과, `channel-photos`는 새 이름 확인(110·150줄)을 지난 뒤 아래 알려진 환경 문제(`download` 이름)로 실패.
 
 ## 테스트 방법
 

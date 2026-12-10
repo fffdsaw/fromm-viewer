@@ -223,25 +223,50 @@
 
  // Faster moves (user request 2026-12-09): the originals of the photos either side of the one in view are
  // fetched and decoded ahead, so moving to one shows it at once. Only photos, only the two neighbours, and
- // none on data saver; leaving the view lets them go.
- const warm=new Map();
+ // none on data saver; leaving the view lets them go (photos prepared by hovering, below, are kept).
+ const warm=new Map(),hovered=[];
+ function warmUrl(url,priority){
+  if(warm.has(url))return;
+  const img=new Image(),entry={img,ready:false};
+  img.decoding='async';img.fetchPriority=priority;
+  img.onload=async()=>{try{await img.decode();}catch{}entry.ready=img.naturalWidth>0;};
+  img.src=url;warm.set(url,entry);
+ }
  function warmAround(){
-  const keep=new Set();
+  const keep=new Set(hovered);
   if(session){
    const {list,index}=session,light=constrainedMediaConnection();
    for(const i of [index,index+1,index-1]){
     const m=list[i];if(kindOf(m)!=='image'||(i!==index&&light))continue;
     // The photo in view is already loading in the lightbox: this shares that request and keeps it for going back.
     const url=proxyUrl(m,false);if(!url)continue;keep.add(url);
-    if(warm.has(url))continue;
-    const img=new Image(),entry={img,ready:false};
-    img.decoding='async';img.fetchPriority=i===index?'auto':'low';
-    img.onload=async()=>{try{await img.decode();}catch{}entry.ready=img.naturalWidth>0;};
-    img.src=url;warm.set(url,entry);
+    warmUrl(url,i===index?'auto':'low');
    }
   }
   for(const [url,entry] of warm)if(!keep.has(url)){entry.img.onload=null;entry.img.removeAttribute('src');warm.delete(url);}
  }
+ // PC: a mouse resting on a photo for a moment starts its original, so a double-click shows it sooner. The
+ // lightbox shares the request through the same map; the display itself is unchanged. The last few photos
+ // only, never on data saver, and a pointer that moves on first starts nothing.
+ const HOVER_PHOTOS='.media-card .thumb img,#timeline .media-wrap img',HOVER_DELAY=150,HOVER_KEEP=3;
+ let hoverTarget=null,hoverTimer=0;
+ function hoverWarm(el){
+  if(!el.isConnected||box.classList.contains('open'))return;
+  const m=entryMessage(el);if(kindOf(m)!=='image'||constrainedMediaConnection())return;
+  const url=proxyUrl(m,false);if(!url)return;
+  const seen=hovered.indexOf(url);if(seen>=0)hovered.splice(seen,1);
+  hovered.push(url);if(hovered.length>HOVER_KEEP)hovered.shift();
+  warmUrl(url,'low');warmAround();
+ }
+ function hoverMoved(el){
+  if(el===hoverTarget)return;
+  clearTimeout(hoverTimer);hoverTarget=el;
+  if(el)hoverTimer=setTimeout(()=>{if(hoverTarget===el)hoverWarm(el);},HOVER_DELAY);
+ }
+ document.addEventListener('pointerover',event=>{
+  hoverMoved(event.pointerType==='mouse'&&pc.matches?event.target.closest?.(HOVER_PHOTOS)||null:null);
+ },{passive:true});
+ document.addEventListener('pointerout',event=>{if(!event.relatedTarget)hoverMoved(null);},{passive:true});
 
  // Kind filter (전체 대화 and 미디어 only): one kind stays on; turning off the one in view moves on.
  function toggleKind(kind){

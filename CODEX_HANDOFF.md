@@ -26,6 +26,7 @@
 - 설정에서 "투명 유리"를 끄면 전체대화 음성 카드의 재생·다운 아이콘이 흰색이라 밝은 테마에서 안 보이던 문제: 글자색과 테두리를 테마 글자색으로 (`css/themes.css`).
 - 사진 확장자: 서버가 PNG·WebP를 `image/jpeg`로 알려줘도 파일 첫 바이트로 실제 형식을 보고 이름을 짓습니다(`imageMimeFromBytes`). 채널 사진은 예전에 `.jpg`로 저장한 같은 사진을 그대로 인정해 다시 받지 않습니다. 채팅 사진은 스트리밍 저장 때 첫 조각을 먼저 읽고 이름을 정합니다(영상·음성 순서는 그대로).
 - 테스트: `test/artist-save-folders.browser.cjs`(사라진 기본·예전 폴더), `test/small-player-layout.browser.cjs`(유리 끔 음성 버튼), 새 `test/photo-real-format.browser.cjs`(워크플로 media-bulk-save에 추가). 세 검사 모두 수정 전 코드에서 실패하는 것을 확인했습니다(사용자가 본 오류 문구가 그대로 재현됨).
+- 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 유닛 294 통과·0 실패. 워크플로의 화면 테스트 102개 중 99 통과, `lightbox-browse`는 폴더 확인을 `entries()`로 바꾼 뒤(e720b55) 다시 통과, `channel-photos`·`votes`는 아래 환경 문제. CI의 media-bulk-save 실패(테스트용 가짜 폴더에 `keys()`가 없음)도 e720b55로 해결.
 - 제안만(코드 변경 없음): 0개 선택일 때 전체선택(A안 추천), 탭에서 돌아올 때 위치(나안 추천). 지금도 위치는 메모리에 숫자로만 기억(최대 120개, 새로고침 시 사라짐).
 
 ## 테스트 방법

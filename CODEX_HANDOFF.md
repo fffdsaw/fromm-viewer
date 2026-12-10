@@ -1,4 +1,11 @@
-## PC 크게 보기: 필터 menu, round 저장, chat ↓ follows the folder save — 2026-12-09 Korea (latest)
+## PR #199 merged and deployed — 2026-12-10 Korea (latest)
+
+- With the user's approval ("일단 병합배포해봐"), PR #199 (head `c936f6b`, all 10 CI checks green, mergeable clean) merged into `main` as `2eaee0a`; the branch was fast-forwarded to it.
+- Deployed: "pages build and deployment" and "Verify GitHub Pages" succeeded on `2eaee0a` (the production page itself cannot be fetched from this container).
+- Contents: the PC enlarged view's 필터 menu and round 저장, 40px top row, and the chat/card ↓ following the folder save (details in the entry below).
+- Waiting on the user: how it feels on their Mac Chrome; whether to treat server-added fields (`birthdayCard`) as updates instead of conflicts (a read-only console snippet that shows only the field's shape was offered); 폴더 열기 (item 4) is still undecided.
+
+## PC 크게 보기: 필터 menu, round 저장, chat ↓ follows the folder save — 2026-12-09 Korea
 
 - Branch `claude/fromweb-security-audit-owlkv6` after PR #198 (merged, deployed as `99aced4`). User requests, after mockups (scratch only): "상단 토글들 좀더 작게 … 사진,영상,음성 토글들 모핑효과로 … 체크 표시되면서 비율이 움직이는데 그것도 줄일수 있고", "저장버튼도 저장할때 비율이 달라지는데", "나안인데 모핑효과는 놔두고 캡슐이 고정 텍스트면 졸겠는데 그리구 선택하면 체크그리는 모션넣구", "그냥 필터 로 하고 아이콘도 그대로 가자", save choice "나: 동그란 아이콘", and "2. 전체 대화에서 단독으로 다운하면 폴더 설정 무시하는듯?" → "응2번 그렇게 고치고 4번은 좀더 생각 해봐야 될듯".
 - 필터 (choice 나안, PC enlarged view in 전체 대화 and 미디어 only, as before): the three kind chips are replaced by one 40px glass capsule with fixed text "필터" and the three-lines icon; its width never changes. Pressing it opens the Channel menu's liquid-glass panel (`web-morph-menu.js`, vertical PC mode) tinted dark for the view (`.morph-menu-lbx`), with rows 사진/영상/음성 as `menuitemcheckbox`. Ticked rows keep a darker pill and a ✓ in the theme accent that draws itself in (and out when unticked). The menu stays open while ticking; outside click, Esc or the capsule close it. A click outside only folds the menu (it does not also close the view or act on the photo); Esc folds the menu, not the view. The last kind on cannot be turned off: its row shakes and the existing note shows. A small accent dot on the capsule tells that some kind is off; the capsule's label reads e.g. "필터: 사진·영상만 보기". Kinds stay per account as before.

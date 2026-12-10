@@ -8,9 +8,21 @@
 - 확장프로그램 1.1.0 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
-- 최근 병합: PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택), 그 전 PR #201 (LIVE 64바이트 키 웹 재생, 폴더 바로 열기)
+- 최근 병합: PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 진행 중: 음성 버튼(유리 켬)·눌림 효과·파일 이름·크게 보기 미리 받기 (브랜치 `claude/fromweb-security-audit-owlkv6`, PR #203)
+## 진행 중: PC 사이드바 가장자리·렌즈·안 읽은 표시 (브랜치 `claude/fromweb-security-audit-owlkv6`, PR #204)
+
+- 사이드바 가장자리(사용자 보고 "커서 붙여도 가끔 안 뜸", bf1a5fb): 재현해 보니 ① 가장자리 띠(`#railEdge`)가 헤더 높이 아래(98~150px)부터 시작해 헤더 높이에서는 반응이 없었고, ② 창이 화면 왼쪽 끝에 붙어 있지 않을 때 빠르게 창 밖으로 나가면 띠를 건너뛰었습니다. 띠를 창 위 12px부터로 바꾸고(`css/glowme.css`, `--pc-rail-edge-top` 제거), 창이 화면 끝에서 떨어져 있을 때 왼쪽으로 나가는 움직임도 가장자리로 쳐서 카드를 띄웁니다(돌아와 카드 위에 오면 유지, 내용 위로 오면 닫힘). 화면 끝에 붙은 창에서 커서가 화면 끝에 멈춰 있으면 브라우저가 움직임을 알려주지 않아 고칠 수 없습니다(위아래로 조금 움직이면 뜸). `test/conversation-header-rail.browser.cjs`가 수정 전 코드에서 "the left edge at the header height brings the card in"으로 실패함을 확인.
+- 렌즈(사용자 선택 가안, 구분선은 유지): PC에서 대화 종류 탭의 움직이는 유리 렌즈가 구분선을 지나 아티스트 목록까지 이어서 따라갑니다. 폭은 탭·아티스트 모두 아티스트 줄 폭, 높이는 가리킨 줄 높이. 아티스트 위에서는 렌즈만 표시(줄 자체 hover 배경 없음, `#sidebar.rail-lens-artists`), 목록 아래 끝을 넘지 않게 멈추고, 목록을 스크롤하면 커서 아래 줄로 옮깁니다. 렌즈를 아티스트 위에 그리려고 PC에서 `.glowme-nav`에 `z-index:2`. 휴대폰·태블릿은 그대로 탭에서만(`js/web-glowme.js`의 `lensOnArtists`).
+- 안 읽은 표시(사용자 요청): PC 아티스트 사진 둘레의 빨강·주황 그라데이션 링을 없애고 옆 개수만 남김(사진은 다른 아티스트처럼 얇은 테두리). `test/pc-view-switch.browser.cjs` 기대값을 새 모양으로 바꿈.
+- 이름표(사용자 선택 가안): PC에서는 아티스트 줄에 `title`을 넣지 않아 Chrome 기본 이름표가 안 뜹니다. 화면 읽기용 `aria-label`은 그대로, 휴대폰은 `title` 유지, 창 크기가 바뀌면 맞춰 넣고 뺌.
+- 버전 꼬리표: `js/web-glowme.js?v=rail-lens-20261210`, `css/glowme-controls.css?v=rail-lens-20261210`, `css/glowme.css?v=rail-edge-20261210`.
+- 시안에서 본 한계: 렌즈가 구분선 위를 지날 때 선이 굴절돼 하늘색·분홍 줄무늬처럼 보입니다. 구분선 없는 안도 시안으로 보여드렸으나 사용자가 구분선 있는 쪽을 골랐습니다.
+- 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 유닛 `test/` 297 통과·0 실패(건너뜀 2), `native-live` 포함 350 통과·0 실패. 화면 테스트 `conversation-header-rail`(렌즈가 탭→구분선→아티스트로 이어짐, 아티스트 줄 폭, 이름표 없음, 휴대폰 title 유지 검사 추가) 통과. 사이드바·유리 관련 화면 테스트 19개(`pc-view-switch`, `conversation-unread-rail`, `rail-focus`, `glowme-phase3`, `rail-startup`, `collection-header`, `pc-layout`, `glass-light`, `glass-settings-startup`, `glass-controls`, `rail-glyph-lens`, `rail-lens-refraction`, `rail-lens-spinner`, `media-action-dock`, `menu-settings-queue`, `glass-settings`, `chat-loading-latest`, `uiux-cards-sidebar`, `settings-themes`) 모두 통과. GitHub Actions(0b34579): PR #204 검사 10개 모두 성공.
+
+## 최근 병합: PR #203 (병합·배포 완료)
+
+음성 버튼(유리 켬)·눌림 효과·파일 이름·크게 보기 미리 받기
 
 - 사용자 보고(2026-12-10): 유리 효과를 켜도 밝은 테마에서 전체대화 음성 카드의 재생·다운 동그라미가 안 보이고 ↓에 어두운 그림자가 번짐. PR #202는 유리 끔만 고쳤습니다. 원인은 유리 켬 때의 흰 테두리(`#ffffffa0`, `--voice-glass-rim`)와 사진용 `text-shadow`.
 - 시안 A안 선택: 테두리를 테마 글자색 28%로, 그림자 없음 — 유리 켬·끔 모두 (`css/themes.css`). `test/small-player-layout.browser.cjs`가 유리 켬·끔 둘 다 검사하고 수정 전 CSS에서 "glow voice rim drawn (glass on)"으로 실패하는 것을 확인했습니다.

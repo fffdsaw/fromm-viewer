@@ -63,33 +63,56 @@
   // A single decoration follows the pointer independently of the optional lens.
   const railLight=document.createElement('span');railLight.className='rail-pointer-light';railLight.dataset.phase='idle';railLight.setAttribute('aria-hidden','true');nav.append(railLight);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');let lightFrame=0,lightPoint=null;
-  function clearRailLight(){cancelAnimationFrame(lightFrame);lightFrame=0;lightPoint=null;nav.classList.remove('rail-pointer-tracking');railLight.dataset.phase='idle';delete railLight.dataset.target;}
+  function clearRailLight(){cancelAnimationFrame(lightFrame);lightFrame=0;lightPoint=null;nav.classList.remove('rail-pointer-tracking');sidebar.classList.remove('rail-lens-artists');railLight.dataset.phase='idle';delete railLight.dataset.target;}
+  // PC (user choice 가안, 2026-12-10): the same lens continues from the kinds down the artist list, always
+  // as wide as an artist row. Phones and tablets keep it on the kinds only.
+  const lensOnArtists=()=>document.documentElement.classList.contains('pc-layout');
+  function lensRow(target){
+    const row=target instanceof Element?target.closest('.glowme-nav button,#rooms .room'):null;
+    if(!row||!sidebar.contains(row))return null;
+    return row.matches('.room')&&!lensOnArtists()?null:row;
+  }
   function paintRailLight(){
     lightFrame=0;if(!lightPoint||!hover.matches||reducedMotion.matches||document.hidden)return clearRailLight();
     const {button,x,y}=lightPoint;if(!button.isConnected)return clearRailLight();
-    const box=button.getBoundingClientRect(),parent=nav.getBoundingClientRect();
-    const left=box.left-parent.left+nav.scrollLeft,top=y-parent.top+nav.scrollTop-box.height/2;
+    const box=button.getBoundingClientRect(),parent=nav.getBoundingClientRect(),artist=button.matches('.room');
+    const ref=lensOnArtists()&&[...sidebar.querySelectorAll('#rooms .room')].find(row=>row.offsetWidth)?.getBoundingClientRect()||box;
+    // Over the artists the lens stays inside the list's visible part (not over the account row below).
+    let centre=y;if(artist){const list=button.parentElement.getBoundingClientRect();centre=Math.min(centre,list.bottom-box.height/2);}
+    const left=ref.left-parent.left+nav.scrollLeft,top=centre-parent.top+nav.scrollTop-box.height/2;
     // Follow the actual pointer once per input frame. No spring, scale, easing
     // or settling loop: the real lens boundary simply crosses the menu glyphs.
     railLight.style.transform=`translate3d(${left}px,${top}px,0)`;
-    railLight.style.width=`${box.width}px`;railLight.style.height=`${box.height}px`;
-    railLight.style.setProperty('--rail-light-x',`${Math.max(0,Math.min(box.width,x-box.left))}px`);
+    railLight.style.width=`${ref.width}px`;railLight.style.height=`${box.height}px`;
+    railLight.style.setProperty('--rail-light-x',`${Math.max(0,Math.min(ref.width,x-ref.left))}px`);
     railLight.style.setProperty('--rail-light-y',`${box.height/2}px`);
     // Keep a label clear when centred; reveal the curved field as the lens
     // crosses between rows. This follows position, with no timer or settling.
     railLight.style.setProperty('--rail-crossing',String(Math.min(1,Math.abs(y-box.top-box.height/2)/(box.height/4))));
     window.FrommControlGlass?.syncRailLens();
-    railLight.dataset.target=button.dataset.glowNav;railLight.dataset.phase='idle';nav.classList.add('rail-pointer-tracking');
+    railLight.dataset.target=artist?'artist':button.dataset.glowNav;railLight.dataset.phase='idle';nav.classList.add('rail-pointer-tracking');sidebar.classList.toggle('rail-lens-artists',artist);
   }
   function scheduleRailLight(){if(!lightFrame)lightFrame=requestAnimationFrame(paintRailLight);}
-  nav.addEventListener('pointermove',event=>{
+  // Between rows (and across the line above the artists) the lens keeps following the pointer with the last row's size.
+  const lensZone=()=>lensOnArtists()?[nav,sidebar.querySelector('.rail-artists')]:[nav];
+  sidebar.addEventListener('pointermove',event=>{
+    const zone=lensZone().find(el=>el?.contains(event.target)),artists=sidebar.querySelector('.rail-artists');
+    const between=!zone&&lightPoint&&lensOnArtists()&&artists&&event.clientY>=nav.getBoundingClientRect().bottom&&event.clientY<=artists.getBoundingClientRect().top;
+    if(!zone&&!between){if(lightPoint)clearRailLight();return;}
     if(event.pointerType==='touch'||!hover.matches||reducedMotion.matches)return clearRailLight();
-    const button=event.target.closest('button')||lightPoint?.button;
-    if(!button||!nav.contains(button))return;
+    const button=lensRow(event.target)||lightPoint?.button;
+    if(!button)return;
     lightPoint={button,x:event.clientX,y:event.clientY};scheduleRailLight();
   },{passive:true});
-  nav.addEventListener('pointerleave',clearRailLight);nav.addEventListener('pointercancel',clearRailLight);window.addEventListener('blur',clearRailLight);
+  sidebar.addEventListener('pointerleave',clearRailLight);sidebar.addEventListener('pointercancel',clearRailLight);window.addEventListener('blur',clearRailLight);
   nav.addEventListener('scroll',clearRailLight,{passive:true});
+  // Scrolling the artists under a resting pointer: the lens moves to the row now beneath it.
+  $('#rooms').addEventListener('scroll',()=>{
+    if(!lightPoint?.button.matches('.room'))return;
+    const row=lensRow(document.elementFromPoint(lightPoint.x,lightPoint.y));
+    if(!row)return clearRailLight();
+    lightPoint.button=row;scheduleRailLight();
+  },{passive:true});
   new ResizeObserver(()=>{if(lightPoint)scheduleRailLight();}).observe(nav);
   sidebar.addEventListener('transitionend',()=>{if(lightPoint)scheduleRailLight();});
   document.addEventListener('keydown',clearRailLight,true);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearRailLight();});
@@ -352,7 +375,7 @@
   }
   new MutationObserver(()=>syncMediaDock()).observe($('#saveSelectedBtn'),{attributes:true,attributeFilter:['disabled']});
   window.addEventListener('fromm-glass-enabled',syncMediaDock);
-  mediaPC.addEventListener('change',()=>{setRailOpen(false);fitArtistRail();if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
+  mediaPC.addEventListener('change',()=>{for(const row of document.querySelectorAll('#rooms .room[data-rail-artist]'))if(mediaPC.matches)row.removeAttribute('title');else row.title=row.getAttribute('aria-label')||'';setRailOpen(false);fitArtistRail();if(!mediaPC.matches){saveJob=null;terminalSaveProgress=null;saveControl.dataset.saveState='idle';}restorePCToolbar();placeRailSettings();if(state.filter==='all')render();syncDownloadSelection();syncMediaDock();fitPanel();});
 
   const artists=sidebar.querySelector('.card');artists.classList.add('rail-artists');
   $('#rooms').setAttribute('aria-label','아티스트 목록');
@@ -361,7 +384,9 @@
     [...rooms.querySelectorAll('.room')].forEach((button,index)=>{
       if(button.dataset.railArtist)return;
       const room=state.rooms[index],host=room?.host||{},name=host.nick||button.textContent.trim()||'아티스트';
-      button.dataset.railArtist='1';button.title=name;button.setAttribute('aria-label',name);
+      button.dataset.railArtist='1';button.setAttribute('aria-label',name);
+      // No hover name tag on PC (user choice, 2026-12-10): the name is already on the row; phones keep the title.
+      if(!mediaPC.matches)button.title=name;
       const avatar=document.createElement('span');avatar.className='rail-avatar';avatar.innerHTML=svg('M20 21v-2a6 6 0 0 0-6-6h-4a6 6 0 0 0-6 6v2 M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8');
       const url=normalizeMediaUrl(host.profileUrlThumbnail||host.profileUrl||host.defaultProfileUrl||'');
       if(url){const img=new Image();img.alt='';img.loading='lazy';img.decoding='async';img.onerror=()=>img.remove();img.src=url;avatar.append(img);}
@@ -424,7 +449,7 @@
   new ResizeObserver(fitArtistRail).observe(artists);
   // The PC card starts 12px below the header (sticky at 12px), whose height changes with the view.
   // The card's whole-row list height depends on its top and the window height: refit when either changes and after the glide.
-  new ResizeObserver(()=>{document.documentElement.style.setProperty('--pc-rail-edge-top',12+$('.viewer-header').offsetHeight+12+'px');if(mediaPC.matches)fitArtistRail();}).observe($('.viewer-header'));
+  new ResizeObserver(()=>{if(mediaPC.matches)fitArtistRail();}).observe($('.viewer-header'));
   window.addEventListener('resize',()=>{if(mediaPC.matches)fitArtistRail();},{passive:true});
   sidebar.addEventListener('transitionend',event=>{if(event.target===sidebar&&mediaPC.matches&&['top','max-height'].includes(event.propertyName))fitArtistRail();});
   new MutationObserver(decorateRooms).observe($('#rooms'),{childList:true});decorateRooms();
@@ -489,6 +514,20 @@
   railEdge.addEventListener('pointermove',event=>{if(cardShown){clearTimeout(cardTimer);return;}if(mediaPC.matches&&event.pointerType==='mouse'&&(event.movementX||event.movementY)&&!intentTimer)intentTimer=setTimeout(()=>{intentTimer=0;if(railEdge.matches(':hover'))showCard(true);},120);});
   railEdge.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);intentTimer=0;if(cardShown)hideCardSoon(260);});
   railEdge.addEventListener('click',()=>showCard(true));
+  // A quick move to the left can cross the 20px strip within one frame and leave the window. When the window
+  // does not touch its screen's left edge (a desktop or Dock beside it), leaving through the left side counts as
+  // reaching the edge; the card then goes once the pointer is back anywhere else, or after a few seconds away.
+  // A window at the screen edge stops the pointer on the strip, and there leaving means moving to another screen.
+  let exitReveal=false;
+  document.addEventListener('pointerout',event=>{
+   if(event.relatedTarget||event.pointerType!=='mouse'||!mediaPC.matches||cardShown||event.clientX>24||event.clientY<12)return;
+   if(window.screenX-(screen.availLeft||0)<=1||document.querySelector('#imageLightbox.open,dialog[open]'))return;
+   showCard(true);exitReveal=true;hideCardSoon(4000);
+  },{passive:true});
+  document.addEventListener('pointerover',event=>{
+   if(!exitReveal)return;exitReveal=false;
+   if(cardShown&&!sidebar.contains(event.target)&&event.target!==railEdge)hideCardSoon(260);
+  },{passive:true});
   sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(cardTimer);if(!mediaPC.matches)setRailOpen(true);});
   sidebar.addEventListener('pointerleave',()=>{if(mediaPC.matches){if(cardShown)hideCardSoon(260);return;}if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
   // Restoring an old item focus after selection must not reopen the rail.

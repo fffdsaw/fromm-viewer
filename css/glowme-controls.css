@@ -565,24 +565,19 @@
  .glowme-phase3.pc-layout #sidebar #rooms{flex:0 1 auto;min-height:0;height:auto;max-height:none;padding-top:6px;gap:2px;overflow-y:auto}
  .glowme-phase3.pc-layout #sidebar #rooms .room{flex:0 0 var(--pc-room-height,46px);min-height:var(--pc-room-height,46px);font-weight:600}
  /* Artists (user choice "합침 ②" of mockups 가 + 다, 2026-12-07): every photo has a thin ring, a photo with new
-    messages a gradient ring and an accent count, and the current artist is a glass pill with a fading accent
+    messages an accent count (its gradient ring was removed on 2026-12-10), and the current artist is a glass pill with a fading accent
     glow and an accent photo ring (its name keeps the text color). New messages keep the alert red-orange of the
     count (glowme.css) on every palette; Classic, whose accent is already red, uses its accent as in the mockup. Rings stand 2px off the photo (outline-offset,
     a masked ring), so the gap stays clear on light and dark glass. The pill's rim is the header droplets' rim
     light at rest (top-left); its edge is an inset shadow, so nothing moves. */
- :root.glowme-phase3.pc-layout #sidebar #rooms{--rail-ring:#f4511e,#ffb36b,#ff7ab6,#f4511e}
- :root[data-fromm-theme="classic"].glowme-phase3.pc-layout #sidebar #rooms{--rail-ring:var(--theme-accent),#ffb36b,#ff7ab6,var(--theme-accent)}
  :root.glowme-phase3.pc-layout #sidebar #rooms .room{border-radius:999px}
  :root.glowme-phase3.pc-layout #sidebar #rooms .room:hover:not(.active){background:color-mix(in srgb,var(--theme-text) 6%,transparent)!important}
+ /* The kinds lens continues down the artist list; while it is there it is the only hover mark. */
+ .glowme-phase3.pc-layout #sidebar .glowme-nav{z-index:2}
+ :root.glowme-phase3.pc-layout #sidebar.rail-lens-artists #rooms .room:hover:not(.active){background:transparent!important}
  :root.glowme-phase3.pc-layout #sidebar #rooms .room .rail-avatar{overflow:visible;outline:1px solid color-mix(in srgb,var(--theme-text) 20%,transparent)!important;outline-offset:2px}
  :root.glowme-phase3.pc-layout #sidebar #rooms .room .rail-avatar img{border-radius:50%}
- :root.glowme-phase3.pc-layout #sidebar #rooms .room.has-unread .rail-avatar{outline:0!important}
- :root.glowme-phase3.pc-layout #sidebar #rooms .room.has-unread:not(.active) .rail-avatar::after{
-  content:"";position:absolute;inset:-4.5px;padding:2.5px;border-radius:50%;pointer-events:none;
-  background:conic-gradient(from 210deg,var(--rail-ring));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
- }
+ /* New messages show only the count beside the name (user choice, 2026-12-10): the photo keeps its thin ring. */
  :root[data-fromm-theme="classic"].glowme-phase3.pc-layout #sidebar #rooms .room .rail-unread{background:var(--theme-accent);color:var(--theme-on-accent);box-shadow:0 1px 4px color-mix(in srgb,var(--theme-accent) 35%,transparent)}
  :root.glowme-phase3.pc-layout #sidebar #rooms .room.active{
   background:linear-gradient(90deg,color-mix(in srgb,var(--theme-accent) 24%,transparent),color-mix(in srgb,var(--theme-text) 5%,transparent) 85%)!important;

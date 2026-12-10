@@ -424,7 +424,7 @@
   new ResizeObserver(fitArtistRail).observe(artists);
   // The PC card starts 12px below the header (sticky at 12px), whose height changes with the view.
   // The card's whole-row list height depends on its top and the window height: refit when either changes and after the glide.
-  new ResizeObserver(()=>{document.documentElement.style.setProperty('--pc-rail-edge-top',12+$('.viewer-header').offsetHeight+12+'px');if(mediaPC.matches)fitArtistRail();}).observe($('.viewer-header'));
+  new ResizeObserver(()=>{if(mediaPC.matches)fitArtistRail();}).observe($('.viewer-header'));
   window.addEventListener('resize',()=>{if(mediaPC.matches)fitArtistRail();},{passive:true});
   sidebar.addEventListener('transitionend',event=>{if(event.target===sidebar&&mediaPC.matches&&['top','max-height'].includes(event.propertyName))fitArtistRail();});
   new MutationObserver(decorateRooms).observe($('#rooms'),{childList:true});decorateRooms();
@@ -489,6 +489,20 @@
   railEdge.addEventListener('pointermove',event=>{if(cardShown){clearTimeout(cardTimer);return;}if(mediaPC.matches&&event.pointerType==='mouse'&&(event.movementX||event.movementY)&&!intentTimer)intentTimer=setTimeout(()=>{intentTimer=0;if(railEdge.matches(':hover'))showCard(true);},120);});
   railEdge.addEventListener('pointerleave',()=>{clearTimeout(intentTimer);intentTimer=0;if(cardShown)hideCardSoon(260);});
   railEdge.addEventListener('click',()=>showCard(true));
+  // A quick move to the left can cross the 20px strip within one frame and leave the window. When the window
+  // does not touch its screen's left edge (a desktop or Dock beside it), leaving through the left side counts as
+  // reaching the edge; the card then goes once the pointer is back anywhere else, or after a few seconds away.
+  // A window at the screen edge stops the pointer on the strip, and there leaving means moving to another screen.
+  let exitReveal=false;
+  document.addEventListener('pointerout',event=>{
+   if(event.relatedTarget||event.pointerType!=='mouse'||!mediaPC.matches||cardShown||event.clientX>24||event.clientY<12)return;
+   if(window.screenX-(screen.availLeft||0)<=1||document.querySelector('#imageLightbox.open,dialog[open]'))return;
+   showCard(true);exitReveal=true;hideCardSoon(4000);
+  },{passive:true});
+  document.addEventListener('pointerover',event=>{
+   if(!exitReveal)return;exitReveal=false;
+   if(cardShown&&!sidebar.contains(event.target)&&event.target!==railEdge)hideCardSoon(260);
+  },{passive:true});
   sidebar.addEventListener('pointerenter',event=>{if(!hover.matches||event.pointerType==='touch')return;clearTimeout(closeTimer);clearTimeout(cardTimer);if(!mediaPC.matches)setRailOpen(true);});
   sidebar.addEventListener('pointerleave',()=>{if(mediaPC.matches){if(cardShown)hideCardSoon(260);return;}if(hover.matches)closeTimer=setTimeout(()=>{if(!keyboardFocus||!sidebar.contains(document.activeElement)||document.activeElement===toggle)setRailOpen(false);},260);});
   // Restoring an old item focus after selection must not reopen the rail.

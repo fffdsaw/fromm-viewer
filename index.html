@@ -8324,7 +8324,7 @@ async function publishCompleteHistory(current=()=>true){
   // Replace only provisional filename text; keep media/player/selection nodes intact.
   if(!["all","live","vote"].includes(state.filter)){
     for(const card of document.querySelectorAll("#timeline > .media-card")){
-      const title=card.querySelector(".card-title"),name=state.mediaSequence.get(card.dataset.messageId);
+      const title=card.querySelector(".card-title"),sequence=state.mediaSequence.get(card.dataset.messageId),name=sequence&&frommSaveStem(sequence);
       if(title && name) title.textContent=name;
     }
   }
@@ -9761,7 +9761,7 @@ function refreshLiveGallery(nextList){
   for(const node of [...tl.childNodes])if(!wanted.has(node))node.remove();
   let position=tl.firstChild;
   for(const node of nodes){if(node!==position)tl.insertBefore(node,position);position=node.nextSibling;}
-  for(const card of nodes){const title=card.querySelector('.card-title'),name=state.mediaSequence.get(card.dataset.messageId);if(title&&name)title.textContent=name;}
+  for(const card of nodes){const title=card.querySelector('.card-title'),sequence=state.mediaSequence.get(card.dataset.messageId),name=sequence&&frommSaveStem(sequence);if(title&&name)title.textContent=name;}
   if(atTop)scrollTo({top:0,behavior:"instant"});
   else if(anchor?.isConnected&&Number.isFinite(offset)){
     scrollBy({top:anchor.getBoundingClientRect().top-offset,behavior:"instant"});

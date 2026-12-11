@@ -17,7 +17,8 @@ async function checkPlainTransport(controls){
  execFileSync(process.env.FFMPEG_PATH||'ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=320x180:rate=12','-t','8','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',file]);
  const host=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
  try{for(const viewport of [{width:1440,height:900},{width:390,height:844},{width:568,height:320}]){
-  const {page,context,errors}=await open(browser,host.url,viewport),detailCalls=[];
+  const webgl={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{try{localStorage.setItem('fromm.webglGlass.v1','on');}catch{}});return c;}}; // the library's WebGL switch, as with a GPU
+  const {page,context,errors}=await open(webgl,host.url,viewport),detailCalls=[];
   await page.route('**/queue-*.mp4',route=>route.fulfill({contentType:'video/mp4',body:fs.readFileSync(file)}));
   let deny=false,listFailure=false,listed=[],listPages=[],listCursors=[],pagedPosts=null;
   await page.route('**/*',route=>{

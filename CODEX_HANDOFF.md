@@ -8,17 +8,17 @@
 - 확장프로그램 1.1.0 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
-- 최근 병합: PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
+- 최근 병합: PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 진행 중: PC 렌즈 높이 하나로 (브랜치 `claude/lucid-keller-1ce1mk`, PR 없음)
+## 최근 병합: PC 렌즈 높이 하나로 (브랜치 `claude/lucid-keller-1ce1mk`, PR #205)
 
 - 사용자 보고(남은 한계 2번): 렌즈 높이가 가리킨 줄을 따라가서, 탭(36px)에서 아티스트(40px)로 넘어갈 때 렌즈가 살짝 커졌습니다.
 - 시안 A(아티스트 줄 높이 40px)·B(탭 줄 높이 36px)를 보여드렸고 사용자가 A를 골랐습니다. B는 36px 렌즈 안에 32px 프로필 사진이 위아래 2px만 남아 답답해 보였습니다.
 - 고친 것: PC에서 렌즈 높이도 폭처럼 아티스트 줄 크기로 고정(`js/web-glowme.js`의 `paintRailLight`, `size=ref.height`). 렌즈는 커서를 가운데로 따라가므로 탭 위에서는 위아래로 2px씩 더 큽니다. 휴대폰·태블릿은 그대로 탭에서만, 탭 높이. 버전 꼬리표 `js/web-glowme.js?v=rail-lens-20261211`.
 - 테스트: `conversation-header-rail`에 "탭 위 렌즈 높이 = 아티스트 줄 높이, 탭·아티스트에서 같은 크기" 검사 추가(수정 전 코드에서 "on a kind the lens is an artist row wide and high"로 실패 확인). 렌즈 위쪽 끝이 탭 위쪽 끝과 같다고 보던 `rail-lens-refraction`, `rail-glyph-lens`, `glass-controls`, `menu-settings-queue`, `media-action-dock`, `glass-settings-startup`은 렌즈 가운데 = 줄 가운데로, 높이는 렌즈 자신의 높이로 비교하게 바꿈.
-- 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 유닛 350 통과·0 실패(건너뜀 3). 렌즈·사이드바·유리 화면 테스트 15개(`conversation-header-rail`, `rail-lens-refraction`, `rail-glyph-lens`, `rail-lens-spinner`, `rail-startup`, `rail-focus`, `pc-layout`, `glowme-phase3`, `glowme-phase3-review`, `glass-controls`, `glass-light`, `glass-settings`, `glass-settings-startup`, `menu-settings-queue`, `media-action-dock`) 통과. CI 화면 테스트 100개 전체 실행은 진행 중.
+- 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 유닛 350 통과·0 실패(건너뜀 3). 렌즈·사이드바·유리 화면 테스트 15개(`conversation-header-rail`, `rail-lens-refraction`, `rail-glyph-lens`, `rail-lens-spinner`, `rail-startup`, `rail-focus`, `pc-layout`, `glowme-phase3`, `glowme-phase3-review`, `glass-controls`, `glass-light`, `glass-settings`, `glass-settings-startup`, `menu-settings-queue`, `media-action-dock`) 통과. GitHub Actions(b8dfd05): PR #205 검사 10개 모두 성공. `Conversation / chromium`은 첫 실행에서 `artist-folder-settings`(123줄, 유리 스위치 동그라미 3초 대기)가 시간 초과로 실패했고, 다시 돌리니 통과했습니다. PR #204 때(실행 48569526195)도 같은 줄에서 똑같이 실패한 적이 있어 이번 변경과는 관계없는, 시간에 민감한 검사입니다.
 
-## 최근 병합: PR #204 (병합·배포 완료, 병합 커밋 d45da7e)
+## 그 전 병합: PR #204 (병합·배포 완료, 병합 커밋 d45da7e)
 
 
 - 사이드바 가장자리(사용자 보고 "커서 붙여도 가끔 안 뜸", bf1a5fb): 재현해 보니 ① 가장자리 띠(`#railEdge`)가 헤더 높이 아래(98~150px)부터 시작해 헤더 높이에서는 반응이 없었고, ② 창이 화면 왼쪽 끝에 붙어 있지 않을 때 빠르게 창 밖으로 나가면 띠를 건너뛰었습니다. 띠를 창 위 12px부터로 바꾸고(`css/glowme.css`, `--pc-rail-edge-top` 제거), 창이 화면 끝에서 떨어져 있을 때 왼쪽으로 나가는 움직임도 가장자리로 쳐서 카드를 띄웁니다(돌아와 카드 위에 오면 유지, 내용 위로 오면 닫힘). 화면 끝에 붙은 창에서 커서가 화면 끝에 멈춰 있으면 브라우저가 움직임을 알려주지 않아 고칠 수 없습니다(위아래로 조금 움직이면 뜸). `test/conversation-header-rail.browser.cjs`가 수정 전 코드에서 "the left edge at the header height brings the card in"으로 실패함을 확인.
@@ -29,7 +29,7 @@
 - 시안에서 본 한계: 렌즈가 구분선 위를 지날 때 선이 굴절돼 하늘색·분홍 줄무늬처럼 보입니다. 구분선 없는 안도 시안으로 보여드렸으나 사용자가 구분선 있는 쪽을 골랐습니다.
 - 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 유닛 `test/` 297 통과·0 실패(건너뜀 2), `native-live` 포함 350 통과·0 실패. 화면 테스트 `conversation-header-rail`(렌즈가 탭→구분선→아티스트로 이어짐, 아티스트 줄 폭, 이름표 없음, 휴대폰 title 유지 검사 추가) 통과. 사이드바·유리 관련 화면 테스트 19개(`pc-view-switch`, `conversation-unread-rail`, `rail-focus`, `glowme-phase3`, `rail-startup`, `collection-header`, `pc-layout`, `glass-light`, `glass-settings-startup`, `glass-controls`, `rail-glyph-lens`, `rail-lens-refraction`, `rail-lens-spinner`, `media-action-dock`, `menu-settings-queue`, `glass-settings`, `chat-loading-latest`, `uiux-cards-sidebar`, `settings-themes`) 모두 통과. GitHub Actions(0b34579): PR #204 검사 10개 모두 성공.
 
-## 그 전 병합: PR #203 (병합·배포 완료)
+## 그 전전 병합: PR #203 (병합·배포 완료)
 
 음성 버튼(유리 켬)·눌림 효과·파일 이름·크게 보기 미리 받기
 

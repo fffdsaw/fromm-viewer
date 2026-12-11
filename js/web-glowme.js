@@ -114,7 +114,9 @@
     if(!row)return clearRailLight();
     lightPoint.button=row;scheduleRailLight();
   },{passive:true});
-  new ResizeObserver(()=>{if(lightPoint)scheduleRailLight();}).observe(nav);
+  // The lens takes an artist row's size on PC, and the rows are refitted to the window (40-46px) as the card
+  // opens or the window changes: follow the list's size as well as the kinds'.
+  const lensResize=new ResizeObserver(()=>{if(lightPoint)scheduleRailLight();});lensResize.observe(nav);lensResize.observe($('#rooms'));
   sidebar.addEventListener('transitionend',()=>{if(lightPoint)scheduleRailLight();});
   document.addEventListener('keydown',clearRailLight,true);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearRailLight();});
   reducedMotion.addEventListener('change',clearRailLight);hover.addEventListener('change',clearRailLight);window.addEventListener('resize',clearRailLight,{passive:true});window.addEventListener('pagehide',clearRailLight);

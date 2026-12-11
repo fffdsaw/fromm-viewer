@@ -3,11 +3,11 @@
 // are Switch.tsx and RangeSlider.tsx's, line for line. What changed: the page's own <input>/<button>
 // keeps behaviour (role, keyboard, form value), so a click toggles and the range input drags; the
 // track takes the page's colours instead of the kit's blue (the `color` prop the kit offers).
-import { drawTrack, scaleOptics } from './draw.js?v=webgl-20261211';
-import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './physics.js?v=webgl-20261211';
+import { drawTrack, scaleOptics } from './draw.js?v=webgl2-20261211';
+import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './physics.js?v=webgl2-20261211';
 
 let runtimePromise = null;
-const runtime = () => (runtimePromise ??= import('./runtime.js?v=webgl-20261211').then(({ getGlassRuntime }) => getGlassRuntime()));
+const runtime = () => (runtimePromise ??= import('./runtime.js?v=webgl2-20261211').then(({ getGlassRuntime }) => getGlassRuntime()));
 
 /** Registers a canvas with the shared renderer; the spec is read fresh every frame. */
 function glassCanvas(canvas, spec) {
@@ -86,8 +86,14 @@ export function mountGlassSwitch(canvas, { checked = false, trackWidth = 40, col
 
 // ---- RangeSlider (RangeSlider.tsx) --------------------------------------------------------------
 const R_TRACK = 32;
-const R_LENS = { w: 245, h: 120 };
-const R_REST = { w: 132, h: 68 };
+// Fromm: the drawn line is 6 px at the page's 12 px track height (user choice, 2026-12-11); R_TRACK still sets the scale.
+const R_LINE = 16;
+// Fromm: held, the lens is half the library's 245x120 (user choice, 2026-12-11); its bend, corner and rim
+// scale with it so the smaller lens does not over-bend the line at its edges.
+const R_PRESS_SCALE = 0.5;
+const R_LENS = { w: 245 * R_PRESS_SCALE, h: 120 * R_PRESS_SCALE };
+// Fromm: the knob at rest is the size of the switch knob (user choice, 2026-12-11).
+const R_REST = { w: 63, h: 39.7 };
 const R_PRESS_LEAD = 22;
 const R_MARGIN = { x: 80, top: 80, bottom: 220 };
 
@@ -99,7 +105,7 @@ export function mountGlassRange(canvas, area, { fraction = 0, trackHeight = 12, 
   const unit = trackHeight / R_TRACK;
   let areaW = area.offsetWidth, target = saturate(fraction);
   const sim = { value: { x: target, v: 0 }, press: { x: 0, v: 0 }, stretch: 0, pressed: false };
-  const optics = { ...sliderOptics, refraction, dispersion, rimIntensity, magnification };
+  const optics = { ...sliderOptics, refraction: refraction * R_PRESS_SCALE, cornerRadius: sliderOptics.cornerRadius * R_PRESS_SCALE, bevelWidth: sliderOptics.bevelWidth * R_PRESS_SCALE, dispersion, rimIntensity, magnification };
   const place = () => {
     areaW = area.offsetWidth;
     Object.assign(canvas.style, {
@@ -131,7 +137,7 @@ export function mountGlassRange(canvas, area, { fraction = 0, trackHeight = 12, 
     },
     draw(bg, _fg, tokens) {
       const c = colors?.() ?? {};
-      drawTrack(bg, { x: R_MARGIN.x * unit, y: R_MARGIN.top * unit, length: areaW, height: R_TRACK * unit, fillEnd: (R_MARGIN.x + sim.value.x * length()) * unit, track: c.track ?? tokens.track, accent: c.accent ?? tokens.accent });
+      drawTrack(bg, { x: R_MARGIN.x * unit, y: R_MARGIN.top * unit, length: areaW, height: R_LINE * unit, fillEnd: (R_MARGIN.x + sim.value.x * length()) * unit, track: c.track ?? tokens.track, accent: c.accent ?? tokens.accent });
       const { lens, x } = glassCenter();
       return { ...lens, x: R_MARGIN.x + x, y: R_MARGIN.top, stretchX: 1 + Math.abs(sim.stretch), stretchY: 1 - Math.abs(sim.stretch) * 0.45, shiftX: sim.stretch * -60, frostCenter: '#ffffff', frostEdge: '#e9ebef' };
     },

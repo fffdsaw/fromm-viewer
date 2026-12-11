@@ -1,0 +1,86 @@
+'use strict';
+// PC glass that is not on a card = the liquid-glass library's WebGL engine (js/web-webgl-glass.js), forced
+// on with fromm.webglGlass.v1 (no GPU here). Card play/download buttons keep their fixed glass and spring.
+// Synthetic page only.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const out=process.env.WEBGL_SURFACES_DIR;
+async function shot(page,name,clip){if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,name+'.png'),...(clip?{clip}:{})});}}
+const drawn=(page,selector)=>page.waitForFunction(s=>{const e=document.querySelector(s);return !!e&&e.hasAttribute('data-webgl-glass')&&e.hasAttribute('data-glass-ready')&&!!e.querySelector(':scope>canvas[data-glass-canvas]');},selector,{timeout:20000});
+const faces=page=>page.evaluate(()=>[...document.querySelectorAll('[data-webgl-glass]')].map(e=>e.id||e.parentElement.id||e.className.split(' ')[0]));
+(async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
+try{
+ const forced=mode=>({newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(m=>localStorage.setItem('fromm.webglGlass.v1',m),mode);return c;}});
+ // Rolled back ('off', as on a machine without a GPU): the Meapri/CSS glass, no WebGL surface.
+ {const {page,context,errors}=await open(forced('off'),server.url,{width:1440,height:900});await page.waitForTimeout(2500);
+  assert.deepEqual(await faces(page),[],'no WebGL surface without the WebGL glass');
+  assert.deepEqual(errors,[]);await context.close();}
+ const {page,context,errors}=await open(forced('on'),server.url,{width:1440,height:900});
+ await page.waitForFunction(()=>document.querySelector('.viewer-header')?.hasAttribute('data-glass-ready'),null,{timeout:20000});
+ // Header round control: a lens without a fringe over the bar's own colour; its CSS drop steps aside.
+ await drawn(page,'#scanBtn');
+ const scan=await page.locator('#scanBtn').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,canvas:getComputedStyle(e.querySelector(':scope>canvas')).pointerEvents}));
+ assert.deepEqual(scan,{bg:'rgba(0, 0, 0, 0)',shadow:'none',canvas:'none'},'the WebGL lens replaces the CSS drop and never takes clicks');
+ assert.deepEqual(await page.evaluate(()=>FrommWebglGlass.own),['plain']);
+ // Sidebar: the moving lens follows the pointer and is a WebGL lens over the menu.
+ await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForTimeout(400);
+ const row=await page.locator('[data-glow-nav="image"]').boundingBox();
+ await page.mouse.move(row.x+row.width/2,row.y+row.height/2);
+ await drawn(page,'.rail-pointer-light>.rail-lens-surface');
+ const lens=await page.locator('.rail-pointer-light').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,height:r.height,host:e.hasAttribute('data-webgl-host'),border:getComputedStyle(e).borderTopColor};});
+ assert.ok(Math.abs(lens.top+lens.height/2-(row.y+row.height/2))<8,'the lens sits on the hovered row: '+JSON.stringify(lens));
+ assert.equal(lens.host,true);assert.equal(lens.border,'rgba(0, 0, 0, 0)','the CSS lens rim steps aside');
+ const nav=await page.locator('.glowme-nav').boundingBox();
+ await shot(page,'rail',{x:nav.x-6,y:row.y-60,width:nav.width+12,height:170});
+ await page.mouse.move(900,500);
+ // Scroll-to-top: one WebGL lens (its fixed clear face draws nothing more).
+ await page.evaluate(()=>scrollTo(0,900));
+ await drawn(page,'#scrollTopBtn>.control-glass-surface');
+ assert.equal(await page.locator('#scrollTopBtn canvas[data-glass-canvas]').count(),1,'one lens on scroll-to-top');
+ // Save-result card: frosted WebGL panel.
+ await page.evaluate(()=>showSaveResult(10,[],10));
+ await drawn(page,'#saveResultModal .save-result-card');
+ const card=await page.locator('#saveResultModal .save-result-card').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,filter:getComputedStyle(e).backdropFilter}));
+ assert.deepEqual(card,{bg:'rgba(0, 0, 0, 0)',filter:'none'});
+ await shot(page,'save-card');
+ await page.evaluate(()=>{document.querySelector('#saveResultModal').hidden=true;});
+ await page.waitForFunction(()=>!document.querySelector('#saveResultModal .save-result-card[data-webgl-glass]'),null,{timeout:10000});
+ // Settings dialog: WebGL sheet, preview menu/card/lens; the slider knob at rest is the switch knob's size.
+ await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForTimeout(300);
+ await page.locator('#glassSettingsBtn').click();await page.locator('[data-settings-tab="glass"]').click();
+ await drawn(page,'#glassSettingsDialog');
+ await drawn(page,'#glassSettingsDialog .glass-preview-menu');await drawn(page,'#glassSettingsDialog .glass-preview-card');
+ assert.deepEqual((await page.evaluate(()=>FrommWebglGlass.own)).sort(),['plain','sheet']);
+ await shot(page,'settings');
+ // The sliders reach the WebGL glass: a change redraws the preview.
+ const before=await page.locator('#glassSettingsDialog .glass-preview-menu>canvas').evaluate(c=>c.toDataURL().length);
+ await page.evaluate(()=>FrommGlassSettings.set({refraction:80,chromatic:100,opacity:60},{immediate:true}));
+ await page.waitForFunction(b=>document.querySelector('#glassSettingsDialog .glass-preview-menu>canvas').toDataURL().length!==b,before,{timeout:10000});
+ await page.evaluate(()=>FrommGlassSettings.reset());
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>!document.querySelector('#glassSettingsDialog[data-webgl-glass]'),null,{timeout:10000});
+ // Glass off: every WebGL surface goes.
+ await page.evaluate(()=>FrommGlassSettings.set({enabled:false},{immediate:true}));
+ await page.waitForFunction(()=>!document.querySelector('[data-webgl-glass]'),null,{timeout:10000});
+ await page.evaluate(()=>FrommGlassSettings.set({enabled:true},{immediate:true}));
+ assert.deepEqual(errors,[]);await context.close();
+ // Card buttons: spring on hover/press, the voice card's download stays light under the pointer.
+ {const {page,context,errors}=await open(forced('off'),server.url,{width:1440,height:900});await page.waitForTimeout(1200);
+  await page.evaluate(()=>{state.chatHistoryComplete=true;state.hasMoreMessages=false;state.messages=[{messageId:'v1',userType:'star',type:'sound',content:'https://fixture.test/voice.wav',createdAt:1791534600000}];state.chatMessages=state.messages;setFilter('all');FrommViewState.cancel();scrollTo(0,0);});
+  const dl=page.locator('.chat-sound-download').first();await dl.waitFor();await dl.scrollIntoViewIfNeeded();
+  const b=await dl.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.chat-sound-download')).scale==='1.1',null,{timeout:5000});
+  const bg=await dl.evaluate(e=>getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number));
+  assert.ok((bg[3]??1)<.3||bg[0]>200&&bg[1]>200&&bg[2]>200,'download hover stays light: '+bg);
+  await dl.evaluate(e=>e.addEventListener('click',ev=>{ev.preventDefault();ev.stopImmediatePropagation();},{capture:true,once:true}));
+  await page.mouse.down();
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.chat-sound-download')).scale==='0.88',null,{timeout:5000});
+  await page.mouse.up();
+  assert.equal(await page.locator('.chat-sound-download[data-webgl-glass],.chat-sound-download [data-webgl-glass]').count(),0,'card buttons never take WebGL');
+  assert.deepEqual(errors,[]);await context.close();}
+ // Phones keep their glass.
+ {const {page,context,errors}=await open(forced('on'),server.url,{width:390,height:844});await page.waitForTimeout(2500);
+  assert.deepEqual(await faces(page),[],'no WebGL surface on a phone');assert.deepEqual(errors,[]);await context.close();}
+ console.log('webgl surfaces: ok');
+}finally{await browser.close();await server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -2,9 +2,9 @@
  * the rim pulls what scrolls behind it towards the centre, a 3px frost, 1.5x saturation and a white
  * tint of 85%, two soft shadows (the library's own values). Without WebGL2, with glass turned off,
  * reduced transparency or forced colours, the CSS frost of the header stays. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl-20261211';
-import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl-20261211';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl-20261211';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl2-20261211';
+import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl2-20261211';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl2-20261211';
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 let card=null,host=null,failed=false,started=false;
 function wanted(){

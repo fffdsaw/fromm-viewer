@@ -120,7 +120,7 @@ try{
  await page.mouse.down();
  try{
   await page.mouse.move(range.x+range.width*.7,range.y+range.height/2,{steps:8});
-  // Held: the library's lens opens from 132x68 to 245x120 around the value and follows the drag.
+  // Held: the lens opens from the 63x39.7 resting knob to 122.5x60 (half the library's) around the value and follows the drag.
   const measured=await page.waitForFunction(()=>{
    const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace,s=face?.state();
    const fraction=(input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min));
@@ -128,7 +128,7 @@ try{
   },null,{timeout:4000});
   const geometry=await measured.jsonValue(),held=await page.locator('#glass-refraction + canvas').evaluate(silhouette);
   assert.ok(geometry.fraction>.64&&geometry.fraction<.76&&geometry.visible==='visible','the lens sits at the native value');
-  assert.ok(held.top<=restRange.top-6&&held.bottom>=restRange.bottom+6,'the held lens opens above and below the resting knob: '+JSON.stringify({restRange,held}));
+  assert.ok(held.top<=restRange.top-3&&held.bottom>=restRange.bottom+3,'the held lens opens above and below the resting knob: '+JSON.stringify({restRange,held}));
   if(out)await slider.locator('..').screenshot({path:path.join(out,'slider-droplet.png')});
   for(const end of [-1,1]){
    await page.mouse.move(end<0?range.x-4:range.x+range.width+4,range.y+range.height/2);
@@ -143,11 +143,12 @@ try{
   const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace;
   if(!face?.settled()||face.state().press!==0)return false;
   const rect=canvas.getBoundingClientRect(),track=input.parentElement.getBoundingClientRect();
-  // The resting knob (132 units wide) stays inside the track: its centre is kept 66 units from either end.
-  const unit=rect.height/300,inset=66*unit,x=track.left-rect.left+Math.min(track.width-inset,Math.max(inset,track.width*face.state().value)),y=track.top+track.height/2-rect.top;
+  // The resting knob (63 units wide, the switch knob's size) stays inside the track: its centre is kept 31.5 units from either end.
+  const unit=rect.height/300,inset=31.5*unit,x=track.left-rect.left+Math.min(track.width-inset,Math.max(inset,track.width*face.state().value)),y=track.top+track.height/2-rect.top;
   const d=canvas.getContext('2d').getImageData(Math.floor(x*canvas.width/rect.width),Math.floor(y*canvas.height/rect.height),1,1).data;
   return d[0]>=235&&d[1]>=235&&d[2]>=235&&d[3]===255;
- },null,{timeout:4000});
+ // (Software WebGL here draws every glass in the open dialog slowly; a GPU settles at once.)
+ },null,{timeout:15000});
  await page.emulateMedia({reducedMotion:'reduce'});
  await slider.press('Home');assert.equal(await slider.inputValue(),'0');
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');

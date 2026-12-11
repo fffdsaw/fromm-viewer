@@ -1,7 +1,7 @@
 /* App-owned full-strength optics for the pinned Meapri engine. The upstream
  * material model/worker and browser fallback remain; policy reductions do not.
  * Keep these overrides covered when upgrading vendor/meapri (MIT). */
-import {applyRailLens} from './web-rail-lens.js?v=continuous-lens-20261117';
+import {applyRailLens,railSpecularMap} from './web-rail-lens.js?v=liquid-look-20261211';
 const classes=new WeakMap();
 const regenerating=new WeakMap();
 export function materialOptions(settings){
@@ -53,6 +53,11 @@ export function createGlass(Engine,element,options){
    fallbackAfterBuild(generation){
     if(!this.isBuildCurrent(generation))return;
     this.filter?.destroy();this.filter=null;delete this.element.dataset.glassMaterial;this.applyFallback();
+   }
+   // The sidebar lens draws its own light: a grazing-angle rim and a warm inner glow.
+   specularMapUrl(){
+    if(!this.element.classList.contains('rail-lens-surface'))return super.specularMapUrl();
+    return railSpecularMap({width:this.currentWidth,height:this.currentHeight,radius:this.computedRadius(),intensity:this.profiledSpecularIntensity(),pixelRatio:window.devicePixelRatio||1});
    }
    effectiveRefraction(){return this.options.refraction;}
    profiledRefraction(){return this.options.refraction;}

@@ -19,7 +19,9 @@ export async function convexEdgeMap({width, height, radius, thickness, pixelRati
   const corner = Math.min(shortSide / 2, radius);
   const flatX = width / 2 - corner;
   const flatY = height / 2 - corner;
-  const highlightWidth = Math.min(1.6, band / 2);
+  // Liquid look (2026-12-11): a wider rim that brightens towards grazing angles,
+  // and a faint warm light gathered inside the lower half.
+  const highlightWidth = Math.min(3.2, Math.max(1.6, band / 2));
 
   for (let y = 0; y < rows; y++) {
     const dy = (y + 0.5) * totalHeight / rows - totalHeight / 2;
@@ -36,18 +38,29 @@ export async function convexEdgeMap({width, height, radius, thickness, pixelRati
       const oy = Math.max(qy, 0);
       const length = ox && oy ? Math.hypot(ox, oy) : ox + oy;
       const depth = corner - length - Math.min(Math.max(qx, qy), 0);
-      if (depth <= 0 || depth >= (specular ? highlightWidth : convexInterior ? Infinity : band)) continue;
+      if (depth <= 0 || depth >= (specular ? Infinity : convexInterior ? Infinity : band)) continue;
       const nx = (length ? ox / length : Number(qx > qy)) * Math.sign(dx);
       const ny = (length ? oy / length : Number(qy >= qx)) * Math.sign(dy);
       if (specular) {
         const facingLight = Math.max(0, -0.36 * nx - 0.93 * ny);
-        const falloff = (1 - depth / highlightWidth) ** 2;
-        data[index] = data[index + 1] = data[index + 2] = 255;
-        data[index + 3] = Math.min(160, 110 * intensity * falloff * (0.28 + 0.72 * facingLight ** 2));
+        const underLight = Math.max(0, 0.3 * nx + 0.95 * ny);
+        const falloff = depth < highlightWidth ? (1 - depth / highlightWidth) ** 2.2 : 0;
+        const rim = 120 * intensity * falloff * (0.3 + 0.7 * facingLight ** 2 + 0.3 * underLight ** 2);
+        const gx = dx / (width * 0.4), gy = (dy - height * 0.24) / (height * 0.32);
+        const warm = convexInterior ? 0 : 30 * intensity * Math.exp(-(gx * gx + gy * gy));
+        const alpha = Math.min(170, rim + warm);
+        if (alpha < 0.5) continue;
+        const share = warm / (rim + warm || 1);
+        data[index] = 255;
+        data[index + 1] = Math.round(255 - 26 * share);
+        data[index + 2] = Math.round(255 - 60 * share);
+        data[index + 3] = alpha;
       } else {
         // Sample inward along the surface normal. The slope joins the flat
         // centre and outer contour smoothly, with a neutral map on both sides.
-        const curve = depth < band ? Math.sin(Math.PI * depth / band) ** 2 : 0;
+        // Liquid look (2026-12-11): a thick rounded rim, strongest at the contour and easing inward.
+        // Its slope stays below 1 (with the RGB spread), so the sampling never folds back.
+        const curve = depth < band ? (1 - depth / band) ** 1.8 : 0;
         // On the result sheet the center has a shallow lens as well. Fade
         // it in through the bevel so both regions form one continuous map.
         const blend = convexInterior ? Math.min(1, depth / (band * 1.6)) : 0;

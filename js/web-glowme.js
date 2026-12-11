@@ -66,7 +66,13 @@
   // Liquid motion (user request, 2026-12-11): the lens stretches along its movement and springs back
   // with a small wobble when the pointer slows or stops. Position still follows the pointer directly.
   let stretch=0,stretchSpeed=0,stretchTarget=0,stretchFrame=0,lensPose=null,lastLens=null;
-  function poseRailLight(){if(lensPose)railLight.style.transform=`translate3d(${lensPose.left}px,${lensPose.top}px,0) scale(${1-.07*stretch},${1+.24*stretch})`;}
+  function poseRailLight(){
+    if(!lensPose)return;
+    // The stretch grows around the centre: over the artists, lift the lens so its stretched bottom stays inside the list.
+    const {left,size,limit}=lensPose,sy=1+.24*stretch;let {top}=lensPose;
+    if(limit!=null)top=Math.min(top,limit-size/2-size*sy/2);
+    railLight.style.transform=`translate3d(${left}px,${top}px,0) scale(${1-.07*stretch},${sy})`;
+  }
   function stepStretch(){
     stretchSpeed=(stretchSpeed+(stretchTarget-stretch)*.3)*.62;stretch=Math.max(-.35,Math.min(1,stretch+stretchSpeed));
     if(Math.abs(stretch)<.004&&Math.abs(stretchSpeed)<.004&&!stretchTarget){stretch=stretchSpeed=0;}
@@ -76,7 +82,7 @@
     stretchFrame=0;stretchTarget*=.35;if(stretchTarget<.02)stretchTarget=0;stepStretch();
     if(stretch||stretchSpeed||stretchTarget)stretchFrame=requestAnimationFrame(settleRailLight);
   }
-  function clearRailLight(){cancelAnimationFrame(lightFrame);lightFrame=0;lightPoint=null;cancelAnimationFrame(stretchFrame);stretchFrame=0;stretch=stretchSpeed=stretchTarget=0;lensPose=lastLens=null;nav.classList.remove('rail-pointer-tracking');sidebar.classList.remove('rail-lens-artists');railLight.dataset.phase='idle';delete railLight.dataset.target;}
+  function clearRailLight(){cancelAnimationFrame(lightFrame);lightFrame=0;lightPoint=null;cancelAnimationFrame(stretchFrame);stretchFrame=0;stretch=stretchSpeed=stretchTarget=0;poseRailLight();lensPose=lastLens=null;nav.classList.remove('rail-pointer-tracking');sidebar.classList.remove('rail-lens-artists');railLight.dataset.phase='idle';delete railLight.dataset.target;}
   // PC (user choice 가안, 2026-12-10): the same lens continues from the kinds down the artist list, always
   // the size of an artist row (width, and height too since user choice A, 2026-12-11), so it no longer grows
   // when it passes from a kind to an artist. Phones and tablets keep it on the kinds only, at the kind's size.
@@ -92,11 +98,11 @@
     const box=button.getBoundingClientRect(),parent=nav.getBoundingClientRect(),artist=button.matches('.room');
     const ref=lensOnArtists()&&[...sidebar.querySelectorAll('#rooms .room')].find(row=>row.offsetWidth)?.getBoundingClientRect()||box,size=ref.height;
     // Over the artists the lens stays inside the list's visible part (not over the account row below).
-    let centre=y;if(artist){const list=button.parentElement.getBoundingClientRect();centre=Math.min(centre,list.bottom-size/2);}
+    let centre=y,limit=null;if(artist){const list=button.parentElement.getBoundingClientRect();centre=Math.min(centre,list.bottom-size/2);limit=list.bottom-parent.top+nav.scrollTop;}
     const left=ref.left-parent.left+nav.scrollLeft,top=centre-parent.top+nav.scrollTop-size/2;
     // Follow the actual pointer once per input frame; only the stretch springs.
     const now=performance.now(),speed=lastLens?Math.abs(top-lastLens.top)/Math.max(8,now-lastLens.time):0;lastLens={top,time:now};
-    stretchTarget=Math.min(1,speed/1.6);lensPose={left,top};stepStretch();
+    stretchTarget=Math.min(1,speed/1.6);lensPose={left,top,size,limit};stepStretch();
     cancelAnimationFrame(stretchFrame);stretchFrame=requestAnimationFrame(settleRailLight);
     railLight.style.width=`${ref.width}px`;railLight.style.height=`${size}px`;
     railLight.style.setProperty('--rail-light-x',`${Math.max(0,Math.min(ref.width,x-ref.left))}px`);

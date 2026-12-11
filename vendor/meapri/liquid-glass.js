@@ -1,4 +1,4 @@
-import { convexEdgeMap } from './assets/convex-edge.js?v=liquid-look-20261211';
+import { convexEdgeMap } from './assets/convex-edge.js?v=liquid-fix-20261211';
 
 function Dt(s) {
   const e = qt(s);
@@ -214,7 +214,7 @@ function Gt() {
   try {
     k = new Worker(new URL(
       /* @vite-ignore */
-      "" + new URL("assets/MapWorker-tpM-Txsc.js?v=liquid-look-20261211", import.meta.url).href,
+      "" + new URL("assets/MapWorker-tpM-Txsc.js?v=liquid-fix-20261211", import.meta.url).href,
       import.meta.url
     ), {
       type: "module",

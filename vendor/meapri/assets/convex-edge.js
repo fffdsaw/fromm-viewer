@@ -57,10 +57,10 @@ export async function convexEdgeMap({width, height, radius, thickness, pixelRati
         data[index + 2] = Math.round(255 - 60 * share);
         data[index + 3] = alpha;
       } else {
-        // Sample inward along the surface normal. The slope joins the flat
-        // centre and outer contour smoothly, with a neutral map on both sides.
-        // Liquid look (2026-12-11): a thick rounded rim, strongest at the contour and easing inward.
-        // Its slope stays below 1 (with the RGB spread), so the sampling never folds back.
+        // Sample inward along the surface normal. Liquid look (2026-12-11): a thick rounded rim,
+        // strongest at the contour and easing to a neutral flat centre. The map steps from neutral
+        // to the full shift right at the contour; the element is clipped at its border radius there,
+        // so the step is never seen. Its slope stays below 1 (with the RGB spread), so the sampling never folds back.
         const curve = depth < band ? (1 - depth / band) ** 1.8 : 0;
         // On the result sheet the center has a shallow lens as well. Fade
         // it in through the bevel so both regions form one continuous map.

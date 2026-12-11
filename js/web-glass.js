@@ -1,11 +1,11 @@
-import {liquidMenu} from './web-morph-menu.js?v=liquid-look-20261211';
-import './web-clear-controls.js?v=liquid-look-20261211';
-import './web-glass-controls.js?v=liquid-look-20261211';
-import './web-glass-light.js?v=liquid-look-20261211';
-import {glassPC,glassPreferences,mountGlassSettings} from './web-glass-settings.js?v=liquid-look-20261211';
-import {createGlass,materialOptions} from './web-glass-material.js?v=liquid-look-20261211';
+import {liquidMenu} from './web-morph-menu.js?v=liquid-fix-20261211';
+import './web-clear-controls.js?v=liquid-fix-20261211';
+import './web-glass-controls.js?v=liquid-fix-20261211';
+import './web-glass-light.js?v=liquid-fix-20261211';
+import {glassPC,glassPreferences,mountGlassSettings} from './web-glass-settings.js?v=liquid-fix-20261211';
+import {createGlass,materialOptions} from './web-glass-material.js?v=liquid-fix-20261211';
 mountGlassSettings();window.addEventListener('load',mountGlassSettings,{once:true});
-import('./web-capsule-materialize.js?v=liquid-look-20261211').then(({createCapsuleMaterializer})=>{
+import('./web-capsule-materialize.js?v=liquid-fix-20261211').then(({createCapsuleMaterializer})=>{
  window.FrommCapsuleMaterializer=createCapsuleMaterializer;window.dispatchEvent(new Event('fromm-capsule-ready'));
 }).catch(()=>{});
 /* Visible mobile controls use the same material immediately, including while
@@ -35,7 +35,7 @@ function update(){
  const scene=enabled&&glassPC.matches?document.querySelector('#glassSettingsDialog[open] .glass-preview-scene'):null;
  const samples=scene?.checkVisibility()?[...scene.querySelectorAll('.glass-preview-menu,.glass-preview-card')]:[];
  if(!samples.length)releasePreview();
- if((targets.length||showSave||samples.length)&&!Engine){if(!loading&&!importFailed)loading=import('../vendor/meapri/liquid-glass.js?v=liquid-look-20261211').then(module=>{Engine=module.LiquidGlass;}).catch(()=>{importFailed=true;}).finally(()=>{loading=null;if(Engine)sync();});return;}
+ if((targets.length||showSave||samples.length)&&!Engine){if(!loading&&!importFailed)loading=import('../vendor/meapri/liquid-glass.js?v=liquid-fix-20261211').then(module=>{Engine=module.LiquidGlass;}).catch(()=>{importFailed=true;}).finally(()=>{loading=null;if(Engine)sync();});return;}
  if(showSave&&saveSettings!==preferences){
   saveSettings=preferences;
   saveDesktop=glassPC.matches;

@@ -86,6 +86,8 @@ export function mountGlassSwitch(canvas, { checked = false, trackWidth = 40, col
 
 // ---- RangeSlider (RangeSlider.tsx) --------------------------------------------------------------
 const R_TRACK = 32;
+// Fromm: the drawn line is 6 px at the page's 12 px track height (user choice, 2026-12-11); R_TRACK still sets the scale.
+const R_LINE = 16;
 const R_LENS = { w: 245, h: 120 };
 // Fromm: the knob at rest is the size of the switch knob (user choice, 2026-12-11); held, the lens is as before.
 const R_REST = { w: 63, h: 39.7 };
@@ -132,7 +134,7 @@ export function mountGlassRange(canvas, area, { fraction = 0, trackHeight = 12, 
     },
     draw(bg, _fg, tokens) {
       const c = colors?.() ?? {};
-      drawTrack(bg, { x: R_MARGIN.x * unit, y: R_MARGIN.top * unit, length: areaW, height: R_TRACK * unit, fillEnd: (R_MARGIN.x + sim.value.x * length()) * unit, track: c.track ?? tokens.track, accent: c.accent ?? tokens.accent });
+      drawTrack(bg, { x: R_MARGIN.x * unit, y: R_MARGIN.top * unit, length: areaW, height: R_LINE * unit, fillEnd: (R_MARGIN.x + sim.value.x * length()) * unit, track: c.track ?? tokens.track, accent: c.accent ?? tokens.accent });
       const { lens, x } = glassCenter();
       return { ...lens, x: R_MARGIN.x + x, y: R_MARGIN.top, stretchX: 1 + Math.abs(sim.stretch), stretchY: 1 - Math.abs(sim.stretch) * 0.45, shiftX: sim.stretch * -60, frostCenter: '#ffffff', frostEdge: '#e9ebef' };
     },

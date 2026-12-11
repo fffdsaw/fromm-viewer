@@ -12,7 +12,7 @@ export const CARD_DARK = { tintColor: '#282828', tint: 0.62, borderColor: '#ffff
 export const CARD_SHADOW = '0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08)';
 
 /** Mounts card glass on `host`. Returns { stop, stats } or null without WebGL2. */
-export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, optics = CARD_OPTICS, dark = CARD_DARK, skip = null, fill = null } = {}) {
+export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, optics = CARD_OPTICS, dark = CARD_DARK, skip = null, fill = null, still = false } = {}) {
   const engine = getGlassEngine();
   if (!engine) return null;
   const canvas = document.createElement('canvas');
@@ -99,7 +99,9 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
             // waits for 48ms since the last one (scroll and resize still retake at once).
             const soon = page.stale && key === page.key && now - page.at < 48;
             if (soon && !page.timer) page.timer = setTimeout(() => { page.timer = 0; view.dirty = true; engine.wake(); }, 48 - (now - page.at));
-            const again = !soon && (page.stale || key !== page.key || now - page.at > (live ? 12 : 120));
+            // Fromm `still`: a panel over the page takes a new picture only when something under it changed,
+            // it moved or the page scrolled (no retake every 120ms while the pointer lights it).
+            const again = !soon && (page.stale || key !== page.key || !still && now - page.at > (live ? 12 : 120));
             if (again) {
               const t0 = performance.now();
               page.stale = false; page.key = key; page.at = now;

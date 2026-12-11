@@ -143,11 +143,12 @@ try{
   const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace;
   if(!face?.settled()||face.state().press!==0)return false;
   const rect=canvas.getBoundingClientRect(),track=input.parentElement.getBoundingClientRect();
-  // The resting knob (132 units wide) stays inside the track: its centre is kept 66 units from either end.
-  const unit=rect.height/300,inset=66*unit,x=track.left-rect.left+Math.min(track.width-inset,Math.max(inset,track.width*face.state().value)),y=track.top+track.height/2-rect.top;
+  // The resting knob (63 units wide, the switch knob's size) stays inside the track: its centre is kept 31.5 units from either end.
+  const unit=rect.height/300,inset=31.5*unit,x=track.left-rect.left+Math.min(track.width-inset,Math.max(inset,track.width*face.state().value)),y=track.top+track.height/2-rect.top;
   const d=canvas.getContext('2d').getImageData(Math.floor(x*canvas.width/rect.width),Math.floor(y*canvas.height/rect.height),1,1).data;
   return d[0]>=235&&d[1]>=235&&d[2]>=235&&d[3]===255;
- },null,{timeout:4000});
+ // (Software WebGL here draws every glass in the open dialog slowly; a GPU settles at once.)
+ },null,{timeout:15000});
  await page.emulateMedia({reducedMotion:'reduce'});
  await slider.press('Home');assert.equal(await slider.inputValue(),'0');
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');

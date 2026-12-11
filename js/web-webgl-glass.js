@@ -32,7 +32,7 @@ function look(kind){
  if(kind==='panel'||kind==='sheet'){
   const sheet=kind==='sheet';
   return {
-   tint:Math.max(.15,Math.min(.97,(sheet?.86:.6)+bright*(sheet?.5:1))),blur:(sheet?14:2.5)+p.blur*1.5,
+   still:true,tint:Math.max(.15,Math.min(.97,(sheet?.86:.6)+bright*(sheet?.5:1))),blur:(sheet?14:2.5)+p.blur*1.5,
    optics:{...CARD_OPTICS,bendMode:sheet?'radial':'edge',refraction:(sheet?1:1.2)*bend,bevel:thick,dispersion:sheet?0:.6*fringe,saturation:1.5*sat,light:shine/30},
   };
  }
@@ -75,7 +75,7 @@ function mount(el,kind){
  }catch{glass=null;}
  if(!glass){unstyle();failed=true;return null;}
  const face={
-  element:el,kind,filter:true,usesFallback:false,suspended:false,destroyed:false,resolved:Object.freeze({usesFallback:false}),
+  element:el,kind,get stats(){return glass.stats?{...glass.stats}:null;},filter:true,usesFallback:false,suspended:false,destroyed:false,resolved:Object.freeze({usesFallback:false}),
   update(){if(!face.destroyed)glass.update(look(kind));},
   destroy(){if(face.destroyed)return;face.destroyed=true;glass.stop();unstyle();},
   suspend(){face.suspended=true;glass.view.visible=false;},
@@ -132,4 +132,4 @@ new MutationObserver(records=>{
  }
 }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','open','hidden']});
 schedule();
-window.FrommWebglGlass=Object.freeze({get own(){return [...own.values()].map(f=>f.kind);},get ready(){return webglReady();}});
+window.FrommWebglGlass=Object.freeze({get own(){return [...own.values()].map(f=>f.kind);},get ready(){return webglReady();},get stats(){return [...own.values()].map(f=>({kind:f.kind,...f.stats}));}});

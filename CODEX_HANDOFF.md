@@ -8,9 +8,19 @@
 - 확장프로그램 1.1.0 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
-- 최근 병합: PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
+- 최근 병합: PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), 그 전 PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 진행 중: PC 리퀴드 글라스 느낌 (브랜치 `claude/lucid-keller-1ce1mk`, PR 없음, 사용자 테스트 대기)
+## 진행 중: 리퀴드 글라스 리뷰 후속 수정 (브랜치 `claude/lucid-keller-1ce1mk`, PR 없음, 병합 전)
+
+- 코드 리뷰(엑스트라 수준) 지적 중 화면 의도를 바꾸지 않는 것만 고침:
+  - `test/rail-lens-refraction.browser.cjs`: 주석 안에 들어가 실행되지 않던 "세 배율 되돌리기" 줄을 살림. 되돌린 값이 원래 세 배율과 같은지 확인. 마지막 PASS 문구도 새 동작으로.
+  - `js/web-glowme.js`: 아티스트 목록 맨 아래에서 렌즈가 늘어날 때, 늘어난 아래 끝이 목록 밖(계정 줄)으로 나가지 않게 위로 올림(`lensPose.limit`). 사이드바 밖으로 나가면 늘어난 모양을 `scale(1, 1)`로 되돌림(테마 변경 때 유리 크기를 잘못 재던 문제).
+  - `js/web-artist-folder-switch.js`: 설정 창이 닫힐 때 슬라이더의 늘어남 값도 초기화(다시 열고 누를 때 출렁이던 문제).
+  - `vendor/meapri/assets/convex-edge.js`: 실제 곡선과 맞지 않던 주석 정정(동작 변화 없음).
+  - 버전 꼬리표 `liquid-look-20261211` → `liquid-fix-20261211`.
+- 사용자가 써 보고 정하기로 한 것(손대지 않음): 카드가 열려 줄 높이가 바뀔 때 렌즈가 출렁임, 슬라이더 RGB 갈라짐이 가로라 안 보임, 스위치 가장자리 살구색 선, 따뜻한 빛이 세로 메뉴·설정 미리보기 카드에도 들어감.
+
+## 최근 병합: PC 리퀴드 글라스 느낌 (PR #206, 병합 커밋 dc084fa, 배포 확인)
 
 - 배경: 사용자가 WebGL 유리 라이브러리(liquidglass.onemorethink.dev, React·Tailwind·WebGL2, 페이지를 직접 다시 그려 굴절)를 보고 "제일 리퀴드 글라스에 가깝다"고 함. 우리 사이트(빌드 도구 없음, 사진이 많은 목록)에는 엔진 교체 대신 지금 엔진(Meapri SVG 굴절)에 보이는 방식만 가져오기로 함. 사용자 지시: "옛날에 정한 거 무시하고 일단 해봐", 카드(헤더 가장자리가 뒤를 휘게 하기)와 유리 밖 주변 색 비추기는 제외. 사용자가 직접 테스트한 뒤 다시 말하기로 함.
 - 사이드바 렌즈(`js/web-rail-lens.js`): 렌즈 전체가 유리(예전엔 가장자리 띠만, CSS mask 해제). 두께 있는 테두리가 안쪽으로 휨(`RAIL_LENS.rimShift` 6px, 곡선 지수 1.8), 가운데 1.08배 확대(`magnify`), 빛 그림 `railSpecularMap`(비스듬할수록 밝은 테두리, 위 왼쪽에서 오는 빛, 아래쪽 옅은 따뜻한 빛), 밑그림자(`css/glowme.css` 끝). 예전의 "멈추면 가운데 깨끗" 동작(`--rail-crossing`)은 없앰. 색수차는 사이드바 고정값 88→18(확대된 글자가 무지개로 번지지 않게).
@@ -21,7 +31,7 @@
 - 테스트 바뀐 기대값(예전 결정을 확인하던 것): 렌즈가 늘어나지 않음 → 늘어남은 제한(1.3배 미만)·멈추면 원래 크기로, 가운데 글자 그대로 → 확대됨, 사이드바 색수차 값, 조절 막대 렌즈 크기(테두리 위치 16~18→22~24), 렌즈 크기는 멈춘 뒤 측정. `rail-lens-refraction`의 "RGB 갈라짐 픽셀" 검사는 1배 화면에서 잡히지 않는 옅은 갈라짐이라 세 배율이 다른지로 확인.
 - 결과(이 환경, Node 22.23.5 · Playwright 1.63.0 · Chromium): 유닛 350 통과·0 실패. 유리·사이드바 화면 테스트 32개 통과(`rail-lens-refraction`, `rail-glyph-lens`, `rail-lens-spinner`, `glass-controls`, `glass-controls-clear`, `menu-settings-queue`, `media-action-dock`, `conversation-header-rail`, `glass-settings`, `glass-settings-startup`, `artist-folder-settings`, `liquid-glass-convex`, `header-glass`, `glass-light`, `capsule-materialize`, `capsule-states`, `live-optics-settings`, `glass-scroll-reuse`, `rail-startup`, `rail-focus`, `pc-layout`, `glowme-phase3`, `unified-actions`, `small-player-layout` 등). `artist-folder-settings`는 한 번 123줄(알려진 시간 민감 단계)에서 시간 초과, 다시 두 번 통과.
 
-## 최근 병합: PC 렌즈 높이 하나로 (브랜치 `claude/lucid-keller-1ce1mk`, PR #205, 병합 커밋 339309f, 배포 확인)
+## 그 전 병합: PC 렌즈 높이 하나로 (브랜치 `claude/lucid-keller-1ce1mk`, PR #205, 병합 커밋 339309f, 배포 확인)
 
 - 사용자 보고(남은 한계 2번): 렌즈 높이가 가리킨 줄을 따라가서, 탭(36px)에서 아티스트(40px)로 넘어갈 때 렌즈가 살짝 커졌습니다.
 - 시안 A(아티스트 줄 높이 40px)·B(탭 줄 높이 36px)를 보여드렸고 사용자가 A를 골랐습니다. B는 36px 렌즈 안에 32px 프로필 사진이 위아래 2px만 남아 답답해 보였습니다.

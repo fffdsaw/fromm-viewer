@@ -1,4 +1,4 @@
-import {mountLiquidGlassSwitch,mountLiquidGlassRange} from './web-artist-folder-switch.js?v=liquid-look-20261211';
+import {mountLiquidGlassSwitch,mountLiquidGlassRange} from './web-artist-folder-switch.js?v=liquid-fix-20261211';
 /* PC material preferences. Values only; no account or media data is stored. */
 export const GLASS_KEY='fromm.pcGlass.v1';
 export const glassPC=matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');

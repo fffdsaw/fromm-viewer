@@ -25,8 +25,10 @@ async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{con
   await page.waitForTimeout(180);assert.deepEqual(await lens.boundingBox(),pose,'a stopped pointer leaves the lens at rest');assert.equal(await selected.evaluate(el=>getComputedStyle(el).backgroundColor),base,'selected marker remains');
   const maps=page.locator('#'+id+' feDisplacementMap'),scales=await maps.evaluateAll(es=>es.map(e=>Number(e.getAttribute('scale'))));assert.equal(scales.length,3);assert.ok(scales[0]<scales[1]&&scales[1]<scales[2]);assert.equal(scales[1],160,'menu uses the fixed screenshot preset');assert.equal(await page.locator('#'+id+' [data-rail-neutral]').count(),1,'continuous normalized field is installed');
   const clip=label,optical=await page.screenshot({clip});await maps.evaluateAll(es=>es.forEach(e=>e.setAttribute('scale','0')));await page.waitForTimeout(60);const plain=await page.screenshot({clip});const difference=await pixelDifference(page,optical,plain);assert.ok(difference.count>30&&difference.rows>=5,JSON.stringify({theme,difference})+' continuous refraction spans more than a thin two-pixel cut');
-  await maps.evaluateAll((es,value)=>es.forEach(e=>e.setAttribute('scale',String(value))),scales[1]);await page.waitForTimeout(60);// Liquid look (2026-12-11): a light RGB split (the three scales differ, checked above) that stays below
-  // what a 1x screenshot of the label resolves, so magnified labels stay readable.await maps.evaluateAll((es,values)=>es.forEach((e,i)=>e.setAttribute('scale',String(values[i]))),scales);
+  // Liquid look (2026-12-11): a light RGB split (the three scales differ, checked above) that stays below
+  // what a 1x screenshot of the label resolves, so magnified labels stay readable. Put the real scales back.
+  await maps.evaluateAll((es,values)=>es.forEach((e,i)=>e.setAttribute('scale',String(values[i]))),scales);await page.waitForTimeout(60);
+  assert.deepEqual(await maps.evaluateAll(es=>es.map(e=>Number(e.getAttribute('scale')))),scales,'the RGB split is restored after the plain capture');
   if(process.env.RAIL_REFRACTION_DIR){fs.mkdirSync(process.env.RAIL_REFRACTION_DIR,{recursive:true});await page.screenshot({path:process.env.RAIL_REFRACTION_DIR+'/glyph-'+theme+'.png',clip:{x:0,y:55,width:280,height:180}});}
   if(theme==='glow'){
    for(const value of [80,0,34]){
@@ -45,5 +47,5 @@ async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{con
  }
  await page.mouse.move(800,500);assert.equal(await page.locator('.glowme-nav').evaluate(el=>el.classList.contains('rail-pointer-tracking')),false);
  await revealRail(page);await page.emulateMedia({reducedMotion:'reduce'});await all.hover();assert.equal(await lens.isVisible(),false);await page.emulateMedia({reducedMotion:'no-preference'});await page.emulateMedia({forcedColors:'active'});assert.equal(await lens.isVisible(),false);
- assert.deepEqual(errors,[]);await context.close();console.log('Three themes: direct pointer optics, no spring/stretch/settling, actual glyph refraction/RGB separation, retained selection, one reused lens, routes/accessibility PASS');
+ assert.deepEqual(errors,[]);await context.close();console.log('Three themes: direct pointer optics, bounded stretch that settles, actual glyph refraction with an RGB split, retained selection, one reused lens, routes/accessibility PASS');
 }finally{await browser.close();await server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

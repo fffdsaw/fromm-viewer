@@ -1,8 +1,8 @@
 /* Capsule-only adapter. Meapri MIT API + demo references: vendor/meapri/README.md. */
-import {glassPreferences} from './web-glass-settings.js?v=liquid-look-20261211';
-import {createGlass,materialOptions} from './web-glass-material.js?v=liquid-look-20261211';
+import {glassPreferences} from './web-glass-settings.js?v=liquid-fix-20261211';
+import {createGlass,materialOptions} from './web-glass-material.js?v=liquid-fix-20261211';
 let engineModule;
-const loadEngine=()=>engineModule||(engineModule=import('../vendor/meapri/liquid-glass.js?v=liquid-look-20261211'));
+const loadEngine=()=>engineModule||(engineModule=import('../vendor/meapri/liquid-glass.js?v=liquid-fix-20261211'));
 export function createCapsuleMaterializer(element,onHidden,onResume,options={}){
  if(options.axis==='x')return createHorizontalCapsule(element,onHidden,onResume,options.from);
  // Header Save is now a native transparent control, with no optical entrance.

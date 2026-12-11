@@ -310,6 +310,8 @@ export function mountLiquidGlassRange(input) {
             stop();
             cancelAnimationFrame(frame);
             frame = lastTime = growth = 0;
+            stretch = stretchSpeed = stretchTarget = 0;
+            lastValue = null;
             return;
         }
         gutter = (width - range.getBoundingClientRect().width) / 2;

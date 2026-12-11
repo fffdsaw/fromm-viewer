@@ -9,7 +9,7 @@ const edgeLight=()=>Object.assign(document.createElement('span'),{className:'gla
 const controls='.card-download,.replay-download,.chat-media-download,.chat-audio-play:not(.small-player-button),.chat-sound-download,.replay-play,#conversationNew,#chatToolsBtn,#chatMatchPrev,#chatMatchNext,#tokenLifeWrap,#scanBtn,#logoutMiniBtn,#channelRefresh,#scrollTopBtn,#sortBtn,#selectAllBtn,#saveSelectedBtn,#clearSelectionBtn,.live-mini-btn,.replay-page-back,.replay-page-download,#glassSettingsBtn,.glass-switch-thumb:not(#glassSettingsDialog *),.glass-preview-lens';
 // The PC card marks the current artist with a plain filled row, like the current kind: no lens there.
 const selected=':root.sidebar-open:not(.pc-layout) #rooms .room.active';
-const sidebarPreset=Object.freeze({refraction:80,thickness:60,blur:0,saturation:80,chromatic:12,opacity:60,specular:28});
+const sidebarPreset=Object.freeze({refraction:80,thickness:60,blur:0,saturation:80,chromatic:18,opacity:60,specular:28});
 // Scroll-to-top keeps its clear native look elsewhere, but on PC it takes a
 // gentle engine lens: half the user's refraction so photos and videos passing
 // under it bend only a little, with a moderate fixed chromatic fringe.

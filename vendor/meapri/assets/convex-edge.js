@@ -2,9 +2,10 @@
 export async function convexEdgeMap({width, height, radius, thickness, pixelRatio, intensity, convexInterior}, specular = false) {
   const shortSide = Math.min(width, height);
   const band = Math.min(shortSide * 0.30, Math.max(2, thickness * 0.48), 24);
-  // The maximum shift stays below band / π, including the RGB spread. The
-  // sampling coordinates therefore keep their order through the entire bevel.
-  const peakShift = band * 0.23;
+  // Liquid look (2026-12-11): the rim profile (1 - depth / band) ** 1.8 is steepest at the
+  // contour, where its slope is 1.8 * peakShift / band. With the RGB spread (x1.35) that
+  // stays below 1, so the sampling coordinates keep their order through the entire bevel.
+  const peakShift = band * 0.36;
   const padding = specular ? 0 : Math.ceil(18 + peakShift * 1.35);
   const totalWidth = width + 2 * padding;
   const totalHeight = height + 2 * padding;

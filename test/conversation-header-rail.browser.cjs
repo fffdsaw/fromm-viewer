@@ -19,8 +19,9 @@ const {serve,open,revealRail}=require('./helpers/phase3-fixture.cjs');
   assert.equal(await page.locator('[data-glow-nav="all"]').getAttribute('aria-current'),'page','pointer decoration must not select a route');
   // One lens from the kinds down the artist list (user choice 가안, 2026-12-10): always an artist row wide; on an
   // artist it is the only hover mark; across the line between them it keeps going; artists show no hover name tag.
-  const lens=()=>page.evaluate(()=>{const l=document.querySelector('.rail-pointer-light'),r=l.getBoundingClientRect(),row=document.querySelector('#rooms .room').getBoundingClientRect();
-   return{on:document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'),target:l.dataset.target,x:Math.round(r.left-row.left),w:Math.round(r.width-row.width),top:r.top,h:r.height,artists:document.querySelector('#sidebar').classList.contains('rail-lens-artists')};});
+  // Liquid look (2026-12-11): the lens stretches while it moves; measure it once it rests.
+  const lens=async()=>{await page.waitForFunction(()=>/scale\(1, 1\)/.test(document.querySelector('.rail-pointer-light').style.transform));return page.evaluate(()=>{const l=document.querySelector('.rail-pointer-light'),r=l.getBoundingClientRect(),row=document.querySelector('#rooms .room').getBoundingClientRect();
+   return{on:document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'),target:l.dataset.target,x:Math.round(r.left-row.left),w:Math.round(r.width-row.width),top:r.top,h:r.height,artists:document.querySelector('#sidebar').classList.contains('rail-lens-artists')};});};
   // User choice A (2026-12-11): the height is an artist row's too, so the lens keeps one size from the kinds to the artists.
   const tabLens=await lens(),rowHeight=await page.evaluate(()=>document.querySelector('#rooms .room').getBoundingClientRect().height),kindHeight=box.height;
   assert.deepEqual([tabLens.on,tabLens.x,tabLens.w,tabLens.artists,Math.abs(tabLens.h-rowHeight)<.1],[true,0,0,false,true],'on a kind the lens is an artist row wide and high '+JSON.stringify({tabLens,rowHeight,kindHeight}));

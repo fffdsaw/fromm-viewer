@@ -31,11 +31,11 @@ function capsuleDepth(x, y, halfWidth, radius) {
 function lensShadow(context, cx, cy, width, height, strength, fill, room = Infinity) {
     if (strength <= 0) return;
     const { a: scale } = context.getTransform();
-    const blur = Math.max(1, Math.min(height * 0.36, room * 0.45));
+    const blur = Math.max(1, Math.min(height * 0.2, room * 0.45));
     context.save();
     context.shadowColor = `rgba(0, 0, 0, ${0.2 * strength})`;
     context.shadowBlur = blur * scale;
-    context.shadowOffsetY = Math.min(height * 0.08, blur * 0.4) * scale;
+    context.shadowOffsetY = Math.min(height * 0.06, blur * 0.4) * scale;
     capsule(context, cx - width / 2, cy, width, height, fill);
     context.restore();
 }
@@ -151,7 +151,7 @@ export function mountLiquidGlassSwitch(button, { input, onToggle, effectsEnabled
       output.clearRect(0, 0, designWidth, designHeight);
       capsule(output, track.x, track.cy, track.width, track.height, `rgb(${railColor.join(',')})`);
       if (optical) {
-        lensShadow(output, left + width / 2, cy, width, height, 1 - .55 * clarity, `rgb(${theme.thumb.join(',')})`, (designHeight - height) / 2);
+        lensShadow(output, left + width / 2, cy, width, height, 1 - clarity, `rgb(${theme.thumb.join(',')})`, (designHeight - height) / 2);
         paintLens(output, { cx: left + width / 2, cy, width, height, clarity }, theme, (x, y, aa) => {
           const depth = capsuleDepth(x - designWidth / 2, y - track.cy, track.width / 2, track.height / 2);
           return [...railColor, smooth(-aa, aa, depth)];

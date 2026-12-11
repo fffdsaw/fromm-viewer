@@ -16,10 +16,17 @@
 - 라이브러리(github.com/bilalgursen/liquid-glass, MIT) 코드를 `vendor/liquid-glass-webgl/`에 넣음(README 참고).
   - PC 머리 막대: `js/web-card-glass.js` → `mountCardGlass`. 준비되면 `data-glass-ready`, CSS 막대 서리(`::after`)는 투명으로(`css/glowme.css` 끝, `:root:root`로 테마 규칙보다 우선), 그림자는 라이브러리 카드 두 겹.
   - 설정 창 스위치·조절 막대: `js/web-artist-folder-switch.js`를 라이브러리 Switch/RangeSlider로 다시 씀(예전 2D 그리기 삭제). 끌어서 켜기는 옮기지 않음(클릭·누름만).
-  - 꺼지는 조건: 유리 끔, 투명도 줄이기·고대비, 모바일, WebGL2 없음, IntersectionObserver 없음, `localStorage['fromm.webglGlass.v1']==='off'`(되돌리기 스위치).
+  - 켜지는 조건: 브라우저가 WebGL을 그래픽카드로 그릴 때만(`js/web-webgl-glass-gate.js`, `failIfMajorPerformanceCaveat`·렌더러 이름). 그래픽카드 없이 소프트웨어로 그리면(SwiftShader 등, 유리 한 장면 100ms 이상) CSS 유리 그대로.
+  - 꺼지는 조건: 유리 끔, 투명도 줄이기·고대비, 모바일, 소프트웨어 WebGL, IntersectionObserver 없음, `localStorage['fromm.webglGlass.v1']==='off'`(되돌리기 스위치). `'on'`이면 소프트웨어여도 강제로 켬(테스트용).
+  - 머리 막대 유리는 페이지가 다 뜬 뒤 한가할 때(requestIdleCallback) 켬. 캔버스 크기는 CSS가 막대 크기를 바로 따라가게 함(창 크기 바꿀 때 한 프레임 가로 넘침 방지).
+  - 유리 꺼짐·GPU 없음일 때 대화 저장·재생목록 자동재생 스위치는 CSS 스위치(`css/settings-panel.css`, 예전엔 맨 체크박스가 될 뻔함).
+  - 머리 막대가 라이브러리 카드처럼 흰 유리라 테마 색이 머리 막대에 거의 안 묻음.
   - Tabs(사이드바 렌즈)는 아직 안 바꿈: 라이브러리 렌즈는 "선택이 바뀔 때 이동"이고 우리 렌즈는 "마우스를 따라감"이라 사용자에게 먼저 물어보기로 함.
 - 테스트: `header-glass`, `glass-settings`는 되돌리기 스위치를 켜고 CSS 막대를 그대로 확인. 새 `test/card-glass.browser.cjs`가 WebGL 막대 확인. `artist-folder-settings`·`live-optics-settings`는 새 얼굴(캔버스 `glassFace.state()/settled()`)로 다시 씀. `glass-controls`는 기준 모습을 얼굴이 멈춘 뒤에 잼(소프트웨어 WebGL이 느려 420ms 안에 안 멈춤).
-- 버전 꼬리표 전체 `webgl-20261211`.
+- 테스트 더: GPU가 없는 이 환경·GitHub 러너에서는 기본이 CSS 유리. WebGL 모습을 보는 테스트(`card-glass`, `artist-folder-settings`, `video-playlist`)는 `'on'`으로 강제. 프레임 시간을 재는 `glowme-search-dock`, `search-calendar-panel`은 `'off'`. `glowme-phase3-navigation`은 타임라인 높이가 멈춘 뒤 시작.
+- index.html은 줄바꿈이 CRLF/LF 섞여 있음: 파이썬 텍스트 모드로 고치면 전부 LF로 바뀌어 소스 비교 유닛 테스트 3개가 깨짐. 바이트로 고칠 것.
+- 이 환경에서 main도 실패하는 화면 테스트: `channel-photos`, `votes`(저장 파일 이름 `download`).
+- 버전 꼬리표 전체 `webgl-20261211`(`css/settings-panel.css` 포함).
 
 ## 최근 병합: 리퀴드 글라스 리뷰 후속 수정 (PR #207, 병합 커밋 2e4be30, 배포 확인, 사용자 테스트 대기)
 

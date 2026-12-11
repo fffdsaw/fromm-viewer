@@ -7,7 +7,7 @@ const byName=['다른 그룹 가수','박지원','송하영','아린','쩡이 �
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
  for(const width of [1440]){
-  const webgl={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{try{localStorage.setItem('fromm.webglGlass.v1','on');}catch{}});return c;}}; // the library's WebGL switch, as with a GPU
+  const webgl={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{try{localStorage.setItem('fromm.webglGlass.v1','controls');}catch{}});return c;}}; // the library's WebGL switch, as with a GPU
   const {page,context,errors}=await open(webgl,server.url,{width});
   // Names only: the unread badge (aria-hidden, "0" while hidden) may be added by its own sync at any time.
   const sidebar=()=>page.locator('#rooms .room').evaluateAll(list=>list.map(b=>{const copy=b.cloneNode(true);copy.querySelector('.rail-unread')?.remove();return copy.textContent;}));

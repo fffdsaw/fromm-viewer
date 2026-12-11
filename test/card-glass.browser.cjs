@@ -17,8 +17,9 @@ try{
  const software=await open(browser,server.url,{width:1440,height:900});await software.page.waitForTimeout(2500);
  const soft=await look(software.page);assert.equal(soft.canvas,false,'software WebGL keeps the CSS bar');assert.notEqual(soft.fill,'rgba(0, 0, 0, 0)');
  assert.deepEqual(software.errors,[]);await software.context.close();
- // fromm.webglGlass.v1 = on forces the WebGL glass, as a GPU would.
- const forced={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>localStorage.setItem('fromm.webglGlass.v1','on'));return c;}};
+ // fromm.webglGlass.v1 = controls forces the WebGL bar, as a GPU would (the other WebGL surfaces stay off:
+ // software WebGL here is slow with all of them; test/webgl-surfaces.browser.cjs covers those).
+ const forced={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>localStorage.setItem('fromm.webglGlass.v1','controls'));return c;}};
  const {page,context,errors}=await open(forced,server.url,{width:1440,height:900});
  await ready(page);
  let on=await look(page);

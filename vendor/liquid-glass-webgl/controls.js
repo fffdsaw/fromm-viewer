@@ -88,12 +88,12 @@ export function mountGlassSwitch(canvas, { checked = false, trackWidth = 40, col
 const R_TRACK = 32;
 // Fromm: the drawn line is 6 px at the page's 12 px track height (user choice, 2026-12-11); R_TRACK still sets the scale.
 const R_LINE = 16;
-// Fromm: held, the lens is half the library's 245x120 (user choice, 2026-12-11); its bend, corner and rim
-// scale with it so the smaller lens does not over-bend the line at its edges.
-const R_PRESS_SCALE = 0.5;
-const R_LENS = { w: 245 * R_PRESS_SCALE, h: 120 * R_PRESS_SCALE };
-// Fromm: the knob at rest is the size of the switch knob (user choice, 2026-12-11).
-const R_REST = { w: 63, h: 39.7 };
+// Fromm: Apple's slider at the page's scale (user choice, 2026-12-11; 1 unit = 0.375 px): a 38x24 px knob
+// at rest that grows 1.5x into a 57x36 px clear lens while held. The lens's bend, corner and rim scale with
+// its height against the library's 120 so it does not over-bend the line at its edges.
+const R_REST = { w: 101.3, h: 64 };
+const R_LENS = { w: 152, h: 96 };
+const R_PRESS_SCALE = R_LENS.h / 120;
 const R_PRESS_LEAD = 22;
 const R_MARGIN = { x: 80, top: 80, bottom: 220 };
 

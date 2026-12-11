@@ -21,7 +21,8 @@ const PANEL='.save-result-card,.morph-menu-skin,.glass-preview-menu,.glass-previ
 const CARD_BUTTONS='.card-download,.replay-download,.replay-play,.chat-media-download,.chat-sound-download,.chat-audio-play,.dl,.vote-image-save,.small-player-button,.glass-switch-thumb';
 const dark=()=>document.documentElement.dataset.frommTheme==='classic';
 let failed=false;
-export function webglReady(){return !failed&&glassPC.matches&&webglGlassAllowed()&&!opaque.matches&&!contrast.matches;}
+const controlsOnly=()=>{try{return localStorage.getItem('fromm.webglGlass.v1')==='controls';}catch{return false;}};
+export function webglReady(){return !failed&&glassPC.matches&&webglGlassAllowed()&&!controlsOnly()&&!opaque.matches&&!contrast.matches;}
 
 // What the sliders do (defaults: 굴절 34, 두께 28, 흐림 0, 채도 100, 색수차 0, 밝기 28, 광택 0).
 // At the defaults each kind looks as in the approved mock-up; 색수차 0 keeps that fringe and 100

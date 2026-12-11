@@ -17,7 +17,7 @@ const settle=(page,selector)=>page.waitForFunction(selector=>document.querySelec
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
  const wrapper={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{
-  localStorage.setItem('fromm.webglGlass.v1','on'); // the library's WebGL switches and sliders, as with a GPU
+  localStorage.setItem('fromm.webglGlass.v1','controls'); // the library's WebGL switches and sliders, as with a GPU (not the large settings sheet: software WebGL takes most of a second a frame for it)
   window.folderPath=['Pictures'];window.denyFolder=false;
   window.showDirectoryPicker=async()=>{let dir=await navigator.storage.getDirectory();for(const part of folderPath)dir=await dir.getDirectoryHandle(part,{create:true});return dir;};
   FileSystemHandle.prototype.requestPermission=async()=>denyFolder?'denied':'granted';
@@ -120,7 +120,7 @@ try{
  await page.mouse.down();
  try{
   await page.mouse.move(range.x+range.width*.7,range.y+range.height/2,{steps:8});
-  // Held: the lens opens from the 63x39.7 resting knob to 122.5x60 (half the library's) around the value and follows the drag.
+  // Held: the lens opens from the 101.3x64 resting knob to 152x96 (Apple's 1.5x) around the value and follows the drag.
   const measured=await page.waitForFunction(()=>{
    const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace,s=face?.state();
    const fraction=(input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min));
@@ -141,14 +141,15 @@ try{
  // Released: the lens settles back into the white resting knob at the value.
  await page.waitForFunction(()=>{
   const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace;
+  window.__knobProbe={settled:face?.settled(),state:face?.state(),value:input.value};
   if(!face?.settled()||face.state().press!==0)return false;
   const rect=canvas.getBoundingClientRect(),track=input.parentElement.getBoundingClientRect();
-  // The resting knob (63 units wide, the switch knob's size) stays inside the track: its centre is kept 31.5 units from either end.
-  const unit=rect.height/300,inset=31.5*unit,x=track.left-rect.left+Math.min(track.width-inset,Math.max(inset,track.width*face.state().value)),y=track.top+track.height/2-rect.top;
+  // The resting knob (101.3 units wide, Apple's 38 px at this scale) stays inside the track: its centre is kept 50.65 units from either end.
+  const unit=rect.height/300,inset=50.65*unit,x=track.left-rect.left+Math.min(track.width-inset,Math.max(inset,track.width*face.state().value)),y=track.top+track.height/2-rect.top;
   const d=canvas.getContext('2d').getImageData(Math.floor(x*canvas.width/rect.width),Math.floor(y*canvas.height/rect.height),1,1).data;
-  return d[0]>=235&&d[1]>=235&&d[2]>=235&&d[3]===255;
+  window.__knobProbe.pixel=[...d];window.__knobProbe.at=[x,y,rect.width,rect.height,track.width,track.height];return d[0]>=235&&d[1]>=235&&d[2]>=235&&d[3]===255;
  // (Software WebGL here draws every glass in the open dialog slowly; a GPU settles at once.)
- },null,{timeout:15000});
+ },null,{timeout:15000}).catch(async error=>{console.error('released knob probe',JSON.stringify(await page.evaluate(()=>window.__knobProbe)));await page.waitForTimeout(500);console.error('half a second later',JSON.stringify(await page.evaluate(()=>document.querySelector('#glass-refraction + canvas').glassFace?.state())),'page errors',JSON.stringify(errors));throw error;});
  await page.emulateMedia({reducedMotion:'reduce'});
  await slider.press('Home');assert.equal(await slider.inputValue(),'0');
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');

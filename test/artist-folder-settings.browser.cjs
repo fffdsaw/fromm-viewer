@@ -120,7 +120,7 @@ try{
  await page.mouse.down();
  try{
   await page.mouse.move(range.x+range.width*.7,range.y+range.height/2,{steps:8});
-  // Held: the library's lens opens from 132x68 to 245x120 around the value and follows the drag.
+  // Held: the lens opens from the 63x39.7 resting knob to 122.5x60 (half the library's) around the value and follows the drag.
   const measured=await page.waitForFunction(()=>{
    const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace,s=face?.state();
    const fraction=(input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min));
@@ -128,7 +128,7 @@ try{
   },null,{timeout:4000});
   const geometry=await measured.jsonValue(),held=await page.locator('#glass-refraction + canvas').evaluate(silhouette);
   assert.ok(geometry.fraction>.64&&geometry.fraction<.76&&geometry.visible==='visible','the lens sits at the native value');
-  assert.ok(held.top<=restRange.top-6&&held.bottom>=restRange.bottom+6,'the held lens opens above and below the resting knob: '+JSON.stringify({restRange,held}));
+  assert.ok(held.top<=restRange.top-3&&held.bottom>=restRange.bottom+3,'the held lens opens above and below the resting knob: '+JSON.stringify({restRange,held}));
   if(out)await slider.locator('..').screenshot({path:path.join(out,'slider-droplet.png')});
   for(const end of [-1,1]){
    await page.mouse.move(end<0?range.x-4:range.x+range.width+4,range.y+range.height/2);

@@ -88,8 +88,11 @@ export function mountGlassSwitch(canvas, { checked = false, trackWidth = 40, col
 const R_TRACK = 32;
 // Fromm: the drawn line is 6 px at the page's 12 px track height (user choice, 2026-12-11); R_TRACK still sets the scale.
 const R_LINE = 16;
-const R_LENS = { w: 245, h: 120 };
-// Fromm: the knob at rest is the size of the switch knob (user choice, 2026-12-11); held, the lens is as before.
+// Fromm: held, the lens is half the library's 245x120 (user choice, 2026-12-11); its bend, corner and rim
+// scale with it so the smaller lens does not over-bend the line at its edges.
+const R_PRESS_SCALE = 0.5;
+const R_LENS = { w: 245 * R_PRESS_SCALE, h: 120 * R_PRESS_SCALE };
+// Fromm: the knob at rest is the size of the switch knob (user choice, 2026-12-11).
 const R_REST = { w: 63, h: 39.7 };
 const R_PRESS_LEAD = 22;
 const R_MARGIN = { x: 80, top: 80, bottom: 220 };
@@ -102,7 +105,7 @@ export function mountGlassRange(canvas, area, { fraction = 0, trackHeight = 12, 
   const unit = trackHeight / R_TRACK;
   let areaW = area.offsetWidth, target = saturate(fraction);
   const sim = { value: { x: target, v: 0 }, press: { x: 0, v: 0 }, stretch: 0, pressed: false };
-  const optics = { ...sliderOptics, refraction, dispersion, rimIntensity, magnification };
+  const optics = { ...sliderOptics, refraction: refraction * R_PRESS_SCALE, cornerRadius: sliderOptics.cornerRadius * R_PRESS_SCALE, bevelWidth: sliderOptics.bevelWidth * R_PRESS_SCALE, dispersion, rimIntensity, magnification };
   const place = () => {
     areaW = area.offsetWidth;
     Object.assign(canvas.style, {

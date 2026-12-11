@@ -17,9 +17,10 @@ async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{con
   const label=await all.locator('span').boundingBox(),box=await all.boundingBox();
   // Move the physical pointer through the label; the lens follows without a
   // settling animation and its top edge crosses the source text.
-  const x=box.x+box.width/2,y=label.y+label.height/2+box.height/2;
+  // On PC the lens is an artist row high (user choice A, 2026-12-11), so use its own height, not the kind's.
+  const size=(await lens.boundingBox()).height,x=box.x+box.width/2,y=label.y+label.height/2+size/2;
   await page.mouse.move(x,y,{steps:12});await page.waitForTimeout(80);
-  const pose=await lens.boundingBox();assert.ok(Math.abs(pose.y-(y-box.height/2))<1,'lens follows the input position');
+  const pose=await lens.boundingBox();assert.ok(Math.abs(pose.y-(y-size/2))<1,'lens follows the input position');
   assert.equal(await lens.evaluate(el=>{const m=new DOMMatrix(getComputedStyle(el).transform);return m.a===1&&m.d===1&&m.b===0&&m.c===0}),true,'no scale, stretch or rotation');
   await page.waitForTimeout(180);assert.deepEqual(await lens.boundingBox(),pose,'stopped pointer has no spring or settling motion');assert.equal(await selected.evaluate(el=>getComputedStyle(el).backgroundColor),base,'selected marker remains');
   const maps=page.locator('#'+id+' feDisplacementMap'),scales=await maps.evaluateAll(es=>es.map(e=>Number(e.getAttribute('scale'))));assert.equal(scales.length,3);assert.ok(scales[0]<scales[1]&&scales[1]<scales[2]);assert.equal(scales[1],160,'menu uses the fixed screenshot preset');assert.equal(await page.locator('#'+id+' [data-rail-neutral]').count(),1,'continuous normalized field is installed');

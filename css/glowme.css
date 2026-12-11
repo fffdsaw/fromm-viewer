@@ -1503,3 +1503,8 @@ html.glowme .reply-content{color:#244c42}
  :root:root.glowme-phase3.pc-layout .viewer-header[data-glass-ready][data-glass-host]::after{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-color:transparent!important}
  :root:root.glowme-phase3.pc-layout .viewer-header[data-glass-ready][data-glass-host]{box-shadow:0 16.5px 36px rgba(0,0,0,.08),0 26.4px 55.9px rgba(0,0,0,.08)!important}
 }
+/* The WebGL card canvas follows the bar's size in the same layout (the engine's px size lands a frame
+   later, which for one frame after a window resize stuck out past the window). Bar border 1px + 8/10px pad. */
+@media (min-width:701px){
+:root.glowme-phase3.pc-layout .viewer-header[data-glass-host]>canvas[data-glass-canvas]{left:-9px!important;top:-11px!important;width:calc(100% + 18px)!important;height:calc(100% + 22px)!important}
+}

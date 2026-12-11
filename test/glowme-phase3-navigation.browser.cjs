@@ -3,6 +3,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');cons
 (async()=>{const server=await serve(),browser=await chromium.launch();try{
  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
  const{page,context,errors}=await open(browser,server.url,viewport);
+ // Start once the first pictures have loaded: their late size change re-anchors the reading position.
+ await page.waitForFunction(()=>{const h=document.querySelector('#timeline').offsetHeight,t=performance.now(),seen=window.__settle;if(!seen||seen.h!==h){window.__settle={h,t};return false;}return t-seen.t>=300;},null,{polling:50});
  await page.evaluate(()=>scrollTo(0,1800));await page.waitForTimeout(100);
  const original=await page.evaluate(()=>scrollY);await page.evaluate(()=>setFilter('image'));await page.waitForTimeout(150);
  assert.ok(await page.evaluate(()=>scrollY)<10,'first visit to a different view starts at its beginning');

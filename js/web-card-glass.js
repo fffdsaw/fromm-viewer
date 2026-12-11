@@ -7,12 +7,13 @@ import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl
 /** `fromm.webglGlass.v1` = 'off' keeps the previous glass (CSS header, SVG-era look) instead of the library's WebGL glass. */
 export const webglGlassOff=()=>{try{return localStorage.getItem('fromm.webglGlass.v1')==='off';}catch{return false;}};
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
-let card=null,host=null,failed=false;
+let card=null,host=null,failed=false,started=false;
 function wanted(){
  const header=document.querySelector('.viewer-header');
  return !failed&&header&&typeof IntersectionObserver==='function'&&typeof ResizeObserver==='function'&&!webglGlassOff()&&glassPC.matches&&glassPreferences.value.enabled&&!opaque.matches&&!contrast.matches&&document.documentElement.classList.contains('pc-layout')?header:null;
 }
 function sync(){
+ if(!started)return;
  const next=wanted();
  if(next===host)return;
  card?.stop();card=null;host=null;
@@ -24,5 +25,9 @@ function sync(){
 glassPreferences.subscribe(sync);
 for(const q of [glassPC,opaque,contrast])q.addEventListener('change',sync);
 new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
-sync();
+// Building the shaders and the first page picture takes a moment on the main thread: start once the
+// page's own start-up (first render, scroll restore) is done.
+const start=()=>{if(started)return;started=true;sync();};
+const idle=()=>typeof requestIdleCallback==='function'?requestIdleCallback(start,{timeout:2000}):setTimeout(start,300);
+if(document.readyState==='complete')idle();else addEventListener('load',idle,{once:true});
 window.FrommCardGlass={get card(){return card;}};

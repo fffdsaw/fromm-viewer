@@ -1,7 +1,10 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
-(async()=>{const server=await serve(),browser=await chromium.launch();const shots=process.env.SEARCH_DOCK_SCREENSHOT_DIR;
+(async()=>{const server=await serve(),browser=await chromium.launch();
+ // Frame-timed animation checks: the WebGL header (fromm.webglGlass.v1) is off, because without a GPU
+ // (this machine, GitHub runners) one software-rendered glass frame takes 100ms+ and skews the timing.
+ const cssBar={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{try{localStorage.setItem('fromm.webglGlass.v1','off');}catch{}});return c;}};const shots=process.env.SEARCH_DOCK_SCREENSHOT_DIR;
 try{
  const early=await browser.newPage({viewport:{width:390,height:844}});let release;const held=new Promise(r=>release=r);
  await early.route('**/web-glowme.js*',async route=>{await held;await route.continue();});
@@ -12,7 +15,7 @@ try{
  if(shots){fs.mkdirSync(shots,{recursive:true});await early.screenshot({path:shots+'/startup-before-shell.png'});}
  release();await navigation;await early.close();
  for(const viewport of [{width:320,height:740},{width:390,height:844},{width:980,height:2200},{width:1440,height:900}]){
-  const {page,context,errors}=await open(browser,server.url,viewport);
+  const {page,context,errors}=await open(cssBar,server.url,viewport);
   await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(100);
   const search=page.locator('#chatToolsBtn'),initial=await search.boundingBox();const header=await page.locator('.viewer-header').boundingBox();assert.ok(Math.abs(initial.y-header.y-header.height-12)<2,'dock is directly below header');
   assert.equal(await page.locator('.chat-match-slot').getAttribute('aria-hidden'),'true','arrows are hidden by default');assert.equal(await page.locator('#chatSearchDock #chatMatchNext').isVisible(),false,'default arrows cannot be seen or clicked');assert.ok(initial.x>=0&&initial.x+initial.width<=viewport.width);

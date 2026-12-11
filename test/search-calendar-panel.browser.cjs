@@ -1,9 +1,12 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
-(async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})}),shots=process.env.CALENDAR_PANEL_SCREENSHOT_DIR;try{
+(async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})}),shots=process.env.CALENDAR_PANEL_SCREENSHOT_DIR;
+ // Frame-timed animation checks: the WebGL header (fromm.webglGlass.v1) is off, because without a GPU
+ // (this machine, GitHub runners) one software-rendered glass frame takes 100ms+ and skews the timing.
+ const cssBar={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{try{localStorage.setItem('fromm.webglGlass.v1','off');}catch{}});return c;}};try{
  for(const viewport of [{width:1440,height:900},{width:390,height:844},{width:980,height:2200},{width:844,height:390},{width:1440,height:900,installed:true}]){
-  const {page,context,errors}=await open(browser,server.url,viewport);
+  const {page,context,errors}=await open(cssBar,server.url,viewport);
   if(!viewport.installed)await page.locator('#chatToolsBtn').click();
   await page.locator('#dateCalendar.open').waitFor({state:'visible'});
   await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#chatToolsPanel')).opacity)>.99);

@@ -52,7 +52,7 @@ async function press(p,selector){
    // download face; the foreground icon is outside that filter.
    await p.locator('.card-download').first().focus();
    const restore=await p.locator('.media-card .thumb').first().evaluate(e=>{const image=e.querySelector('img'),old={background:e.style.background,opacity:image.style.opacity};e.style.background='repeating-conic-gradient(#173f32 0% 25%,#edf8f0 0% 50%) 0 0 / 8px 8px';image.style.opacity='0';return old;});
-   await p.waitForTimeout(300);const clip=await p.locator('.card-download').first().boundingBox(),beforePixels=await p.screenshot({clip});await p.evaluate(()=>FrommGlassSettings.set({refraction:80,chromatic:100},{immediate:true,persist:false}));await p.waitForTimeout(250);assert.ok(beforePixels.equals(await p.screenshot({clip})),'native download pixels ignore refraction settings');await p.evaluate(()=>FrommGlassSettings.reset());
+   await p.waitForTimeout(300);await p.locator('.card-download').first().evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)));const clip=await p.locator('.card-download').first().boundingBox(),beforePixels=await p.screenshot({clip});await p.evaluate(()=>FrommGlassSettings.set({refraction:80,chromatic:100},{immediate:true,persist:false}));await p.waitForTimeout(250);assert.ok(beforePixels.equals(await p.screenshot({clip})),'native download pixels ignore refraction settings');await p.evaluate(()=>FrommGlassSettings.reset());
    await p.locator('.media-card .thumb').first().evaluate((e,old)=>{e.style.background=old.background;e.querySelector('img').style.opacity=old.opacity},restore);
   }
   // From the first frame of width motion the rail keeps one steady face: the shared

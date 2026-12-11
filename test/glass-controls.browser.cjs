@@ -71,7 +71,7 @@ async function press(p,selector){
    const alpha=srgb?+srgb[1]:lab&&+lab[1]>.999&&Math.abs(+lab[2])<.001&&Math.abs(+lab[3])<.001?+lab[4]:NaN;return Math.abs(alpha-.72)<.005;};
   assert.ok(expanding.every(x=>x.glass?x.fill==='rgba(0, 0, 0, 0)'&&x.filter==='none'&&x.paneFilter==='blur(20px)'&&frost(x.face):x.fill==='rgb(224, 241, 233)'&&x.filter==='none'),'rail keeps one steady face while the selection lens moves');
   await p.locator('[data-glow-nav="sound"]').hover();await p.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));await lens(p,'.rail-pointer-light');
-  const light=await p.locator('.rail-pointer-light').boundingBox(),row=await p.locator('[data-glow-nav="sound"]').boundingBox();assert.ok(Math.abs(light.y-row.y)<1);await shot(p,label+'-sidebar');
+  const light=await p.locator('.rail-pointer-light').boundingBox(),row=await p.locator('[data-glow-nav="sound"]').boundingBox();assert.ok(Math.abs((light.y+light.height/2)-(row.y+row.height/2))<1,'lens centred on the row (PC: an artist row high)');await shot(p,label+'-sidebar');
   for(const key of ['media','image','sound','vote','all','video'])await p.locator(`[data-glow-nav="${key}"]`).hover();assert.equal(await p.locator('.rail-pointer-light').count(),1,'one cursor drop, no trails');
   await p.mouse.move(opt.width-30,350);await p.waitForFunction(()=>!document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));await p.evaluate(()=>FrommGlowME.setRailOpen(false));await p.waitForTimeout(240);
   await press(p,'.card-download');

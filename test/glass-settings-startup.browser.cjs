@@ -16,6 +16,6 @@ const{serve,open,seed,openRail}=require('./helpers/phase3-fixture.cjs');
  assert.equal(await p.locator('.header-glass-surface,.sidebar-glass-surface').count(),0);
  await p.setViewportSize({width:900,height:560});await p.evaluate(()=>FrommGlowME.setRailOpen(true));await p.waitForTimeout(250);
  await p.locator('.glowme-nav').evaluate(e=>e.scrollTop=e.scrollHeight);await p.locator('[data-glow-nav="vote"]').hover();await p.waitForFunction(()=>document.querySelector('.glowme-nav').classList.contains('rail-pointer-tracking'));
- const light=await p.locator('.rail-pointer-light').boundingBox(),button=await p.locator('[data-glow-nav="vote"]').boundingBox();assert.ok(Math.abs(light.y-button.y)<1,'hover capsule follows the scrolled navigation row');
+ const light=await p.locator('.rail-pointer-light').boundingBox(),button=await p.locator('[data-glow-nav="vote"]').boundingBox();assert.ok(Math.abs(light.y+light.height/2-(button.y+button.height/2))<1,'hover capsule centres on the scrolled navigation row');
  assert.deepEqual(errors,[]);await context.close();console.log('Mint PC cold start: no login engine load, responsive delayed-import rail/selection, small controls ready and short-window hover alignment PASS');
 }finally{release();await b.close();await s.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -65,7 +65,8 @@
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');let lightFrame=0,lightPoint=null;
   function clearRailLight(){cancelAnimationFrame(lightFrame);lightFrame=0;lightPoint=null;nav.classList.remove('rail-pointer-tracking');sidebar.classList.remove('rail-lens-artists');railLight.dataset.phase='idle';delete railLight.dataset.target;}
   // PC (user choice 가안, 2026-12-10): the same lens continues from the kinds down the artist list, always
-  // as wide as an artist row. Phones and tablets keep it on the kinds only.
+  // the size of an artist row (width, and height too since user choice A, 2026-12-11), so it no longer grows
+  // when it passes from a kind to an artist. Phones and tablets keep it on the kinds only, at the kind's size.
   const lensOnArtists=()=>document.documentElement.classList.contains('pc-layout');
   function lensRow(target){
     const row=target instanceof Element?target.closest('.glowme-nav button,#rooms .room'):null;
@@ -76,16 +77,16 @@
     lightFrame=0;if(!lightPoint||!hover.matches||reducedMotion.matches||document.hidden)return clearRailLight();
     const {button,x,y}=lightPoint;if(!button.isConnected)return clearRailLight();
     const box=button.getBoundingClientRect(),parent=nav.getBoundingClientRect(),artist=button.matches('.room');
-    const ref=lensOnArtists()&&[...sidebar.querySelectorAll('#rooms .room')].find(row=>row.offsetWidth)?.getBoundingClientRect()||box;
+    const ref=lensOnArtists()&&[...sidebar.querySelectorAll('#rooms .room')].find(row=>row.offsetWidth)?.getBoundingClientRect()||box,size=ref.height;
     // Over the artists the lens stays inside the list's visible part (not over the account row below).
-    let centre=y;if(artist){const list=button.parentElement.getBoundingClientRect();centre=Math.min(centre,list.bottom-box.height/2);}
-    const left=ref.left-parent.left+nav.scrollLeft,top=centre-parent.top+nav.scrollTop-box.height/2;
+    let centre=y;if(artist){const list=button.parentElement.getBoundingClientRect();centre=Math.min(centre,list.bottom-size/2);}
+    const left=ref.left-parent.left+nav.scrollLeft,top=centre-parent.top+nav.scrollTop-size/2;
     // Follow the actual pointer once per input frame. No spring, scale, easing
     // or settling loop: the real lens boundary simply crosses the menu glyphs.
     railLight.style.transform=`translate3d(${left}px,${top}px,0)`;
-    railLight.style.width=`${ref.width}px`;railLight.style.height=`${box.height}px`;
+    railLight.style.width=`${ref.width}px`;railLight.style.height=`${size}px`;
     railLight.style.setProperty('--rail-light-x',`${Math.max(0,Math.min(ref.width,x-ref.left))}px`);
-    railLight.style.setProperty('--rail-light-y',`${box.height/2}px`);
+    railLight.style.setProperty('--rail-light-y',`${size/2}px`);
     // Keep a label clear when centred; reveal the curved field as the lens
     // crosses between rows. This follows position, with no timer or settling.
     railLight.style.setProperty('--rail-crossing',String(Math.min(1,Math.abs(y-box.top-box.height/2)/(box.height/4))));

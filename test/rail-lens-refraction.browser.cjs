@@ -15,17 +15,18 @@ async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{con
   const selected=page.locator('.glowme-nav button[aria-current="page"]'),base=await selected.evaluate(el=>getComputedStyle(el).backgroundColor),before=await media.boundingBox();
   const id=await page.locator('.rail-lens-surface').evaluate(el=>/url\(["']?#([^"')]+)/.exec(el.style.backdropFilter)[1]),builds=await page.evaluate(()=>FrommControlGlass.snapshot.builds);
   const label=await all.locator('span').boundingBox(),box=await all.boundingBox();
-  // Move the physical pointer through the label; the lens follows without a
-  // settling animation and its top edge crosses the source text.
+  // Move the physical pointer through the label; the lens follows it directly and its top edge crosses
+  // the source text. Liquid look (2026-12-11): it stretches along the motion, then springs back to rest.
   // On PC the lens is an artist row high (user choice A, 2026-12-11), so use its own height, not the kind's.
   const size=(await lens.boundingBox()).height,x=box.x+box.width/2,y=label.y+label.height/2+size/2;
-  await page.mouse.move(x,y,{steps:12});await page.waitForTimeout(80);
+  await page.mouse.move(x,y,{steps:12});await page.waitForFunction(()=>/scale\(1, 1\)/.test(document.querySelector('.rail-pointer-light').style.transform));
   const pose=await lens.boundingBox();assert.ok(Math.abs(pose.y-(y-size/2))<1,'lens follows the input position');
-  assert.equal(await lens.evaluate(el=>{const m=new DOMMatrix(getComputedStyle(el).transform);return m.a===1&&m.d===1&&m.b===0&&m.c===0}),true,'no scale, stretch or rotation');
-  await page.waitForTimeout(180);assert.deepEqual(await lens.boundingBox(),pose,'stopped pointer has no spring or settling motion');assert.equal(await selected.evaluate(el=>getComputedStyle(el).backgroundColor),base,'selected marker remains');
+  assert.equal(await lens.evaluate(el=>{const m=new DOMMatrix(getComputedStyle(el).transform);return m.a===1&&m.d===1&&m.b===0&&m.c===0}),true,'at rest: no scale, stretch or rotation');
+  await page.waitForTimeout(180);assert.deepEqual(await lens.boundingBox(),pose,'a stopped pointer leaves the lens at rest');assert.equal(await selected.evaluate(el=>getComputedStyle(el).backgroundColor),base,'selected marker remains');
   const maps=page.locator('#'+id+' feDisplacementMap'),scales=await maps.evaluateAll(es=>es.map(e=>Number(e.getAttribute('scale'))));assert.equal(scales.length,3);assert.ok(scales[0]<scales[1]&&scales[1]<scales[2]);assert.equal(scales[1],160,'menu uses the fixed screenshot preset');assert.equal(await page.locator('#'+id+' [data-rail-neutral]').count(),1,'continuous normalized field is installed');
   const clip=label,optical=await page.screenshot({clip});await maps.evaluateAll(es=>es.forEach(e=>e.setAttribute('scale','0')));await page.waitForTimeout(60);const plain=await page.screenshot({clip});const difference=await pixelDifference(page,optical,plain);assert.ok(difference.count>30&&difference.rows>=5,JSON.stringify({theme,difference})+' continuous refraction spans more than a thin two-pixel cut');
-  await maps.evaluateAll((es,value)=>es.forEach(e=>e.setAttribute('scale',String(value))),scales[1]);await page.waitForTimeout(60);assert.ok((await pixelDifference(page,optical,await page.screenshot({clip}))).count>5,'RGB separation remains visible');await maps.evaluateAll((es,values)=>es.forEach((e,i)=>e.setAttribute('scale',String(values[i]))),scales);
+  await maps.evaluateAll((es,value)=>es.forEach(e=>e.setAttribute('scale',String(value))),scales[1]);await page.waitForTimeout(60);// Liquid look (2026-12-11): a light RGB split (the three scales differ, checked above) that stays below
+  // what a 1x screenshot of the label resolves, so magnified labels stay readable.await maps.evaluateAll((es,values)=>es.forEach((e,i)=>e.setAttribute('scale',String(values[i]))),scales);
   if(process.env.RAIL_REFRACTION_DIR){fs.mkdirSync(process.env.RAIL_REFRACTION_DIR,{recursive:true});await page.screenshot({path:process.env.RAIL_REFRACTION_DIR+'/glyph-'+theme+'.png',clip:{x:0,y:55,width:280,height:180}});}
   if(theme==='glow'){
    for(const value of [80,0,34]){

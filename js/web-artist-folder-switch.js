@@ -26,6 +26,20 @@ function capsuleDepth(x, y, halfWidth, radius) {
     return radius - Math.hypot(Math.max(0, Math.abs(x) - halfWidth + radius), y);
 }
 
+// Liquid look (2026-12-11): a soft shadow lifts the thumb or lens off its track.
+// `room` is the free space (canvas units) around the shape, so the shadow fades out before the canvas edge.
+function lensShadow(context, cx, cy, width, height, strength, fill, room = Infinity) {
+    if (strength <= 0) return;
+    const { a: scale } = context.getTransform();
+    const blur = Math.max(1, Math.min(height * 0.2, room * 0.45));
+    context.save();
+    context.shadowColor = `rgba(0, 0, 0, ${0.2 * strength})`;
+    context.shadowBlur = blur * scale;
+    context.shadowOffsetY = Math.min(height * 0.06, blur * 0.4) * scale;
+    capsule(context, cx - width / 2, cy, width, height, fill);
+    context.restore();
+}
+
 function paintLens(context, lens, palette, sampleTrack) {
     const { cx, cy, width, height, clarity, bendFilledSide } = lens;
     const { a: scaleX, d: scaleY } = context.getTransform();
@@ -58,19 +72,31 @@ function paintLens(context, lens, palette, sampleTrack) {
             const curve = bendFilledSide ? 0 : .44 * clarity *
                 smooth(7, 20, Math.abs(py)) * smooth(0, 9, depth);
             const sampleY = py * (1 + curve) - (bendFilledSide ? 1.8 : 8) * bend;
-            const [red, green, blue, sampledAlpha] = sampleTrack(cx + sampleX, cy + sampleY, antialias);
+            // Liquid look (2026-12-11): red and blue bend a little apart where the rim bends the track.
+            const split = (bendFilledSide ? 2.4 : 3.2) * bend + (bendFilledSide ? 0 : 1.2 * curve);
+            // On a range the fringe runs along the track; on a switch, across the squeezed rail.
+            const splitX = bendFilledSide ? split : 0, splitY = bendFilledSide ? 0 : split;
+            const [red, , , redAlpha] = sampleTrack(cx + sampleX - splitX, cy + sampleY - splitY, antialias);
+            const [, green, , sampledAlpha] = sampleTrack(cx + sampleX, cy + sampleY, antialias);
+            const [, , blue, blueAlpha] = sampleTrack(cx + sampleX + splitX, cy + sampleY + splitY, antialias);
             const rim = (depth - antialias) / (antialias + radius * .045);
+            // A rim that brightens towards grazing angles (Fresnel), lit from above.
+            const grazing = (1 - clamp(depth / (radius * .34))) ** 3;
             const shine = Math.exp(-rim * rim) *
-                (0.2 + 0.51 * clamp(-py / radius));
+                (0.2 + 0.51 * clamp(-py / radius)) + grazing * (.1 + .22 * clamp(-py / radius)) * (.35 + .65 * clarity);
+            // The opaque resting thumb shades slightly towards its lower rim, so it reads as a solid drop.
+            const shade = 1 - .07 * grazing * clamp(py / radius) * (1 - clarity);
             const clearFilm = bendFilledSide ? .06 : mix(.045, .16, 1 - sampledAlpha) * (.9 + .2 * clamp(-py / radius));
             const front = mix(1, clearFilm, clarity) * (1 - shine);
-            const behind = (1 - front - shine) * sampledAlpha;
+            const behind = Math.max(0, 1 - front - shine) * sampledAlpha;
             const offset = ((y - top) * picture.width + x - left) * 4;
             const targetAlpha = behind + front + shine;
             const baseAlpha = picture.data[offset + 3] / 255 * (1 - coverage);
             const alpha = baseAlpha + targetAlpha * coverage;
+            const alphas = [redAlpha, sampledAlpha, blueAlpha];
             for (const [channel, fromTrack] of [red, green, blue].entries()) {
-                const shaded = fromTrack * behind + palette.thumb[channel] * front + palette.glint[channel] * shine;
+                const seen = sampledAlpha ? alphas[channel] / sampledAlpha : 0;
+                const shaded = fromTrack * behind * seen + palette.thumb[channel] * front * shade + palette.glint[channel] * shine;
                 picture.data[offset + channel] = (picture.data[offset + channel] * baseAlpha + shaded * coverage) / alpha;
             }
             picture.data[offset + 3] = alpha * 255;
@@ -125,6 +151,7 @@ export function mountLiquidGlassSwitch(button, { input, onToggle, effectsEnabled
       output.clearRect(0, 0, designWidth, designHeight);
       capsule(output, track.x, track.cy, track.width, track.height, `rgb(${railColor.join(',')})`);
       if (optical) {
+        lensShadow(output, left + width / 2, cy, width, height, 1 - clarity, `rgb(${theme.thumb.join(',')})`, (designHeight - height) / 2);
         paintLens(output, { cx: left + width / 2, cy, width, height, clarity }, theme, (x, y, aa) => {
           const depth = capsuleDepth(x - designWidth / 2, y - track.cy, track.width / 2, track.height / 2);
           return [...railColor, smooth(-aa, aa, depth)];
@@ -232,10 +259,13 @@ export function mountLiquidGlassRange(input) {
     const swatch = document.createElement('canvas');
     swatch.width = swatch.height = 1;
     const colorContext = swatch.getContext('2d', { willReadFrequently: true });
+    const motionReduced = matchMedia('(prefers-reduced-motion: reduce)');
     if (!output?.roundRect || !colorContext || typeof ResizeObserver !== 'function') return null;
 
     let width = 0, height = 0, gutter = 0, fraction = 0, growth = 0;
     let pressed = null, pulse = 0, frame = 0, lastTime = 0;
+    // Liquid look (2026-12-11): the held thumb stretches along the track with drag speed, then springs back.
+    let stretch = 0, stretchSpeed = 0, stretchTarget = 0, lastValue = null;
     let palette;
 
     function render() {
@@ -249,7 +279,9 @@ export function mountLiquidGlassRange(input) {
         capsule(output, gutter, cy, trackWidth, 6, `rgb(${palette.rail.join(',')})`);
         capsule(output, gutter, cy, fillWidth, 6, `rgb(${palette.fill.join(',')})`);
         const swell = smooth(0, 1, growth);
-        paintLens(output, { cx, cy, width: 16 + 22 * swell, height: 12 + 14 * swell, clarity: swell, bendFilledSide: true }, palette, (x, y, aa) => {
+        const lensWidth = 16 + 34 * swell + 22 * stretch * swell, lensHeight = 12 + 18 * swell - 4 * stretch * swell;
+        lensShadow(output, cx, cy, lensWidth, lensHeight, 1 - .4 * swell, 'rgb(255,255,255)', (height - lensHeight) / 2);
+        paintLens(output, { cx, cy, width: lensWidth, height: lensHeight, clarity: swell, bendFilledSide: true }, palette, (x, y, aa) => {
             const railDepth = capsuleDepth(x - width / 2, y - cy, trackWidth / 2, 3);
             const rail = smooth(-aa, aa, railDepth);
             const fillDepth = capsuleDepth(x - gutter - fillWidth / 2, y - cy, fillWidth / 2, 3);
@@ -294,8 +326,13 @@ export function mountLiquidGlassRange(input) {
         const step = Math.min(40, time - (lastTime || time)) / 150;
         lastTime = time;
         growth = clamp(growth + (active ? step : -step));
+        stretchTarget *= .7;
+        if (stretchTarget < .02) stretchTarget = 0;
+        stretchSpeed = (stretchSpeed + (stretchTarget - stretch) * .3) * .62;
+        stretch = Math.max(-.3, Math.min(1, stretch + stretchSpeed));
+        if (!stretchTarget && Math.abs(stretch) < .004 && Math.abs(stretchSpeed) < .004) stretch = stretchSpeed = 0;
         render();
-        if (growth !== Number(active)) frame = requestAnimationFrame(tick);
+        if (growth !== Number(active) || stretch || stretchSpeed || stretchTarget) frame = requestAnimationFrame(tick);
         else frame = lastTime = 0;
     }
 
@@ -324,6 +361,12 @@ export function mountLiquidGlassRange(input) {
     return {
         update(value) {
             if (fraction === value) return;
+            const now = performance.now();
+            if (pressed !== null && lastValue && !motionReduced.matches) {
+                stretchTarget = Math.min(1, Math.abs(value - lastValue.value) / Math.max(8, now - lastValue.time) * 120);
+                animate();
+            }
+            lastValue = { value, time: now };
             fraction = value;
             render();
         },

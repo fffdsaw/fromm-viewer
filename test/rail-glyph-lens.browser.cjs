@@ -18,15 +18,17 @@ const {serve,open,openRail,revealRail}=require('./helpers/phase3-fixture.cjs');
   await page.locator('[data-glow-nav="image"]').hover();
   const samples=await page.evaluate(async()=>{const light=document.querySelector('.rail-pointer-light'),samples=[],start=performance.now();return new Promise(resolve=>{function frame(){const box=light.getBoundingClientRect();samples.push({time:performance.now()-start,top:box.top,height:box.height});if(performance.now()-start<400)requestAnimationFrame(frame);else resolve(samples)}requestAnimationFrame(frame)})});
   const target=await page.locator('[data-glow-nav="image"]').boundingBox(),last=samples.at(-1);assert.ok(samples.length>=5);// Centred on the pointer; on PC the lens is an artist row high (user choice A, 2026-12-11), so compare centres.
-  const mid=target.y+target.height/2;assert.ok(samples.every(sample=>Math.abs(sample.top+sample.height/2-mid)<1),'lens tracks the completed pointer input without a settling loop');assert.ok(Math.abs(last.top+last.height/2-mid)<4,JSON.stringify({last,target}));assert.ok(samples.every(sample=>Math.abs(sample.height-before.height)<.1),'no lens stretch');
+  const mid=target.y+target.height/2;assert.ok(samples.every(sample=>Math.abs(sample.top+sample.height/2-mid)<1),'lens tracks the completed pointer input without a settling loop');assert.ok(Math.abs(last.top+last.height/2-mid)<4,JSON.stringify({last,target}));// Liquid look (2026-12-11): it may stretch along the move (bounded), then springs back to its size.
+  assert.ok(samples.every(sample=>sample.height<before.height*1.3),'bounded stretch');await page.waitForFunction(()=>/scale\(1, 1\)/.test(document.querySelector('.rail-pointer-light').style.transform));assert.ok(Math.abs((await page.locator('.rail-pointer-light').boundingBox()).height-before.height)<.1,'back to its size at rest');
   assert.equal(await page.evaluate(()=>FrommControlGlass.snapshot.builds),builds);assert.equal(await page.locator('.rail-lens-surface').evaluate(e=>/url\(["']?#([^"')]+)/.exec(e.style.backdropFilter)[1]),mapId);
-  // Settled menu text lies in the clear centre: changing SVG displacement must not move it.
+  // Liquid look (user request, 2026-12-11): the settled lens magnifies the menu text under its centre,
+  // so taking the displacement away changes it.
   await page.locator('[data-glow-nav="sound"]').hover();await page.waitForTimeout(350);
   const centre=await page.locator('[data-glow-nav="sound"] span').boundingBox(),centreClip={x:centre.x,y:centre.y,width:centre.width,height:centre.height},displacement=page.locator(`#${mapId} feDisplacementMap`),normalScales=await displacement.evaluateAll(es=>es.map(e=>e.getAttribute('scale')));
   const centreOptical=await page.screenshot({clip:centreClip});
   if(out)await page.screenshot({path:path.join(out,'clear-centre-'+cfg.width+'.png')});
   await displacement.evaluateAll(es=>es.forEach(e=>e.setAttribute('scale','0')));await page.waitForTimeout(80);
-  assert.ok(centreOptical.equals(await page.screenshot({clip:centreClip})),'settled menu text stays unchanged by rim displacement');
+  assert.ok(!centreOptical.equals(await page.screenshot({clip:centreClip})),'the settled lens magnifies the menu text under its centre');
   await displacement.evaluateAll((es,values)=>es.forEach((e,i)=>e.setAttribute('scale',values[i])),normalScales);
   // Freeze the live carrier precisely where its top edge crosses a text glyph.
   await page.locator('[data-glow-nav="sound"]').hover();await page.waitForTimeout(350);

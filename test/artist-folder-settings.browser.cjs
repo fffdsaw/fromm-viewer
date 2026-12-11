@@ -139,11 +139,12 @@ try{
     const [r,g,,a]=sample(center+x,mid+y);
     return a>190&&r>210&&g<130;
    };
-   const rimBends=[16,17,18].some(offset=>!colored(-offset,-3)&&colored(-offset,3));
-   const centerStaysFlat=[-25,-12,-8,-2].every(offset=>colored(offset,0)&&!colored(offset,3));
+   // Liquid look (2026-12-11): the held thumb opens into a wider lens (50 units, rim 23-24 from its centre).
+   const rimBends=[22,23,24].some(offset=>!colored(-offset,-3)&&colored(-offset,3));
+   const centerStaysFlat=[-34,-12,-8,-2].every(offset=>colored(offset,0)&&!colored(offset,3));
    const fill=getComputedStyle(range,'::after');
    return rimBends&&centerStaysFlat&&!colored(2,0)&&
-    sample(center-25,mid+4)[3]===0&&sample(center,mid-11)[3]>10&&{
+    sample(center-34,mid+4)[3]===0&&sample(center,mid-11)[3]>10&&{
     fraction,cap:parseFloat(fill.borderTopRightRadius),fillOffset:Math.abs(parseFloat(fill.width)-valueCenter),
     visible:getComputedStyle(canvas).visibility
    };

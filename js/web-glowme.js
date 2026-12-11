@@ -63,7 +63,20 @@
   // A single decoration follows the pointer independently of the optional lens.
   const railLight=document.createElement('span');railLight.className='rail-pointer-light';railLight.dataset.phase='idle';railLight.setAttribute('aria-hidden','true');nav.append(railLight);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');let lightFrame=0,lightPoint=null;
-  function clearRailLight(){cancelAnimationFrame(lightFrame);lightFrame=0;lightPoint=null;nav.classList.remove('rail-pointer-tracking');sidebar.classList.remove('rail-lens-artists');railLight.dataset.phase='idle';delete railLight.dataset.target;}
+  // Liquid motion (user request, 2026-12-11): the lens stretches along its movement and springs back
+  // with a small wobble when the pointer slows or stops. Position still follows the pointer directly.
+  let stretch=0,stretchSpeed=0,stretchTarget=0,stretchFrame=0,lensPose=null,lastLens=null;
+  function poseRailLight(){if(lensPose)railLight.style.transform=`translate3d(${lensPose.left}px,${lensPose.top}px,0) scale(${1-.07*stretch},${1+.24*stretch})`;}
+  function stepStretch(){
+    stretchSpeed=(stretchSpeed+(stretchTarget-stretch)*.3)*.62;stretch=Math.max(-.35,Math.min(1,stretch+stretchSpeed));
+    if(Math.abs(stretch)<.004&&Math.abs(stretchSpeed)<.004&&!stretchTarget){stretch=stretchSpeed=0;}
+    poseRailLight();
+  }
+  function settleRailLight(){
+    stretchFrame=0;stretchTarget*=.35;if(stretchTarget<.02)stretchTarget=0;stepStretch();
+    if(stretch||stretchSpeed||stretchTarget)stretchFrame=requestAnimationFrame(settleRailLight);
+  }
+  function clearRailLight(){cancelAnimationFrame(lightFrame);lightFrame=0;lightPoint=null;cancelAnimationFrame(stretchFrame);stretchFrame=0;stretch=stretchSpeed=stretchTarget=0;lensPose=lastLens=null;nav.classList.remove('rail-pointer-tracking');sidebar.classList.remove('rail-lens-artists');railLight.dataset.phase='idle';delete railLight.dataset.target;}
   // PC (user choice 가안, 2026-12-10): the same lens continues from the kinds down the artist list, always
   // the size of an artist row (width, and height too since user choice A, 2026-12-11), so it no longer grows
   // when it passes from a kind to an artist. Phones and tablets keep it on the kinds only, at the kind's size.
@@ -81,16 +94,13 @@
     // Over the artists the lens stays inside the list's visible part (not over the account row below).
     let centre=y;if(artist){const list=button.parentElement.getBoundingClientRect();centre=Math.min(centre,list.bottom-size/2);}
     const left=ref.left-parent.left+nav.scrollLeft,top=centre-parent.top+nav.scrollTop-size/2;
-    // Follow the actual pointer once per input frame. No spring, scale, easing
-    // or settling loop: the real lens boundary simply crosses the menu glyphs.
-    railLight.style.transform=`translate3d(${left}px,${top}px,0)`;
+    // Follow the actual pointer once per input frame; only the stretch springs.
+    const now=performance.now(),speed=lastLens?Math.abs(top-lastLens.top)/Math.max(8,now-lastLens.time):0;lastLens={top,time:now};
+    stretchTarget=Math.min(1,speed/1.6);lensPose={left,top};stepStretch();
+    cancelAnimationFrame(stretchFrame);stretchFrame=requestAnimationFrame(settleRailLight);
     railLight.style.width=`${ref.width}px`;railLight.style.height=`${size}px`;
     railLight.style.setProperty('--rail-light-x',`${Math.max(0,Math.min(ref.width,x-ref.left))}px`);
     railLight.style.setProperty('--rail-light-y',`${size/2}px`);
-    // Keep a label clear when centred; reveal the curved field as the lens
-    // crosses between rows. This follows position, with no timer or settling.
-    railLight.style.setProperty('--rail-crossing',String(Math.min(1,Math.abs(y-box.top-box.height/2)/(box.height/4))));
-    window.FrommControlGlass?.syncRailLens();
     railLight.dataset.target=artist?'artist':button.dataset.glowNav;railLight.dataset.phase='idle';nav.classList.add('rail-pointer-tracking');sidebar.classList.toggle('rail-lens-artists',artist);
   }
   function scheduleRailLight(){if(!lightFrame)lightFrame=requestAnimationFrame(paintRailLight);}

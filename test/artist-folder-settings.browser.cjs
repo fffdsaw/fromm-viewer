@@ -17,7 +17,7 @@ const settle=(page,selector)=>page.waitForFunction(selector=>document.querySelec
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
  const wrapper={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{
-  localStorage.setItem('fromm.webglGlass.v1','on'); // the library's WebGL switches and sliders, as with a GPU
+  localStorage.setItem('fromm.webglGlass.v1','controls'); // the library's WebGL switches and sliders, as with a GPU (not the large settings sheet: software WebGL takes most of a second a frame for it)
   window.folderPath=['Pictures'];window.denyFolder=false;
   window.showDirectoryPicker=async()=>{let dir=await navigator.storage.getDirectory();for(const part of folderPath)dir=await dir.getDirectoryHandle(part,{create:true});return dir;};
   FileSystemHandle.prototype.requestPermission=async()=>denyFolder?'denied':'granted';

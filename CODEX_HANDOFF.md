@@ -22,6 +22,8 @@
   - WebGL이 붙은 곳은 `[data-webgl-glass]`(유리 붙은 요소)·`[data-webgl-host]`(얼굴을 가진 버튼)로 CSS 바탕·테두리·그림자를 끔.
 - 설정 막대 연결(`look()`): 굴절→휘는 정도, 유리 두께→테두리 두께, 흐림→흐림, 채도→채도, 유리 밝기→판의 흰 정도·렌즈 뿌연 정도, 광택→빛. 색수차는 무지개빛 있는 곳에만: 0%면 시안 세기, 100%면 3배. 사이드바·맨 위로도 이제 막대를 따름(예전 Meapri 전용 값 대신). 설정 창의 "맨 위로 … (굴절 절반)" 글자는 그대로 둠(WebGL에서는 절반 아님).
 - 슬라이더 손잡이: 쉴 때 스위치 손잡이 크기(`vendor/liquid-glass-webgl/controls.js` `R_REST`).
+- `fromm.webglGlass.v1` = 'controls'(테스트용): 스위치·슬라이더·상단 바 카드만 WebGL, 나머지 새 WebGL 유리는 끔. 소프트웨어 WebGL(GitHub 러너)에서 설정창 시트 한 장 그리는 데 약 0.8초가 걸려 슬라이더·스위치 애니메이션이 사실상 멈추기 때문. `artist-folder-settings`, `artist-order`, `card-glass`가 이걸 씀. 새 유리 전체('on')는 `webgl-surfaces`가 확인.
+- PR #209는 CI가 끝나기 전에 병합됨 → 위 테스트들이 CI에서 실패했고 PR #210에서 고침.
 - 슬라이더 줄: 12px → 6px(`R_LINE` 16단위; 배율은 `R_TRACK` 32 그대로라 손잡이 크기는 안 바뀜). 누를 때 렌즈는 라이브러리의 절반(`R_PRESS_SCALE` 0.5: 122.5×60단위, 굴절·모서리·테두리 폭도 절반 — 작은 렌즈가 줄을 과하게 휘지 않게). 테스트 `artist-folder-settings`는 위아래로 3px 이상 커지는지 봄.
 - 버전 꼬리표 전체 `webgl2-20261211`.
 - 테스트 바뀜: `glass-controls`(카드 버튼은 누르면 제자리에서 작아짐), `artist-folder-settings`(쉬는 손잡이 31.5단위, 소프트웨어 WebGL이라 기다림 15초). 전체 브라우저 테스트에서 실패는 main에서도 실패하는 `channel-photos`, `votes`, `liquid-glass`뿐.

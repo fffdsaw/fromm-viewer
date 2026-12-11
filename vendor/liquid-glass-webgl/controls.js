@@ -3,11 +3,11 @@
 // are Switch.tsx and RangeSlider.tsx's, line for line. What changed: the page's own <input>/<button>
 // keeps behaviour (role, keyboard, form value), so a click toggles and the range input drags; the
 // track takes the page's colours instead of the kit's blue (the `color` prop the kit offers).
-import { drawTrack, scaleOptics } from './draw.js?v=webgl2-20261211';
-import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './physics.js?v=webgl2-20261211';
+import { drawTrack, scaleOptics } from './draw.js?v=webgl3-20261211';
+import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './physics.js?v=webgl3-20261211';
 
 let runtimePromise = null;
-const runtime = () => (runtimePromise ??= import('./runtime.js?v=webgl2-20261211').then(({ getGlassRuntime }) => getGlassRuntime()));
+const runtime = () => (runtimePromise ??= import('./runtime.js?v=webgl3-20261211').then(({ getGlassRuntime }) => getGlassRuntime()));
 
 /** Registers a canvas with the shared renderer; the spec is read fresh every frame. */
 function glassCanvas(canvas, spec) {

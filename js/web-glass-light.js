@@ -14,7 +14,7 @@
  *      match): the mean brightness of the solid CSS backgrounds beneath, with
  *      the glass engine's thresholds (vendor/meapri/liquid-glass.js
  *      adaptToBackdrop: >=0.55 light, <=0.45 dark, else keep the last). */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl2-20261211';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl3-20261211';
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const root=document.documentElement,header=document.querySelector('.viewer-header'),sidebar=document.querySelector('#sidebar');
 const rims=document.getElementsByClassName('glass-edge-light'),headerButtons=header?header.getElementsByTagName('button'):[];

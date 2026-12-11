@@ -149,7 +149,7 @@ try{
   const d=canvas.getContext('2d').getImageData(Math.floor(x*canvas.width/rect.width),Math.floor(y*canvas.height/rect.height),1,1).data;
   window.__knobProbe.pixel=[...d];window.__knobProbe.at=[x,y,rect.width,rect.height,track.width,track.height];return d[0]>=235&&d[1]>=235&&d[2]>=235&&d[3]===255;
  // (Software WebGL here draws every glass in the open dialog slowly; a GPU settles at once.)
- },null,{timeout:15000}).catch(async error=>{console.error('released knob probe',JSON.stringify(await page.evaluate(()=>window.__knobProbe)));throw error;});
+ },null,{timeout:15000}).catch(async error=>{console.error('released knob probe',JSON.stringify(await page.evaluate(()=>window.__knobProbe)));await page.waitForTimeout(500);console.error('half a second later',JSON.stringify(await page.evaluate(()=>document.querySelector('#glass-refraction + canvas').glassFace?.state())),'page errors',JSON.stringify(errors));throw error;});
  await page.emulateMedia({reducedMotion:'reduce'});
  await slider.press('Home');assert.equal(await slider.inputValue(),'0');
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');

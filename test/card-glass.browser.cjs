@@ -13,7 +13,13 @@ const look=page=>page.evaluate(()=>{
 });
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
- const {page,context,errors}=await open(browser,server.url,{width:1440,height:900});
+ // Without a GPU (this machine, GitHub runners) WebGL is software-rendered: the site keeps the CSS bar.
+ const software=await open(browser,server.url,{width:1440,height:900});await software.page.waitForTimeout(2500);
+ const soft=await look(software.page);assert.equal(soft.canvas,false,'software WebGL keeps the CSS bar');assert.notEqual(soft.fill,'rgba(0, 0, 0, 0)');
+ assert.deepEqual(software.errors,[]);await software.context.close();
+ // fromm.webglGlass.v1 = on forces the WebGL glass, as a GPU would.
+ const forced={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>localStorage.setItem('fromm.webglGlass.v1','on'));return c;}};
+ const {page,context,errors}=await open(forced,server.url,{width:1440,height:900});
  await ready(page);
  let on=await look(page);
  assert.equal(on.canvas,true,'the bar draws on its WebGL card canvas');
@@ -40,7 +46,7 @@ try{
  const css=await look(rolled.page);assert.equal(css.canvas,false);assert.equal(css.ready,false);assert.notEqual(css.fill,'rgba(0, 0, 0, 0)','the rollback flag keeps the CSS bar');
  assert.deepEqual(rolled.errors,[]);await rolled.context.close();
  // Mobile is untouched.
- const mobile=await open(browser,server.url,{width:390,height:844});await mobile.page.waitForTimeout(800);
+ const mobile=await open(forced,server.url,{width:390,height:844});await mobile.page.waitForTimeout(800);
  assert.equal((await look(mobile.page)).canvas,false,'mobile keeps its own bar');assert.deepEqual(mobile.errors,[]);await mobile.context.close();
- console.log('WebGL card bar: painted, click-through, library shadow, scroll follow, glass off/on, rollback flag and mobile exclusion PASS');
+ console.log('WebGL card bar: software WebGL fallback, painted, click-through, library shadow, scroll follow, glass off/on, rollback flag and mobile exclusion PASS');
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

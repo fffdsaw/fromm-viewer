@@ -2,6 +2,7 @@
  * vendor/liquid-glass-webgl). The page's own input or button keeps the behaviour; these faces draw
  * the glass. Without WebGL2 (or with glass off) the plain CSS look stays. */
 import { mountGlassSwitch, mountGlassRange } from '../vendor/liquid-glass-webgl/controls.js?v=webgl-20261211';
+import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl-20261211';
 
 function color(context, token, fallback, styles) {
     context.clearRect(0, 0, 1, 1);
@@ -10,8 +11,8 @@ function color(context, token, fallback, styles) {
     context.fillRect(0, 0, 1, 1);
     return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
 }
-/** `fromm.webglGlass.v1` = 'off': no WebGL faces, the plain CSS switches and ranges stay. */
-const webglOff = () => { if (typeof IntersectionObserver !== 'function') return true; try { return localStorage.getItem('fromm.webglGlass.v1') === 'off'; } catch { return false; } };
+/** No WebGL faces without a GPU or with `fromm.webglGlass.v1` = 'off': the plain CSS switches and ranges stay. */
+const webglOff = () => !webglGlassAllowed();
 const hex = rgb => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('');
 const swatch = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c.getContext('2d', { willReadFrequently: true }); };
 /** The colour the glass refracts where nothing is drawn beneath it: the first painted background up the tree. */

@@ -4,13 +4,12 @@
  * reduced transparency or forced colours, the CSS frost of the header stays. */
 import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl-20261211';
 import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl-20261211';
-/** `fromm.webglGlass.v1` = 'off' keeps the previous glass (CSS header, SVG-era look) instead of the library's WebGL glass. */
-export const webglGlassOff=()=>{try{return localStorage.getItem('fromm.webglGlass.v1')==='off';}catch{return false;}};
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl-20261211';
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 let card=null,host=null,failed=false,started=false;
 function wanted(){
  const header=document.querySelector('.viewer-header');
- return !failed&&header&&typeof IntersectionObserver==='function'&&typeof ResizeObserver==='function'&&!webglGlassOff()&&glassPC.matches&&glassPreferences.value.enabled&&!opaque.matches&&!contrast.matches&&document.documentElement.classList.contains('pc-layout')?header:null;
+ return !failed&&header&&webglGlassAllowed()&&glassPC.matches&&glassPreferences.value.enabled&&!opaque.matches&&!contrast.matches&&document.documentElement.classList.contains('pc-layout')?header:null;
 }
 function sync(){
  if(!started)return;

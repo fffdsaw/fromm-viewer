@@ -20,7 +20,8 @@ try{
  // Header round control: a lens without a fringe over the bar's own colour; its CSS drop steps aside.
  await drawn(page,'#scanBtn');
  const scan=await page.locator('#scanBtn').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,canvas:getComputedStyle(e.querySelector(':scope>canvas')).pointerEvents}));
- assert.deepEqual(scan,{bg:'rgba(0, 0, 0, 0)',shadow:'none',canvas:'none'},'the WebGL lens replaces the CSS drop and never takes clicks');
+ // Its body is open: a light CSS tint shows through it (photos cannot be drawn into a WebGL picture).
+ assert.deepEqual(scan,{bg:'rgba(255, 255, 255, 0.12)',shadow:'none',canvas:'none'},'the WebGL lens replaces the CSS drop and never takes clicks');
  assert.deepEqual(await page.evaluate(()=>FrommWebglGlass.own),['plain']);
  // Sidebar: the moving lens follows the pointer and is a WebGL lens over the menu.
  await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForTimeout(400);
@@ -30,6 +31,7 @@ try{
  const lens=await page.locator('.rail-pointer-light').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,height:r.height,host:e.hasAttribute('data-webgl-host'),border:getComputedStyle(e).borderTopColor};});
  assert.ok(Math.abs(lens.top+lens.height/2-(row.y+row.height/2))<8,'the lens sits on the hovered row: '+JSON.stringify(lens));
  assert.equal(lens.host,true);assert.equal(lens.border,'rgba(0, 0, 0, 0)','the CSS lens rim steps aside');
+ assert.equal(await page.locator('.rail-lens-surface').evaluate(e=>e.hasAttribute('data-webgl-see')),false,'the sidebar lens draws the sidebar itself, not an open body');
  const nav=await page.locator('.glowme-nav').boundingBox();
  await shot(page,'rail',{x:nav.x-6,y:row.y-60,width:nav.width+12,height:170});
  await page.mouse.move(900,500);
@@ -41,7 +43,8 @@ try{
  await page.evaluate(()=>showSaveResult(10,[],10));
  await drawn(page,'#saveResultModal .save-result-card');
  const card=await page.locator('#saveResultModal .save-result-card').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,filter:getComputedStyle(e).backdropFilter}));
- assert.deepEqual(card,{bg:'rgba(0, 0, 0, 0)',filter:'none'});
+ // WebGL draws the rim; the browser's backdrop blur and a tint fill the open body.
+ assert.equal(card.bg,'rgba(255, 255, 255, 0.6)');assert.match(card.filter,/blur\(14px\)/);
  await shot(page,'save-card');
  await page.evaluate(()=>{document.querySelector('#saveResultModal').hidden=true;});
  await page.waitForFunction(()=>!document.querySelector('#saveResultModal .save-result-card[data-webgl-glass]'),null,{timeout:10000});

@@ -1,8 +1,8 @@
 // Vanilla host for the library's WebGL engine, card glass only (GlassCard: clear material,
 // radial rim bend, no swell, no droplets, no pull). Ported from glass-layer.tsx / glass-card.tsx
 // of github.com/bilalgursen/liquid-glass (MIT); the engine and dom-snapshot are used as shipped.
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl-20261211';
-import { drawDom, drawAround } from './dom-snapshot.js?v=webgl-20261211';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl2-20261211';
+import { drawDom, drawAround } from './dom-snapshot.js?v=webgl2-20261211';
 
 export const CARD_OPTICS = {
   bendMode: 'radial', borderColor: '#000000', borderAlpha: 0, borderWidth: 0.95, outlineColor: '#000000', outlineAlpha: 0, outlineWidth: 0.1,
@@ -12,7 +12,7 @@ export const CARD_DARK = { tintColor: '#282828', tint: 0.62, borderColor: '#ffff
 export const CARD_SHADOW = '0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08)';
 
 /** Mounts card glass on `host`. Returns { stop, stats } or null without WebGL2. */
-export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, optics = CARD_OPTICS, dark = CARD_DARK, skip = null } = {}) {
+export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, optics = CARD_OPTICS, dark = CARD_DARK, skip = null, fill = null } = {}) {
   const engine = getGlassEngine();
   if (!engine) return null;
   const canvas = document.createElement('canvas');
@@ -34,7 +34,7 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
         const style = getComputedStyle(host);
         const px = parseFloat(style.borderTopLeftRadius) || 0;
         corner = px >= Math.min(w, h) / 2 - 0.5 ? null : px;
-        const s = engine.resolveColor(surfaceColorOf(host.parentElement));
+        const s = engine.resolveColor(fill || surfaceColorOf(host.parentElement));
         surface = [s[0], s[1], s[2]];
         const lum = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
         const custom = getComputedStyle(host).getPropertyValue('--glass-tint').trim() || (lum > 0.5 ? '' : dark.tintColor);
@@ -144,6 +144,13 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
   engine.add(view);
   return {
     stats, view,
+    // Fromm: the settings sliders change the look in place (no new page picture).
+    update(next = {}) {
+      if (next.tint !== undefined) tint = next.tint;
+      if (next.blur !== undefined) blur = next.blur;
+      if (next.optics) optics = next.optics;
+      view.dirty = true; engine.wake();
+    },
     stop() { clearTimeout(page.timer); engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
   };
 }

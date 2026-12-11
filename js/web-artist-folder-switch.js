@@ -1,8 +1,8 @@
 /* The settings switches and sliders are the liquid-glass library's Switch and RangeSlider (WebGL,
  * vendor/liquid-glass-webgl). The page's own input or button keeps the behaviour; these faces draw
  * the glass. Without WebGL2 (or with glass off) the plain CSS look stays. */
-import { mountGlassSwitch, mountGlassRange } from '../vendor/liquid-glass-webgl/controls.js?v=webgl-20261211';
-import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl-20261211';
+import { mountGlassSwitch, mountGlassRange } from '../vendor/liquid-glass-webgl/controls.js?v=webgl2-20261211';
+import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl2-20261211';
 
 function color(context, token, fallback, styles) {
     context.clearRect(0, 0, 1, 1);

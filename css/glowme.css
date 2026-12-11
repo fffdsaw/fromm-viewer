@@ -1508,3 +1508,28 @@ html.glowme .reply-content{color:#244c42}
 @media (min-width:701px){
 :root.glowme-phase3.pc-layout .viewer-header[data-glass-host]>canvas[data-glass-canvas]{left:-9px!important;top:-11px!important;width:calc(100% + 18px)!important;height:calc(100% + 22px)!important}
 }
+/* WebGL glass on the surfaces that are not on a card (js/web-webgl-glass.js): the glass draws the
+   body, rim, fringe and shadow, so the CSS/Meapri frost, fills and borders of those surfaces step aside.
+   (:not(#_) twice outranks the id selectors with !important above.) */
+@media (min-width:701px){
+ :root:not(#_):not(#_) [data-webgl-glass]{isolation:isolate;background:none!important;background-color:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;-webkit-mask:none!important;mask:none!important}
+ :root:not(#_):not(#_) [data-webgl-glass]:is(.control-glass-surface,.fixed-glass-surface,button),
+ :root:not(#_):not(#_) [data-webgl-host]{border-color:transparent!important;box-shadow:none!important}
+ :root:not(#_):not(#_) [data-webgl-host]{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ :root:not(#_):not(#_) :is([data-webgl-host],[data-webgl-glass]:is(.control-glass-surface,.fixed-glass-surface,button))::before,
+ :root:not(#_):not(#_) :is([data-webgl-host],[data-webgl-glass]:is(.control-glass-surface,.fixed-glass-surface,button))::after{display:none!important}
+ :root:not(#_):not(#_) [data-webgl-glass]>.glass-edge-light{display:none!important}
+}
+/* Play/download buttons on cards (photo/video, Replay, voice): no WebGL (dozens on screen), a small
+   spring instead: a little larger under the pointer, smaller while pressed. The voice card's download
+   no longer turns almost black under the pointer. Big and small players keep their own buttons. */
+@media (min-width:701px) and (hover:hover) and (pointer:fine){
+ :root #timeline .chat-sound-bubble .media-actions a.chat-sound-download:hover,
+ :root #timeline .chat-sound-bubble .chat-audio-play:not(.small-player-button):hover{background:rgba(255,255,255,.62)!important;border-color:rgba(40,106,89,.32)!important}
+ :is(.card-download,.replay-download,.replay-play,.chat-media-download,.chat-sound-download,.chat-audio-play:not(.small-player-button)){transition:scale .34s cubic-bezier(.34,1.56,.64,1),opacity .18s ease,background-color .14s,border-color .14s,box-shadow .14s,transform .09s!important}
+ :is(.card-download,.replay-download,.replay-play,.chat-media-download,.chat-sound-download,.chat-audio-play:not(.small-player-button)):is(:hover,:focus-visible){scale:1.1}
+ :is(.card-download,.replay-download,.replay-play,.chat-media-download,.chat-sound-download,.chat-audio-play:not(.small-player-button)):active{scale:.88;transition:scale .09s ease-out,opacity .18s ease,background-color .14s,border-color .14s,box-shadow .14s,transform .09s!important}
+}
+@media (min-width:701px) and (prefers-reduced-motion:reduce){
+ :is(.card-download,.replay-download,.replay-play,.chat-media-download,.chat-sound-download,.chat-audio-play){scale:none!important}
+}

@@ -3,11 +3,11 @@
 // are Switch.tsx and RangeSlider.tsx's, line for line. What changed: the page's own <input>/<button>
 // keeps behaviour (role, keyboard, form value), so a click toggles and the range input drags; the
 // track takes the page's colours instead of the kit's blue (the `color` prop the kit offers).
-import { drawTrack, scaleOptics } from './draw.js?v=webgl-20261211';
-import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './physics.js?v=webgl-20261211';
+import { drawTrack, scaleOptics } from './draw.js?v=webgl2-20261211';
+import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './physics.js?v=webgl2-20261211';
 
 let runtimePromise = null;
-const runtime = () => (runtimePromise ??= import('./runtime.js?v=webgl-20261211').then(({ getGlassRuntime }) => getGlassRuntime()));
+const runtime = () => (runtimePromise ??= import('./runtime.js?v=webgl2-20261211').then(({ getGlassRuntime }) => getGlassRuntime()));
 
 /** Registers a canvas with the shared renderer; the spec is read fresh every frame. */
 function glassCanvas(canvas, spec) {
@@ -87,7 +87,8 @@ export function mountGlassSwitch(canvas, { checked = false, trackWidth = 40, col
 // ---- RangeSlider (RangeSlider.tsx) --------------------------------------------------------------
 const R_TRACK = 32;
 const R_LENS = { w: 245, h: 120 };
-const R_REST = { w: 132, h: 68 };
+// Fromm: the knob at rest is the size of the switch knob (user choice, 2026-12-11); held, the lens is as before.
+const R_REST = { w: 63, h: 39.7 };
 const R_PRESS_LEAD = 22;
 const R_MARGIN = { x: 80, top: 80, bottom: 220 };
 

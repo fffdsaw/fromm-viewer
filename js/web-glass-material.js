@@ -1,7 +1,8 @@
 /* App-owned full-strength optics for the pinned Meapri engine. The upstream
  * material model/worker and browser fallback remain; policy reductions do not.
  * Keep these overrides covered when upgrading vendor/meapri (MIT). */
-import {applyRailLens,railSpecularMap} from './web-rail-lens.js?v=webgl-20261211';
+import {applyRailLens,railSpecularMap} from './web-rail-lens.js?v=webgl2-20261211';
+import {webglGlassFor} from './web-webgl-glass.js?v=webgl2-20261211';
 const classes=new WeakMap();
 const regenerating=new WeakMap();
 export function materialOptions(settings){
@@ -15,6 +16,8 @@ export function materialOptions(settings){
  };
 }
 export function createGlass(Engine,element,options){
+ // PC with a graphics card: the liquid-glass library's WebGL glass instead (web-webgl-glass.js).
+ const webgl=webglGlassFor(element);if(webgl)return webgl;
  let FullGlass=classes.get(Engine);
  if(!FullGlass){
   FullGlass=class extends Engine {

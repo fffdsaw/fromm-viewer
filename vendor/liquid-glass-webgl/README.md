@@ -1,4 +1,4 @@
-# liquid-glass-webgl (PC 머리 막대·설정 스위치·조절 막대에 연결됨)
+# liquid-glass-webgl (PC에서 카드 밖 유리 전부에 연결됨)
 
 - 출처: https://github.com/bilalgursen/liquid-glass (MIT, `LICENSE`), 문서 https://liquidglass.onemorethink.dev/docs
 - 라이브러리 코드에서 타입만 지운 것(esbuild, 내용 그대로):
@@ -9,5 +9,11 @@
   - `card-glass.js`: `glass-layer.tsx`·`glass-card.tsx`의 카드(clear, radial) 부분. 사이트의 `js/web-card-glass.js`가 PC 머리 막대(`.viewer-header`)에 붙임.
     - 우리가 더한 것: 마우스가 움직일 때 뒤 그림이 "바뀜" 표시만으로 다시 찍히는 건 48ms에 한 번까지(스크롤·크기 변화는 바로).
   - `controls.js`: `Switch.tsx`, `RangeSlider.tsx`의 움직임·그리기 함수를 그대로 옮김. 사이트의 `js/web-artist-folder-switch.js`가 설정 창 스위치·조절 막대에 붙임. 막대 색은 라이브러리 파랑 대신 우리 테마 색.
+    - 우리가 바꾼 것: 조절 막대 손잡이가 쉴 때 크기 `R_REST`를 스위치 손잡이 크기로(132×68 → 63×39.7 단위). 누를 때 커지는 렌즈는 그대로.
+  - `card-glass.js` 더: `update({tint, blur, optics})`로 설정 막대 값이 바로 바뀜, `fill`로 바탕색을 정할 수 있음.
+  - `lens-glass.js`(우리가 쓴 것): 라이브러리 Tabs 렌즈(`glass-lens.tsx`, 투명 렌즈) 값으로 아무 요소에나 렌즈를 붙임. 사이트의 `js/web-webgl-glass.js`가 씀.
+    - `scope`: 사이드바처럼 렌즈가 움직이는 곳은 그 영역 그림을 한 번 찍어 두고 옮겨 그림(움직여도 새로 안 찍음).
+    - `plain`: 머리 막대 위 버튼처럼 뒤가 유리색뿐인 곳은 그림 없이 바탕색만(가장 가벼움).
+    - 렌즈 테두리의 주변 비춤(reflection)은 끔: 밝은 페이지에서 렌즈 몸통을 회색으로 만들었음.
 - 끄는 방법(되돌리기): 브라우저 콘솔에서 `localStorage.setItem('fromm.webglGlass.v1','off')` 후 새로고침하면 예전 CSS·SVG 모습. 다시 켜려면 `localStorage.removeItem('fromm.webglGlass.v1')`.
 - 코드 되돌릴 곳: WebGL 전 사이트는 main 2e4be30(PR #207).

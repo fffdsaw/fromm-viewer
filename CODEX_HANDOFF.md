@@ -10,6 +10,21 @@
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
 - 최근 병합: PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
+## 진행 중: 카드 밖 유리 전부 WebGL로 (브랜치 claude/lucid-keller-1ce1mk, 아직 병합 전)
+
+- 사용자 지시: 시안(사이드바 렌즈·슬라이더 손잡이·카드 버튼·맨 위로·모핑 메뉴·저장 알림창·상단 버튼·설정창) 승인 후 "일단 시안대로 진행해줘".
+- `js/web-webgl-glass.js`(새): PC + 그래픽카드(WebGL 허용)일 때 Meapri 유리 대신 WebGL 유리를 돌려줌. `js/web-glass-material.js`의 `createGlass`가 먼저 물어봄(같은 함수 이름 update·destroy·suspend 등을 흉내 냄).
+  - 렌즈+무지개빛(색수차): 사이드바 움직이는 렌즈, 맨 위로(`#scrollTopBtn`), 대화 최신 화살표(`#conversationNew`), 설정 미리보기 렌즈.
+  - 판(프로스트)+휘는 가장자리+무지개빛: 모핑 메뉴(`.morph-menu-skin`), 저장 결과 카드, 설정 미리보기 메뉴·카드.
+  - 렌즈, 무지개빛 없음, 뒤 그림 없이 유리색만(`plain`): 머리 막대의 둥근 버튼(`#scanBtn` 등, 이 파일이 직접 붙임), 검색 버튼·화살표, 사이드바 설정 버튼.
+  - 판, 무지개빛 없음: 설정 창(`#glassSettingsDialog`), 검색·날짜 창(`#chatToolsPanel`).
+  - 카드에 붙은 재생·다운 버튼은 WebGL 아님(수십 개라 버벅임). 대신 `css/glowme.css` 끝: 올리면 1.1배, 누르면 0.88배(통통 튀며 돌아옴), 음성 카드 다운 올림이 검게 변하던 것 고침. 큰·작은 플레이어 버튼은 그대로.
+  - WebGL이 붙은 곳은 `[data-webgl-glass]`(유리 붙은 요소)·`[data-webgl-host]`(얼굴을 가진 버튼)로 CSS 바탕·테두리·그림자를 끔.
+- 설정 막대 연결(`look()`): 굴절→휘는 정도, 유리 두께→테두리 두께, 흐림→흐림, 채도→채도, 유리 밝기→판의 흰 정도·렌즈 뿌연 정도, 광택→빛. 색수차는 무지개빛 있는 곳에만: 0%면 시안 세기, 100%면 3배. 사이드바·맨 위로도 이제 막대를 따름(예전 Meapri 전용 값 대신). 설정 창의 "맨 위로 … (굴절 절반)" 글자는 그대로 둠(WebGL에서는 절반 아님).
+- 슬라이더 손잡이: 쉴 때 스위치 손잡이 크기(`vendor/liquid-glass-webgl/controls.js` `R_REST`).
+- 버전 꼬리표 전체 `webgl2-20261211`.
+- 테스트: 새 `test/webgl-surfaces.browser.cjs`(되돌리기 'off'면 없음, 'on'이면 각 곳에 WebGL, 막대가 미리보기를 바꿈, 유리 끔이면 전부 사라짐, 카드 버튼 1.1/0.88배·밝은 올림, 휴대폰은 그대로).
+
 ## 최근 병합: PC 유리를 WebGL 라이브러리로 (PR #208, 병합 커밋 153ea36, Pages 배포 확인, 사용자 테스트 대기)
 
 - 사용자 지시: "일단 지금 버전은 백업하고 WebGL로 바꿔보자", 라이브러리 Card·Switch·Tabs·Slider 화면을 보여 주며 "WebGL로 바꾸고 시안대로 코드 넣어서 해줘". 백업 = main 2e4be30(태그 푸시는 프록시가 막음).
@@ -26,7 +41,7 @@
 - 테스트 더: GPU가 없는 이 환경·GitHub 러너에서는 기본이 CSS 유리. WebGL 모습을 보는 테스트(`card-glass`, `artist-folder-settings`, `video-playlist`)는 `'on'`으로 강제. 프레임 시간을 재는 `glowme-search-dock`, `search-calendar-panel`은 `'off'`. `glowme-phase3-navigation`은 타임라인 높이가 멈춘 뒤 시작.
 - index.html은 줄바꿈이 CRLF/LF 섞여 있음: 파이썬 텍스트 모드로 고치면 전부 LF로 바뀌어 소스 비교 유닛 테스트 3개가 깨짐. 바이트로 고칠 것.
 - 이 환경에서 main도 실패하는 화면 테스트: `channel-photos`, `votes`(저장 파일 이름 `download`).
-- 버전 꼬리표 전체 `webgl-20261211`(`css/settings-panel.css` 포함).
+- 버전 꼬리표 전체 `webgl-20261211`(`css/settings-panel.css` 포함). (다음 작업에서 `webgl2-20261211`로 올림)
 
 ## 그 전 병합: 리퀴드 글라스 리뷰 후속 수정 (PR #207, 병합 커밋 2e4be30, 배포 확인, 사용자 테스트 대기)
 

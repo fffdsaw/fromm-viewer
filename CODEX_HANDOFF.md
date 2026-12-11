@@ -8,9 +8,9 @@
 - 확장프로그램 1.1.0 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
-- 최근 병합: PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
+- 최근 병합: PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 작업 중(병합 전): PC 유리를 WebGL 라이브러리로 (브랜치 `claude/lucid-keller-1ce1mk`, 병합·배포 허락 아직 없음)
+## 최근 병합: PC 유리를 WebGL 라이브러리로 (PR #208, 병합 커밋 153ea36, Pages 배포 확인, 사용자 테스트 대기)
 
 - 사용자 지시: "일단 지금 버전은 백업하고 WebGL로 바꿔보자", 라이브러리 Card·Switch·Tabs·Slider 화면을 보여 주며 "WebGL로 바꾸고 시안대로 코드 넣어서 해줘". 백업 = main 2e4be30(태그 푸시는 프록시가 막음).
 - 라이브러리(github.com/bilalgursen/liquid-glass, MIT) 코드를 `vendor/liquid-glass-webgl/`에 넣음(README 참고).
@@ -28,7 +28,7 @@
 - 이 환경에서 main도 실패하는 화면 테스트: `channel-photos`, `votes`(저장 파일 이름 `download`).
 - 버전 꼬리표 전체 `webgl-20261211`(`css/settings-panel.css` 포함).
 
-## 최근 병합: 리퀴드 글라스 리뷰 후속 수정 (PR #207, 병합 커밋 2e4be30, 배포 확인, 사용자 테스트 대기)
+## 그 전 병합: 리퀴드 글라스 리뷰 후속 수정 (PR #207, 병합 커밋 2e4be30, 배포 확인, 사용자 테스트 대기)
 
 - 코드 리뷰(엑스트라 수준) 지적 중 화면 의도를 바꾸지 않는 것만 고침:
   - `test/rail-lens-refraction.browser.cjs`: 주석 안에 들어가 실행되지 않던 "세 배율 되돌리기" 줄을 살림. 되돌린 값이 원래 세 배율과 같은지 확인. 마지막 PASS 문구도 새 동작으로.

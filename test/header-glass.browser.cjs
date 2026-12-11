@@ -35,8 +35,10 @@ const neutral=value=>[...value.matchAll(/rgba?\(([^)]+)\)/g)].every(m=>{const [r
  const server=await serve(),browser=await chromium.launch(process.env.PUBLIC_SHA?{proxy:{server:process.env.HTTPS_PROXY||process.env.HTTP_PROXY}}:{});
  const url=process.env.PUBLIC_SHA?'https://fffdsaw.github.io/fromm-viewer/?deployment='+process.env.PUBLIC_SHA:server.url;
  try{
+  // This file checks the CSS bar (the fallback); the WebGL card bar has its own test (card-glass).
+  const cssBar={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{try{localStorage.setItem('fromm.webglGlass.v1','off');}catch{}});return c;}};
   for(const viewport of [{width:1440,height:900},{width:760,height:900},{width:900,height:900,installed:true}]){
-   const {page,context,errors}=await open(browser,url,viewport);
+   const {page,context,errors}=await open(cssBar,url,viewport);
    await page.evaluate(()=>setFilter('image'));
    await page.waitForFunction(()=>document.documentElement.classList.contains('glass-light'));
    const header=page.locator('.viewer-header'),sidebar=page.locator('#sidebar');

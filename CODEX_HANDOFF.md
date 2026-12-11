@@ -10,6 +10,17 @@
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
 - 최근 병합: PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
+## 작업 중(병합 전): PC 유리를 WebGL 라이브러리로 (브랜치 `claude/lucid-keller-1ce1mk`, 병합·배포 허락 아직 없음)
+
+- 사용자 지시: "일단 지금 버전은 백업하고 WebGL로 바꿔보자", 라이브러리 Card·Switch·Tabs·Slider 화면을 보여 주며 "WebGL로 바꾸고 시안대로 코드 넣어서 해줘". 백업 = main 2e4be30(태그 푸시는 프록시가 막음).
+- 라이브러리(github.com/bilalgursen/liquid-glass, MIT) 코드를 `vendor/liquid-glass-webgl/`에 넣음(README 참고).
+  - PC 머리 막대: `js/web-card-glass.js` → `mountCardGlass`. 준비되면 `data-glass-ready`, CSS 막대 서리(`::after`)는 투명으로(`css/glowme.css` 끝, `:root:root`로 테마 규칙보다 우선), 그림자는 라이브러리 카드 두 겹.
+  - 설정 창 스위치·조절 막대: `js/web-artist-folder-switch.js`를 라이브러리 Switch/RangeSlider로 다시 씀(예전 2D 그리기 삭제). 끌어서 켜기는 옮기지 않음(클릭·누름만).
+  - 꺼지는 조건: 유리 끔, 투명도 줄이기·고대비, 모바일, WebGL2 없음, IntersectionObserver 없음, `localStorage['fromm.webglGlass.v1']==='off'`(되돌리기 스위치).
+  - Tabs(사이드바 렌즈)는 아직 안 바꿈: 라이브러리 렌즈는 "선택이 바뀔 때 이동"이고 우리 렌즈는 "마우스를 따라감"이라 사용자에게 먼저 물어보기로 함.
+- 테스트: `header-glass`, `glass-settings`는 되돌리기 스위치를 켜고 CSS 막대를 그대로 확인. 새 `test/card-glass.browser.cjs`가 WebGL 막대 확인. `artist-folder-settings`·`live-optics-settings`는 새 얼굴(캔버스 `glassFace.state()/settled()`)로 다시 씀. `glass-controls`는 기준 모습을 얼굴이 멈춘 뒤에 잼(소프트웨어 WebGL이 느려 420ms 안에 안 멈춤).
+- 버전 꼬리표 전체 `webgl-20261211`.
+
 ## 최근 병합: 리퀴드 글라스 리뷰 후속 수정 (PR #207, 병합 커밋 2e4be30, 배포 확인, 사용자 테스트 대기)
 
 - 코드 리뷰(엑스트라 수준) 지적 중 화면 의도를 바꾸지 않는 것만 고침:

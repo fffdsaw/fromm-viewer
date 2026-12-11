@@ -60,8 +60,8 @@ const removeGrid=page=>page.evaluate(()=>document.querySelector('#optical-grid')
   if(width===1440){
    const clip={x:100,y:100,width:260,height:82};
    await page.evaluate(async()=>{
-    const {LiquidGlass}=await import('./vendor/meapri/liquid-glass.js?v=liquid-fix-20261211');
-    const {createGlass,materialOptions}=await import('./js/web-glass-material.js?v=liquid-fix-20261211');
+    const {LiquidGlass}=await import('./vendor/meapri/liquid-glass.js?v=webgl-20261211');
+    const {createGlass,materialOptions}=await import('./js/web-glass-material.js?v=webgl-20261211');
     const pane=document.createElement('div');pane.id='optical-pane';
     Object.assign(pane.style,{position:'fixed',left:'100px',top:'100px',width:'260px',height:'82px',borderRadius:'30px',zIndex:1701});
     document.body.append(pane);

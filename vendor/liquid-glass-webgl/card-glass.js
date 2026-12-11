@@ -1,8 +1,8 @@
 // Vanilla host for the library's WebGL engine, card glass only (GlassCard: clear material,
 // radial rim bend, no swell, no droplets, no pull). Ported from glass-layer.tsx / glass-card.tsx
 // of github.com/bilalgursen/liquid-glass (MIT); the engine and dom-snapshot are used as shipped.
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js';
-import { drawDom, drawAround } from './dom-snapshot.js';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl-20261211';
+import { drawDom, drawAround } from './dom-snapshot.js?v=webgl-20261211';
 
 export const CARD_OPTICS = {
   bendMode: 'radial', borderColor: '#000000', borderAlpha: 0, borderWidth: 0.95, outlineColor: '#000000', outlineAlpha: 0, outlineWidth: 0.1,
@@ -24,7 +24,7 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
   const ctx = canvas.getContext('2d');
   const stats = { pictures: 0, pictureMs: 0, lastPictureMs: 0 };
   let w = 0, h = 0, corner = 24, surface = [1, 1, 1], color = [1, 1, 1], border = null, borderAlpha = 1, outline = null, darkGlass = false, ready = false;
-  const page = { canvas: document.createElement('canvas'), ctx: null, key: '', at: -1e9, stale: true, fill: '', read: '', scrolled: false };
+  const page = { canvas: document.createElement('canvas'), ctx: null, key: '', at: -1e9, stale: true, fill: '', read: '', scrolled: false, timer: 0 };
   const view = {
     canvas, ctx, dirty: true, visible: false, button: false, pull: false, grow: 1,
     step: () => live && view.visible,
@@ -95,7 +95,11 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
             const key = `${target.width}:${target.height}:${Math.round(r.left * 2)}:${Math.round(r.top * 2)}:${Math.round(scrollX)}:${Math.round(scrollY)}`;
             const now = performance.now();
             if (!page.ctx) page.ctx = page.canvas.getContext('2d');
-            const again = page.stale || key !== page.key || now - page.at > (live ? 12 : 120);
+            // Fromm: a hover animation under the bar marks the picture stale every frame; a stale-only retake
+            // waits for 48ms since the last one (scroll and resize still retake at once).
+            const soon = page.stale && key === page.key && now - page.at < 48;
+            if (soon && !page.timer) page.timer = setTimeout(() => { page.timer = 0; view.dirty = true; engine.wake(); }, 48 - (now - page.at));
+            const again = !soon && (page.stale || key !== page.key || now - page.at > (live ? 12 : 120));
             if (again) {
               const t0 = performance.now();
               page.stale = false; page.key = key; page.at = now;
@@ -140,6 +144,6 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
   engine.add(view);
   return {
     stats, view,
-    stop() { engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
+    stop() { clearTimeout(page.timer); engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
   };
 }

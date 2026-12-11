@@ -19,7 +19,8 @@ const luminance=rgb=>rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)
    assert.ok((await page.locator('.viewer-header').boundingBox()).y>=0,'PC header stays visible');
    // Scrolled content shows through the PC header glass; the tone follows what lies beneath.
    await page.waitForFunction(()=>['page','media'].includes(document.querySelector('.viewer-header').getAttribute('data-backdrop')));
-   assert.equal(await page.locator('.viewer-header').evaluate(e=>getComputedStyle(e,'::after').backdropFilter),'blur(20px)','PC header is glass while scrolling');
+   // Either the WebGL card glass (liquid-glass library) or, without it, the CSS frost.
+   assert.ok(await page.locator('.viewer-header').evaluate(e=>e.hasAttribute('data-glass-ready')&&!!e.querySelector(':scope>canvas[data-glass-canvas]')||getComputedStyle(e,'::after').backdropFilter==='blur(20px)'),'PC header is glass while scrolling');
    await page.locator(headerControl).evaluate(e=>{e.hidden=true;FrommGlass.sync();});await page.waitForFunction(s=>!document.querySelector(s).classList.contains('meapri-control'),headerControl);
    await page.locator(headerControl).evaluate(e=>{e.hidden=false;FrommGlass.sync();});
   }else assert.equal(await page.locator('#logoutMiniBtn').evaluate(e=>e.classList.contains('meapri-control')),false,'offscreen header releases its lens');

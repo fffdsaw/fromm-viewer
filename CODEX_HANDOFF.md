@@ -8,9 +8,27 @@
 - 확장프로그램 1.1.0 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
-- 최근 병합: PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), 그 전 PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
+- 최근 병합: PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 진행 중: 리퀴드 글라스 리뷰 후속 수정 (브랜치 `claude/lucid-keller-1ce1mk`, PR 없음, 병합 전)
+## 작업 중(병합 전): PC 유리를 WebGL 라이브러리로 (브랜치 `claude/lucid-keller-1ce1mk`, 병합·배포 허락 아직 없음)
+
+- 사용자 지시: "일단 지금 버전은 백업하고 WebGL로 바꿔보자", 라이브러리 Card·Switch·Tabs·Slider 화면을 보여 주며 "WebGL로 바꾸고 시안대로 코드 넣어서 해줘". 백업 = main 2e4be30(태그 푸시는 프록시가 막음).
+- 라이브러리(github.com/bilalgursen/liquid-glass, MIT) 코드를 `vendor/liquid-glass-webgl/`에 넣음(README 참고).
+  - PC 머리 막대: `js/web-card-glass.js` → `mountCardGlass`. 준비되면 `data-glass-ready`, CSS 막대 서리(`::after`)는 투명으로(`css/glowme.css` 끝, `:root:root`로 테마 규칙보다 우선), 그림자는 라이브러리 카드 두 겹.
+  - 설정 창 스위치·조절 막대: `js/web-artist-folder-switch.js`를 라이브러리 Switch/RangeSlider로 다시 씀(예전 2D 그리기 삭제). 끌어서 켜기는 옮기지 않음(클릭·누름만).
+  - 켜지는 조건: 브라우저가 WebGL을 그래픽카드로 그릴 때만(`js/web-webgl-glass-gate.js`, `failIfMajorPerformanceCaveat`·렌더러 이름). 그래픽카드 없이 소프트웨어로 그리면(SwiftShader 등, 유리 한 장면 100ms 이상) CSS 유리 그대로.
+  - 꺼지는 조건: 유리 끔, 투명도 줄이기·고대비, 모바일, 소프트웨어 WebGL, IntersectionObserver 없음, `localStorage['fromm.webglGlass.v1']==='off'`(되돌리기 스위치). `'on'`이면 소프트웨어여도 강제로 켬(테스트용).
+  - 머리 막대 유리는 페이지가 다 뜬 뒤 한가할 때(requestIdleCallback) 켬. 캔버스 크기는 CSS가 막대 크기를 바로 따라가게 함(창 크기 바꿀 때 한 프레임 가로 넘침 방지).
+  - 유리 꺼짐·GPU 없음일 때 대화 저장·재생목록 자동재생 스위치는 CSS 스위치(`css/settings-panel.css`, 예전엔 맨 체크박스가 될 뻔함).
+  - 머리 막대가 라이브러리 카드처럼 흰 유리라 테마 색이 머리 막대에 거의 안 묻음.
+  - Tabs(사이드바 렌즈)는 아직 안 바꿈: 라이브러리 렌즈는 "선택이 바뀔 때 이동"이고 우리 렌즈는 "마우스를 따라감"이라 사용자에게 먼저 물어보기로 함.
+- 테스트: `header-glass`, `glass-settings`는 되돌리기 스위치를 켜고 CSS 막대를 그대로 확인. 새 `test/card-glass.browser.cjs`가 WebGL 막대 확인. `artist-folder-settings`·`live-optics-settings`는 새 얼굴(캔버스 `glassFace.state()/settled()`)로 다시 씀. `glass-controls`는 기준 모습을 얼굴이 멈춘 뒤에 잼(소프트웨어 WebGL이 느려 420ms 안에 안 멈춤).
+- 테스트 더: GPU가 없는 이 환경·GitHub 러너에서는 기본이 CSS 유리. WebGL 모습을 보는 테스트(`card-glass`, `artist-folder-settings`, `video-playlist`)는 `'on'`으로 강제. 프레임 시간을 재는 `glowme-search-dock`, `search-calendar-panel`은 `'off'`. `glowme-phase3-navigation`은 타임라인 높이가 멈춘 뒤 시작.
+- index.html은 줄바꿈이 CRLF/LF 섞여 있음: 파이썬 텍스트 모드로 고치면 전부 LF로 바뀌어 소스 비교 유닛 테스트 3개가 깨짐. 바이트로 고칠 것.
+- 이 환경에서 main도 실패하는 화면 테스트: `channel-photos`, `votes`(저장 파일 이름 `download`).
+- 버전 꼬리표 전체 `webgl-20261211`(`css/settings-panel.css` 포함).
+
+## 최근 병합: 리퀴드 글라스 리뷰 후속 수정 (PR #207, 병합 커밋 2e4be30, 배포 확인, 사용자 테스트 대기)
 
 - 코드 리뷰(엑스트라 수준) 지적 중 화면 의도를 바꾸지 않는 것만 고침:
   - `test/rail-lens-refraction.browser.cjs`: 주석 안에 들어가 실행되지 않던 "세 배율 되돌리기" 줄을 살림. 되돌린 값이 원래 세 배율과 같은지 확인. 마지막 PASS 문구도 새 동작으로.
@@ -18,9 +36,10 @@
   - `js/web-artist-folder-switch.js`: 설정 창이 닫힐 때 슬라이더의 늘어남 값도 초기화(다시 열고 누를 때 출렁이던 문제).
   - `vendor/meapri/assets/convex-edge.js`: 실제 곡선과 맞지 않던 주석 정정(동작 변화 없음).
   - 버전 꼬리표 `liquid-look-20261211` → `liquid-fix-20261211`.
+- `artist-folder-settings`의 스위치 투명 순간 확인(75줄·123줄 `waitForClearThumb`)은 투명한 프레임이 토글당 1~3개뿐이라 자주 시간 초과(PR #206 이전 코드도 같음). PR #207 CI에서 chromium이 두 번 연달아 걸리고 세 번째 통과.
 - 사용자가 써 보고 정하기로 한 것(손대지 않음): 카드가 열려 줄 높이가 바뀔 때 렌즈가 출렁임, 슬라이더 RGB 갈라짐이 가로라 안 보임, 스위치 가장자리 살구색 선, 따뜻한 빛이 세로 메뉴·설정 미리보기 카드에도 들어감.
 
-## 최근 병합: PC 리퀴드 글라스 느낌 (PR #206, 병합 커밋 dc084fa, 배포 확인)
+## 그 전 병합: PC 리퀴드 글라스 느낌 (PR #206, 병합 커밋 dc084fa, 배포 확인)
 
 - 배경: 사용자가 WebGL 유리 라이브러리(liquidglass.onemorethink.dev, React·Tailwind·WebGL2, 페이지를 직접 다시 그려 굴절)를 보고 "제일 리퀴드 글라스에 가깝다"고 함. 우리 사이트(빌드 도구 없음, 사진이 많은 목록)에는 엔진 교체 대신 지금 엔진(Meapri SVG 굴절)에 보이는 방식만 가져오기로 함. 사용자 지시: "옛날에 정한 거 무시하고 일단 해봐", 카드(헤더 가장자리가 뒤를 휘게 하기)와 유리 밖 주변 색 비추기는 제외. 사용자가 직접 테스트한 뒤 다시 말하기로 함.
 - 사이드바 렌즈(`js/web-rail-lens.js`): 렌즈 전체가 유리(예전엔 가장자리 띠만, CSS mask 해제). 두께 있는 테두리가 안쪽으로 휨(`RAIL_LENS.rimShift` 6px, 곡선 지수 1.8), 가운데 1.08배 확대(`magnify`), 빛 그림 `railSpecularMap`(비스듬할수록 밝은 테두리, 위 왼쪽에서 오는 빛, 아래쪽 옅은 따뜻한 빛), 밑그림자(`css/glowme.css` 끝). 예전의 "멈추면 가운데 깨끗" 동작(`--rail-crossing`)은 없앰. 색수차는 사이드바 고정값 88→18(확대된 글자가 무지개로 번지지 않게).

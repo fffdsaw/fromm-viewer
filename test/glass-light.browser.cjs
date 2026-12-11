@@ -151,8 +151,8 @@ try{
  await page.waitForFunction(()=>document.querySelector('.viewer-header').getAttribute('data-backdrop')==='media');
  // The rail shares the header's backdrop tone (user request 2026-12-04).
  assert.equal(await page.locator('#sidebar').getAttribute('data-backdrop'),'media','the rail follows the header frost');
- // Same frost, and since 2026-12-06 the same strength over photos as over the page (white 72%).
- await page.waitForFunction(()=>{const fill=(s,layer)=>getComputedStyle(document.querySelector(s),layer).backgroundColor;return fill('#sidebar','::before')===fill('.viewer-header','::after')&&/ 0\.72\)$/.test(fill('#sidebar','::before'));});
+ // Same frost (the WebGL card header draws its own, 2026-12-11), and since 2026-12-06 the same strength over photos as over the page (white 72%).
+ await page.waitForFunction(()=>{const fill=(s,layer)=>getComputedStyle(document.querySelector(s),layer).backgroundColor;const webgl=document.querySelector('.viewer-header').hasAttribute('data-glass-ready');return (webgl||fill('#sidebar','::before')===fill('.viewer-header','::after'))&&/ 0\.72\)$/.test(fill('#sidebar','::before'));});
  // An opaque layer between the header and the photo hides it.
  await page.evaluate(()=>{const h=document.querySelector('.viewer-header').getBoundingClientRect(),d=document.createElement('div');d.id='tone-cover';
   Object.assign(d.style,{position:'fixed',left:h.left+'px',top:h.top+'px',width:h.width+'px',height:h.height+'px',zIndex:'20',background:'#fff'});document.querySelector('main').append(d);});

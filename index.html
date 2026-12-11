@@ -13,11 +13,11 @@
      a deploy, when no file is cached). Each href must equal its tag or import below:
      test/startup-preload.test.cjs checks this. -->
 <link rel="preload" as="script" href="js/web-startup.js?v=startup-20261203">
-<link rel="preload" as="style" href="css/glowme.css?v=liquid-fix-20261211">
+<link rel="preload" as="style" href="css/glowme.css?v=webgl-20261211">
 <link rel="preload" as="style" href="css/conversation.css?v=chat-arrows-20261207">
 <link rel="preload" as="style" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="preload" as="style" href="css/themes.css?v=chat-arrows-20261207">
-<link rel="preload" as="style" href="css/settings-panel.css?v=save-tabs-20261207">
+<link rel="preload" as="style" href="css/settings-panel.css?v=webgl-20261211">
 <link rel="preload" as="style" href="css/folder-open.css?v=folder-open-20261210">
 <link rel="preload" as="style" href="css/channel-photos.css?v=album-slide-20261208">
 <link rel="preload" as="style" href="css/glowme-controls.css?v=rail-lens-20261210">
@@ -35,7 +35,7 @@
 <link rel="preload" as="script" href="js/web-chat-audio.js?v=lightbox-browse-20261209">
 <link rel="preload" as="script" href="js/web-ui-a11y.js?v=list-polish-20261107">
 <link rel="preload" as="script" href="js/web-view-state.js?v=rich-media-live-20261125">
-<link rel="preload" as="script" href="js/web-glowme.js?v=liquid-fix-20261211">
+<link rel="preload" as="script" href="js/web-glowme.js?v=webgl-20261211">
 <link rel="preload" as="script" href="js/web-unread.js?v=multi-room-20261110">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-long-key-web-20261210">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=header-ink-20261206">
@@ -47,15 +47,17 @@
 <link rel="preload" as="script" href="js/web-channel-photos.js?v=save-folder-open-20261209">
 <link rel="preload" as="script" href="js/web-lightbox-browse.js?v=lightbox-warm-20261210">
 <link rel="preload" as="script" href="js/web-pwa.js">
-<link rel="modulepreload" href="js/web-glass.js?v=liquid-fix-20261211" fetchpriority="low">
-<link rel="modulepreload" href="js/web-morph-menu.js?v=liquid-fix-20261211" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-settings.js?v=liquid-fix-20261211" fetchpriority="low">
-<link rel="modulepreload" href="js/web-artist-folder-switch.js?v=liquid-fix-20261211" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-material.js?v=liquid-fix-20261211" fetchpriority="low">
-<link rel="modulepreload" href="js/web-rail-lens.js?v=liquid-fix-20261211" fetchpriority="low">
-<link rel="modulepreload" href="js/web-clear-controls.js?v=liquid-fix-20261211" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-controls.js?v=liquid-fix-20261211" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-light.js?v=liquid-fix-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-morph-menu.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-settings.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-artist-folder-switch.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-material.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-rail-lens.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-clear-controls.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-controls.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-light.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-card-glass.js?v=webgl-20261211" fetchpriority="low">
+<link rel="modulepreload" href="js/web-webgl-glass-gate.js?v=webgl-20261211" fetchpriority="low">
 <script src="js/web-startup.js?v=startup-20261203"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d5f5f0">
@@ -1277,7 +1279,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(max-width:600px){.mvc-popover label.mvc-mobile-volume{display:flex;margin-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.modern-video-controls,.modern-video-controls.mvc-hidden{transition:none}}
 </style>
-<link rel="stylesheet" href="css/glowme.css?v=liquid-fix-20261211">
+<link rel="stylesheet" href="css/glowme.css?v=webgl-20261211">
 <script src="js/web-video-download.js?v=pool-20261109"></script>
 <script src="js/web-save-folder.js?v=folder-open-20261210"></script>
 <script src="js/web-folder-open.js?v=folder-open-20261210"></script>
@@ -1285,7 +1287,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <link rel="stylesheet" href="css/conversation.css?v=chat-arrows-20261207">
 <link rel="stylesheet" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="stylesheet" href="css/themes.css?v=chat-arrows-20261207">
-<link rel="stylesheet" href="css/settings-panel.css?v=save-tabs-20261207">
+<link rel="stylesheet" href="css/settings-panel.css?v=webgl-20261211">
 <link rel="stylesheet" href="css/folder-open.css?v=folder-open-20261210">
 <link rel="stylesheet" href="css/channel-photos.css?v=album-slide-20261208">
 <link rel="stylesheet" href="css/glowme-controls.css?v=rail-lens-20261210">
@@ -7502,7 +7504,7 @@ function preloadViewerGlass(){
   const engine=document.createElement("link");
   engine.id="viewerGlassPreload";
   engine.rel="modulepreload";
-  engine.href="vendor/meapri/liquid-glass.js?v=liquid-fix-20261211";
+  engine.href="vendor/meapri/liquid-glass.js?v=webgl-20261211";
   engine.fetchPriority="low";
   document.head.append(engine);
 }
@@ -12807,7 +12809,7 @@ autoConnectSaved();
 
 <script src="js/web-ui-a11y.js?v=list-polish-20261107"></script>
 <script src="js/web-view-state.js?v=rich-media-live-20261125"></script>
-<script src="js/web-glowme.js?v=liquid-fix-20261211" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
+<script src="js/web-glowme.js?v=webgl-20261211" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=multi-room-20261110"></script>
 <script src="js/web-native-live.js?v=live-long-key-web-20261210"></script>
 <script src="js/web-live-pip.js?v=header-ink-20261206"></script>
@@ -12831,6 +12833,6 @@ autoConnectSaved();
 })();
 </script>
 <script src="js/web-pwa.js"></script>
-<script type="module" src="js/web-glass.js?v=liquid-fix-20261211"></script>
+<script type="module" src="js/web-glass.js?v=webgl-20261211"></script>
 </body>
 </html>

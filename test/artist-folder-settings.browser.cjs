@@ -2,32 +2,22 @@
 // Synthetic subscriptions and real isolated OPFS. No account or OS folders.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {serve,open,seed}=require('./helpers/phase3-fixture.cjs');
-async function waitForClearThumb(page,selector,direction,rest){
- const result=await page.waitForFunction(({selector,direction,rest})=>{
-  const canvas=document.querySelector(selector);
-  const ctx=canvas.getContext('2d');
-  const sample=(x,y)=>[...ctx.getImageData(Math.floor(x*canvas.width/236),Math.floor(y*canvas.height/118),1,1).data];
-  const leading=sample(118+direction*88,59),trail=sample(118-direction*58,59);
-  const center=sample(118,59),outsideCenter=sample(118,30),above=sample(118,17),below=sample(118,101);
-  const shoulders=[sample(118,35)[3],sample(118,83)[3]];
-  const transparent=leading[3]>25&&leading[3]<175&&trail[3]>235&&center[3]>245&&
-   shoulders.every(alpha=>alpha<155)&&outsideCenter[3]<125&&above[3]>8&&below[3]>8&&sample(118-direction*58,17)[3]<8&&
-   center.slice(0,3).every((n,i)=>Math.abs(n-trail[i])<=30);
-  if(!transparent||!rest)return transparent;
-  // Measure the silhouette and the transmitted color in the very same frame.
-  const {data}=ctx.getImageData(0,0,canvas.width,canvas.height);
-  let min=canvas.height,max=0;
-  for(let i=3;i<data.length;i+=4)if(data[i]>12){
-   const y=Math.floor((i/4)/canvas.width);min=Math.min(min,y);max=Math.max(max,y);
-  }
-  return min<=rest.min-6&&max>=rest.max+6&&{min,max};
- },{selector,direction,rest},{timeout:3000});
- return result.jsonValue();
+// WebGL faces (liquid-glass library Switch/RangeSlider). A switch canvas is the 137x60 design track
+// inside a 60/50/130 margin (257x240 design units); a range canvas spans the track plus its margins.
+const designPixel=(selector,x,y)=>`(()=>{const c=document.querySelector('${selector}');return [...c.getContext('2d').getImageData(Math.floor(${x}/257*c.width),Math.floor(${y}/240*c.height),1,1).data];})()`;
+const silhouette=c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let top=c.height,bottom=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>12){top=Math.min(top,y);bottom=Math.max(bottom,y);}return{top,bottom};};
+/** Waits for the knob to swell into the clear lens while it crosses, and returns its silhouette. */
+async function waitForLens(page,selector){
+ const result=await page.waitForFunction(selector=>{const c=document.querySelector(selector),s=c?.glassFace?.state();return !!s&&s.press>.5&&s.pos>.05&&s.pos<.95&&s;},selector,{timeout:4000,polling:'raf'});
+ const state=await result.jsonValue();
+ return{state,...await page.locator(selector).evaluate(silhouette)};
 }
+const settle=(page,selector)=>page.waitForFunction(selector=>document.querySelector(selector)?.glassFace?.settled(),selector,{timeout:4000});
 
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
  const wrapper={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{
+  localStorage.setItem('fromm.webglGlass.v1','on'); // the library's WebGL switches and sliders, as with a GPU
   window.folderPath=['Pictures'];window.denyFolder=false;
   window.showDirectoryPicker=async()=>{let dir=await navigator.storage.getDirectory();for(const part of folderPath)dir=await dir.getDirectoryHandle(part,{create:true});return dir;};
   FileSystemHandle.prototype.requestPermission=async()=>denyFolder?'denied':'granted';
@@ -69,10 +59,11 @@ try{
  assert.equal(await page.evaluate(async()=>{const root=await navigator.storage.getDirectory();await(await root.getDirectoryHandle('Pictures')).getDirectoryHandle('Replays');return true;}),true,'reset keeps the folder itself');
  const box=await toggle.boundingBox();assert.ok(box.width>=44&&box.height>=44);await page.waitForFunction(()=>document.querySelector('#memberFoldersEnabled').hasAttribute('data-glass-ready'));
  const folderCanvas=await toggle.locator('canvas').boundingBox();
- const alpha=()=>page.locator('#memberFoldersEnabled canvas').evaluate(canvas=>{const {data}=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);let min=canvas.height,max=0;for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++)if(data[(y*canvas.width+x)*4+3]>12){min=Math.min(min,y);max=Math.max(max,y);}return{min,max};});
- const trackColor=()=>page.locator('#memberFoldersEnabled canvas').evaluate(c=>Array.from(c.getContext('2d').getImageData(Math.floor(c.width*76/236),Math.floor(c.height/2),1,1).data).slice(0,3));
+ const alpha=()=>page.locator('#memberFoldersEnabled canvas').evaluate(silhouette);
+ const trackColor=()=>page.evaluate(designPixel('#memberFoldersEnabled canvas',75,80)).then(c=>c.slice(0,3));
  assert.deepEqual(await trackColor(),[22,123,101],'initial connected switch uses the active Glow palette');
- const panelTop=(await page.locator('#glassSettingsDialog').boundingBox()).y;const rest=await alpha();await toggle.click();const middle=await waitForClearThumb(page,'#memberFoldersEnabled canvas',-1,rest);assert.ok(Math.abs((await page.locator('#glassSettingsDialog').boundingBox()).y-panelTop)<1,'switching retains the panel top');assert.ok(middle.min<=rest.min-6&&middle.max>=rest.max+6,'the lens visibly extends above and below the stationary track');
+ await settle(page,'#memberFoldersEnabled canvas');
+ const panelTop=(await page.locator('#glassSettingsDialog').boundingBox()).y;const rest=await alpha();await toggle.click();const middle=await waitForLens(page,'#memberFoldersEnabled canvas');assert.ok(Math.abs((await page.locator('#glassSettingsDialog').boundingBox()).y-panelTop)<1,'switching retains the panel top');assert.ok(middle.bottom>=rest.bottom+3,'the knob swells into a lens below the stationary track: '+JSON.stringify({rest,middle}));
  const out=process.env.ARTIST_FOLDER_DIR;if(out){fs.mkdirSync(out,{recursive:true});await toggle.screenshot({path:path.join(out,'toggle-transition.png')});}
  // Reversal is continuous within the same event turn, without a new origin.
  const reversed=await toggle.evaluate(button=>{const before=button.querySelector('canvas').toDataURL();for(let i=0;i<5;i++)button.click();return before===button.querySelector('canvas').toDataURL();});assert.equal(reversed,true);
@@ -115,63 +106,48 @@ try{
  const masterCanvas=await masterTrack.locator('canvas').boundingBox();
  assert.ok(Math.abs(folderCanvas.width-masterCanvas.width)<.1&&Math.abs(folderCanvas.height-masterCanvas.height)<.1,'both painted switches use the master switch scale');
  await master.focus();await master.press('Space');assert.equal(await master.isChecked(),false);
- await waitForClearThumb(page,'.glass-switch-track canvas',-1);
- await page.waitForTimeout(550);assert.equal(await page.locator('#glass-refraction').isDisabled(),true);
- const restingSwitch=await masterTrack.locator('canvas').evaluate(canvas=>[...canvas.getContext('2d').getImageData(Math.floor(canvas.width*94/236),Math.floor(canvas.height/2),1,1).data]);
+ await waitForLens(page,'.glass-switch-track canvas');
+ await settle(page,'.glass-switch-track canvas');await page.waitForTimeout(100);assert.equal(await page.locator('#glass-refraction').isDisabled(),true);
+ const restingSwitch=await page.evaluate(designPixel('.glass-switch-track canvas',105,80));
  assert.deepEqual(restingSwitch,[255,255,255,255],'the settled switch thumb is white');
  await master.press('Space');assert.equal(await master.isChecked(),true);
- await waitForClearThumb(page,'.glass-switch-track canvas',1);
+ await waitForLens(page,'.glass-switch-track canvas');await settle(page,'.glass-switch-track canvas');
  const slider=page.locator('#glass-refraction');
  await slider.scrollIntoViewIfNeeded();
  const range=await slider.boundingBox();
+ await settle(page,'#glass-refraction + canvas');const restRange=await page.locator('#glass-refraction + canvas').evaluate(silhouette);
  await page.mouse.move(range.x+range.width*.35,range.y+range.height/2);
  await page.mouse.down();
  try{
   await page.mouse.move(range.x+range.width*.7,range.y+range.height/2,{steps:8});
+  // Held: the library's lens opens from 132x68 to 245x120 around the value and follows the drag.
   const measured=await page.waitForFunction(()=>{
-   const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,range=input.parentElement;
-   const rect=canvas.getBoundingClientRect(),ctx=canvas.getContext('2d');
-   const track=input.getBoundingClientRect();
-   const fraction=(input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min)),valueCenter=8+(track.width-16)*fraction;
-   const center=track.left-rect.left+valueCenter,mid=rect.height/2;
-   const sample=(x,y)=>[...ctx.getImageData(Math.floor(x*canvas.width/rect.width),Math.floor(y*canvas.height/rect.height),1,1).data];
-   const colored=(x,y)=>{
-    const [r,g,,a]=sample(center+x,mid+y);
-    return a>190&&r>210&&g<130;
-   };
-   // Liquid look (2026-12-11): the held thumb opens into a wider lens (50 units, rim 23-24 from its centre).
-   const rimBends=[22,23,24].some(offset=>!colored(-offset,-3)&&colored(-offset,3));
-   const centerStaysFlat=[-34,-12,-8,-2].every(offset=>colored(offset,0)&&!colored(offset,3));
-   const fill=getComputedStyle(range,'::after');
-   return rimBends&&centerStaysFlat&&!colored(2,0)&&
-    sample(center-34,mid+4)[3]===0&&sample(center,mid-11)[3]>10&&{
-    fraction,cap:parseFloat(fill.borderTopRightRadius),fillOffset:Math.abs(parseFloat(fill.width)-valueCenter),
-    visible:getComputedStyle(canvas).visibility
-   };
-  },null,{timeout:3000});
-  const geometry=await measured.jsonValue();
-  assert.ok(geometry.fraction>.64&&geometry.fraction<.76&&geometry.fillOffset<1&&geometry.cap>=3&&geometry.visible==='visible','only the left rim deflects the stripe, and the original thickness and tip stay intact at the native value');
+   const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace,s=face?.state();
+   const fraction=(input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min));
+   return !!s&&s.press>.95&&Math.abs(s.value-fraction)<.01&&{fraction,visible:getComputedStyle(canvas).visibility};
+  },null,{timeout:4000});
+  const geometry=await measured.jsonValue(),held=await page.locator('#glass-refraction + canvas').evaluate(silhouette);
+  assert.ok(geometry.fraction>.64&&geometry.fraction<.76&&geometry.visible==='visible','the lens sits at the native value');
+  assert.ok(held.top<=restRange.top-6&&held.bottom>=restRange.bottom+6,'the held lens opens above and below the resting knob: '+JSON.stringify({restRange,held}));
   if(out)await slider.locator('..').screenshot({path:path.join(out,'slider-droplet.png')});
   for(const end of [-1,1]){
    await page.mouse.move(end<0?range.x-4:range.x+range.width+4,range.y+range.height/2);
    await page.waitForFunction(end=>{
-    const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling;
-    if(input.value!==(end<0?input.min:input.max))return false;
-    const art=canvas.getBoundingClientRect(),track=input.getBoundingClientRect();
-    const center=track.left-art.left+(end<0?8:track.width-8);
-    const pixel=Math.floor((center+end*17)*canvas.width/art.width);
-    const data=canvas.getContext('2d').getImageData(pixel,Math.floor(canvas.height/2),1,1).data;
-    return pixel>0&&pixel<canvas.width-1&&data[3]>12;
+    const input=document.querySelector('#glass-refraction'),s=input.nextElementSibling.glassFace?.state();
+    return input.value===(end<0?input.min:input.max)&&!!s&&Math.abs(s.value-(end<0?0:1))<.01;
    },end,{timeout:3000});
   }
  }finally{await page.mouse.up();}
+ // Released: the lens settles back into the white resting knob at the value.
  await page.waitForFunction(()=>{
-  const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,rect=canvas.getBoundingClientRect();
-  const track=input.getBoundingClientRect();
-  const cx=track.left-rect.left+8+(track.width-16)*input.valueAsNumber/80;
-  const ctx=canvas.getContext('2d'),x=Math.floor(cx*canvas.width/rect.width);
-  return ctx.getImageData(x,Math.floor(canvas.height*.22),1,1).data[3]===0&&[...ctx.getImageData(x,Math.floor(canvas.height*.5),1,1).data].every(channel=>channel===255);
- });
+  const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace;
+  if(!face?.settled()||face.state().press!==0)return false;
+  const rect=canvas.getBoundingClientRect(),track=input.parentElement.getBoundingClientRect();
+  // The resting knob (132 units wide) stays inside the track: its centre is kept 66 units from either end.
+  const unit=rect.height/300,inset=66*unit,x=track.left-rect.left+Math.min(track.width-inset,Math.max(inset,track.width*face.state().value)),y=track.top+track.height/2-rect.top;
+  const d=canvas.getContext('2d').getImageData(Math.floor(x*canvas.width/rect.width),Math.floor(y*canvas.height/rect.height),1,1).data;
+  return d[0]>=235&&d[1]>=235&&d[2]>=235&&d[3]===255;
+ },null,{timeout:4000});
  await page.emulateMedia({reducedMotion:'reduce'});
  await slider.press('Home');assert.equal(await slider.inputValue(),'0');
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');

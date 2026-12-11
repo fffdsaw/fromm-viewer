@@ -5,7 +5,8 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
  const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
  const wav=Buffer.alloc(1644);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(1600,40);
  try{for(const cfg of [{width:1440},{width:780,installed:true},{width:390}]){
-  const {page,context,errors}=await open(browser,server.url,{...cfg,login:true});
+  const webgl={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{try{localStorage.setItem('fromm.webglGlass.v1','on');}catch{}});return c;}}; // the library's WebGL switch, as with a GPU
+  const {page,context,errors}=await open(webgl,server.url,{...cfg,login:true});
   await page.evaluate(()=>window.FrommGlassSettings?.set({enabled:false},{immediate:true,persist:false}));
   await page.waitForFunction(()=>!document.documentElement.classList.contains('pc-control-glass'));
 
@@ -61,10 +62,11 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
    assert.ok([motion.dx,motion.dy,motion.dw,motion.dh].every(value=>value<1),'the settings dialog unfolds from the exact settings button bounds');
    assert.equal(motion.titleOpacity,'0','the title waits for the panel to unfold past its left edge');
   }else assert.equal(motion,null);
-  if(cfg.width>=701)await page.locator('#conversationStorageDialog .glass-preference-switch[data-glass-ready]').last().waitFor();
+  // Glass is off in this test (line 10): the switches are the plain CSS switch, without a WebGL face.
   const alignment=await page.evaluate(()=>{const checkbox=document.querySelector('#conversationStoreEnabled'),label=checkbox.closest('label'),range=document.createRange();range.selectNode(label.lastChild);const text=range.getBoundingClientRect(),box=checkbox.getBoundingClientRect();return{width:box.width,height:box.height,right:box.right,textX:text.x,delta:Math.abs(box.y+box.height/2-text.y-text.height/2)}});
   if(cfg.width>=701){
-   assert.equal(await page.locator('#conversationStorageDialog .glass-preference-switch[data-glass-ready]').count(),3);
+   assert.equal(await page.locator('#conversationStorageDialog .glass-preference-switch[data-glass-ready]').count(),0);
+   assert.deepEqual(await page.locator('#conversationStorageDialog .glass-preference-switch').evaluateAll(tracks=>tracks.map(t=>[getComputedStyle(t,'::before').width,getComputedStyle(t,'::after').width])),[['42px','18px'],['42px','18px'],['42px','18px']],'glass off shows the plain switch');
    assert.equal(alignment.width,44);assert.equal(alignment.height,26);
   }else assert.ok(alignment.width>=16&&alignment.width<=20&&alignment.height>=16&&alignment.height<=20);
  assert.ok(alignment.right+5<=alignment.textX&&alignment.delta<3,JSON.stringify(alignment));

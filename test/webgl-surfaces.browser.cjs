@@ -20,8 +20,7 @@ try{
  // Header round control: a lens without a fringe over the bar's own colour; its CSS drop steps aside.
  await drawn(page,'#scanBtn');
  const scan=await page.locator('#scanBtn').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,canvas:getComputedStyle(e.querySelector(':scope>canvas')).pointerEvents}));
- // Its body is open: a light CSS tint shows through it (photos cannot be drawn into a WebGL picture).
- assert.deepEqual(scan,{bg:'rgba(255, 255, 255, 0.12)',shadow:'none',canvas:'none'},'the WebGL lens replaces the CSS drop and never takes clicks');
+ assert.deepEqual(scan,{bg:'rgba(0, 0, 0, 0)',shadow:'none',canvas:'none'},'the WebGL lens replaces the CSS drop and never takes clicks');
  assert.deepEqual(await page.evaluate(()=>FrommWebglGlass.own),['plain']);
  // Sidebar: the moving lens follows the pointer and is a WebGL lens over the menu.
  await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForTimeout(400);
@@ -31,9 +30,16 @@ try{
  const lens=await page.locator('.rail-pointer-light').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,height:r.height,host:e.hasAttribute('data-webgl-host'),border:getComputedStyle(e).borderTopColor};});
  assert.ok(Math.abs(lens.top+lens.height/2-(row.y+row.height/2))<8,'the lens sits on the hovered row: '+JSON.stringify(lens));
  assert.equal(lens.host,true);assert.equal(lens.border,'rgba(0, 0, 0, 0)','the CSS lens rim steps aside');
- assert.equal(await page.locator('.rail-lens-surface').evaluate(e=>e.hasAttribute('data-webgl-see')),false,'the sidebar lens draws the sidebar itself, not an open body');
  const nav=await page.locator('.glowme-nav').boundingBox();
  await shot(page,'rail',{x:nav.x-6,y:row.y-60,width:nav.width+12,height:170});
+ // The artist rows are in the lens's picture too (user report, 2026-12-15: an empty pill over them).
+ const artist=await page.locator('#rooms .room').nth(1).boundingBox();
+ await page.mouse.move(artist.x+artist.width*.6,artist.y+artist.height/2);
+ await page.waitForFunction(y=>{const r=document.querySelector('.rail-pointer-light').getBoundingClientRect();return Math.abs(r.top+r.height/2-y)<8;},artist.y+artist.height/2,{timeout:10000});
+ await page.waitForTimeout(1500);
+ const ink=await page.locator('.rail-lens-surface>canvas[data-glass-canvas]').evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200&&d[i]+d[i+1]+d[i+2]<300)n++;return n;});
+ assert.ok(ink>40,'the artist row shows in the lens: '+ink+' dark pixels');
+ await shot(page,'rail-artist',{x:nav.x-6,y:artist.y-60,width:nav.width+12,height:170});
  await page.mouse.move(900,500);
  // Scroll-to-top: one WebGL lens (its fixed clear face draws nothing more).
  await page.evaluate(()=>scrollTo(0,900));
@@ -43,8 +49,7 @@ try{
  await page.evaluate(()=>showSaveResult(10,[],10));
  await drawn(page,'#saveResultModal .save-result-card');
  const card=await page.locator('#saveResultModal .save-result-card').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,filter:getComputedStyle(e).backdropFilter}));
- // WebGL draws the rim; the browser's backdrop blur and a tint fill the open body.
- assert.equal(card.bg,'rgba(255, 255, 255, 0.6)');assert.match(card.filter,/blur\(14px\)/);
+ assert.deepEqual(card,{bg:'rgba(0, 0, 0, 0)',filter:'none'});
  await shot(page,'save-card');
  await page.evaluate(()=>{document.querySelector('#saveResultModal').hidden=true;});
  await page.waitForFunction(()=>!document.querySelector('#saveResultModal .save-result-card[data-webgl-glass]'),null,{timeout:10000});

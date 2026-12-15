@@ -1,8 +1,8 @@
 // Vanilla host for the library's WebGL engine, card glass only (GlassCard: clear material,
 // radial rim bend, no swell, no droplets, no pull). Ported from glass-layer.tsx / glass-card.tsx
 // of github.com/bilalgursen/liquid-glass (MIT); the engine and dom-snapshot are used as shipped.
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl3-20261211';
-import { drawDom, drawAround } from './dom-snapshot.js?v=webgl3-20261211';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl4-20261215';
+import { drawDom, drawAround } from './dom-snapshot.js?v=webgl4-20261215';
 
 export const CARD_OPTICS = {
   bendMode: 'radial', borderColor: '#000000', borderAlpha: 0, borderWidth: 0.95, outlineColor: '#000000', outlineAlpha: 0, outlineWidth: 0.1,
@@ -12,7 +12,7 @@ export const CARD_DARK = { tintColor: '#282828', tint: 0.62, borderColor: '#ffff
 export const CARD_SHADOW = '0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08)';
 
 /** Mounts card glass on `host`. Returns { stop, stats } or null without WebGL2. */
-export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, optics = CARD_OPTICS, dark = CARD_DARK, skip = null, fill = null, still = false, see = false } = {}) {
+export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, optics = CARD_OPTICS, dark = CARD_DARK, skip = null, fill = null, still = false } = {}) {
   const engine = getGlassEngine();
   if (!engine) return null;
   const canvas = document.createElement('canvas');
@@ -71,10 +71,8 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
         tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge },
         color, border: border || undefined, borderAlpha, borderWidth: o.borderWidth,
         outline: outline ? { ...outline, width: Math.max(0, o.outlineWidth ?? 1) } : undefined,
-        surface, edgeClear: 0.2, cursorLight: o.cursorLight ?? true, pointerLight: true, seeThrough: see ? 1 : 0,
-        // Fromm `see`: the body is open past the bevel and the element's CSS backdrop shows there; the page
-        // picture bends in the rim only, photos it cannot hold (no CORS) in the glass colour. No reflection.
-        reflection: see ? undefined : {
+        surface, edgeClear: 0.2, cursorLight: o.cursorLight ?? true, pointerLight: true,
+        reflection: {
           height: h, live,
           paint: (around, reach) => {
             const r = host.getBoundingClientRect();
@@ -117,7 +115,6 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
                 region: { left: r.left - padX, top: r.top - padTop, right: r.right + padX, bottom: r.bottom + padBottom },
                 skip: (el) => el === host || el.hasAttribute('data-glass-skip') || (!!skip && skip(el)),
                 onStale: () => { page.stale = true; view.dirty = true; engine.wake(); },
-                missing: see ? fill : undefined,
               });
               const ms = performance.now() - t0;
               stats.pictures++; stats.pictureMs += ms; stats.lastPictureMs = ms;

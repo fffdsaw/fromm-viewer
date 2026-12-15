@@ -7,14 +7,15 @@
 //    sidebar menu): moving the lens then costs no new page picture.
 //  - `plain`: no page picture at all, only the surface colour under the glass (controls on the
 //    header's own glass, where nothing would show through): the cheapest lens.
-//  - `see`: the body is left open past the bevel (engine uSeeThrough), so the element's own CSS
-//    backdrop (blur and tint) shows there; the page picture bends in the rim only. A page picture
-//    cannot hold photos another server serves without CORS: they are drawn in the glass colour.
-//    A `scope` picture is of the scope alone, not of the page behind it.
+//  - A `scope` picture is of the scope alone (its rows), not of the page behind it.
+//  - `press: false`: no light runs into the glass while it is held (on a small control it filled
+//    the whole lens white).
+//  - `tone`: the control carrying the lens gets data-webgl-under="dark" or "light" after how light
+//    the page under the lens is, so its icon can stay legible over dark photos and videos.
 // The page picture is otherwise retaken when the lens moves, the page scrolls or something under
 // it changes (at most every 48ms for a change alone).
-import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl3-20261211';
-import { drawDom } from './dom-snapshot.js?v=webgl3-20261211';
+import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl4-20261215';
+import { drawDom } from './dom-snapshot.js?v=webgl4-20261215';
 
 const OPTION_UNITS = 80, OPTICS = (OPTION_UNITS * 1.35) / 120;
 /** The look at the defaults; `optics` passed to mountLensGlass / update override these. */
@@ -22,7 +23,7 @@ export const LENS_OPTICS = Object.freeze({
   refract: 37, magnify: 0.12, dispersion: 0, bevel: 1, shadow: 0.06, frost: 0, saturation: 1, light: 1, blurCenter: 0.35, blurEdge: 2.2,
 });
 
-export function mountLensGlass(host, { optics = {}, scope = null, plain = false, see = false, fill = null, skip: also = null } = {}) {
+export function mountLensGlass(host, { optics = {}, scope = null, plain = false, press = true, tone = false, fill = null, skip: also = null } = {}) {
   const engine = getGlassEngine();
   if (!engine) return null;
   let o = { ...LENS_OPTICS, ...optics };
@@ -39,6 +40,23 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
   const keyOf = (r) => `${Math.round(r.left * 2)}:${Math.round(r.top * 2)}:${Math.round(r.width * 2)}:${Math.round(r.height * 2)}`;
   const wake = () => { view.dirty = true; engine.wake(); };
   const stale = () => { page.stale = true; view.repaint = true; engine.wake(); };
+  // How light the page under the lens is (its middle half; the glass colour where the picture is clear),
+  // with some hysteresis so a photo of middling lightness does not flip the icon back and forth.
+  const toneOf = (pc, x, y, cw, ch) => {
+    const carrier = also || host;
+    try {
+      const d = pc.getImageData(x + (cw >> 2), y + (ch >> 2), Math.max(1, cw >> 1), Math.max(1, ch >> 1)).data;
+      const under = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
+      let sum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 16) {
+        const a = d[i + 3] / 255;
+        sum += a * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 + (1 - a) * under; n++;
+      }
+      const light = n ? sum / n : under, was = carrier.dataset.webglUnder;
+      const now = light < 0.42 ? 'dark' : light > 0.55 ? 'light' : was || 'light';
+      if (now !== was) carrier.dataset.webglUnder = now;
+    } catch { /* a picture that cannot be read: leave the icon as it is */ }
+  };
   const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
   const view = {
     canvas, ctx, dirty: true, visible: false, button: false, pull: false, grow: 1,
@@ -66,7 +84,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
         left: -pad - host.clientLeft, top: -pad - host.clientTop, width: w + 2 * pad, height: h + 2 * pad,
         unit, cx: pad + w / 2, cy: pad + h / 2, hx: w / 2, hy: h / 2, radius: corner === null ? 999 : corner, bodyX: 0,
         bevel: 62 * OPTICS * Math.max(0.05, o.bevel), shadow: o.shadow / strength, shadowSoftness: 34 * OPTICS, shadowOffset: 22 * OPTICS,
-        strength, color: [1, 1, 1], surface, edgeClear: 0, seeThrough: see ? 1 : 0,
+        strength, color: [1, 1, 1], surface, edgeClear: 0,
         // The rim's mirror of the surroundings greys a lens on a light page: off.
         tune: { reflection: 0, saturation: o.saturation },
         refraction: {
@@ -93,12 +111,13 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
               pc.clearRect(0, 0, pw, ph);
               pc.setTransform(at.a, 0, 0, at.d, 0, 0);
               pc.translate(s, s);
-              // Fromm: a scope's picture is the scope alone (not the page behind a see-through panel).
+              // Fromm: a scope's picture is the scope alone (its rows, not the page behind it).
               drawDom(pc, scope || document.body, {
                 origin: { left: box.left, top: box.top },
                 region: { left: box.left - s, top: box.top - s, right: box.right + s, bottom: box.bottom + s },
-                skip, onStale: stale, missing: see ? css(surface) : undefined,
+                skip, onStale: stale,
               });
+              if (tone && !scope) toneOf(pc, Math.round(s * at.a), Math.round(s * at.d), Math.round(box.width * at.a), Math.round(box.height * at.d));
             }
             // Place the picture under the lens: the lens canvas's (0,0) is the host's corner less the pad.
             back.save();
@@ -114,7 +133,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
           refract: o.refract * OPTICS, magnify: o.magnify, dispersion: o.dispersion,
           blurCenter: o.blurCenter, blurEdge: o.blurEdge, frost: Math.max(0, Math.min(1, o.frost)),
         },
-        cursorLight: true, pointerLight: true,
+        cursorLight: true, pointerLight: press,
         screenX: r.left + r.width / 2, screenY: r.top + r.height / 2, scale: 1,
       };
     },
@@ -130,7 +149,12 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
   const carrier = also || host;
   const mo = scope ? new MutationObserver((records) => { if (records.some((r) => !carrier.contains(r.target) && !r.target.contains?.(carrier))) stale(); }) : null;
   mo?.observe(scope, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-current', 'hidden'] });
-  const onScroll = () => { if (!plain) { view.repaint = true; engine.wake(); } };
+  // A list scrolled inside the scope (the artist list) moves what the scope picture shows: retake it.
+  const onScroll = (e) => {
+    if (plain) return;
+    if (scope && e.target instanceof Node && e.target !== document && scope.contains(e.target)) stale();
+    else { view.repaint = true; engine.wake(); }
+  };
   addEventListener('scroll', onScroll, { passive: true, capture: true });
   const onTheme = () => { w = 0; stale(); };
   addEventListener('fromm-theme-change', onTheme);
@@ -156,7 +180,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
       clearTimeout(page.timer); engine.remove(view); io.disconnect(); ro.disconnect(); mo?.disconnect();
       removeEventListener('scroll', onScroll, { capture: true }); removeEventListener('fromm-theme-change', onTheme);
       document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true);
-      canvas.remove(); delete host.dataset.glassReady;
+      canvas.remove(); delete host.dataset.glassReady; delete (also || host).dataset.webglUnder;
     },
   };
 }

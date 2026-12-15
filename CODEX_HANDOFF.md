@@ -10,6 +10,14 @@
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
 - 최근 병합: PR #213 (PC 사진·영상 CORS로 불러오기 → 맨 위로 검정·상단바 비침 지연 고침, 누른 새로고침 유리 유지, 사이드바 렌즈 넓힘; 병합 커밋 3b82533, Pages 배포·확인 성공), 그 전 PR #212 (WebGL 유리 원래대로 + 영상 포스터·사이드바 아티스트 줄 투시·누름 빛 끔·어두운 화면 위 흰 아이콘, 병합 커밋 1ad8854, Pages 배포·확인 성공), 그 전 PR #211 (WebGL 유리 몸통은 CSS 흐림·테두리만 WebGL, 맨 위로 검정·사이드바 투시 수정, 병합 커밋 8f1e312), PR #210·#209 (카드 밖 유리 전부 WebGL, 슬라이더 Apple 크기), PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
+## 진행 중: 상단바 스크롤 지연(미디어 화면) 실제 PC 측정, 렌즈 굴절 시안 (브랜치 claude/lucid-keller-1ce1mk)
+
+- #213 배포 뒤 사용자 확인: 새로고침 불투명은 해결. 남은 것: 1) 사진 위 맨 위로 버튼이 구슬처럼 뒤집혀 보임 2) 넓힌 사이드바 렌즈에서 양 끝(프로필·빨간 숫자)이 잘림 4) 상단바 비침 지연은 전체 대화는 덜하고 미디어처럼 사진이 많을 때 심함, 채널 탭은 덜함.
+- 1·2 원인: 작은 렌즈인데 휘는 테두리(bevel 62×0.9 단위 = 높이의 약 70%)와 가운데 확대(magnify .12). 시안 A(bevel×.45, refract 22, magnify 0~.04)·B(bevel×.6, refract 28, magnify .03~.06) 사용자에게 보냄, 선택 대기. 시안 장면: 스크래치 `exp` 워크트리가 localStorage `fromm.mock.optics`를 읽게 바꾼 것(커밋 안 함).
+- 4: 로컬(그래픽 카드 없음, SwiftShader) 프로파일은 시간 대부분이 엔진이 WebGL 캔버스를 2D 캔버스로 옮기는 drawImage(engine.js 2192)라 실제 Mac/Windows와 달라 원인 확정 불가. 큰 사진을 작은 ImageBitmap으로 그리는 시도는 효과 없고 createImageBitmap이 오히려 시간을 써서 되돌림.
+- 실제 PC 측정용 `test/perf/header-glass-scroll.perf.cjs`(합성 페이지, 브라우저에서 만든 1440×1920 JPEG, 미디어 1,400장/대화, 유리 GPU/끔, 프레임 간격·상단바 그림 ms·페이지는 움직였는데 상단바가 안 따라온 프레임·메인 스레드 상위 함수). 사용자가 Windows PC의 Claude Code로 실행 예정.
+  - 실행: `npm i playwright@1.62.1` 후 `node test/perf/header-glass-scroll.perf.cjs` (설치된 Chrome, 창 보임, DPR 2; `PERF_CHANNEL`, `PERF_HEADLESS=1`, `PERF_DPR`, `PERF_OUT`).
+
 ## 최근 병합: 사진·영상 CORS 불러오기 + 사이드바 렌즈 넓힘 + 새로고침 유리 (PR #213, 병합 커밋 3b82533, Pages 배포 확인, 실제 Mac 확인 대기)
 
 - 사용자 결정(2026-12-15): PC는 이제 Chrome 전용("크롬 원툴"). 다른 브라우저는 쓸 수 있게만 두고(유리는 흐림만) 따로 맞추지 않음. 모바일은 그대로.

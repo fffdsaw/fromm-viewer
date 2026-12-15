@@ -4,7 +4,7 @@
 - 라이브러리 코드에서 타입만 지운 것(esbuild, 내용 그대로):
   - `engine.js`, `dom-snapshot.js`: 레지스트리 `/r/card.json`의 `engine.ts`, `dom-snapshot.ts`.
   - `runtime.js`, `draw.js`, `physics.js`, `tokens.js`: 레지스트리 `/r/switch.json`·`/r/slider.json`의 `controls/glass/*`.
-  - 바꾼 곳은 모듈 주소에 `?v=` 꼬리표를 붙인 것, 그리고 `dom-snapshot.js`에서 `<video>`의 표지(poster)를 CORS 사본으로 그리는 것(재생 전이거나 화면을 못 그릴 때).
+  - 바꾼 곳은 모듈 주소에 `?v=` 꼬리표를 붙인 것, 그리고 `dom-snapshot.js`에서 `<video>`의 표지(poster)를 CORS 사본으로 그리는 것(재생 전이거나 화면을 못 그릴 때), CORS 사본을 400장까지 오래된 것부터 지우는 것(원본은 200장이 넘으면 전부 지움). 사이트는 PC에서 사진·영상을 crossorigin으로 불러와 사본 없이 바로 그려짐(index.html `mediaCorsAttr`).
 - 우리 연결 코드(React 없이):
   - `card-glass.js`: `glass-layer.tsx`·`glass-card.tsx`의 카드(clear, radial) 부분. 사이트의 `js/web-card-glass.js`가 PC 머리 막대(`.viewer-header`)에 붙임.
     - 우리가 더한 것: 마우스가 움직일 때 뒤 그림이 "바뀜" 표시만으로 다시 찍히는 건 48ms에 한 번까지(스크롤·크기 변화는 바로).

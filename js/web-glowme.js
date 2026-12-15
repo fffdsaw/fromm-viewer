@@ -96,16 +96,19 @@
     lightFrame=0;if(!lightPoint||!hover.matches||reducedMotion.matches||document.hidden)return clearRailLight();
     const {button,x,y}=lightPoint;if(!button.isConnected)return clearRailLight();
     const box=button.getBoundingClientRect(),parent=nav.getBoundingClientRect(),artist=button.matches('.room');
-    const ref=lensOnArtists()&&[...sidebar.querySelectorAll('#rooms .room')].find(row=>row.offsetWidth)?.getBoundingClientRect()||box,size=ref.height;
+    const ref=lensOnArtists()&&[...sidebar.querySelectorAll('#rooms .room')].find(row=>row.offsetWidth)?.getBoundingClientRect()||box;
+    // The WebGL lens bends near its rim: it reaches a little past the row so the avatar sits inside the clear
+    // middle (user request 2026-12-15). The CSS lens keeps the row's size.
+    const padX=railLight.hasAttribute('data-webgl-host')?6:0,padY=padX?2:0,size=ref.height+2*padY,wide=ref.width+2*padX;
     // Over the artists the lens stays inside the list's visible part (not over the account row below).
     let centre=y,limit=null;if(artist){const list=button.parentElement.getBoundingClientRect();centre=Math.min(centre,list.bottom-size/2);limit=list.bottom-parent.top+nav.scrollTop;}
-    const left=ref.left-parent.left+nav.scrollLeft,top=centre-parent.top+nav.scrollTop-size/2;
+    const left=ref.left-parent.left+nav.scrollLeft-padX,top=centre-parent.top+nav.scrollTop-size/2;
     // Follow the actual pointer once per input frame; only the stretch springs.
     const now=performance.now(),speed=lastLens?Math.abs(top-lastLens.top)/Math.max(8,now-lastLens.time):0;lastLens={top,time:now};
     stretchTarget=Math.min(1,speed/1.6);lensPose={left,top,size,limit};stepStretch();
     cancelAnimationFrame(stretchFrame);stretchFrame=requestAnimationFrame(settleRailLight);
-    railLight.style.width=`${ref.width}px`;railLight.style.height=`${size}px`;
-    railLight.style.setProperty('--rail-light-x',`${Math.max(0,Math.min(ref.width,x-ref.left))}px`);
+    railLight.style.width=`${wide}px`;railLight.style.height=`${size}px`;
+    railLight.style.setProperty('--rail-light-x',`${Math.max(0,Math.min(wide,x-ref.left+padX))}px`);
     railLight.style.setProperty('--rail-light-y',`${size/2}px`);
     railLight.dataset.target=artist?'artist':button.dataset.glowNav;railLight.dataset.phase='idle';nav.classList.add('rail-pointer-tracking');sidebar.classList.toggle('rail-lens-artists',artist);
   }
@@ -408,7 +411,7 @@
       if(!mediaPC.matches)button.title=name;
       const avatar=document.createElement('span');avatar.className='rail-avatar';avatar.innerHTML=svg('M20 21v-2a6 6 0 0 0-6-6h-4a6 6 0 0 0-6 6v2 M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8');
       const url=normalizeMediaUrl(host.profileUrlThumbnail||host.profileUrl||host.defaultProfileUrl||'');
-      if(url){const img=new Image();img.alt='';img.loading='lazy';img.decoding='async';img.onerror=()=>img.remove();img.src=url;avatar.append(img);}
+      if(url){const img=new Image();img.alt='';img.loading='lazy';img.decoding='async';if(window.frommMediaCors?.()){img.crossOrigin='anonymous';img.dataset.mediaCors='';}img.onerror=()=>img.remove();img.src=url;avatar.append(img);}
       const text=document.createElement('span');text.className='rail-artist-name';text.textContent=name;button.replaceChildren(avatar,text);
     });rooms.scrollTop=scroll;fitArtistRail();
   }

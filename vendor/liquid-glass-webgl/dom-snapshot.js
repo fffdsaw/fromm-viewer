@@ -92,7 +92,9 @@ const copies = /* @__PURE__ */ new Map();
 function imageCopy(src) {
   let image = copies.get(src);
   if (!image) {
-    if (copies.size > 200) copies.clear();
+    // Fromm: drop the oldest copies one by one (a long media list scrolled past 200 pictures cleared them
+    // all, and each picture under the glass downloaded again).
+    while (copies.size >= 400) copies.delete(copies.keys().next().value);
     image = new Image();
     if (!isSameOrigin(src)) image.crossOrigin = "anonymous";
     image.decoding = "async";

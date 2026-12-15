@@ -14,8 +14,8 @@
 //    the page under the lens is, so its icon can stay legible over dark photos and videos.
 // The page picture is otherwise retaken when the lens moves, the page scrolls or something under
 // it changes (at most every 48ms for a change alone).
-import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl4-20261215';
-import { drawDom } from './dom-snapshot.js?v=webgl4-20261215';
+import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl5-20261215';
+import { drawDom } from './dom-snapshot.js?v=webgl5-20261215';
 
 const OPTION_UNITS = 80, OPTICS = (OPTION_UNITS * 1.35) / 120;
 /** The look at the defaults; `optics` passed to mountLensGlass / update override these. */

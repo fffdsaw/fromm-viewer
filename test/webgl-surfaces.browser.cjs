@@ -2,7 +2,7 @@
 // PC glass that is not on a card = the liquid-glass library's WebGL engine (js/web-webgl-glass.js), forced
 // on with fromm.webglGlass.v1 (no GPU here). Card play/download buttons keep their fixed glass and spring.
 // Synthetic page only.
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const http=require('node:http'),{chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
 const out=process.env.WEBGL_SURFACES_DIR;
 async function shot(page,name,clip){if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,name+'.png'),...(clip?{clip}:{})});}}
@@ -22,6 +22,15 @@ try{
  const scan=await page.locator('#scanBtn').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,canvas:getComputedStyle(e.querySelector(':scope>canvas')).pointerEvents}));
  assert.deepEqual(scan,{bg:'rgba(0, 0, 0, 0)',shadow:'none',canvas:'none'},'the WebGL lens replaces the CSS drop and never takes clicks');
  assert.deepEqual(await page.evaluate(()=>FrommWebglGlass.own),['plain']);
+ // Held, the button is squashed (scale 1.04×.88): its lens stays on while the header changes meanwhile
+ // (user report 2026-12-15: after a click the refresh button lost its glass until a click elsewhere).
+ {const b=await page.locator('#scanBtn').boundingBox();
+  await page.locator('#scanBtn').evaluate(e=>{e.disabled=false;e.addEventListener('click',ev=>{ev.preventDefault();ev.stopImmediatePropagation();},{capture:true,once:true});});
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();
+  await page.waitForFunction(()=>/0\.88/.test(getComputedStyle(document.querySelector('#scanBtn')).transform),null,{timeout:5000});
+  await page.evaluate(()=>{document.querySelector('#scanState').textContent+=' ';});await page.waitForTimeout(300);
+  assert.equal(await page.locator('#scanBtn>canvas[data-glass-canvas]').count(),1,'the held button keeps its lens');
+  await page.mouse.up();await page.mouse.move(900,500);}
  // Sidebar: the moving lens follows the pointer and is a WebGL lens over the menu.
  await page.evaluate(()=>FrommGlowME.setRailOpen(true));await page.waitForTimeout(400);
  const row=await page.locator('[data-glow-nav="image"]').boundingBox();
@@ -39,8 +48,25 @@ try{
  await page.waitForTimeout(1500);
  const ink=await page.locator('.rail-lens-surface>canvas[data-glass-canvas]').evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200&&d[i]+d[i+1]+d[i+2]<300)n++;return n;});
  assert.ok(ink>40,'the artist row shows in the lens: '+ink+' dark pixels');
+ // It reaches a little past the row, so the avatar sits inside the glass (user request 2026-12-15).
+ const reach=await page.evaluate(()=>{const l=document.querySelector('.rail-pointer-light').getBoundingClientRect(),r=document.querySelectorAll('#rooms .room')[1].getBoundingClientRect();return [Math.round(r.left-l.left),Math.round(l.right-r.right),Math.round(l.height-r.height)];});
+ assert.deepEqual(reach,[6,6,4],'the lens is a little wider and taller than the row');
  await shot(page,'rail-artist',{x:nav.x-6,y:artist.y-60,width:nav.width+12,height:170});
  await page.mouse.move(900,500);
+ // Photos load with CORS so the glass draws them as they are, without a second download.
+ await page.evaluate(()=>{state.filter='image';render();});
+ await page.waitForFunction(()=>{const all=[...document.querySelectorAll('.gallery-image')].slice(0,6);return all.length===6&&all.every(i=>i.complete&&i.naturalWidth>0);},null,{timeout:15000});
+ const photos=await page.evaluate(()=>[...document.querySelectorAll('.gallery-image')].slice(0,6).map(i=>{let clean=true;try{const c=document.createElement('canvas').getContext('2d');c.drawImage(i,0,0,1,1);c.getImageData(0,0,1,1);}catch{clean=false;}return i.getAttribute('crossorigin')+','+clean;}));
+ assert.deepEqual([...new Set(photos)],['anonymous,true'],'photos are drawable: '+JSON.stringify(photos));
+ // A server without CORS: the photo loads again without it, before the site's own recovery.
+ {const plain=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'image/svg+xml'});r.end('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#c33"/></svg>');});
+  await new Promise(r=>plain.listen(0,'localhost',r));const at='http://localhost:'+plain.address().port;
+  await page.route(at+'/**',r=>r.continue());
+  const fallback=await page.evaluate(async src=>{const i=document.createElement('img');i.onerror=()=>{i.dataset.siteRecovery='1';};i.setAttribute('crossorigin','anonymous');i.dataset.mediaCors='';i.src=src;document.body.append(i);
+   for(let k=0;k<100&&!(i.complete&&i.naturalWidth);k++)await new Promise(r=>setTimeout(r,50));const out=[i.naturalWidth,i.hasAttribute('crossorigin'),i.dataset.siteRecovery||'none'];i.remove();return out;},at+'/plain.svg');
+  plain.close();
+  assert.deepEqual(fallback,[8,false,'none'],'a photo without CORS loads plainly');}
+ await page.evaluate(()=>{state.filter='all';render();});
  // Scroll-to-top: one WebGL lens (its fixed clear face draws nothing more).
  await page.evaluate(()=>scrollTo(0,900));
  await drawn(page,'#scrollTopBtn>.control-glass-surface');

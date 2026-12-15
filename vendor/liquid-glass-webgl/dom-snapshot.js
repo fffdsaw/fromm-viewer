@@ -560,7 +560,10 @@ function localeOf(lang) {
   return is;
 }
 function drawDom(ctx, root, options) {
-  const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options;
+  const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found, missing } = options;
+  // Fromm `missing`: a colour for pictures that cannot be drawn (another server without CORS), in place of
+  // what is under them (a dark placeholder would show in the glass where the page shows a photo).
+  const blank = (box, radius) => { if (!missing) return; ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, radius); ctx.fillStyle = missing; ctx.fill(); };
   const originX = origin.left;
   const originY = origin.top;
   const deferred = [];
@@ -707,10 +710,12 @@ function drawDom(ctx, root, options) {
       if (!src) return;
       const image = element.complete && element.naturalWidth && isClean(element, src) ? element : imageCopy(src);
       if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, radius, style);
+      else blank(box, radius);
       return;
     }
     if (element instanceof HTMLVideoElement) {
       if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, radius, style);
+      else blank(box, radius);
       return;
     }
     const clips = element !== root && style.overflow !== "visible" && element !== document.body && element !== document.documentElement;

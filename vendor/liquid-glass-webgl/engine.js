@@ -468,6 +468,8 @@ uniform float uFrostEdge, uSaturation, uBendCurve, uEdgeBand;
 uniform vec2 uRadial;
 uniform vec4 uBezel;
 uniform float uBezelShine;
+// Fromm: 1 leaves the body open past the bevel (the page's CSS backdrop shows there); 0 as shipped.
+uniform float uSeeThrough;
 uniform vec4 uGlow;
 uniform vec2 uGlowHalo;
 uniform float uGlowBlob;
@@ -1162,7 +1164,10 @@ void main() {
   }
   // ...and the line of a blob with its own glass, in its own shade.
   glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
-  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
+  // (A small round lens has a bevel wider than its radius: the opening is measured on the smaller.)
+  float reach = min(bevel, min(uHalf.x, uHalf.y));
+  float keep = 1.0 - uSeeThrough * smoothstep(reach * 0.15, reach, -dist);
+  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0) * keep, mask * cover);
   // Front layer (selected labels) sits on the frosted pill and fades as the lens clears.
   vec4 fg = texture(uFront, gl_FragCoord.xy / uSize) * mask * cover * uFrost * step(0.5, uTextured);
   outColor = fg + col * (1.0 - fg.a);
@@ -2013,6 +2018,7 @@ function createEngine() {
     const bezel = r?.bezel && r.bezel.depth > 0 ? r.bezel : void 0;
     set("uBezel", bezel ? bezel.depth / unit : 0, bezel ? bezel.bend / unit : 0, bezel ? clamp(bezel.zoom ?? 1, 0.25, 8) : 1, bezel ? Math.max(0, bezel.split ?? 0) : 0);
     set("uBezelShine", bezel ? clamp(bezel.shine ?? 0) : 0);
+    set("uSeeThrough", clamp(m.seeThrough ?? 0));
     set("uCssPx", 1 / unit);
     set("uSize", devW, devH);
     set("uUnit", unit * dpr);

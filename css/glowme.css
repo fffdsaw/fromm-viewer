@@ -1519,6 +1519,11 @@ html.glowme .reply-content{color:#244c42}
  :root:not(#_):not(#_) :is([data-webgl-host],[data-webgl-glass]:is(.control-glass-surface,.fixed-glass-surface,button))::before,
  :root:not(#_):not(#_) :is([data-webgl-host],[data-webgl-glass]:is(.control-glass-surface,.fixed-glass-surface,button))::after{display:none!important}
  :root:not(#_):not(#_) [data-webgl-glass]>.glass-edge-light{display:none!important}
+ /* See-through body ([data-webgl-see]): the browser blurs what lies behind (photos from the media
+    server included, which a WebGL picture cannot hold) and this tint fills it; the WebGL glass draws
+    the rim, its bend, fringe and shadow around it. The sliders set the three variables. */
+ :root:not(#_):not(#_) [data-webgl-glass][data-webgl-see]{background:rgb(255 255 255/var(--webgl-tint,.3))!important;-webkit-backdrop-filter:blur(var(--webgl-blur,6px)) saturate(var(--webgl-sat,1.4))!important;backdrop-filter:blur(var(--webgl-blur,6px)) saturate(var(--webgl-sat,1.4))!important}
+ :root[data-fromm-theme="classic"]:not(#_):not(#_) [data-webgl-glass][data-webgl-see]{background:rgb(40 42 46/var(--webgl-tint,.3))!important}
 }
 /* Play/download buttons on cards (photo/video, Replay, voice): no WebGL (dozens on screen), a small
    spring instead: a little larger under the pointer, smaller while pressed. The voice card's download

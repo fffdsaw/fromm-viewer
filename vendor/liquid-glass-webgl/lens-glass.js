@@ -14,8 +14,8 @@
 //    the page under the lens is, so its icon can stay legible over dark photos and videos.
 // The page picture is otherwise retaken when the lens moves, the page scrolls or something under
 // it changes (at most every 48ms for a change alone).
-import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl5-20261215';
-import { drawDom } from './dom-snapshot.js?v=webgl5-20261215';
+import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl6-20261215';
+import { drawDom } from './dom-snapshot.js?v=webgl6-20261215';
 
 const OPTION_UNITS = 80, OPTICS = (OPTION_UNITS * 1.35) / 120;
 /** The look at the defaults; `optics` passed to mountLensGlass / update override these. */
@@ -56,6 +56,15 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
       const now = light < 0.42 ? 'dark' : light > 0.55 ? 'light' : was || 'light';
       if (now !== was) carrier.dataset.webglUnder = now;
     } catch { /* a picture that cannot be read: leave the icon as it is */ }
+  };
+  // Fromm: reading the picture back stalls on the graphics card; while the page scrolls the picture is retaken
+  // every frame, so its lightness is read at most every 160ms (and once more after the last retake).
+  const tones = { at: -1e9, timer: 0, args: null };
+  const toneSoon = (...args) => {
+    tones.args = args;
+    const wait = 160 - (performance.now() - tones.at);
+    if (wait <= 0) { tones.at = performance.now(); toneOf(page.ctx, ...args); return; }
+    if (!tones.timer) tones.timer = setTimeout(() => { tones.timer = 0; tones.at = performance.now(); toneOf(page.ctx, ...tones.args); }, wait);
   };
   const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
   const view = {
@@ -117,7 +126,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
                 region: { left: box.left - s, top: box.top - s, right: box.right + s, bottom: box.bottom + s },
                 skip, onStale: stale,
               });
-              if (tone && !scope) toneOf(pc, Math.round(s * at.a), Math.round(s * at.d), Math.round(box.width * at.a), Math.round(box.height * at.d));
+              if (tone && !scope) toneSoon(Math.round(s * at.a), Math.round(s * at.d), Math.round(box.width * at.a), Math.round(box.height * at.d));
             }
             // Place the picture under the lens: the lens canvas's (0,0) is the host's corner less the pad.
             back.save();
@@ -177,7 +186,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
     update(next = {}) { o = { ...LENS_OPTICS, ...next }; w = 0; wake(); },
     refresh() { w = 0; stale(); wake(); },
     stop() {
-      clearTimeout(page.timer); engine.remove(view); io.disconnect(); ro.disconnect(); mo?.disconnect();
+      clearTimeout(page.timer); clearTimeout(tones.timer); engine.remove(view); io.disconnect(); ro.disconnect(); mo?.disconnect();
       removeEventListener('scroll', onScroll, { capture: true }); removeEventListener('fromm-theme-change', onTheme);
       document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true);
       canvas.remove(); delete host.dataset.glassReady; delete (also || host).dataset.webglUnder;

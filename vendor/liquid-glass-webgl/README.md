@@ -4,7 +4,7 @@
 - 라이브러리 코드에서 타입만 지운 것(esbuild, 내용 그대로):
   - `engine.js`, `dom-snapshot.js`: 레지스트리 `/r/card.json`의 `engine.ts`, `dom-snapshot.ts`.
   - `runtime.js`, `draw.js`, `physics.js`, `tokens.js`: 레지스트리 `/r/switch.json`·`/r/slider.json`의 `controls/glass/*`.
-  - 바꾼 곳은 모듈 주소에 `?v=` 꼬리표를 붙인 것, 그리고 `dom-snapshot.js`에서 `<video>`의 표지(poster)를 CORS 사본으로 그리는 것(재생 전이거나 화면을 못 그릴 때), CORS 사본을 400장까지 오래된 것부터 지우는 것(원본은 200장이 넘으면 전부 지움). 사이트는 PC에서 사진·영상을 crossorigin으로 불러와 사본 없이 바로 그려짐(index.html `mediaCorsAttr`).
+  - 바꾼 곳은 모듈 주소에 `?v=` 꼬리표를 붙인 것, 그리고 `dom-snapshot.js`에서 `<video>`의 표지(poster)를 CORS 사본으로 그리는 것(재생 전이거나 화면을 못 그릴 때), CORS 사본을 400장까지 오래된 것부터 지우는 것(원본은 200장이 넘으면 전부 지움). 사이트는 PC에서 사진·영상을 crossorigin으로 불러와 사본 없이 바로 그려짐(index.html `mediaCorsAttr`). 또 crossorigin으로 불러진 사진·영상은 그릴 수 있는지 읽어 보는 검사(`isClean`, 큰 사진 전체를 메인 스레드에서 풀어냄)를 건너뛰고, 크게 줄여 그리는 큰 사진은 보이는 부분만 작게 만든 사본(`smallOf`: 사진 파일을 캐시에서 다시 읽어 `createImageBitmap`으로 메인 스레드 밖에서 줄임, 최대 96MB)으로 그림. 테스트·측정용으로 `smallCopies`(개수·메모리·끄기)를 내보냄.
 - 우리 연결 코드(React 없이):
   - `card-glass.js`: `glass-layer.tsx`·`glass-card.tsx`의 카드(clear, radial) 부분. 사이트의 `js/web-card-glass.js`가 PC 머리 막대(`.viewer-header`)에 붙임.
     - 우리가 더한 것: 마우스가 움직일 때 뒤 그림이 "바뀜" 표시만으로 다시 찍히는 건 48ms에 한 번까지(스크롤·크기 변화는 바로).
@@ -15,7 +15,7 @@
     - `scope`: 사이드바처럼 렌즈가 움직이는 곳은 그 영역 그림을 한 번 찍어 두고 옮겨 그림(움직여도 새로 안 찍음).
     - `plain`: 머리 막대 위 버튼처럼 뒤가 유리색뿐인 곳은 그림 없이 바탕색만(가장 가벼움).
     - `scope`의 그림은 scope 안쪽만(사이드바 전체: 메뉴·아티스트 목록). scope 안에서 스크롤하면 다시 찍음.
-    - `press: false`: 누를 때 빛 끔(작은 버튼이 하얗게 덮였음). `tone`: 아래가 어두운지 밝은지 버튼에 `data-webgl-under`로 알림.
+    - `press: false`: 누를 때 빛 끔(작은 버튼이 하얗게 덮였음). `tone`: 아래가 어두운지 밝은지 버튼에 `data-webgl-under`로 알림(그림을 읽어 오는 일은 160ms에 한 번만).
     - 사진·영상이 올라오거나 아래 전환·애니메이션이 끝나면 그림을 다시 찍음(`card-glass.js`도).
     - 렌즈 테두리의 주변 비춤(reflection)은 끔: 밝은 페이지에서 렌즈 몸통을 회색으로 만들었음.
 - 끄는 방법(되돌리기): 브라우저 콘솔에서 `localStorage.setItem('fromm.webglGlass.v1','off')` 후 새로고침하면 예전 CSS·SVG 모습. 다시 켜려면 `localStorage.removeItem('fromm.webglGlass.v1')`.

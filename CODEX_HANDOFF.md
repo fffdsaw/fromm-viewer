@@ -14,9 +14,16 @@
 
 - #213 배포 뒤 사용자 확인: 새로고침 불투명은 해결. 남은 것: 1) 사진 위 맨 위로 버튼이 구슬처럼 뒤집혀 보임 2) 넓힌 사이드바 렌즈에서 양 끝(프로필·빨간 숫자)이 잘림 4) 상단바 비침 지연은 전체 대화는 덜하고 미디어처럼 사진이 많을 때 심함, 채널 탭은 덜함.
 - 1·2 원인: 작은 렌즈인데 휘는 테두리(bevel 62×0.9 단위 = 높이의 약 70%)와 가운데 확대(magnify .12). 시안 A(bevel×.45, refract 22, magnify 0~.04)·B(bevel×.6, refract 28, magnify .03~.06) 사용자에게 보냄, 선택 대기. 시안 장면: 스크래치 `exp` 워크트리가 localStorage `fromm.mock.optics`를 읽게 바꾼 것(커밋 안 함).
-- 4: 로컬(그래픽 카드 없음, SwiftShader) 프로파일은 시간 대부분이 엔진이 WebGL 캔버스를 2D 캔버스로 옮기는 drawImage(engine.js 2192)라 실제 Mac/Windows와 달라 원인 확정 불가. 큰 사진을 작은 ImageBitmap으로 그리는 시도는 효과 없고 createImageBitmap이 오히려 시간을 써서 되돌림.
-- 실제 PC 측정용 `test/perf/header-glass-scroll.perf.cjs`(합성 페이지, 브라우저에서 만든 1440×1920 JPEG, 미디어 1,400장/대화, 유리 GPU/끔, 프레임 간격·상단바 그림 ms·페이지는 움직였는데 상단바가 안 따라온 프레임·메인 스레드 상위 함수). 사용자가 Windows PC의 Claude Code로 실행 예정.
-  - 실행: `npm i playwright@1.62.1` 후 `node test/perf/header-glass-scroll.perf.cjs` (설치된 Chrome, 창 보임, DPR 2; `PERF_CHANNEL`, `PERF_HEADLESS=1`, `PERF_DPR`, `PERF_OUT`).
+- 4 실제 PC(Windows, 그래픽 카드) 측정 결과(커밋 41f33b2의 합성 측정, 2026-12-15): 미디어+유리에서 frameP95 41.7ms, 50ms 넘는 프레임 22개, 상단바 그림 P95 98ms. 유리를 켜서 늘어난 메인 스레드 시간은 getImageData 약 1초, restore 약 0.7초. 유리 끔 24.9ms/1개, 전체 대화 8.4ms/0개. DPR 1도 비슷(배율 문제 아님).
+- 원인과 고침(이 브랜치, 커밋 전 로컬 확인):
+  - getImageData = `isClean`이 새 사진마다 1×1 읽기 캔버스에 그려 읽어 보는 검사 → 큰 사진 전체를 메인 스레드에서 풀어냄(로컬 1,741ms). CORS(crossorigin)로 불러진 사진·영상은 검사 없이 그림(실패한 CORS는 오류라 불러진 것 = 그릴 수 있음).
+  - 그 다음 무거운 것 = 실제로 그릴 때 큰 사진 풀기(restore, 로컬 829ms). 사진 파일을 브라우저 캐시에서 다시 읽어 `createImageBitmap(blob, resize)`로 메인 스레드 밖에서 줄이고, 보이는 부분만 잘라 둔 작은 사본으로 그림(`smallOf`). 사진이 화면 가까이 오면(IntersectionObserver, 위아래 반 화면) 미리 만듦. 최대 96MB, 오래 안 쓴 것부터 버림. 회전 정보(EXIF) 있는 사진은 createImageBitmap 자르기가 엉뚱한 곳을 잘라서 OffscreenCanvas로 자름. GIF·SVG·작은 사진(512² 미만)·두 배 이상 크지 않은 사진은 그대로.
+  - 맨 위로 버튼 밝기 읽기(toneOf)는 160ms에 한 번만(그래픽 카드에서 읽어 오기 멈춤).
+  - 로컬(SwiftShader, DPR 2, 1,400장) 상단바 그림 평균 37.2ms → 24.1ms(검사 없앰) → 8~10ms(작은 사본). 사본 76장 89.9MB, 다시 만든 것 0.
+  - 남은 것: 캐시 금지(no-store) 서버면 사본 만들 때 사진을 한 번 더 받음(로컬 확인). 실제 사진 서버 캐시 머리글은 아직 모름(실제 사이트 측정에서 출력). web-glass-light의 elementsFromPoint(상단바 아래 36점, 120ms마다)도 미디어에서 무거운 편(PC 유리 끔 302ms).
+- 측정 도구: `test/perf/scroll-measure.cjs`(공용: 상단바가 페이지를 따라오는 데 걸린 시간 lag, 움직이는 동안 프레임 간격, 무거운 호출의 위 두 단계, 작은 사본 개수·MB), `header-glass-scroll.perf.cjs`(합성: 사진 24종 1080~4032px, 미디어 유리/유리+사본 끔/끔, 대화 유리/끔; `PERF_FORCE_ON=1`은 그래픽 카드 없이 스크립트 확인용), `header-glass-live.perf.cjs`(실제 사이트: 임시 프로필 Chrome 창에서 사용자가 직접 로그인, 숫자만 저장, 사진 캐시 머리글 출력).
+  - 실행: `npm i playwright@1.62.1` 후 `node test/perf/header-glass-scroll.perf.cjs` 또는 `node test/perf/header-glass-live.perf.cjs` (설치된 Chrome, 창 보임).
+- 버전 꼬리표: webgl5-20261215 → `webgl6-20261215`.
 
 ## 최근 병합: 사진·영상 CORS 불러오기 + 사이드바 렌즈 넓힘 + 새로고침 유리 (PR #213, 병합 커밋 3b82533, Pages 배포 확인, 실제 Mac 확인 대기)
 

@@ -1,8 +1,8 @@
 // Vanilla host for the library's WebGL engine, card glass only (GlassCard: clear material,
 // radial rim bend, no swell, no droplets, no pull). Ported from glass-layer.tsx / glass-card.tsx
 // of github.com/bilalgursen/liquid-glass (MIT); the engine and dom-snapshot are used as shipped.
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl5-20261215';
-import { drawDom, drawAround } from './dom-snapshot.js?v=webgl5-20261215';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl6-20261215';
+import { drawDom, drawAround } from './dom-snapshot.js?v=webgl6-20261215';
 
 export const CARD_OPTICS = {
   bendMode: 'radial', borderColor: '#000000', borderAlpha: 0, borderWidth: 0.95, outlineColor: '#000000', outlineAlpha: 0, outlineWidth: 0.1,

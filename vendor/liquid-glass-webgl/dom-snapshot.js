@@ -42,7 +42,17 @@ function placeOf(position, freeX, freeY) {
   return [along(a, freeX), along(b, freeY)];
 }
 const verdicts = /* @__PURE__ */ new WeakMap();
+// Fromm: a picture or video loaded through CORS (a crossorigin attribute) can be drawn: a failed CORS load
+// is an error, never a loaded picture. No probe for those: the probe drew each new photo onto a readable 1x1
+// canvas and read it back, a whole decode of a large photo on the main thread, once per photo under a glass
+// (most of the media view's scroll lag on a real machine).
+function loadedThroughCors(source) {
+  if (source instanceof HTMLImageElement) return source.crossOrigin !== null && source.complete && source.naturalWidth > 0;
+  if (source instanceof HTMLVideoElement) return source.crossOrigin !== null && source.readyState >= 2 && source.videoWidth > 0;
+  return false;
+}
 function isClean(source, key = "") {
+  if (loadedThroughCors(source)) return true;
   const known = verdicts.get(source);
   if (known && known.key === key) return known.ok;
   let ok = false;
@@ -103,7 +113,30 @@ function imageCopy(src) {
   }
   return image;
 }
-function drawFitted(ctx, source, sw, sh, box, radius, style) {
+// Fromm: a large photo drawn small (a media grid's tiles) is decoded whole on the main thread when a glass
+// picture draws it, once per photo the glass passes over. Draw a small copy instead: the part of the photo
+// that shows, at the size it shows, made from the photo's file (the browser's cache) by createImageBitmap,
+// which decodes and shrinks it off the main thread. Until the copy is ready the photo itself is drawn. A
+// photo that loads in the page starts its copy when it nears the screen, so the copy is mostly ready before
+// the photo reaches a glass. Copies are kept up to 96MB (the least recently drawn go first).
+const SMALL = { budget: 96 * 1048576, bytes: 0, busy: 0, most: 3, made: 0, off: false };
+const smalls = /* @__PURE__ */ new Map();
+const smallQueue = [];
+const bytesOf = (bitmap) => bitmap ? bitmap.width * bitmap.height * 4 : 0;
+function dropSmall(src, entry) {
+  smalls.delete(src);
+  SMALL.bytes -= bytesOf(entry.bitmap);
+  entry.bitmap?.close();
+  entry.bitmap = null;
+}
+function trimSmalls() {
+  for (const [src, entry] of smalls) {
+    if (SMALL.bytes <= SMALL.budget && smalls.size <= 400) break;
+    dropSmall(src, entry);
+  }
+}
+// Where a photo of sw x sh lands in box (object-fit, object-position), and whether the box clips it.
+function fitOf(sw, sh, box, radius, style) {
   const fit = style.objectFit;
   let w = box.w;
   let h = box.h;
@@ -115,13 +148,127 @@ function drawFitted(ctx, source, sw, sh, box, radius, style) {
   }
   const [ox, oy] = placeOf(style.objectPosition, box.w - w, box.h - h);
   const clips = isRounded(radius) || w > box.w + 0.5 || h > box.h + 0.5;
+  return { w, h, ox, oy, clips };
+}
+function makeSmall(entry) {
+  if (SMALL.busy >= SMALL.most) {
+    if (!smallQueue.includes(entry)) smallQueue.push(entry);
+    return;
+  }
+  SMALL.busy++;
+  SMALL.made++;
+  entry.pending = true;
+  const { src, sw, sh } = entry, [x0, y0, x1, y1] = entry.want, k = entry.wantK;
+  const fw = Math.max(1, Math.round(sw * k)), fh = Math.max(1, Math.round(sh * k));
+  fetch(src, { mode: "cors", credentials: "same-origin" })
+    .then((r) => r.ok ? r.blob() : Promise.reject(new Error("status")))
+    // The whole photo, shrunk (and turned as its file says, as the page shows it), then its showing part.
+    .then((blob) => /gif|svg/.test(blob.type) ? Promise.reject(new Error("type")) : createImageBitmap(blob, { resizeWidth: fw, resizeHeight: fh, resizeQuality: "medium", imageOrientation: "from-image" }))
+    .then((whole) => {
+      const cx = Math.floor(x0 * k), cy = Math.floor(y0 * k), cw = Math.min(fw, Math.ceil(x1 * k)) - cx, ch = Math.min(fh, Math.ceil(y1 * k)) - cy;
+      if (cx <= 0 && cy <= 0 && cw >= fw && ch >= fh) return { bitmap: whole, cx: 0, cy: 0 };
+      // Cut by drawing (small, quick): createImageBitmap's own cut of a turned photo takes the wrong part.
+      try {
+        const cut = new OffscreenCanvas(cw, ch);
+        cut.getContext("2d").drawImage(whole, -cx, -cy);
+        return { bitmap: cut.transferToImageBitmap(), cx, cy };
+      } finally {
+        whole.close();
+      }
+    })
+    .then(({ bitmap, cx, cy }) => {
+      if (smalls.get(src) !== entry) return bitmap.close();
+      SMALL.bytes += bytesOf(bitmap) - bytesOf(entry.bitmap);
+      entry.bitmap?.close();
+      entry.bitmap = bitmap;
+      // The copy's part of the photo, in the photo's own pixels, and its pixels per photo pixel.
+      entry.part = [cx / k, cy / k, (cx + bitmap.width) / k, (cy + bitmap.height) / k];
+      entry.k = k;
+      entry.waiters.forEach((notify) => notify());
+      trimSmalls();
+    }, () => { entry.failed = true; })
+    .finally(() => {
+      entry.pending = false;
+      entry.waiters.clear();
+      SMALL.busy--;
+      const next = smallQueue.pop();
+      if (next && smalls.get(next.src) === next && !next.failed) makeSmall(next);
+    });
+}
+// The small copy of a loaded, drawable photo, for showing its part [x0, y0, x1, y1] (in its own pixels) at
+// k canvas pixels per photo pixel; null: draw the photo itself.
+function smallOf(image, part, k, onStale) {
+  const src = image.currentSrc || image.src, sw = image.naturalWidth, sh = image.naturalHeight;
+  const [x0, y0, x1, y1] = part;
+  if (SMALL.off || !src || !/^https?:/.test(src) || sw * sh < 512 * 512 || k > 0.5 || x1 <= x0 || y1 <= y0) return null;
+  let entry = smalls.get(src);
+  if (entry && (entry.sw !== sw || entry.sh !== sh)) {
+    dropSmall(src, entry);
+    entry = null;
+  }
+  if (entry) {
+    smalls.delete(src);
+    smalls.set(src, entry);
+  } else {
+    entry = { src, sw, sh, want: null, wantK: 0, part: null, k: 0, tries: 0, bitmap: null, pending: false, failed: false, waiters: /* @__PURE__ */ new Set() };
+    smalls.set(src, entry);
+    trimSmalls();
+  }
+  if (entry.failed) return null;
+  const covers = (p, e = 1) => p && p[0] <= x0 + e && p[1] <= y0 + e && p[2] >= x1 - e && p[3] >= y1 - e;
+  const fits = entry.bitmap && entry.k >= k * 0.75 && covers(entry.part, 1 / entry.k + 1);
+  if (!fits && !entry.pending && !(entry.wantK >= k * 0.75 && covers(entry.want))) {
+    // A photo shown at changing sizes or cuts (several places, a zoom) is drawn as it is after a few copies.
+    if (++entry.tries > 4) return (entry.failed = true, null);
+    entry.want = part;
+    entry.wantK = Math.min(1, k);
+    makeSmall(entry);
+  }
+  if (!fits && onStale) entry.waiters.add(onStale);
+  return fits ? entry : null;
+}
+// The photo's part that shows in box, in its own pixels.
+const partOf = (sw, sh, box, f) => !f.clips ? [0, 0, sw, sh] : [
+  Math.max(0, -f.ox) * sw / f.w, Math.max(0, -f.oy) * sh / f.h,
+  Math.min(f.w, box.w - f.ox) * sw / f.w, Math.min(f.h, box.h - f.oy) * sh / f.h
+];
+// A photo that loads (through CORS, as the media's) starts its copy whenever it nears the screen (again after
+// its copy was dropped), sized and cut as it shows; an IntersectionObserver gives its box without a layout.
+const nearScreen = typeof IntersectionObserver === "function" ? new IntersectionObserver((list) => {
+  for (const seen of list) {
+    const image = seen.target, r = seen.boundingClientRect, sw = image.naturalWidth, sh = image.naturalHeight;
+    if (!image.isConnected) (nearScreen.unobserve(image), watched.delete(image));
+    if (!seen.isIntersecting || !sw || !sh || !r.width || !r.height || !image.isConnected) continue;
+    const style = getComputedStyle(image), box = { x: 0, y: 0, w: r.width, h: r.height };
+    const f = fitOf(sw, sh, box, parseFloat(style.borderTopLeftRadius) || 0, style);
+    smallOf(image, partOf(sw, sh, box, f), f.w / sw * (devicePixelRatio || 1), null);
+  }
+}, { rootMargin: "50% 0px" }) : null;
+const watched = /* @__PURE__ */ new Set();
+if (nearScreen) document.addEventListener("load", (e) => {
+  const image = e.target;
+  if (!(image instanceof HTMLImageElement) || image.crossOrigin === null || image.naturalWidth * image.naturalHeight < 512 * 512) return;
+  // Photos the page has taken away are let go (a re-drawn list).
+  if (watched.size >= 300) for (const old of watched) if (!old.isConnected) (nearScreen.unobserve(old), watched.delete(old));
+  watched.add(image);
+  nearScreen.observe(image);
+}, true);
+function drawFitted(ctx, source, sw, sh, box, radius, style, onStale) {
+  const f = fitOf(sw, sh, box, radius, style);
+  const { w, h, ox, oy, clips } = f;
   if (clips) {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(box.x, box.y, box.w, box.h, radius);
     ctx.clip();
   }
-  ctx.drawImage(source, box.x + ox, box.y + oy, w, h);
+  const t = source instanceof HTMLImageElement ? ctx.getTransform() : null;
+  const small = t && smallOf(source, partOf(sw, sh, box, f), w / sw * Math.hypot(t.a, t.b), onStale);
+  if (small) {
+    // The copy's part of the photo, where that part of the photo lands.
+    const [px0, py0, px1, py1] = small.part;
+    ctx.drawImage(small.bitmap, box.x + ox + px0 * w / sw, box.y + oy + py0 * h / sh, (px1 - px0) * w / sw, (py1 - py0) * h / sh);
+  } else ctx.drawImage(source, box.x + ox, box.y + oy, w, h);
   if (clips) ctx.restore();
 }
 const svgCache = /* @__PURE__ */ new WeakMap();
@@ -708,7 +855,7 @@ function drawDom(ctx, root, options) {
       const src = element.currentSrc || element.src;
       if (!src) return;
       const image = element.complete && element.naturalWidth && isClean(element, src) ? element : imageCopy(src);
-      if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, radius, style);
+      if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, radius, style, onStale);
       return;
     }
     if (element instanceof HTMLVideoElement) {
@@ -718,7 +865,7 @@ function drawDom(ctx, root, options) {
       const frame = element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc);
       const poster = element.poster && (!frame || element.paused && element.played.length === 0) ? imageCopy(element.poster) : null;
       if (poster) {
-        if (isLoaded(poster, onStale) && isClean(poster, element.poster)) drawFitted(ctx, poster, poster.naturalWidth, poster.naturalHeight, box, radius, style);
+        if (isLoaded(poster, onStale) && isClean(poster, element.poster)) drawFitted(ctx, poster, poster.naturalWidth, poster.naturalHeight, box, radius, style, onStale);
       } else if (frame) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, radius, style);
       return;
     }
@@ -749,7 +896,11 @@ function drawAround(ctx, root, box, reach, options) {
     region: { left: box.left - reach, top: box.top - reach, right: box.left + box.width + reach, bottom: box.top + box.height + reach }
   });
 }
+// Fromm: for tests and measurements: the small copies' counters and switch (off: draw photos as they are),
+// and a photo's copy.
+const smallCopies = { stats: SMALL, copyOf: (src) => smalls.get(src) || null };
 export {
   drawAround,
-  drawDom
+  drawDom,
+  smallCopies
 };

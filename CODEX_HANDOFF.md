@@ -21,6 +21,8 @@
   - 맨 위로 버튼 밝기 읽기(toneOf)는 160ms에 한 번만(그래픽 카드에서 읽어 오기 멈춤).
   - 로컬(SwiftShader, DPR 2, 1,400장) 상단바 그림 평균 37.2ms → 24.1ms(검사 없앰) → 8~10ms(작은 사본). 사본 76장 89.9MB, 다시 만든 것 0.
   - 남은 것: 캐시 금지(no-store) 서버면 사본 만들 때 사진을 한 번 더 받음(로컬 확인). 실제 사진 서버 캐시 머리글은 아직 모름(실제 사이트 측정에서 출력). web-glass-light의 elementsFromPoint(상단바 아래 36점, 120ms마다)도 미디어에서 무거운 편(PC 유리 끔 302ms).
+- 사용자 Mac(M2 Pro, DPR 2, 합성 사진, 커밋 a0215f0) 미디어+유리: 50ms 넘는 프레임 54, frameP95 65.8ms, 상단바 그림 P95 20.5ms, 상단바가 따라오기 P95 124ms·최대 158ms(작은 사본 끄면 176·217ms). 전체 대화는 frameP95 9.3ms.
+- HTML-in-Canvas(크롬 157부터 기본): 실험용 저장소 `fffdsaw/fromm-viewer-preview`에서만 시험 중(main `8664909`, 배포 확인). 미디어 탭에서 목록을 `<canvas content="drawable">` 안으로 옮기고 상단바 WebGL 유리가 그 캔버스 그림을 바로 씀(자바스크립트 다시 그리기 없음). 이 운영 저장소 코드는 그대로. 사용자 Mac 결과(`FrommPreviewHic.report()`)를 기다림. 다른 서버 사진은 CORS일 때만 그려지고(허락 없으면 빈칸), 영상 기본 재생 막대는 그려지지 않음.
 - 측정 도구: `test/perf/scroll-measure.cjs`(공용: 상단바가 페이지를 따라오는 데 걸린 시간 lag, 움직이는 동안 프레임 간격, 무거운 호출의 위 두 단계, 작은 사본 개수·MB), `header-glass-scroll.perf.cjs`(합성: 사진 24종 1080~4032px, 미디어 유리/유리+사본 끔/끔, 대화 유리/끔; `PERF_FORCE_ON=1`은 그래픽 카드 없이 스크립트 확인용), `header-glass-live.perf.cjs`(실제 사이트: 임시 프로필 Chrome 창에서 사용자가 직접 로그인, 숫자만 저장, 사진 캐시 머리글 출력).
   - 실행: `npm i playwright@1.62.1` 후 `node test/perf/header-glass-scroll.perf.cjs` 또는 `node test/perf/header-glass-live.perf.cjs` (설치된 Chrome, 창 보임).
 - 버전 꼬리표: webgl5-20261215 → `webgl6-20261215`.

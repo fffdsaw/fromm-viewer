@@ -10,13 +10,16 @@
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
 - 최근 병합: PR #213 (PC 사진·영상 CORS로 불러오기 → 맨 위로 검정·상단바 비침 지연 고침, 누른 새로고침 유리 유지, 사이드바 렌즈 넓힘; 병합 커밋 3b82533, Pages 배포·확인 성공), 그 전 PR #212 (WebGL 유리 원래대로 + 영상 포스터·사이드바 아티스트 줄 투시·누름 빛 끔·어두운 화면 위 흰 아이콘, 병합 커밋 1ad8854, Pages 배포·확인 성공), 그 전 PR #211 (WebGL 유리 몸통은 CSS 흐림·테두리만 WebGL, 맨 위로 검정·사이드바 투시 수정, 병합 커밋 8f1e312), PR #210·#209 (카드 밖 유리 전부 WebGL, 슬라이더 Apple 크기), PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 진행 중: Mac 웹 LIVE 검은 화면 → 확장 1.1.1 (브랜치 claude/lucid-keller-1ce1mk, 아직 병합 안 함)
+## 최근 병합: Mac 웹 LIVE 검은 화면 → 확장 1.1.1 (PR #214, 병합 커밋 7b38ba7, 2026-12-16, Pages 배포 확인, 실제 방송 확인 대기)
+
+- 배포 확인: 실제 사이트가 `manifest.json` 1.1.1, `rules.json`의 Agora 제외 3개, `web-native-live.js?v=live-ext111-20261216`, `downloads/chrome_extension.zip`(1.1.1), `dom-snapshot.js`(`armed`)를 줌. 병합 전 검사 14/14 성공.
+- 다음 방송 때 사용자가 확인: Mac(1.1.1 깔고 웹 LIVE가 보이고 들리는지), Windows(탭 스피커 아이콘이면 브라우저 재생, 콘솔 `FrommDiag().recentLiveEvents`에 `web-long-key-fallback`이 있으면 PC LIVE 도구로 넘어감).
 
 - 사용자 Mac 콘솔(방송 중, 실제 사이트): `sua-ap-web-3.agora.io/api/v1?action=stringuid`, `sua-web-2.ap.sd-rtn.com/...` POST가 CORS로 막힘: "Request header field x-packet-uri is not allowed by Access-Control-Allow-Headers in preflight response".
 - 원인: 확장 `rules.json` 규칙 4(우리 페이지가 연 모든 https 요청의 응답에 ACAO·ACAM `GET, HEAD, OPTIONS`·정해진 ACAH를 덮어씀)가 Agora의 자체 CORS 응답까지 바꿈 → Agora API 호출 전부 실패 → 웹 입장 실패. Windows는 PC LIVE 도구로 넘어가 가려졌고, Mac은 넘어갈 곳이 없어 검은 화면.
 - 고침: 규칙 4 `excludedRequestDomains`에 `agora.io`, `sd-rtn.com`, `agoraio.cn` 추가(하위 도메인 포함). 확장 1.1.1(`manifest.json`), `downloads/chrome_extension.zip` 다시 만듦(파일 4개, 원본과 같음), `js/web-native-live.js`가 1.1.1을 받아들임(PC LIVE 인사·지표 목록), 꼬리표 `live-ext111-20261216`, `test/video-startup.test.cjs` 기대값, README·WEB-LIVE·FOLDER-OPEN 문서.
 - 확인(이 환경): 실제 확장을 Chromium에 싣고 가짜 Agora 서버(로컬 HTTPS, Agora처럼 POST·x-packet-uri 허락)로 시험: 1.1.0 규칙은 막힘, 1.1.1 규칙은 200. CORS 없는 사진 서버는 둘 다 확장이 허락을 붙여 200(사진 경로 그대로). 유닛 297 통과·0 실패, `live-long-key`·`live-fit-comments`·`live-ui-pip`·`native-diagnostics`·`folder-open` 화면 테스트와 `native-live/test/web-live.test.cjs`(14) 통과.
-- 남은 것: 사용자가 1.1.1 확장을 깔고(브랜치의 ZIP) 방송 중 Mac에서 실제로 보이고 들리는지 확인. 입장 뒤 다른 단계(긴 키 해독, 자동 재생)에서 또 막힐 수 있음. Mac은 실패해도 상태 글자가 안 보임(오류 표시 개선은 별도).
+- 남은 것: 사용자가 1.1.1 확장을 깔고(사이트의 ZIP) 방송 중 Mac에서 실제로 보이고 들리는지 확인. 입장 뒤 다른 단계(긴 키 해독, 자동 재생)에서 또 막힐 수 있음. Mac은 실패해도 상태 글자가 안 보임(오류 표시 개선은 별도).
 
 ## 진행 중: 상단바 스크롤 지연(미디어 화면) 실제 PC 측정, 렌즈 굴절 시안 (브랜치 claude/lucid-keller-1ce1mk)
 

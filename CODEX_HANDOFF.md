@@ -8,9 +8,36 @@
 - 확장프로그램 1.1.0 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
-- 최근 병합: PR #212 (WebGL 유리 원래대로 + 영상 포스터·사이드바 아티스트 줄 투시·누름 빛 끔·어두운 화면 위 흰 아이콘, 병합 커밋 1ad8854, Pages 배포·확인 성공), 그 전 PR #211 (WebGL 유리 몸통은 CSS 흐림·테두리만 WebGL, 맨 위로 검정·사이드바 투시 수정, 병합 커밋 8f1e312), PR #210·#209 (카드 밖 유리 전부 WebGL, 슬라이더 Apple 크기), PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
+- 최근 병합: PR #213 (PC 사진·영상 CORS로 불러오기 → 맨 위로 검정·상단바 비침 지연 고침, 누른 새로고침 유리 유지, 사이드바 렌즈 넓힘; 병합 커밋 3b82533, Pages 배포·확인 성공), 그 전 PR #212 (WebGL 유리 원래대로 + 영상 포스터·사이드바 아티스트 줄 투시·누름 빛 끔·어두운 화면 위 흰 아이콘, 병합 커밋 1ad8854, Pages 배포·확인 성공), 그 전 PR #211 (WebGL 유리 몸통은 CSS 흐림·테두리만 WebGL, 맨 위로 검정·사이드바 투시 수정, 병합 커밋 8f1e312), PR #210·#209 (카드 밖 유리 전부 WebGL, 슬라이더 Apple 크기), PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 진행 중: 사진·영상 CORS 불러오기 + 사이드바 렌즈 넓힘 + 새로고침 유리 (브랜치 claude/lucid-keller-1ce1mk, 시안 단계, 아직 병합 전)
+## 진행 중: Mac 웹 LIVE 검은 화면 → 확장 1.1.1 (브랜치 claude/lucid-keller-1ce1mk, 아직 병합 안 함)
+
+- 사용자 Mac 콘솔(방송 중, 실제 사이트): `sua-ap-web-3.agora.io/api/v1?action=stringuid`, `sua-web-2.ap.sd-rtn.com/...` POST가 CORS로 막힘: "Request header field x-packet-uri is not allowed by Access-Control-Allow-Headers in preflight response".
+- 원인: 확장 `rules.json` 규칙 4(우리 페이지가 연 모든 https 요청의 응답에 ACAO·ACAM `GET, HEAD, OPTIONS`·정해진 ACAH를 덮어씀)가 Agora의 자체 CORS 응답까지 바꿈 → Agora API 호출 전부 실패 → 웹 입장 실패. Windows는 PC LIVE 도구로 넘어가 가려졌고, Mac은 넘어갈 곳이 없어 검은 화면.
+- 고침: 규칙 4 `excludedRequestDomains`에 `agora.io`, `sd-rtn.com`, `agoraio.cn` 추가(하위 도메인 포함). 확장 1.1.1(`manifest.json`), `downloads/chrome_extension.zip` 다시 만듦(파일 4개, 원본과 같음), `js/web-native-live.js`가 1.1.1을 받아들임(PC LIVE 인사·지표 목록), 꼬리표 `live-ext111-20261216`, `test/video-startup.test.cjs` 기대값, README·WEB-LIVE·FOLDER-OPEN 문서.
+- 확인(이 환경): 실제 확장을 Chromium에 싣고 가짜 Agora 서버(로컬 HTTPS, Agora처럼 POST·x-packet-uri 허락)로 시험: 1.1.0 규칙은 막힘, 1.1.1 규칙은 200. CORS 없는 사진 서버는 둘 다 확장이 허락을 붙여 200(사진 경로 그대로). 유닛 297 통과·0 실패, `live-long-key`·`live-fit-comments`·`live-ui-pip`·`native-diagnostics`·`folder-open` 화면 테스트와 `native-live/test/web-live.test.cjs`(14) 통과.
+- 남은 것: 사용자가 1.1.1 확장을 깔고(브랜치의 ZIP) 방송 중 Mac에서 실제로 보이고 들리는지 확인. 입장 뒤 다른 단계(긴 키 해독, 자동 재생)에서 또 막힐 수 있음. Mac은 실패해도 상태 글자가 안 보임(오류 표시 개선은 별도).
+
+## 진행 중: 상단바 스크롤 지연(미디어 화면) 실제 PC 측정, 렌즈 굴절 시안 (브랜치 claude/lucid-keller-1ce1mk)
+
+- #213 배포 뒤 사용자 확인: 새로고침 불투명은 해결. 남은 것: 1) 사진 위 맨 위로 버튼이 구슬처럼 뒤집혀 보임 2) 넓힌 사이드바 렌즈에서 양 끝(프로필·빨간 숫자)이 잘림 4) 상단바 비침 지연은 전체 대화는 덜하고 미디어처럼 사진이 많을 때 심함, 채널 탭은 덜함.
+- 1·2 원인: 작은 렌즈인데 휘는 테두리(bevel 62×0.9 단위 = 높이의 약 70%)와 가운데 확대(magnify .12). 시안 A(bevel×.45, refract 22, magnify 0~.04)·B(bevel×.6, refract 28, magnify .03~.06) 사용자에게 보냄, 선택 대기. 시안 장면: 스크래치 `exp` 워크트리가 localStorage `fromm.mock.optics`를 읽게 바꾼 것(커밋 안 함).
+- 4 실제 PC(Windows, 그래픽 카드) 측정 결과(커밋 41f33b2의 합성 측정, 2026-12-15): 미디어+유리에서 frameP95 41.7ms, 50ms 넘는 프레임 22개, 상단바 그림 P95 98ms. 유리를 켜서 늘어난 메인 스레드 시간은 getImageData 약 1초, restore 약 0.7초. 유리 끔 24.9ms/1개, 전체 대화 8.4ms/0개. DPR 1도 비슷(배율 문제 아님).
+- 원인과 고침(이 브랜치, 커밋 전 로컬 확인):
+  - getImageData = `isClean`이 새 사진마다 1×1 읽기 캔버스에 그려 읽어 보는 검사 → 큰 사진 전체를 메인 스레드에서 풀어냄(로컬 1,741ms). CORS(crossorigin)로 불러진 사진·영상은 검사 없이 그림(실패한 CORS는 오류라 불러진 것 = 그릴 수 있음).
+  - 그 다음 무거운 것 = 실제로 그릴 때 큰 사진 풀기(restore, 로컬 829ms). 사진 파일을 브라우저 캐시에서 다시 읽어 `createImageBitmap(blob, resize)`로 메인 스레드 밖에서 줄이고, 보이는 부분만 잘라 둔 작은 사본으로 그림(`smallOf`). 사진이 화면 가까이 오면(IntersectionObserver, 위아래 반 화면) 미리 만듦. 최대 96MB, 오래 안 쓴 것부터 버림. 회전 정보(EXIF) 있는 사진은 createImageBitmap 자르기가 엉뚱한 곳을 잘라서 OffscreenCanvas로 자름. GIF·SVG·작은 사진(512² 미만)·두 배 이상 크지 않은 사진은 그대로.
+  - 맨 위로 버튼 밝기 읽기(toneOf)는 160ms에 한 번만(그래픽 카드에서 읽어 오기 멈춤).
+  - 로컬(SwiftShader, DPR 2, 1,400장) 상단바 그림 평균 37.2ms → 24.1ms(검사 없앰) → 8~10ms(작은 사본). 사본 76장 89.9MB, 다시 만든 것 0.
+  - 남은 것: 캐시 금지(no-store) 서버면 사본 만들 때 사진을 한 번 더 받음(로컬 확인). 실제 사진 서버 캐시 머리글은 아직 모름(실제 사이트 측정에서 출력). web-glass-light의 elementsFromPoint(상단바 아래 36점, 120ms마다)도 미디어에서 무거운 편(PC 유리 끔 302ms).
+- 사용자 Mac(M2 Pro, DPR 2, 합성 사진, 커밋 a0215f0) 미디어+유리: 50ms 넘는 프레임 54, frameP95 65.8ms, 상단바 그림 P95 20.5ms, 상단바가 따라오기 P95 124ms·최대 158ms(작은 사본 끄면 176·217ms). 전체 대화는 frameP95 9.3ms.
+- HTML-in-Canvas(크롬 157부터 기본): 실험용 저장소 `fffdsaw/fromm-viewer-preview`에서만 시험 중(main `8664909`, 배포 확인). 미디어 탭에서 목록을 `<canvas content="drawable">` 안으로 옮기고 상단바 WebGL 유리가 그 캔버스 그림을 바로 씀(자바스크립트 다시 그리기 없음). 이 운영 저장소 코드는 그대로. 사용자 Mac 결과(`FrommPreviewHic.report()`)를 기다림. 다른 서버 사진은 CORS일 때만 그려지고(허락 없으면 빈칸), 영상 기본 재생 막대는 그려지지 않음.
+- 측정 도구: `test/perf/scroll-measure.cjs`(공용: 상단바가 페이지를 따라오는 데 걸린 시간 lag, 움직이는 동안 프레임 간격, 무거운 호출의 위 두 단계, 작은 사본 개수·MB), `header-glass-scroll.perf.cjs`(합성: 사진 24종 1080~4032px, 미디어 유리/유리+사본 끔/끔, 대화 유리/끔; `PERF_FORCE_ON=1`은 그래픽 카드 없이 스크립트 확인용), `header-glass-live.perf.cjs`(실제 사이트: 임시 프로필 Chrome 창에서 사용자가 직접 로그인, 숫자만 저장, 사진 캐시 머리글 출력).
+  - 실행: `npm i playwright@1.62.1` 후 `node test/perf/header-glass-scroll.perf.cjs` 또는 `node test/perf/header-glass-live.perf.cjs` (설치된 Chrome, 창 보임).
+- 버전 꼬리표: webgl5-20261215 → `webgl6-20261215`.
+- PR #214 Edge 검사(대화 패널 글자 대비)가 한 번 실패. 진짜 원인: 검색어를 넣은 뒤 결과 개수(`#chatMatchPosition`, "1 / 3")가 0.3초 동안 서서히 나타나는데, 느린 Windows 실행기에서 그 중간에 대비를 재서 1.42:1이 나옴. main도 CPU를 6배 느리게 하면 똑같이 실패(이 변경 탓 아님). 고침: `test/search-calendar-panel.browser.cjs`가 패널 애니메이션이 끝난 뒤 대비를 잼(검사 내용은 그대로). 느리게 4번: 대비 검사 4/4 통과. 같은 느린 조건에서 패널 접힘/펼침 시간 검사(90·91줄)는 가끔 실패: main에서도 같고 CI에서는 아직 안 남, 그대로 둠.
+- 같이 바꾼 것(처음엔 위 실패 원인으로 의심했으나 아니었음, 그래도 유리 끈 컴퓨터에서 쓸데없는 일이라 유지): 유리가 꺼져 있어도 `dom-snapshot.js`가 실리면서 큰 사진마다 작은 사본을 만들던 것을, 유리가 처음 그릴 때(drawDom·drawAround) 시작하게 함. 이미 실린 사진은 그때 한 번 훑음. `smallCopies.armed`로 확인(`test/webgl-surfaces.browser.cjs`: 유리 끔 false, 그린 뒤 true). 꼬리표는 그대로(Pages 캐시 10분).
+
+## 최근 병합: 사진·영상 CORS 불러오기 + 사이드바 렌즈 넓힘 + 새로고침 유리 (PR #213, 병합 커밋 3b82533, Pages 배포 확인, 실제 Mac 확인 대기)
 
 - 사용자 결정(2026-12-15): PC는 이제 Chrome 전용("크롬 원툴"). 다른 브라우저는 쓸 수 있게만 두고(유리는 흐림만) 따로 맞추지 않음. 모바일은 그대로.
 - 사용자 콘솔 확인(2026-12-15): 영상 서버(contents.frommyarti…)도 CORS 허락(6/6). 사진·프로필은 앞서 허락 확인.
@@ -26,7 +53,7 @@
 - 버전 꼬리표: webgl4-20261215 → `webgl5-20261215`.
 - 남은 것: 재생 중인 영상을 유리가 매 장면 따라 그리지는 않음(스크롤·불러오기 때 다시 찍음). 실제 Mac에서 확인 필요.
 
-## 최근 병합: WebGL 유리 원래대로 + 고침 (PR #212, 병합 커밋 1ad8854, Pages 배포 확인, 실제 Mac 확인 대기)
+## 이전 병합: WebGL 유리 원래대로 + 고침 (PR #212, 병합 커밋 1ad8854, Pages 배포 확인, 실제 Mac 확인 대기)
 
 - 배경: PR #211 배포 뒤 사용자 확인(실제 Mac): 맨 위로가 아직 뿌옇다(어두운 화면 위 흰 원), 사이드바에 사진은 안 비침, 새로고침을 누르면 불투명해짐, 사이드바 렌즈가 아티스트 줄에서 빈 알약. (맥 LIVE 안 됨·윈도우 폴더 바로 열기 안 됨도 말함: 두 기능 코드는 PR #207 이후 안 바뀜, 증상 물어봄.)
 - 사용자 콘솔 확인(2026-12-15): 사진·프로필 서버(contents.frommyarti…)가 CORS를 허락함(새로받기·저장본 모두). → #211의 "CORS 때문" 진단은 틀렸음. 섞어 쓰기의 흰 막(30%)이 어두운 화면에서 뿌옇게 보였음.

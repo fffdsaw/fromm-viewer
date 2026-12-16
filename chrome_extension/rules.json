@@ -157,7 +157,10 @@
       "excludedRequestDomains": [
         "firestore.googleapis.com",
         "identitytoolkit.googleapis.com",
-        "securetoken.googleapis.com"
+        "securetoken.googleapis.com",
+        "agora.io",
+        "sd-rtn.com",
+        "agoraio.cn"
       ]
     }
   },

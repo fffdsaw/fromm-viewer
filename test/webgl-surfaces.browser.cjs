@@ -14,9 +14,12 @@ try{
  // Rolled back ('off', as on a machine without a GPU): the Meapri/CSS glass, no WebGL surface.
  {const {page,context,errors}=await open(forced('off'),server.url,{width:1440,height:900});await page.waitForTimeout(2500);
   assert.deepEqual(await faces(page),[],'no WebGL surface without the WebGL glass');
+  // The picture module loads with the glass off too; it makes no photo copies until a glass draws.
+  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl6-20261215',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
   assert.deepEqual(errors,[]);await context.close();}
  const {page,context,errors}=await open(forced('on'),server.url,{width:1440,height:900});
  await page.waitForFunction(()=>document.querySelector('.viewer-header')?.hasAttribute('data-glass-ready'),null,{timeout:20000});
+ assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl6-20261215',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
  // Header round control: a lens without a fringe over the bar's own colour; its CSS drop steps aside.
  await drawn(page,'#scanBtn');
  const scan=await page.locator('#scanBtn').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,canvas:getComputedStyle(e.querySelector(':scope>canvas')).pointerEvents}));
@@ -66,6 +69,28 @@ try{
    for(let k=0;k<100&&!(i.complete&&i.naturalWidth);k++)await new Promise(r=>setTimeout(r,50));const out=[i.naturalWidth,i.hasAttribute('crossorigin'),i.dataset.siteRecovery||'none'];i.remove();return out;},at+'/plain.svg');
   plain.close();
   assert.deepEqual(fallback,[8,false,'none'],'a photo without CORS loads plainly');}
+ // Large photos (user report 2026-12-15: the header glass lagged over a media list): the glass draws a small
+ // copy of each, the part that shows at the size it shows, made off the main thread; it looks as the photo
+ // drawn as it is, a photo turned by its file (EXIF orientation 6) included.
+ {const jpeg=Buffer.from(await page.evaluate(async()=>{const c=new OffscreenCanvas(1600,1200),x=c.getContext('2d');
+   for(const [f,l,t] of [['#d33',0,0],['#3a3',800,0],['#33d',0,600],['#ec3',800,600]]){x.fillStyle=f;x.fillRect(l,t,800,600);}
+   return [...new Uint8Array(await (await c.convertToBlob({type:'image/jpeg',quality:.9})).arrayBuffer())];}));
+  const exif=Buffer.from([0xFF,0xE1,0,0x22,0x45,0x78,0x69,0x66,0,0,0x4D,0x4D,0,0x2A,0,0,0,8,0,1,0x01,0x12,0,3,0,0,0,1,0,6,0,0,0,0,0,0]);
+  const turned=Buffer.concat([jpeg.subarray(0,2),exif,jpeg.subarray(2)]);
+  await page.route('https://big.test/**',r=>r.fulfill({contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'},body:/turned/.test(r.request().url())?turned:jpeg}));
+  await page.evaluate(()=>{window.__keptMessages=[state.messages,state.chatMessages];const t0=1791534600000;state.messages=Array.from({length:24},(_,i)=>({messageId:'big'+i,type:'image',userType:'star',content:`https://big.test/${i%2?'turned':'plain'}.jpg?i=${i}`,createdAt:t0-i*60000}));state.chatMessages=state.messages;state.filter='media';render();});
+  await page.waitForFunction(()=>{const all=[...document.querySelectorAll('.gallery-image')].slice(0,2);return all.length===2&&all.every(i=>i.complete&&i.naturalWidth>0);},null,{timeout:15000});
+  const small=await page.evaluate(async()=>{
+   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl6-20261215',location.href).href);
+   const imgs=[...document.querySelectorAll('.gallery-image')].slice(0,2);
+   for(let k=0;k<100&&!imgs.every(i=>smallCopies.copyOf(i.currentSrc)?.bitmap);k++)await new Promise(r=>setTimeout(r,50));
+   const pic=(img,off)=>{const r=img.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.ceil(r.width);c.height=Math.ceil(r.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    smallCopies.stats.off=off;drawDom(x,document.body,{origin:{left:r.left,top:r.top},region:{left:r.left,top:r.top,right:r.right,bottom:r.bottom}});smallCopies.stats.off=false;return x.getImageData(0,0,c.width,c.height).data;};
+   return imgs.map(img=>{const r=img.getBoundingClientRect(),copy=smallCopies.copyOf(img.currentSrc),a=pic(img,true),b=pic(img,false);let d=0;for(let k=0;k<a.length;k+=4)d+=Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2]);
+    return {natural:img.naturalWidth+'x'+img.naturalHeight,fits:!!copy?.bitmap&&Math.abs(copy.bitmap.width-r.width*devicePixelRatio)<=2&&Math.abs(copy.bitmap.height-r.height*devicePixelRatio)<=2,meanDiff:+(d/(a.length/4)).toFixed(1)};});});
+  assert.deepEqual(small.map(x=>[x.natural,x.fits]),[['1600x1200',true],['1200x1600',true]],'each photo has a small copy cut to its tile: '+JSON.stringify(small));
+  assert.ok(small.every(x=>x.meanDiff<6),'the copy looks as the photo: '+JSON.stringify(small));
+  await page.unroute('https://big.test/**');await page.evaluate(()=>{[state.messages,state.chatMessages]=window.__keptMessages;});}
  await page.evaluate(()=>{state.filter='all';render();});
  // Scroll-to-top: one WebGL lens (its fixed clear face draws nothing more).
  await page.evaluate(()=>scrollTo(0,900));

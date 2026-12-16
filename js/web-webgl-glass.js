@@ -14,10 +14,10 @@
  * CSS body was tried in PR #211 and taken back: its white tint hazed the glass over dark media.)
  * Play/download buttons on cards keep their fixed glass: there can be dozens of them.
  * The settings sliders tune all of it (see `look`); 색수차 only where a fringe is drawn. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl5-20261215';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl5-20261215';
-import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl5-20261215';
-import {mountCardGlass,CARD_OPTICS} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl5-20261215';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl6-20261215';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl6-20261215';
+import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl6-20261215';
+import {mountCardGlass,CARD_OPTICS} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl6-20261215';
 
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const DROP='#scrollTopBtn,#conversationNew,.glass-preview-lens';

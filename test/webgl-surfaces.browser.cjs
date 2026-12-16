@@ -14,9 +14,12 @@ try{
  // Rolled back ('off', as on a machine without a GPU): the Meapri/CSS glass, no WebGL surface.
  {const {page,context,errors}=await open(forced('off'),server.url,{width:1440,height:900});await page.waitForTimeout(2500);
   assert.deepEqual(await faces(page),[],'no WebGL surface without the WebGL glass');
+  // The picture module loads with the glass off too; it makes no photo copies until a glass draws.
+  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl6-20261215',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
   assert.deepEqual(errors,[]);await context.close();}
  const {page,context,errors}=await open(forced('on'),server.url,{width:1440,height:900});
  await page.waitForFunction(()=>document.querySelector('.viewer-header')?.hasAttribute('data-glass-ready'),null,{timeout:20000});
+ assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl6-20261215',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
  // Header round control: a lens without a fringe over the bar's own colour; its CSS drop steps aside.
  await drawn(page,'#scanBtn');
  const scan=await page.locator('#scanBtn').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,canvas:getComputedStyle(e.querySelector(':scope>canvas')).pointerEvents}));

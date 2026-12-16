@@ -34,6 +34,7 @@
 - 측정 도구: `test/perf/scroll-measure.cjs`(공용: 상단바가 페이지를 따라오는 데 걸린 시간 lag, 움직이는 동안 프레임 간격, 무거운 호출의 위 두 단계, 작은 사본 개수·MB), `header-glass-scroll.perf.cjs`(합성: 사진 24종 1080~4032px, 미디어 유리/유리+사본 끔/끔, 대화 유리/끔; `PERF_FORCE_ON=1`은 그래픽 카드 없이 스크립트 확인용), `header-glass-live.perf.cjs`(실제 사이트: 임시 프로필 Chrome 창에서 사용자가 직접 로그인, 숫자만 저장, 사진 캐시 머리글 출력).
   - 실행: `npm i playwright@1.62.1` 후 `node test/perf/header-glass-scroll.perf.cjs` 또는 `node test/perf/header-glass-live.perf.cjs` (설치된 Chrome, 창 보임).
 - 버전 꼬리표: webgl5-20261215 → `webgl6-20261215`.
+- PR #214 Edge 검사(대화 패널 글자 대비)가 한 번 실패: 유리가 꺼져 있어도 `dom-snapshot.js`가 실리면서 사진 사본 준비(사진마다 감시)가 바로 시작돼 느린 Windows 실행기에서 패널 등장과 겹친 것으로 봄(확실하지 않음). 고침: 사본 준비는 유리가 처음 그릴 때(drawDom·drawAround) 시작, 이미 실린 사진은 그때 한 번 훑음. `smallCopies.armed`로 확인(`test/webgl-surfaces.browser.cjs`: 유리 끔 false, 그린 뒤 true). 꼬리표는 그대로(Pages 캐시 10분).
 
 ## 최근 병합: 사진·영상 CORS 불러오기 + 사이드바 렌즈 넓힘 + 새로고침 유리 (PR #213, 병합 커밋 3b82533, Pages 배포 확인, 실제 Mac 확인 대기)
 

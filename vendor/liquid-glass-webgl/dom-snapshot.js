@@ -245,14 +245,22 @@ const nearScreen = typeof IntersectionObserver === "function" ? new Intersection
   }
 }, { rootMargin: "50% 0px" }) : null;
 const watched = /* @__PURE__ */ new Set();
-if (nearScreen) document.addEventListener("load", (e) => {
-  const image = e.target;
-  if (!(image instanceof HTMLImageElement) || image.crossOrigin === null || image.naturalWidth * image.naturalHeight < 512 * 512) return;
+const watch = (image) => {
+  if (!(image instanceof HTMLImageElement) || image.crossOrigin === null || !image.complete || image.naturalWidth * image.naturalHeight < 512 * 512) return;
   // Photos the page has taken away are let go (a re-drawn list).
   if (watched.size >= 300) for (const old of watched) if (!old.isConnected) (nearScreen.unobserve(old), watched.delete(old));
   watched.add(image);
   nearScreen.observe(image);
-}, true);
+};
+// Fromm: only once a glass draws the page (this module also loads with the glass off): the photos already
+// loaded, then each one that loads.
+let armed = false;
+const arm = () => {
+  if (armed || !nearScreen) return;
+  armed = true;
+  document.addEventListener("load", (e) => watch(e.target), true);
+  for (const image of document.images) watch(image);
+};
 function drawFitted(ctx, source, sw, sh, box, radius, style, onStale) {
   const f = fitOf(sw, sh, box, radius, style);
   const { w, h, ox, oy, clips } = f;
@@ -709,6 +717,7 @@ function localeOf(lang) {
   return is;
 }
 function drawDom(ctx, root, options) {
+  arm();
   const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options;
   const originX = origin.left;
   const originY = origin.top;
@@ -890,6 +899,7 @@ function drawDom(ctx, root, options) {
   ctx.globalAlpha = 1;
 }
 function drawAround(ctx, root, box, reach, options) {
+  arm();
   drawDom(ctx, root, {
     ...options,
     origin: box,
@@ -898,7 +908,7 @@ function drawAround(ctx, root, box, reach, options) {
 }
 // Fromm: for tests and measurements: the small copies' counters and switch (off: draw photos as they are),
 // and a photo's copy.
-const smallCopies = { stats: SMALL, copyOf: (src) => smalls.get(src) || null };
+const smallCopies = { stats: SMALL, copyOf: (src) => smalls.get(src) || null, get armed() { return armed; } };
 export {
   drawAround,
   drawDom,

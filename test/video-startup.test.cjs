@@ -97,11 +97,13 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
  const content=now('native-content.js'),relayStart=content.indexOf('  // Folder helper (1.1.0)'),relayEnd=content.indexOf("  window.addEventListener('message', event => {\n    const m = event.data;\n    if (event.source !== window || event.origin !== location.origin || m?.protocol !== 'fromm-native-v1'");
  assert.ok(relayStart>0&&relayEnd>relayStart);assert.equal(content.slice(0,relayStart)+content.slice(relayEnd),was('native-content.js'),'LIVE content relay unchanged around the inserted folder relay');
  const manifest=JSON.parse(now('manifest.json')),oldManifest=JSON.parse(was('manifest.json'));
- assert.equal(manifest.version,'1.1.0');assert.deepEqual({...manifest,version:oldManifest.version,description:oldManifest.description},oldManifest,'same permissions, hosts, key and scripts');
+ assert.equal(manifest.version,'1.1.1');assert.deepEqual({...manifest,version:oldManifest.version,description:oldManifest.description},oldManifest,'same permissions, hosts, key and scripts');
  const rules=JSON.parse(fs.readFileSync(path.join(root,'chrome_extension/rules.json'),'utf8')),oldRules=JSON.parse(execFileSync('git',['show','b78f2b1:chrome_extension/rules.json'],{cwd:root,encoding:'utf8'}));
  const preserved=JSON.parse(JSON.stringify(rules.slice(0,oldRules.length)));delete preserved[3].condition.excludedRequestDomains;
  assert.deepEqual(preserved,oldRules,'existing API, media and LIVE transport rules preserved except native Firebase CORS');
- assert.deepEqual(rules[3].condition.excludedRequestDomains,['firestore.googleapis.com','identitytoolkit.googleapis.com','securetoken.googleapis.com']);
+ // 1.1.1: the page-wide media CORS rule leaves Agora alone. Its own answer allows the SDK's POSTs and x-packet-uri header;
+ // ours (GET only, fixed header list) blocked every Agora API call, so web LIVE never joined (Windows fell back to Native).
+ assert.deepEqual(rules[3].condition.excludedRequestDomains,['firestore.googleapis.com','identitytoolkit.googleapis.com','securetoken.googleapis.com','agora.io','sd-rtn.com','agoraio.cn']);
  assert.equal(rules.length,oldRules.length+1);assert.equal(rules.at(-1).condition.urlFilter,'|https://api.frommyarti.com/v2/auth/signin/firebase/secure/reader|');assert.deepEqual(rules.at(-1).condition.initiatorDomains,['fffdsaw.github.io']);
 });
 

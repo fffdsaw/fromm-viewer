@@ -6,7 +6,7 @@
 
 ## 켜는 방법
 
-1. 확장프로그램을 [1.1.0](https://raw.githubusercontent.com/fffdsaw/fromm-viewer/main/downloads/chrome_extension.zip)으로 갱신합니다. 기존 폴더의 파일을 바꾼 뒤 확장 관리에서 **새로고침**을 누릅니다.
+1. 확장프로그램을 [1.1.0 이상](https://raw.githubusercontent.com/fffdsaw/fromm-viewer/main/downloads/chrome_extension.zip)으로 갱신합니다. 기존 폴더의 파일을 바꾼 뒤 확장 관리에서 **새로고침**을 누릅니다.
 2. Viewer에서 **설정 › 일반 › 저장 위치 › 폴더 바로 열기 › 켜기**를 누릅니다.
 3. 안내 창에서 **설치 파일 받기**를 누르고, 받은 파일을 실행합니다.
    - **Mac**

@@ -58,7 +58,11 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   if(!viewport.installed)await page.locator('#chatToolsBtn').click();
   await page.locator('#chatSearchInput').fill('합성 대화');await page.waitForFunction(()=>state.chatQuery==='합성 대화');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
-  if(viewport.width===1440&&!viewport.installed){await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const violations=await page.evaluate(async()=>{const r=await axe.run('#chatToolsPanel',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(v=>v.id);});assert.deepEqual(violations,[]);}
+  if(viewport.width===1440&&!viewport.installed){
+   // Contrast is read on the settled panel: the match count fades in over 300ms after typing, and a slow
+   // runner read it mid-fade (1.42:1, 2026-12-16; same on main with the CPU slowed).
+   await page.evaluate(()=>Promise.all(document.querySelector('#chatToolsPanel').getAnimations({subtree:true}).filter(a=>a.effect?.getComputedTiming().endTime!==Infinity).map(a=>a.finished.catch(()=>{}))));
+   await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const violations=await page.evaluate(async()=>{const r=await axe.run('#chatToolsPanel',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(v=>v.id);});assert.deepEqual(violations,[]);}
   if([1440,390].includes(viewport.width)&&!viewport.installed){
    const alerts=[];page.on('dialog',async dialog=>{alerts.push(dialog.message());await dialog.accept();});
    await page.evaluate(()=>jumpToDate('2026-10-08'));

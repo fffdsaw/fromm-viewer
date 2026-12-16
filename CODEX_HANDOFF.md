@@ -34,7 +34,8 @@
 - 측정 도구: `test/perf/scroll-measure.cjs`(공용: 상단바가 페이지를 따라오는 데 걸린 시간 lag, 움직이는 동안 프레임 간격, 무거운 호출의 위 두 단계, 작은 사본 개수·MB), `header-glass-scroll.perf.cjs`(합성: 사진 24종 1080~4032px, 미디어 유리/유리+사본 끔/끔, 대화 유리/끔; `PERF_FORCE_ON=1`은 그래픽 카드 없이 스크립트 확인용), `header-glass-live.perf.cjs`(실제 사이트: 임시 프로필 Chrome 창에서 사용자가 직접 로그인, 숫자만 저장, 사진 캐시 머리글 출력).
   - 실행: `npm i playwright@1.62.1` 후 `node test/perf/header-glass-scroll.perf.cjs` 또는 `node test/perf/header-glass-live.perf.cjs` (설치된 Chrome, 창 보임).
 - 버전 꼬리표: webgl5-20261215 → `webgl6-20261215`.
-- PR #214 Edge 검사(대화 패널 글자 대비)가 한 번 실패: 유리가 꺼져 있어도 `dom-snapshot.js`가 실리면서 사진 사본 준비(사진마다 감시)가 바로 시작돼 느린 Windows 실행기에서 패널 등장과 겹친 것으로 봄(확실하지 않음). 고침: 사본 준비는 유리가 처음 그릴 때(drawDom·drawAround) 시작, 이미 실린 사진은 그때 한 번 훑음. `smallCopies.armed`로 확인(`test/webgl-surfaces.browser.cjs`: 유리 끔 false, 그린 뒤 true). 꼬리표는 그대로(Pages 캐시 10분).
+- PR #214 Edge 검사(대화 패널 글자 대비)가 한 번 실패. 진짜 원인: 검색어를 넣은 뒤 결과 개수(`#chatMatchPosition`, "1 / 3")가 0.3초 동안 서서히 나타나는데, 느린 Windows 실행기에서 그 중간에 대비를 재서 1.42:1이 나옴. main도 CPU를 6배 느리게 하면 똑같이 실패(이 변경 탓 아님). 고침: `test/search-calendar-panel.browser.cjs`가 패널 애니메이션이 끝난 뒤 대비를 잼(검사 내용은 그대로). 느리게 4번: 대비 검사 4/4 통과. 같은 느린 조건에서 패널 접힘/펼침 시간 검사(90·91줄)는 가끔 실패: main에서도 같고 CI에서는 아직 안 남, 그대로 둠.
+- 같이 바꾼 것(처음엔 위 실패 원인으로 의심했으나 아니었음, 그래도 유리 끈 컴퓨터에서 쓸데없는 일이라 유지): 유리가 꺼져 있어도 `dom-snapshot.js`가 실리면서 큰 사진마다 작은 사본을 만들던 것을, 유리가 처음 그릴 때(drawDom·drawAround) 시작하게 함. 이미 실린 사진은 그때 한 번 훑음. `smallCopies.armed`로 확인(`test/webgl-surfaces.browser.cjs`: 유리 끔 false, 그린 뒤 true). 꼬리표는 그대로(Pages 캐시 10분).
 
 ## 최근 병합: 사진·영상 CORS 불러오기 + 사이드바 렌즈 넓힘 + 새로고침 유리 (PR #213, 병합 커밋 3b82533, Pages 배포 확인, 실제 Mac 확인 대기)
 

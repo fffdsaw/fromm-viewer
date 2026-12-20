@@ -190,6 +190,27 @@ async function sendFrame(page, sequence) {
       await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));assert.equal(await page.locator('.live-player-controls').count(),1,'BFCache presentation restoration does not duplicate controls');
       assert.deepEqual(errors,[]);await context.close();reports.push({label:'web-live-controls',synthetic:true,actualBrowserVideo:true,sdkVolumeRouting:true,reconnect:true});
     }
+    if(!baseline){
+      // A web LIVE tile as subscribeLiveUser makes it, with a player box like the Agora SDK's inside: the video shows
+      // uncovered. A host ID label (a div) once took the tile's full size from the player rule, and its dark blur
+      // covered the whole video (Mac, 2026-12-20).
+      const {context,page,errors}=await openFixture(browser,{width:1280,height:800});
+      const tile=await page.evaluate(async()=>{
+        const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360;const g=canvas.getContext('2d');g.fillStyle='rgb(200,40,40)';g.fillRect(0,0,640,360);
+        const tile=ensureLiveTile({uid:'synthetic-host-uid'});
+        const player=document.createElement('div');player.style.cssText='width:100%;height:100%;position:relative;overflow:hidden;background-color:black';
+        const video=document.createElement('video');video.muted=true;video.playsInline=true;video.srcObject=canvas.captureStream(5);player.append(video);tile.append(player);
+        state.live.client={connectionState:'CONNECTED',remoteUsers:[],removeAllListeners(){},leave:async()=>{}};
+        await video.play();
+        await new Promise(resolve=>setTimeout(resolve,300));
+        const r=video.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        const blurred=[...tile.querySelectorAll('*')].filter(el=>{const s=getComputedStyle(el);return s.backdropFilter!=='none'||s.filter!=='none';}).length;
+        return {text:tile.textContent,hit:hit===video?'video':hit?.className||hit?.tagName||null,blurred,size:[Math.round(r.width),Math.round(r.height)]};
+      });
+      assert.equal(tile.text.includes('synthetic-host-uid'),false,'the host ID is not shown over the LIVE video');
+      assert.ok(tile.hit==='video'&&tile.blurred===0&&tile.size[0]>200,`nothing covers or blurs the LIVE video: ${JSON.stringify(tile)}`);
+      assert.deepEqual(errors,[]);await context.close();reports.push({label:'web-live-tile-uncovered',synthetic:true});
+    }
     if (!baseline) {
       const {context, page, errors} = await openFixture(browser, {width: 1440, height: 900}, true);
       await page.evaluate(async () => {

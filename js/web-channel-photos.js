@@ -26,6 +26,13 @@ function renderChannelPhotoCard(post) {
   const download=`<button class="replay-download" data-channel-photo-download="${esc(post.id)}" type="button" aria-label="${esc(title)} 앨범 다운로드">${downloadFeedbackIcon()}</button>`;
   return `<article class="replay-card channel-video-card channel-photo-card" data-channel-video-card="${esc(post.id)}"><div class="replay-thumb">${thumb?`<img data-video-thumb="${esc(thumb)}" alt="" loading="lazy" decoding="async">`:'<span class="replay-thumb-empty">사진</span>'}<button class="replay-play" data-channel-photo-open="${esc(post.id)}" type="button" aria-label="${esc(title)} 앨범 열기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 17 5-5 4 4 4-6 5 7"/><circle cx="8" cy="8" r="1"/></svg></button>${download}</div><div class="replay-body"><div class="replay-title">${esc(title)}</div><div class="replay-meta channel-photo-meta"><span class="channel-photo-date">${esc(channelPostMetadata(post))}</span><span class="channel-photo-count-badge" ${count===null?'hidden':''}>${count===null?'':count+'장'}</span></div></div></article>`;
 }
+// Text-only Artist post (PC, user choice 2026-12-20): the start of its text sits on a dark panel where a
+// photo would be, up to five lines with blank lines folded, and "글" stands where an album says "2장".
+// It has no save button; a click shows the whole text (FrommChannelPhotos.openText).
+function renderChannelTextCard(post) {
+  const title=post.title||'아티스트 글',preview=String(post._artistText||'').slice(0,600).replace(/\n\s*\n+/g,'\n');
+  return `<article class="replay-card channel-video-card channel-text-card" data-channel-video-card="${esc(post.id)}"><div class="replay-thumb channel-text-thumb"><span class="channel-text-preview">${esc(preview)}</span><button class="channel-text-open" data-channel-text-open="${esc(post.id)}" type="button" aria-label="${esc(title)} 글 전체 보기"></button></div><div class="replay-body"><div class="replay-title" title="${esc(title)}">${esc(title)}</div><div class="replay-meta channel-photo-meta"><span class="channel-photo-date">${esc(channelPostMetadata(post))}</span><span class="channel-photo-count-badge channel-text-badge">글</span></div></div></article>`;
+}
 function channelPhotoCount(post) {
   if(Array.isArray(post?.urls)&&post.urls.length)return post.urls.length;
   if(post?._channelId!==channelVideoState.channelId||channelVideoState.mediaType==='video')return null;
@@ -285,8 +292,9 @@ function saveSelectedChannelPhotos() {
 }
 function openChannelPhotoAlbum(post) {return window.FrommChannelPhotos.open(post);}
 window.FrommChannelPhotos=(()=>{
-  let dialog=null,owner=null,countOwner=null;
+  let dialog=null,owner=null,countOwner=null,text=null;
   function close(){
+    closeText();
     if(!owner)return;
     const previous=owner;owner=null;endSlide();previous.controller.abort();previous.observer.disconnect();
     for(const entry of previous.images.values()){entry.preview.dispose();entry.original?.dispose();}previous.images.clear();
@@ -418,6 +426,51 @@ window.FrommChannelPhotos=(()=>{
       }
     }finally{clearTimeout(timer);}
   }
+  // Text post window: who wrote it, the date and channel, and the whole text with its line breaks; a long
+  // text scrolls inside. Closes with ×, Esc or a click outside. The list's text shows at once, and the post
+  // itself is asked for once in case the list shortened it. No comments (user choice).
+  function closeText(){
+    if(!text)return;
+    const previous=text;text=null;previous.controller.abort();previous.observer.disconnect();clearTimeout(previous.timer);clearTimeout(previous.copied);
+    if(previous.dialog.open)previous.dialog.close();
+    previous.dialog.remove();
+    if(previous.trigger?.isConnected)previous.trigger.focus({preventScroll:true});
+  }
+  function openText(post,trigger=document.activeElement){
+    close();const current=channelPhotoContext();if(!post?._artistText||!current())return;
+    const box=document.createElement('dialog');box.className='channel-text-dialog';box.setAttribute('aria-label',post.title||'아티스트 글');
+    box.innerHTML='<header><span class="channel-text-avatar" aria-hidden="true"></span><div class="channel-text-who"><strong class="channel-text-name"></strong><span class="channel-text-when"></span></div><button type="button" class="channel-text-close" data-text-action="close" aria-label="닫기"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="channel-text-body" tabindex="0"></div><footer><span class="channel-text-status" role="status"></span><button type="button" class="channel-text-copy" data-text-action="copy">글 복사</button></footer>';
+    box.querySelector('.channel-text-name').textContent=post._artistAuthor||'아티스트';
+    box.querySelector('.channel-text-when').textContent=[post.displayStartAt!=null?replayDateLabel(post.displayStartAt):'',post._channelName].filter(Boolean).join(' · ');
+    const body=box.querySelector('.channel-text-body');body.textContent=post._artistText;
+    const o={dialog:box,trigger,controller:new AbortController(),copied:0};
+    o.observer=new MutationObserver(()=>{if(text===o&&!current())closeText();});
+    text=o;document.body.append(box);o.observer.observe(document.querySelector('#timeline'),{childList:true,subtree:true});
+    const outside=e=>{const r=box.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
+    let downOutside=false;
+    box.addEventListener('pointerdown',e=>{downOutside=e.target===box&&outside(e);});
+    box.addEventListener('click',e=>{
+      const action=e.target.closest('[data-text-action]')?.dataset.textAction;
+      if(action==='close')closeText();
+      else if(action==='copy')void copyText(o,body.textContent);
+      else if(e.target===box&&downOutside&&outside(e))closeText();
+    });
+    box.addEventListener('cancel',e=>{e.preventDefault();closeText();});
+    box.addEventListener('close',e=>{if(e.target===box)closeText();});
+    box.showModal();body.focus({preventScroll:true});
+    o.timer=setTimeout(()=>o.controller.abort(),15000);
+    fetchChannelArtistPost(post,o.controller.signal).then(detail=>{
+      const full=detail?channelArtistText(detail):'';
+      if(text===o&&current()&&full.length>body.textContent.length)body.textContent=full;
+    }).catch(()=>{/* The list's text stays. */}).finally(()=>clearTimeout(o.timer));
+  }
+  async function copyText(o,value){
+    const status=o.dialog.querySelector('.channel-text-status');
+    let done=false;try{await navigator.clipboard.writeText(value);done=true;}catch{}
+    if(text!==o)return;
+    status.textContent=done?'복사했습니다':'복사하지 못했습니다';
+    clearTimeout(o.copied);o.copied=setTimeout(()=>{status.textContent='';},1800);
+  }
   function stopCounts(){
     const c=countOwner;if(!c)return;countOwner=null;c.observer?.disconnect();for(const controller of c.controllers)controller.abort();c.queue.clear();
   }
@@ -457,11 +510,16 @@ window.FrommChannelPhotos=(()=>{
     bindCounts();
     for(const button of document.querySelectorAll('[data-channel-photo-open]'))button.onclick=()=>open(channelVideoPage().posts.find(p=>String(p.id)===button.dataset.channelPhotoOpen));
     for(const button of document.querySelectorAll('[data-channel-photo-download]'))button.onclick=()=>saveChannelPhotoPosts([channelVideoPage().posts.find(p=>String(p.id)===button.dataset.channelPhotoDownload)],{button});
+    // The whole text card opens it; its button (over the text panel) is the keyboard way in.
+    for(const card of document.querySelectorAll('.channel-text-card')){
+      const button=card.querySelector('[data-channel-text-open]');
+      card.onclick=e=>{if(e.detail>1)return;openText(channelVideoPage()?.posts.find(p=>String(p.id)===card.dataset.channelVideoCard),button);};
+    }
   }
   window.addEventListener('DOMContentLoaded',()=>{new MutationObserver(()=>{if(countOwner&&!countOwner.valid())stopCounts();}).observe(document.querySelector('#timeline'),{childList:true,subtree:true});},{once:true});
   window.addEventListener('pagehide',()=>{close();stopCounts();});
   window.addEventListener('pageshow',()=>{if(channelVideosActive())bind();});
-  return {open,close,bind,refreshCounts,get snapshot(){return {cachedImages:owner?.images.size||0,readyPreviews:owner?[...owner.images.values()].filter(e=>e.preview.ready).length:0,pendingCounts:countOwner?.active||0};}};
+  return {open,openText,close,bind,refreshCounts,get snapshot(){return {cachedImages:owner?.images.size||0,readyPreviews:owner?[...owner.images.values()].filter(e=>e.preview.ready).length:0,pendingCounts:countOwner?.active||0};}};
 })();
 
 // The shell/reader must initialize before this optional feature. Bind if an

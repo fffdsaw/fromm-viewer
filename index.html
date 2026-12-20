@@ -19,7 +19,7 @@
 <link rel="preload" as="style" href="css/themes.css?v=chat-arrows-20261207">
 <link rel="preload" as="style" href="css/settings-panel.css?v=webgl7-20261220">
 <link rel="preload" as="style" href="css/folder-open.css?v=folder-open-20261210">
-<link rel="preload" as="style" href="css/channel-photos.css?v=album-slide-20261208">
+<link rel="preload" as="style" href="css/channel-photos.css?v=text-post-20261220">
 <link rel="preload" as="style" href="css/glowme-controls.css?v=rail-lens-20261210">
 <link rel="preload" as="style" href="css/card-preview.css?v=time-left-20261207">
 <link rel="preload" as="style" href="css/lightbox-browse.css?v=lightbox-filter-20261209">
@@ -43,8 +43,8 @@
 <link rel="preload" as="script" href="js/web-live-controls.js?v=live-idle-cursor-20261220">
 <link rel="preload" as="script" href="js/web-video-playlist.js?v=replay-back-20261207">
 <link rel="preload" as="script" href="js/web-compact-player.js?v=card-preview-20261207">
-<link rel="preload" as="script" href="js/web-card-preview.js?v=card-length-fast-20261207">
-<link rel="preload" as="script" href="js/web-channel-photos.js?v=save-folder-open-20261209">
+<link rel="preload" as="script" href="js/web-card-preview.js?v=text-post-20261220">
+<link rel="preload" as="script" href="js/web-channel-photos.js?v=text-post-20261220">
 <link rel="preload" as="script" href="js/web-lightbox-browse.js?v=lightbox-warm-20261210">
 <link rel="preload" as="script" href="js/web-pwa.js">
 <link rel="modulepreload" href="js/web-glass.js?v=webgl7-20261220" fetchpriority="low">
@@ -1303,7 +1303,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <link rel="stylesheet" href="css/themes.css?v=chat-arrows-20261207">
 <link rel="stylesheet" href="css/settings-panel.css?v=webgl7-20261220">
 <link rel="stylesheet" href="css/folder-open.css?v=folder-open-20261210">
-<link rel="stylesheet" href="css/channel-photos.css?v=album-slide-20261208">
+<link rel="stylesheet" href="css/channel-photos.css?v=text-post-20261220">
 <link rel="stylesheet" href="css/glowme-controls.css?v=rail-lens-20261210">
 <link rel="stylesheet" href="css/card-preview.css?v=time-left-20261207">
 <link rel="stylesheet" href="css/lightbox-browse.css?v=lightbox-filter-20261209">
@@ -1780,12 +1780,17 @@ function collectionOrderedPosts(posts,kind){
   const direction=state.collectionSort?.[kind] || "desc";
   return [...posts].sort((a,b)=>(Number(a.displayStartAt||0)-Number(b.displayStartAt||0))*(direction==="asc"?1:-1));
 }
+// Text-only Artist posts show on PC only for now; phones keep the photo and video list.
+function channelArtistCardShown(post){
+  return post.type!=="text"||!!pcMediaPresentation();
+}
+
 function visibleChannelPosts(){
   const {mediaType,artistMember,channelId}=channelVideoState;
   const posts=channelVideoPage()?.posts||[];
   if(mediaType==="artist"){
     const key=artistMember?.channelId===channelId?artistMember.key:"";
-    return collectionOrderedPosts(key?posts.filter(post=>post._artistMemberKey===key):posts,"channel");
+    return collectionOrderedPosts(posts.filter(post=>channelArtistCardShown(post)&&(!key||post._artistMemberKey===key)),"channel");
   }
   return collectionOrderedPosts(posts.filter(post=>mediaType==="all" ? post.type==="video"||post.type==="image" : post.type===mediaType),"channel");
 }
@@ -1839,9 +1844,16 @@ function channelArtistMedia(post) {
   return [{type:post.mediaType,url,thumbnail,index:-1,runningTime:channelArtistRunningTime(post.mediaRunningTime,post.mediaType)}];
 }
 
+// A visible member post with no attachment at all is a text post (user choice, 2026-12-20): its whole text, line breaks kept.
+function channelArtistText(post) {
+  if (post?.id == null || post.isVisible !== true || post.isOfficialPost === true || typeof post.content !== "string") return "";
+  if ((Array.isArray(post.media) && post.media.length) || post.mediaUrl) return "";
+  return post.content.replace(/\r\n?/g,"\n").trim();
+}
+
 function channelArtistCards(post,channel) {
-  const media = channelArtistMedia(post);
-  if (!media.length) return [];
+  const media = channelArtistMedia(post), text = media.length ? "" : channelArtistText(post);
+  if (!media.length && !text) return [];
   const authorName = post.author?.name || post.author?.nickname;
   const author = typeof authorName === "string" ? authorName.trim() : "";
   const id = post.author?.id;
@@ -1850,6 +1862,7 @@ function channelArtistCards(post,channel) {
   const number = Number(post.createdAt);
   const displayStartAt = number > 0 && Number.isFinite(number) ? (number < 10_000_000_000 ? number * 1000 : number) : Date.parse(post.createdAt) || null;
   const base = {displayStartAt,_artistAuthor:author,_artistMemberKey:memberKey,_artistPostId:String(post.id),_channelId:channel.id,_channelName:channel.channelName};
+  if (text) return [{...base,id:`artist:${post.id}:text`,type:"text",title,_artistText:text}];
   const photos = media.filter(item=>item.type === "image");
   const cards = photos.length ? [{...base,id:`artist:${post.id}:image`,type:"image",title:title||"아티스트 사진",thumbnail:photos[0].thumbnail,_artistPhotoCount:photos.length}] : [];
   const videos = media.filter(item=>item.type === "video");
@@ -1859,7 +1872,7 @@ function channelArtistCards(post,channel) {
   })));
 }
 
-async function fetchChannelArtistMedia(post,signal) {
+async function fetchChannelArtistPost(post,signal) {
   const current = channelVideoSession();
   if (!current() || !state.live.channels.some(channel=>channel.id === post._channelId)) throw new Error("구독 채널을 선택해주세요.");
   const response = await frommApiRequest(`/posts/${encodeURIComponent(post._artistPostId)}`,{
@@ -1867,8 +1880,12 @@ async function fetchChannelArtistMedia(post,signal) {
   });
   if (!current() || signal?.aborted) throw new Error("아티스트 게시물 요청이 중단되었습니다.");
   const detail = response?.data?.post || response?.result?.post || response?.post;
-  if (!detail || String(detail.id) !== post._artistPostId) return [];
-  return channelArtistMedia(detail);
+  return detail && String(detail.id) === post._artistPostId ? detail : null;
+}
+
+async function fetchChannelArtistMedia(post,signal) {
+  const detail = await fetchChannelArtistPost(post,signal);
+  return detail ? channelArtistMedia(detail) : [];
 }
 
 function channelVideoSession() {
@@ -2187,9 +2204,9 @@ async function loadChannelVideos({loadMore = false, refresh = false} = {}) {
 async function loadChannelArtistPage(channel,page,current) {
   const s = channelVideoState, pageKey = channelVideoPageKey();
   const inChannel = () => current() && s.channelId === channel.id && s.mediaType === "artist";
-  const initialCount = page.posts.length;
+  const shownCount = () => page.posts.filter(channelArtistCardShown).length, initialCount = shownCount();
   const seen = new Set(page.cursorKeys);
-  // Text-only and restricted posts still advance the server's raw cursor.
+  // Restricted posts, and text posts on phones, still advance the server's raw cursor.
   for (let scanned = 0; scanned < 5; scanned++) {
     const query = {channelId:channel.id,limit:20};
     if (page.lastPost) query.postId = page.lastPost.id;
@@ -2217,7 +2234,7 @@ async function loadChannelArtistPage(channel,page,current) {
     }
     Object.assign(page,{posts:[...posts.values()],isLast:data.isLast === true,loaded:true,cursorKeys:seen});
     s.pages.set(pageKey,page);
-    if (page.posts.length > initialCount || page.isLast) return;
+    if (shownCount() > initialCount || page.isLast) return;
   }
   s.notice = "더 불러오기를 누르면 다음 아티스트 게시물을 확인합니다.";
 }
@@ -2262,6 +2279,7 @@ function renderChannelVideosView() {
   } else {
     body = posts.length ? `<div class="replay-grid">${posts.map(p => {
       if(p.type === "image") return renderChannelPhotoCard(p);
+      if(p.type === "text") return renderChannelTextCard(p);
       const thumb = replayThumb(p);
       const download = `<button class="replay-download" data-channel-video-download="${esc(p.id)}" type="button" aria-label="${esc(p.title || "채널 영상")} 다운로드">${downloadFeedbackIcon()}</button>`;
       return `<article class="replay-card channel-video-card" data-channel-video-card="${esc(p.id)}">
@@ -2285,7 +2303,8 @@ function renderChannelVideosView() {
   else renderVideoListMarkup(markup, JSON.stringify(s.mediaType !== "video" ? ["channel",s.channelId,s.mediaType] : ["channel", s.channelId]));
   bindLiveCenterTabs();
   window.FrommChannelPhotos?.bind();
-  for (const card of document.querySelectorAll("[data-channel-video-card]")) {
+  // Text posts open their text on a click; they have nothing to select or save.
+  for (const card of document.querySelectorAll("[data-channel-video-card]:not(.channel-text-card)")) {
     if (card.dataset.videoListBound) continue;
     bindDownloadSelection(card,s.mediaType === "image" ? "channel-image" : "channel",posts.find(p=>String(p.id)===card.dataset.channelVideoCard));
     card.dataset.videoListBound = "true";
@@ -6186,7 +6205,7 @@ function cardPreviewPost(card){
   const replay=card?.dataset.replayPost!=null;
   const post=replay
     ? state.live.replayPosts.find(p=>String(p.id)===card.dataset.replayPost && String(p._channelId)===card.dataset.replayChannel)
-    : channelVideoPage()?.posts.find(p=>String(p.id)===card?.dataset.channelVideoCard && p.type!=="image");
+    : channelVideoPage()?.posts.find(p=>String(p.id)===card?.dataset.channelVideoCard && p.type!=="image" && p.type!=="text");
   if(!post) throw new Error("미리보기할 영상을 찾지 못했습니다.");
   return {post,replay};
 }
@@ -9039,7 +9058,7 @@ function downloadSelectionContext(){
 function downloadSelectionScope(){
   if(state.filter==="live"){
     const kind=state.live.centerMode;
-    const items=kind==="channel" ? visibleChannelPosts() : kind==="replay" ? visibleReplayPosts() : [];
+    const items=kind==="channel" ? visibleChannelPosts().filter(p=>p.type!=="text") : kind==="replay" ? visibleReplayPosts() : [];
     return {kind:kind==="channel" && channelVideoState.mediaType==="image" ? "channel-image" : kind,items,context:downloadSelectionContext()};
   }
   return {kind:"media",items:filteredMessages().filter(m=>isArtist(m) && hasUsableMedia(m)),context:downloadSelectionContext()};
@@ -12872,8 +12891,8 @@ autoConnectSaved();
 <link rel="stylesheet" href="css/video-playlist.css?v=full-queue-20261117">
 <script src="js/web-video-playlist.js?v=replay-back-20261207"></script>
 <script src="js/web-compact-player.js?v=card-preview-20261207"></script>
-<script src="js/web-card-preview.js?v=card-length-fast-20261207"></script>
-<script src="js/web-channel-photos.js?v=save-folder-open-20261209"></script>
+<script src="js/web-card-preview.js?v=text-post-20261220"></script>
+<script src="js/web-channel-photos.js?v=text-post-20261220"></script>
 <script src="js/web-lightbox-browse.js?v=lightbox-warm-20261210"></script>
 <script>
 (function () {

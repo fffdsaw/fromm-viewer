@@ -10,7 +10,7 @@
   'use strict';
   const pc=matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');
   const DWELL=400;
-  const CARDS='[data-replay-post],[data-channel-video-card]:not(.channel-photo-card)';
+  const CARDS='[data-replay-post],[data-channel-video-card]:not(.channel-photo-card):not(.channel-text-card)';
   const OWN='.card-preview-sound,.card-preview-bar';
   // Memory only: lengths and positions seen in previews, and the sound choice.
   const lengths=new Map(),positions=new Map();

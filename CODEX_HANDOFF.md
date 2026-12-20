@@ -8,9 +8,28 @@
 - 확장프로그램 1.1.1 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
-- 최근 병합: PR #215 (LIVE 영상을 덮던 방송자 ID 이름표 제거, 병합 커밋 aeec0f1), PR #214 (Mac 웹 LIVE 검은 화면 → 확장 1.1.1), PR #213 (PC 사진·영상 CORS로 불러오기 → 맨 위로 검정·상단바 비침 지연 고침, 누른 새로고침 유리 유지, 사이드바 렌즈 넓힘; 병합 커밋 3b82533, Pages 배포·확인 성공), 그 전 PR #212 (WebGL 유리 원래대로 + 영상 포스터·사이드바 아티스트 줄 투시·누름 빛 끔·어두운 화면 위 흰 아이콘, 병합 커밋 1ad8854, Pages 배포·확인 성공), 그 전 PR #211 (WebGL 유리 몸통은 CSS 흐림·테두리만 WebGL, 맨 위로 검정·사이드바 투시 수정, 병합 커밋 8f1e312), PR #210·#209 (카드 밖 유리 전부 WebGL, 슬라이더 Apple 크기), PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
+- 최근 병합: PR #216 (PC LIVE 커서 숨김, 댓글 한 줄씩, 방송 경과 시간; 병합 커밋 3554df7), PR #215 (LIVE 영상을 덮던 방송자 ID 이름표 제거, 병합 커밋 aeec0f1), PR #214 (Mac 웹 LIVE 검은 화면 → 확장 1.1.1), PR #213 (PC 사진·영상 CORS로 불러오기 → 맨 위로 검정·상단바 비침 지연 고침, 누른 새로고침 유리 유지, 사이드바 렌즈 넓힘; 병합 커밋 3b82533, Pages 배포·확인 성공), 그 전 PR #212 (WebGL 유리 원래대로 + 영상 포스터·사이드바 아티스트 줄 투시·누름 빛 끔·어두운 화면 위 흰 아이콘, 병합 커밋 1ad8854, Pages 배포·확인 성공), 그 전 PR #211 (WebGL 유리 몸통은 CSS 흐림·테두리만 WebGL, 맨 위로 검정·사이드바 투시 수정, 병합 커밋 8f1e312), PR #210·#209 (카드 밖 유리 전부 WebGL, 슬라이더 Apple 크기), PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 진행 중: LIVE 커서 숨김과 사용자가 본 LIVE 개선점 (브랜치 claude/lucid-keller-1ce1mk, 아직 PR 없음)
+## 진행 중: 채널 메뉴 유리 한 겹·아래 그림 따라 비침, 다른 WebGL 유리의 예전 CSS 테두리 제거, 글만 있는 아티스트 게시물 (브랜치 claude/lucid-keller-1ce1mk)
+
+- 사용자 요청(우선순위 낮은 목록): 1 채널탭 아티스트 게시물 중 글만 있는 것도 보이기(시안 승인) 2 게시물 댓글(뺌) 3 채널 메뉴가 2중 유리 같고 안 그림이 바깥보다 1~2초 늦음(A+B 시안 승인) 4 세부 분류(뺌). 이어서 "다른 우리효과들도 예전 CSS 테두리를 지워줘".
+  - 참고: 사용자가 올린 PC 앱(fromm_pc.exe, 다른 사람이 만든 PyQt 앱)은 실행하지 않고 풀어서 읽기만 함(저장소·커밋에 넣지 않음). 앱은 글만 있는 게시물도 보여 줌. 댓글은 `GET /comments?postId=&limit=&sort=` (다음 쪽 `commentId`), 세부 분류는 `GET /media/posts/labels` + `/media/posts?labelId=`(우리 웹은 0 = 전체 고정). 2·4번을 다시 할 때 참고.
+- 3 메뉴 유리:
+  - 원인: 2중 = WebGL 카드 유리가 그린 테두리 위에 예전 CSS 테두리·안쪽 선이 남아 겹침. 늦음 = WebGL 카드 유리는 열 때 찍은 페이지 그림을 계속 쓰고 스크롤·움직임·사진 불러옴·테마 바뀜 때만 다시 찍음 → 메뉴 아래 내용이 바뀌어도 안이 안 바뀜(재현: 열린 메뉴 아래 노란 상자가 안에 끝내 안 보임).
+  - 고침: `js/web-webgl-glass.js`에 `menu` 종류(채널 메뉴·설정 미리보기 메뉴: 가장자리 휨 bevel ×0.4, 바깥 선 하나 `MENU_DARK`). 채널 메뉴는 열려 있는 동안 0.1초마다 페이지 그림을 다시 찍음(`vendor/liquid-glass-webgl/card-glass.js`의 `follow`, 그림 1장 약 3ms, `FrommWebglGlass.following`으로 개수 확인). 모듈 버전 `webgl6-20261215` → `webgl7-20261220`.
+- 다른 유리의 예전 테두리: 6개 테마로 조사. 남아 있던 곳 = 상단바(glow 말고 다른 테마의 테두리), 저장 결과 카드, 설정 창, 설정 미리보기 카드·메뉴, 검색·날짜 패널(glow는 안쪽 선과 `::before` 테두리도), 채널 메뉴. `css/glowme.css`에서 WebGL이 그릴 때만 CSS 테두리·안쪽 선을 지우고 바깥 그림자는 테마별 원래 값 유지. 사이드바 렌즈·둥근 버튼·맨 위로는 원래 없음. 전후 비교 그림을 사용자에게 보냄.
+- 1 글만 있는 게시물(PC만, 휴대폰은 그대로):
+  - `index.html`: `channelArtistText`(보이는 멤버 게시물인데 첨부가 하나도 없고 글이 있으면 글 전체, 줄바꿈 유지), `channelArtistCards`가 `type:"text"` 카드(`artist:<id>:text`, 제목 = 첫 줄, `_artistText`)를 만듦. 숨김·공식·빈 글은 카드 없음. `channelArtistCardShown`(PC에서만 글 카드 보임)을 `visibleChannelPosts`와 아티스트 목록 불러오기(새로 보이는 카드가 없으면 다음 쪽 계속)에 씀. 저장 선택·전체선택(`downloadSelectionScope`)·카드 미리보기에서 글 카드 제외. `fetchChannelArtistPost`로 게시물 하나 받기를 나눔(`fetchChannelArtistMedia`가 사용).
+  - `js/web-channel-photos.js`: `renderChannelTextCard`(사진 자리에 어두운 남색 판, 글 앞부분 가운데 정렬 최대 5줄, 빈 줄 접음, 오른쪽에 "글", 저장 버튼 없음), `FrommChannelPhotos.openText`(`<dialog>`: 작성자, 날짜 · 채널, 글 전체, 길면 창 안 스크롤, "글 복사", ×·Esc·바깥 클릭으로 닫힘, 닫으면 카드로 초점, 채널을 떠나면 닫힘). 목록의 글을 바로 보여 주고 게시물을 한 번 더 받아 더 긴 글이면 바꿈(실패하면 목록 글 그대로). 댓글은 넣지 않음.
+  - `css/channel-photos.css` 글 카드·창 모양(시안 그대로). `js/web-card-preview.js` 대상에서 글 카드 제외. 버전 `?v=text-post-20261220`(사진 모듈·CSS·카드 미리보기).
+- 테스트:
+  - `test/webgl-surfaces.browser.cjs`: 테두리 없음(상단바 Aqua, 저장 카드, 설정 창·미리보기 카드·메뉴, 검색 패널), 채널 메뉴(테두리 없음, 따라 찍기 1개, 메뉴 아래에 넣은 노란 상자가 3초 안에 메뉴 안에 보임, 닫으면 0). main에서는 상단바 단계에서, `follow:0`이면 노란 상자 단계에서 실패 확인.
+  - 새 `test/channel-text-posts.browser.cjs`(`channel-videos.yml`에 추가): 글만 있는 첫 쪽 → 다음 쪽까지 받음, 숨김·공식·빈 글 없음, 카드 미리보기 글(빈 줄 접음)·"글"·작성자, 저장 버튼·선택 없음, 전체선택(⌘/Ctrl+A)에서 빠짐, 올려 두어도 영상 미리보기·게시물 요청 없음, 클릭으로 창(작성자·날짜 · 채널, 받아 온 긴 글, 560px·스크롤, 초점), 창 안 Ctrl+A는 카드 선택 안 함, 글 복사, Esc·바깥 클릭·×, Enter로 열기, 요청 실패 시 목록 글 유지, 멤버 선택 적용, 채널을 떠나면 닫힘, 390 폭은 글 카드 없음. 예전 코드에서 실패 확인.
+- 결과(이 환경): Node 22.23.5, Playwright(전역 설치), Chromium. 유닛 298 통과·0 실패(2 건너뜀). 화면 테스트 통과: `channel-text-posts`, `webgl-surfaces`, `channel-videos`, `card-preview`, `channel-player`, `collection-header`, `video-list-autoload`, `select-all-shortcut`, `direct-selection`, `selection-gestures`, `artist-order`, `artist-save-folders`, `capsule-states`, `pc-view-switch`, `channel-photos-performance`, `glowme-integration`, 메뉴 커밋(ec694fe)에서 `card-glass`, `glass-controls(-clear)`, `glass-light`, `glass-scroll-reuse`, `glass-settings(-startup)`, `glowme-phase3(-a11y)`, `header-glass`, `liquid-glass-convex`, `live-optics-settings`, `menu-settings-queue`, `search-calendar-panel`, `settings-themes`, `theme-followups`, `lightbox-browse`, `video-playlist`, `conversation-controls`. 실패 2개는 main에서도 같은 환경 문제: `channel-photos`(저장 이름 `download`), `liquid-glass`(`syncSelection`). CI에서 다시 확인.
+
+## 최근 병합: PC LIVE 커서 숨김, 댓글 한 줄씩, 방송 경과 시간 (PR #216, 병합 커밋 3554df7, 2026-12-20, 검사 10/10, Pages 배포 확인)
+
+- 배포 확인: Pages 배포와 Verify GitHub Pages 성공. 실제 사이트 `index.html`·`js/web-live-controls.js`·`js/web-live-chat-probe.js`가 main과 같음(`live-cursor-idle`, `live-elapsed` 있음).
 
 - 커서(사용자 승인, 병합·배포까지): PC LIVE에서 버튼 줄이 3초 뒤 사라져도 커서가 남음. 다시보기 커서 규칙(`css/glowme.css` `.modern-video-stage:has(>.modern-video-controls.mvc-hidden)`)이 LIVE 화면(`.live-stage.live-player-stage`, 영상은 `#liveVideoGrid` 안 깊숙이)에 걸리지 않았음. 이름표와는 무관.
   - 고침: `js/web-live-controls.js`가 버튼 줄에 `mvc-hidden`을 붙일 때 LIVE 화면에 `live-cursor-idle` 클래스도 붙이고(보일 때 뗌, 정리 때 뗌), `index.html` PC 미디어 쿼리에서 `.live-player-stage.live-cursor-idle`와 그 안 모든 요소에 `cursor:none!important`(음량 막대의 `cursor:pointer`보다 앞서야 함). 스크립트 버전 `?v=live-idle-cursor-20261220`.
@@ -228,4 +247,5 @@ CI 기준: Node.js 22, Playwright 1.62.1, Chromium, axe-core 4.14.0.
 - 폴더 바로 열기: 실제 Mac·Windows의 Chrome에서 직접 눌러 보지 않았습니다(보안 경고 창, 폴더 선택 창 위치).
 - LIVE 64바이트 키 웹 재생: Mac Chrome에서 실제 방송 1회 확인(2026-12-20). Windows 웹 재생은 아직 실제 방송으로 보지 않았습니다(LIVE 도구로 넘어가는지 포함).
 - 이 작업 환경에서는 `votes`, `channel-photos` 화면 테스트의 저장 파일 이름이 `download`로 나옵니다. main에서도 같아 환경 문제로 보며, CI에서는 통과합니다.
+- 이 작업 환경에서는 `liquid-glass` 화면 테스트가 `FrommGlowME.syncSelection is not a function`으로 실패합니다(main에서도 같음, 2026-12-20). axe-core가 필요한 테스트는 `NODE_PATH`에 axe-core를 넣어야 돕니다.
 - `artist-folder-settings`, `conversation-rich-media-live`는 시간에 민감해 CI에서 가끔 한 번 실패합니다.

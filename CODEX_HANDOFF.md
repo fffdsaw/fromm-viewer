@@ -13,13 +13,14 @@
 ## 진행 중: LIVE 커서 숨김과 사용자가 본 LIVE 개선점 (브랜치 claude/lucid-keller-1ce1mk, 아직 PR 없음)
 
 - 커서(사용자 승인, 병합·배포까지): PC LIVE에서 버튼 줄이 3초 뒤 사라져도 커서가 남음. 다시보기 커서 규칙(`css/glowme.css` `.modern-video-stage:has(>.modern-video-controls.mvc-hidden)`)이 LIVE 화면(`.live-stage.live-player-stage`, 영상은 `#liveVideoGrid` 안 깊숙이)에 걸리지 않았음. 이름표와는 무관.
-  - 고침(`index.html` PC 미디어 쿼리 안, CRLF 유지): `.live-player-stage:has(>.live-player-controls.mvc-hidden)`와 그 안 모든 요소에 `cursor:none`. 마우스를 움직이면 `reveal()`이 `mvc-hidden`을 떼므로 커서도 돌아옴. 휴대폰·좁은 창은 그대로.
+  - 고침: `js/web-live-controls.js`가 버튼 줄에 `mvc-hidden`을 붙일 때 LIVE 화면에 `live-cursor-idle` 클래스도 붙이고(보일 때 뗌, 정리 때 뗌), `index.html` PC 미디어 쿼리에서 `.live-player-stage.live-cursor-idle`와 그 안 모든 요소에 `cursor:none!important`(음량 막대의 `cursor:pointer`보다 앞서야 함). 스크립트 버전 `?v=live-idle-cursor-20261220`.
+  - 교훈(PR #216 첫 CI): 처음엔 `.live-player-stage:has(>.live-player-controls.mvc-hidden) *` CSS로 했더니 페이지 전체 스타일 계산이 무거워져, WebGL 유리를 켠 설정 화면에서 `artist-order`의 "목록이 열리며 애니메이션" 검사가 세 브라우저 모두 실패(애니메이션이 아직 시작 전). 로컬 측정: 그 규칙만 빼면 6/6 정상, 넣으면 2/6. 경과 시간의 `:has(.live-elapsed:not([hidden]))`도 같은 이유로 `live-head-timed` 클래스로 바꿈. `:has()`와 `*`를 함께 쓰지 말 것.
   - 테스트: `live-ui-pip`(1280×800, 영상 칸 전체), `live-fit-comments`(PC 폭은 댓글 위까지 커서 없음, 390 폭은 `text` 커서 유지). 규칙을 빼면 두 테스트 모두 실패하는 것 확인.
 - 댓글 한 줄씩(사용자 승인): 웹은 1초마다 받은 댓글을 한 번에 그려 2~3줄씩 점프. 사용자 화면 녹화로 잼: 앱은 약 2초마다 묶음으로 받아 0.1초 간격으로 한 줄씩(미끄러짐 없이 정확히 한 줄) 올림.
   - 고침(`js/web-live-chat-probe.js`, `?v=live-comments-step-20261220`): 새로 받은 댓글은 대기 줄에 넣고 `releasePace`로 0.1초마다 한 줄. 10개 넘게 밀리면 0.05초마다 여러 줄(묶음마다 1초 안에 다 나감, 속도는 도착 때 정해 끝까지 유지). 첫 페이지(최근 기록), 숨겨진 탭, 내 댓글은 바로. 위로 올려 보는 중이면 자리 유지 + "+N".
   - 테스트: 단위(`releasePace`), `live-chat-probe.browser.cjs`(5개 동시 도착 → 한 줄씩 60~400ms 간격, 맨 아래 따라감). 예전 코드에서는 간격 0,0,0,0으로 실패 확인.
 - 방송 경과 시간(사용자가 시안 C 선택: 앱처럼 제목 아래 둘째 줄): PC에서 제목 아래 줄 맨 앞에 빨간 점 + `HH:MM:SS`, 그 뒤에 가수 · 시작 시각. 머리줄 약 6px 높아짐. 휴대폰은 그대로(경과 시간 없음). 가짜 재방송(mock)에는 없음.
-  - 고침(`index.html`, CRLF 유지): `liveStartedTime()`(시작 라벨과 공용), `liveElapsedText`, `syncLiveElapsed`(초가 바뀌는 순간에 맞춘 `setTimeout`, LIVE 머리줄이 없어지면 멈춤), `renderLiveEntrances`가 `data-start`를 넣음.
+  - 고침(`index.html`, CRLF 유지): `liveStartedTime()`(시작 라벨과 공용), `liveElapsedText`, `syncLiveElapsed`(초가 바뀌는 순간에 맞춘 `setTimeout`, LIVE 머리줄이 없어지면 멈춤), `renderLiveEntrances`가 `data-start`를 넣음과 `.live-head-text`의 `live-head-timed` 클래스(둘째 줄 배치)를 넣음.
   - 테스트(`live-ui-pip`): 데스크톱 머리줄 배치(경과 시간이 제목 아래 왼쪽 정렬, 같은 줄에 가수·시작, 높이 ≤ 60), 휴대폰은 경과 시간 폭 0, 21분 49초 전 시작 → `00:21:49` → 1초 뒤 `00:21:50`, mock은 숨김, LIVE를 떠나면 타이머 0. 예전 `index.html`에서 실패 확인.
   - 확인 필요: 앱은 22:09에 00:21:49(약 21:47부터)인데 웹 시작 시각(`startedAt`/`startAt`/`createdAt`)은 21:35로 보여 12분 차이. 사용자 콘솔 결과로 앱이 세는 기준 필드를 확인해야 함. 기기 시계가 틀리면 그만큼 틀림.
 - 사용자 확인 대기:

@@ -40,7 +40,7 @@
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=header-ink-20261206">
 <link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-comments-step-20261220">
-<link rel="preload" as="script" href="js/web-live-controls.js?v=header-ink-20261206">
+<link rel="preload" as="script" href="js/web-live-controls.js?v=live-idle-cursor-20261220">
 <link rel="preload" as="script" href="js/web-video-playlist.js?v=replay-back-20261207">
 <link rel="preload" as="script" href="js/web-compact-player.js?v=card-preview-20261207">
 <link rel="preload" as="script" href="js/web-card-preview.js?v=card-length-fast-20261207">
@@ -601,8 +601,8 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
 .live-elapsed::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentcolor; }
 .live-elapsed[hidden] { display: none; }
 @media (min-width: 701px) {
-.live-head-text:has(.live-elapsed:not([hidden])) { flex-direction: column; align-items: flex-start; gap: 1px; }
-.live-head-text:has(.live-elapsed:not([hidden])) .live-title { max-width: 100%; }
+.live-head-text.live-head-timed { flex-direction: column; align-items: flex-start; gap: 1px; }
+.live-head-text.live-head-timed .live-title { max-width: 100%; }
 }
 .live-pip-btn { flex: 0 0 auto; padding: 0 10px; }
 .live-head-actions { display: flex; gap: 8px; align-items: center; }
@@ -1253,8 +1253,9 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .live-controls-enabled .live-player-controls .mvc-panel{width:max-content;margin-inline-start:auto}
  .live-controls-enabled .live-comments-overlay{max-width:calc(100% - var(--live-controls-clearance,0px))}
- /* Idle LIVE hides the cursor with the controls, as the replay player does; moving the mouse brings both back. */
- .live-player-stage:has(>.live-player-controls.mvc-hidden),.live-player-stage:has(>.live-player-controls.mvc-hidden) *{cursor:none}
+ /* Idle LIVE hides the cursor with the controls, as the replay player does; moving the mouse brings both back.
+    js/web-live-controls.js sets the class with mvc-hidden (a :has() rule here slowed every style recalculation). */
+ .live-player-stage.live-cursor-idle,.live-player-stage.live-cursor-idle *{cursor:none!important}
 }
 .live-player-stage:fullscreen{width:100vw;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0;background:#080b10}
 .live-player-stage.live-rotated #liveVideoGrid{position:absolute;inset:auto;left:50%;top:50%;width:var(--live-view-width)!important;height:var(--live-view-height)!important;transform:translate(-50%,-50%) rotate(var(--live-view-angle));transform-origin:center}
@@ -6776,6 +6777,7 @@ function renderLiveEntrances(){
   if(elapsed){
     const start=heading.startedTime ?? null;
     elapsed.hidden=start == null;
+    elapsed.closest(".live-head-text")?.classList.toggle("live-head-timed",start != null);
     if(start == null) delete elapsed.dataset.start;
     else elapsed.dataset.start=String(start);
     syncLiveElapsed();
@@ -12866,7 +12868,7 @@ autoConnectSaved();
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=header-ink-20261206"></script>
 <script src="js/web-live-chat-probe.js?v=live-comments-step-20261220"></script>
-<script src="js/web-live-controls.js?v=header-ink-20261206"></script>
+<script src="js/web-live-controls.js?v=live-idle-cursor-20261220"></script>
 <link rel="stylesheet" href="css/video-playlist.css?v=full-queue-20261117">
 <script src="js/web-video-playlist.js?v=replay-back-20261207"></script>
 <script src="js/web-compact-player.js?v=card-preview-20261207"></script>

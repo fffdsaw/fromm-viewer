@@ -39,7 +39,7 @@
 <link rel="preload" as="script" href="js/web-unread.js?v=multi-room-20261110">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=header-ink-20261206">
-<link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-comments-step-20261220">
+<link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-comment-bar-20261221">
 <link rel="preload" as="script" href="js/web-live-controls.js?v=live-idle-cursor-20261220">
 <link rel="preload" as="script" href="js/web-video-playlist.js?v=replay-back-20261207">
 <link rel="preload" as="script" href="js/web-compact-player.js?v=card-preview-20261207">
@@ -4360,8 +4360,12 @@ function liveRoomTitle(){
   );
 }
 
+// The broadcast's start time (user choice 2026-12-21: the running time counts from it). startedAt first,
+// whatever order the room's fields come in; the room's own createdAt only when nothing else is given
+// (never a nested createdAt such as the host account's).
 function liveStartedTime(){
-  const raw=deepFindValue(state.live.room,["startedAt","startAt","createdAt"]);
+  const room=state.live.room,own=name=>room && typeof room==="object" && room[name]!=null && room[name]!=="" ? room[name] : undefined;
+  const raw=own("startedAt") ?? own("startAt") ?? deepFindValue(room,["startedAt"]) ?? deepFindValue(room,["startAt"]) ?? own("createdAt");
   if(raw == null || raw === "") return null;
   let d;
   if(typeof raw === "number") d=new Date(raw < 10_000_000_000 ? raw*1000 : raw);
@@ -12886,7 +12890,7 @@ autoConnectSaved();
 <script src="js/web-unread.js?v=multi-room-20261110"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=header-ink-20261206"></script>
-<script src="js/web-live-chat-probe.js?v=live-comments-step-20261220"></script>
+<script src="js/web-live-chat-probe.js?v=live-comment-bar-20261221"></script>
 <script src="js/web-live-controls.js?v=live-idle-cursor-20261220"></script>
 <link rel="stylesheet" href="css/video-playlist.css?v=full-queue-20261117">
 <script src="js/web-video-playlist.js?v=replay-back-20261207"></script>

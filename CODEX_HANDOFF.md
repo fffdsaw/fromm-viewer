@@ -10,7 +10,7 @@
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
 - 최근 병합: PR #216 (PC LIVE 커서 숨김, 댓글 한 줄씩, 방송 경과 시간; 병합 커밋 3554df7), PR #215 (LIVE 영상을 덮던 방송자 ID 이름표 제거, 병합 커밋 aeec0f1), PR #214 (Mac 웹 LIVE 검은 화면 → 확장 1.1.1), PR #213 (PC 사진·영상 CORS로 불러오기 → 맨 위로 검정·상단바 비침 지연 고침, 누른 새로고침 유리 유지, 사이드바 렌즈 넓힘; 병합 커밋 3b82533, Pages 배포·확인 성공), 그 전 PR #212 (WebGL 유리 원래대로 + 영상 포스터·사이드바 아티스트 줄 투시·누름 빛 끔·어두운 화면 위 흰 아이콘, 병합 커밋 1ad8854, Pages 배포·확인 성공), 그 전 PR #211 (WebGL 유리 몸통은 CSS 흐림·테두리만 WebGL, 맨 위로 검정·사이드바 투시 수정, 병합 커밋 8f1e312), PR #210·#209 (카드 밖 유리 전부 WebGL, 슬라이더 Apple 크기), PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
 
-## 진행 중: 채널 메뉴 유리 한 겹·아래 그림 따라 비침, 다른 WebGL 유리의 예전 CSS 테두리 제거, 글만 있는 아티스트 게시물 (브랜치 claude/lucid-keller-1ce1mk)
+## 진행 중: 채널 메뉴 유리 한 겹·아래 그림 따라 비침, 다른 WebGL 유리의 예전 CSS 테두리 제거, 글만 있는 아티스트 게시물, LIVE 경과 시간·댓글창, 맨 위로 화살표 색 (브랜치 claude/lucid-keller-1ce1mk, PR #217)
 
 - 사용자 요청(우선순위 낮은 목록): 1 채널탭 아티스트 게시물 중 글만 있는 것도 보이기(시안 승인) 2 게시물 댓글(뺌) 3 채널 메뉴가 2중 유리 같고 안 그림이 바깥보다 1~2초 늦음(A+B 시안 승인) 4 세부 분류(뺌). 이어서 "다른 우리효과들도 예전 CSS 테두리를 지워줘".
   - 참고: 사용자가 올린 PC 앱(fromm_pc.exe, 다른 사람이 만든 PyQt 앱)은 실행하지 않고 풀어서 읽기만 함(저장소·커밋에 넣지 않음). 앱은 글만 있는 게시물도 보여 줌. 댓글은 `GET /comments?postId=&limit=&sort=` (다음 쪽 `commentId`), 세부 분류는 `GET /media/posts/labels` + `/media/posts?labelId=`(우리 웹은 0 = 전체 고정). 2·4번을 다시 할 때 참고.
@@ -22,6 +22,14 @@
   - `index.html`: `channelArtistText`(보이는 멤버 게시물인데 첨부가 하나도 없고 글이 있으면 글 전체, 줄바꿈 유지), `channelArtistCards`가 `type:"text"` 카드(`artist:<id>:text`, 제목 = 첫 줄, `_artistText`)를 만듦. 숨김·공식·빈 글은 카드 없음. `channelArtistCardShown`(PC에서만 글 카드 보임)을 `visibleChannelPosts`와 아티스트 목록 불러오기(새로 보이는 카드가 없으면 다음 쪽 계속)에 씀. 저장 선택·전체선택(`downloadSelectionScope`)·카드 미리보기에서 글 카드 제외. `fetchChannelArtistPost`로 게시물 하나 받기를 나눔(`fetchChannelArtistMedia`가 사용).
   - `js/web-channel-photos.js`: `renderChannelTextCard`(사진 자리에 어두운 남색 판, 글 앞부분 가운데 정렬 최대 5줄, 빈 줄 접음, 오른쪽에 "글", 저장 버튼 없음), `FrommChannelPhotos.openText`(`<dialog>`: 작성자, 날짜 · 채널, 글 전체, 길면 창 안 스크롤, "글 복사", ×·Esc·바깥 클릭으로 닫힘, 닫으면 카드로 초점, 채널을 떠나면 닫힘). 목록의 글을 바로 보여 주고 게시물을 한 번 더 받아 더 긴 글이면 바꿈(실패하면 목록 글 그대로). 댓글은 넣지 않음.
   - `css/channel-photos.css` 글 카드·창 모양(시안 그대로). `js/web-card-preview.js` 대상에서 글 카드 제외. 버전 `?v=text-post-20261220`(사진 모듈·CSS·카드 미리보기).
+- 이어서(같은 PR, 2026-12-21 사용자 요청: 앱과 웹 LIVE 경과 시간 비교 그림, LIVE 댓글창을 채팅 입력창처럼, "전송버튼은 지금 유리처럼 유지하고 전송글씨만 배경에따라 잘보이게", "맨위로 버튼이 배경색에따라 화살표 색이 바뀌는게 한템포늦음", "라이브 경과시간은 시작 시각 기준으로"):
+  - LIVE 경과 시간: `index.html` `liveStartedTime`이 방 정보의 `startedAt` → `startAt` → 안쪽의 startedAt/startAt → 방 자신의 `createdAt` 순으로 씀. 예전에는 세 이름 중 데이터에 먼저 적힌 것을 집어서, `createdAt`이 앞에 있거나 진행자 계정 정보 안의 `createdAt`이 먼저 나오면 그 시각부터 셌음(node로 확인). 앱과 2분쯤 다른 원인은 아직 확정 못 함(앱은 실제 송출 시작 시각을 쓰는 듯). 다음 방송에서 사용자 콘솔 확인 필요.
+  - LIVE 댓글창(PC만, 휴대폰 그대로): `js/web-live-chat-probe.js` 입력칸과 이모지 버튼을 `.live-comment-shell`로 묶음(DOM 순서 입력칸 → 이모지 → 전송, 채팅 입력창과 같음). PC는 채팅 입력창 모양(테마별 `--theme-card`·`--theme-text`·`--theme-line`, 둥근 20px, 오른쪽 안 이모지 버튼 `--theme-accent`, 초점 테두리 테마 색). 휴대폰은 `display:contents` + 이모지 `order:-1`로 예전과 같은 자리. 전송 버튼은 투명 유리 그대로, 글씨만 흰색 + 댓글과 같은 그림자(예전엔 밝은 테마 5개에서 테마 글자색(어두움)이라 어두운 유리 위에서 안 보임). 전송 버튼 아래는 항상 댓글 아래 어두운 막(높이에서 약 70% 검정)이라 어느 영상·테마에서도 흰 글씨가 더 잘 보임. 버전 `?v=live-comment-bar-20261221`.
+  - 맨 위로 화살표 색: `vendor/liquid-glass-webgl/lens-glass.js` 색을 정하는(`tone`) 렌즈는 페이지 그림을 그래픽 카드가 아니라 메모리에 둠(`willReadFrequently`) → 밝기 읽기가 기다림 없이 끝나 새 그림마다 같은 프레임에 읽음. 예전엔 그래픽 카드에서 읽어 오느라 멈칫해서 0.16초에 한 번만 읽었음(60fps에서 32~144ms 늦음). 읽기가 평균 2ms를 넘으면(그래도 카드에 두는 브라우저) 예전처럼 0.16초 간격으로 돌아감. 채팅 최신 메시지 화살표(`#conversationNew`)도 같음.
+- 이어서 테스트:
+  - `test/live-ui-pip.browser.cjs`: `createdAt`이 앞에 있어도, 진행자 정보 안에 createdAt/startedAt이 있어도 방의 `startedAt`부터, 시작 시각이 없으면 방의 `createdAt`. 예전 코드는 01:00:00을 보여 실패.
+  - `test/live-chat-probe.browser.cjs`: PC 1440 = 이모지 버튼이 입력칸 안 오른쪽 2px, 입력칸 오른쪽 여백 42px, 전송까지 6px, 키보드 순서 입력칸·이모지·전송, 6개 테마에서 입력칸·이모지 색과 초점 테두리가 채팅 입력창과 같고 전송 글씨 흰색·그림자·유리 그대로. 휴대폰 320 = 이모지가 입력칸 왼쪽 6px(예전 그대로). 예전 코드에서 실패 확인.
+  - 새 `test/scroll-top-tone.browser.cjs`(`channel-videos.yml`에 추가): WebGL 유리를 켜고 검은·흰 띠 위를 가짜 시계로 16ms(60fps 한 프레임)·8px씩 스크롤 → 화살표가 같은 프레임에 바뀜(4번 모두 0ms), 어두운 띠 위에서 흰 화살표. 예전 코드는 [64,112,144,32]ms로 실패.
 - 테스트:
   - `test/webgl-surfaces.browser.cjs`: 테두리 없음(상단바 Aqua, 저장 카드, 설정 창·미리보기 카드·메뉴, 검색 패널), 채널 메뉴(테두리 없음, 따라 찍기 1개, 메뉴 아래에 넣은 노란 상자가 3초 안에 메뉴 안에 보임, 닫으면 0). main에서는 상단바 단계에서, `follow:0`이면 노란 상자 단계에서 실패 확인.
   - 새 `test/channel-text-posts.browser.cjs`(`channel-videos.yml`에 추가): 글만 있는 첫 쪽 → 다음 쪽까지 받음, 숨김·공식·빈 글 없음, 카드 미리보기 글(빈 줄 접음)·"글"·작성자, 저장 버튼·선택 없음, 전체선택(⌘/Ctrl+A)에서 빠짐, 올려 두어도 영상 미리보기·게시물 요청 없음, 클릭으로 창(작성자·날짜 · 채널, 받아 온 긴 글, 560px·스크롤, 초점), 창 안 Ctrl+A는 카드 선택 안 함, 글 복사, Esc·바깥 클릭·×, Enter로 열기, 요청 실패 시 목록 글 유지, 멤버 선택 적용, 채널을 떠나면 닫힘, 390 폭은 글 카드 없음. 예전 코드에서 실패 확인.
@@ -249,3 +257,5 @@ CI 기준: Node.js 22, Playwright 1.62.1, Chromium, axe-core 4.14.0.
 - 이 작업 환경에서는 `votes`, `channel-photos` 화면 테스트의 저장 파일 이름이 `download`로 나옵니다. main에서도 같아 환경 문제로 보며, CI에서는 통과합니다.
 - 이 작업 환경에서는 `liquid-glass` 화면 테스트가 `FrommGlowME.syncSelection is not a function`으로 실패합니다(main에서도 같음, 2026-12-20). axe-core가 필요한 테스트는 `NODE_PATH`에 axe-core를 넣어야 돕니다.
 - `artist-folder-settings`, `conversation-rich-media-live`는 시간에 민감해 CI에서 가끔 한 번 실패합니다.
+- 맨 위로·최신 메시지 화살표의 페이지 그림이 메모리에 있어서, 재생 중이고 CORS로 불러온 영상 위를 스크롤로 지날 때는 프레임마다 영상 한 장면을 그래픽 카드에서 메모리로 복사합니다(그 순간만 일이 조금 늘어남). 실제 Windows에서 끊김이 보이는지는 아직 확인하지 않았습니다(이 환경은 GPU가 없어 측정 불가).
+- LIVE 경과 시간이 앱과 몇 분 다른 원인(어느 시각부터 세는지)은 아직 실제 방송으로 확인하지 않았습니다.

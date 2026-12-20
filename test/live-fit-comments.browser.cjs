@@ -53,6 +53,19 @@ async function shot(p,name){if(out){fs.mkdirSync(out,{recursive:true});await p.s
    }else assert.ok(d.controls.bottom<d.input.top,'touch controls leave composer clear');
   };
   await bottom();const label=opt.width+(opt.installed?'-pwa':'');await shot(p,label+'-normal');
+  {
+   // Idle LIVE hides the cursor with the controls over the comments too, as the replay player does; moving brings it
+   // back. Phones and narrow windows keep the cursor as before.
+   const over=await p.locator('.live-comments-overlay').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+   const hidden=()=>p.evaluate(()=>document.querySelector('.live-player-controls').classList.contains('mvc-hidden'));
+   const shown=()=>p.locator('.live-comments-overlay').evaluate(e=>[e,...e.querySelectorAll('*')].filter(el=>getComputedStyle(el).cursor!=='none').length);
+   await p.mouse.move(over.x,over.y);assert.equal(await hidden(),false);
+   await p.waitForFunction(()=>document.querySelector('.live-player-controls').classList.contains('mvc-hidden'),null,{timeout:5000});
+   if(desktop)assert.equal(await shown(),0,'idle LIVE hides the cursor over the comments too');
+   else assert.equal(await input.evaluate(el=>getComputedStyle(el).cursor),'text','narrow LIVE keeps the cursor');
+   await p.mouse.move(over.x+10,over.y);assert.equal(await hidden(),false);
+   assert.equal(await input.evaluate(el=>getComputedStyle(el).cursor),'text','moving brings the cursor back over the comments');
+  }
   await p.locator('[data-live-control="full"]').click();await p.waitForFunction(()=>!!document.fullscreenElement);await fit();await bottom();
   assert.ok(Math.abs((await p.locator('#nativeLiveVideo').boundingBox()).height-opt.height)<1,'fullscreen image reaches viewport height');await shot(p,label+'-fullscreen');await p.getByRole('button',{name:'댓글 이모지 선택',exact:true}).click();const emoji=p.getByRole('dialog',{name:'댓글 이모지',exact:true});await emoji.waitFor({state:'visible'});const eb=await emoji.boundingBox();assert.ok(eb.y>=0&&eb.x>=0&&eb.y+eb.height<=opt.height&&eb.x+eb.width<=opt.width,'emoji picker fits fullscreen');await emoji.getByRole('button',{name:'하트 ❤️',exact:true}).click();assert.equal(await input.inputValue(),'❤️');if(opt.width>=701)await p.keyboard.press('Escape');assert.equal(await input.evaluate(el=>document.activeElement===el),true);await input.fill('');
   await p.locator('.live-player-controls summary').click();await p.locator('.live-player-controls .mvc-popover').waitFor({state:'visible'});const popup=await p.locator('.live-player-controls .mvc-popover').boundingBox();assert.ok(popup.y>=10&&popup.y+popup.height<=opt.height-10,'settings popup fits the viewport');if(desktop){const settings=await p.locator('.live-player-controls summary').boundingBox();assert.ok(popup.y+popup.height<settings.y,'desktop settings menu opens above its trigger');}await p.keyboard.press('Escape');await p.evaluate(()=>document.exitFullscreen());

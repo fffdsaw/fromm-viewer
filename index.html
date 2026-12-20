@@ -1242,6 +1242,8 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .live-controls-enabled .live-player-controls .mvc-panel{width:max-content;margin-inline-start:auto}
  .live-controls-enabled .live-comments-overlay{max-width:calc(100% - var(--live-controls-clearance,0px))}
+ /* Idle LIVE hides the cursor with the controls, as the replay player does; moving the mouse brings both back. */
+ .live-player-stage:has(>.live-player-controls.mvc-hidden),.live-player-stage:has(>.live-player-controls.mvc-hidden) *{cursor:none}
 }
 .live-player-stage:fullscreen{width:100vw;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0;background:#080b10}
 .live-player-stage.live-rotated #liveVideoGrid{position:absolute;inset:auto;left:50%;top:50%;width:var(--live-view-width)!important;height:var(--live-view-height)!important;transform:translate(-50%,-50%) rotate(var(--live-view-angle));transform-origin:center}

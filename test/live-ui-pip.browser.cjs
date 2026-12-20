@@ -209,7 +209,20 @@ async function sendFrame(page, sequence) {
       });
       assert.equal(tile.text.includes('synthetic-host-uid'),false,'the host ID is not shown over the LIVE video');
       assert.ok(tile.hit==='video'&&tile.blurred===0&&tile.size[0]>200,`nothing covers or blurs the LIVE video: ${JSON.stringify(tile)}`);
-      assert.deepEqual(errors,[]);await context.close();reports.push({label:'web-live-tile-uncovered',synthetic:true});
+      // Idle LIVE hides the cursor with the controls, as the replay player does, over the whole stage (comments included);
+      // moving the mouse brings both back (Mac, 2026-12-20: the cursor stayed over the video).
+      await page.locator('#livePlayerLoading').waitFor({state:'hidden'});
+      const centre=await page.locator('#liveVideoGrid video').evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+      const idle=()=>page.evaluate(()=>document.querySelector('.live-player-controls').classList.contains('mvc-hidden'));
+      const shown=()=>page.evaluate(()=>{const stage=document.querySelector('.live-player-stage');return [stage,...stage.querySelectorAll('*')].filter(el=>getComputedStyle(el).cursor!=='none').map(el=>el.className||el.tagName);});
+      const videoCursor=()=>page.locator('#liveVideoGrid video').evaluate(el=>getComputedStyle(el).cursor);
+      await page.mouse.move(centre.x,centre.y);await page.waitForFunction(()=>!document.querySelector('.live-player-controls').classList.contains('mvc-hidden'));
+      assert.notEqual(await videoCursor(),'none','the cursor shows while the LIVE controls show');
+      await page.waitForFunction(()=>document.querySelector('.live-player-controls').classList.contains('mvc-hidden'),null,{timeout:5000});
+      assert.deepEqual(await shown(),[],'idle LIVE hides the cursor everywhere on the stage');
+      await page.mouse.move(centre.x+24,centre.y+12);await page.waitForFunction(()=>!document.querySelector('.live-player-controls').classList.contains('mvc-hidden'));
+      assert.equal(await idle(),false);assert.notEqual(await videoCursor(),'none','moving the mouse brings the LIVE cursor back');
+      assert.deepEqual(errors,[]);await context.close();reports.push({label:'web-live-tile-uncovered',synthetic:true,idleCursorHidden:true});
     }
     if (!baseline) {
       const {context, page, errors} = await openFixture(browser, {width: 1440, height: 900}, true);

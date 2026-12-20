@@ -595,6 +595,15 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
 .live-title { flex: 0 1 auto; min-width: 0; max-width: 50%; font-size: 16px; line-height: 1.4; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-head-text:has(.live-sub[hidden]) .live-title { max-width: 100%; }
 .live-sub { flex: 0 1 auto; min-width: 0; color: var(--muted); font-size: 12px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* PC: the broadcast's running time (like the app's 00:21:49) starts a second line under the title. */
+.live-head-line { display: flex; align-items: baseline; gap: 8px; min-width: 0px; max-width: 100%; }
+.live-elapsed { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; color: rgb(255, 125, 139); font-size: 12px; line-height: 1.45; font-weight: 700; font-variant-numeric: tabular-nums; }
+.live-elapsed::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentcolor; }
+.live-elapsed[hidden] { display: none; }
+@media (min-width: 701px) {
+.live-head-text:has(.live-elapsed:not([hidden])) { flex-direction: column; align-items: flex-start; gap: 1px; }
+.live-head-text:has(.live-elapsed:not([hidden])) .live-title { max-width: 100%; }
+}
 .live-pip-btn { flex: 0 0 auto; padding: 0 10px; }
 .live-head-actions { display: flex; gap: 8px; align-items: center; }
 .live-mini-btn { height: 34px; padding: 0px 12px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255, 255, 255, 0.04); color: var(--text); cursor: pointer; font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-size: 12px; }
@@ -621,6 +630,8 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
 .live-head-text { flex-wrap: wrap; gap: 2px 8px; }
 .live-title { max-width: 100%; }
 .live-sub { flex-basis: 100%; }
+.live-head-line { display: contents; }
+.live-elapsed { display: none !important; }
 .live-head-actions { width: 100%; }
 .live-stage { aspect-ratio: 1.2 / 1; max-height: none; }
 .live-stage-empty { padding: 18px 14px; }
@@ -4329,14 +4340,36 @@ function liveRoomTitle(){
   );
 }
 
-function liveStartedLabel(){
+function liveStartedTime(){
   const raw=deepFindValue(state.live.room,["startedAt","startAt","createdAt"]);
-  if(raw == null || raw === "") return "";
+  if(raw == null || raw === "") return null;
   let d;
   if(typeof raw === "number") d=new Date(raw < 10_000_000_000 ? raw*1000 : raw);
   else d=new Date(raw);
-  if(Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  return Number.isNaN(d.getTime()) ? null : d.getTime();
+}
+
+function liveStartedLabel(){
+  const time=liveStartedTime();
+  if(time == null) return "";
+  return new Date(time).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+}
+
+// The broadcast's running time under the title (PC), like the app's 00:21:49. It changes on each whole second
+// and stops once the LIVE head is gone.
+let liveElapsedTimer=0;
+function liveElapsedText(start,now=Date.now()){
+  const seconds=Math.max(0,Math.floor((now-start)/1000));
+  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
+}
+
+function syncLiveElapsed(){
+  clearTimeout(liveElapsedTimer);liveElapsedTimer=0;
+  const el=document.querySelector("#timeline .live-elapsed"),start=Number(el?.dataset.start);
+  if(!el || el.hidden || !Number.isFinite(start)) return;
+  const now=Date.now(),text=liveElapsedText(start,now);
+  if(el.textContent!==text) el.textContent=text;
+  liveElapsedTimer=setTimeout(syncLiveElapsed,1000-(((now-start)%1000)+1000)%1000+20);
 }
 
 function liveStatusText(text,isError=false){
@@ -4483,7 +4516,7 @@ function liveHeadingText(){
     const started=liveStartedLabel();
     const entrance=live.entrances.find(room=>String(room.liveRoomId || "")===String(live.currentLiveRoomId || live.config.liveRoomId || "")) || pickLiveEntrance(live.entrances,live.entry);
     const artist=String(entrance?.artiName || "");
-    return {title:liveRoomTitle(),sub:[artist,started ? `시작 ${started}` : ""].filter(Boolean).join(" · ")};
+    return {title:liveRoomTitle(),sub:[artist,started ? `시작 ${started}` : ""].filter(Boolean).join(" · "),startedTime:live.config.mock ? null : liveStartedTime()};
   }
   const entrance=pickLiveEntrance(live.entrances,live.entry);
   const title=entrance ? String(entrance.artiName || "라이브 방송")+" LIVE"
@@ -4548,7 +4581,7 @@ function renderLiveView(){
           ${streaming ? `<span class="live-badge">${mockStreaming?"TEST":"LIVE"}</span>` : ""}
           <div class="live-head-text">
             <div class="live-title" title="${esc(title)}">${esc(title)}</div>
-            <div class="live-sub" title="${esc(sub)}"${sub ? "" : " hidden"}>${esc(sub)}</div>
+            <div class="live-head-line"><span class="live-elapsed" title="방송 경과 시간" hidden></span><div class="live-sub" title="${esc(sub)}"${sub ? "" : " hidden"}>${esc(sub)}</div></div>
           </div>
         </div>
         <div id="liveEntrances" class="live-entry-form" aria-live="polite"></div>
@@ -6738,6 +6771,14 @@ function renderLiveEntrances(){
     sub.textContent=heading.sub;
     sub.title=heading.sub;
     sub.hidden=!heading.sub;
+  }
+  const elapsed=card?.querySelector(".live-elapsed");
+  if(elapsed){
+    const start=heading.startedTime ?? null;
+    elapsed.hidden=start == null;
+    if(start == null) delete elapsed.dataset.start;
+    else elapsed.dataset.start=String(start);
+    syncLiveElapsed();
   }
   const onlyCurrentBroadcast=!!live.config?.isStreaming && live.entrances.length===1 &&
     String(live.entrances[0].liveRoomId || "")===String(live.currentLiveRoomId || live.config.liveRoomId || "");

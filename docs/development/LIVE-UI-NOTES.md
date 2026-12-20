@@ -7,7 +7,7 @@ Branch: `codex/live-header-video-pip`. On 2026-10-16 the user explicitly approve
 
 ## Behavior
 
-- Desktop: LIVE badge, title and artist/start time share one compact row. Long text uses ellipsis with the full original text retained in the DOM and title tooltip.
+- Desktop: LIVE badge, then the title with a second line under it: the broadcast's running time (red dot, `HH:MM:SS`, counted from the room start time each whole second, like the app's `00:21:49`; none for a mock replay) and artist/start time (2026-12-20). Phones keep title and artist/start time as before, without the running time. Long text uses ellipsis with the full original text retained in the DOM and title tooltip.
 - Narrow screens: title and metadata can occupy two compact lines without colliding with the badge or PiP button.
 - Native JPEG LIVE: `js/web-live-pip.js` uses Document PiP to display a separate image. It observes the original JPEG source without moving the player or changing its load/decode/ACK handlers. The PiP document contains only an image, with no title, artist labels, comments or input.
 - Web video LIVE: uses the browser's video PiP API when the actual decoded video supports it.

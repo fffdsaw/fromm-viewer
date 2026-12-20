@@ -30,8 +30,10 @@
     const busy = () => !error() && stage.dataset.liveFailed!=='true' && !!state.live.config?.isStreaming && (!presentation()?.ready || stage.dataset.liveWaiting==='true' || state.live.client?.connectionState === 'RECONNECTING');
     const canHide = () => !busy()&&!settings.open&&!controlHovered&&!controlActive&&!(keyboard&&controls.contains(document.activeElement));
     const reveal = () => {
-      if(dead)return;clearTimeout(hideTimer);controls.classList.remove('mvc-hidden');
-      if(canHide())hideTimer=setTimeout(()=>{if(!dead&&canHide())controls.classList.add('mvc-hidden');},3000);
+      // live-cursor-idle hides the PC cursor with the controls (a class, not a :has() rule: that one slowed every style
+      // recalculation of the page).
+      if(dead)return;clearTimeout(hideTimer);controls.classList.remove('mvc-hidden');stage.classList.remove('live-cursor-idle');
+      if(canHide())hideTimer=setTimeout(()=>{if(!dead&&canHide()){controls.classList.add('mvc-hidden');stage.classList.add('live-cursor-idle');}},3000);
     };
     const closePopup = () => {try{popup.hidePopover?.();}catch{}stage.classList.remove('mvc-menu-fallback');};
     const placePopup = () => {
@@ -65,7 +67,7 @@
     };
     const full = async () => {try{if(document.fullscreenElement===stage)await document.exitFullscreen();else await stage.requestFullscreen();}catch{liveStatusText('전체 화면을 열지 못했습니다. 브라우저의 전체 화면 지원과 허용 설정을 확인해주세요.',true);}reveal();};
     stage.classList.add('live-controls-enabled','live-player-stage');stage.append(loader,errorLabel,controls);
-    const cleanup = () => {if(dead)return;dead=true;clearTimeout(hideTimer);for(const remove of removers)try{remove();}catch{}closePopup();const pip=document.getElementById('livePipBtn'),head=timeline.querySelector('.live-head');if(pip&&controls.contains(pip)&&head)head.append(pip);controls.remove();loader.remove();errorLabel.remove();stage.classList.remove('live-controls-enabled','live-player-stage','live-rotated');stage.removeAttribute('aria-busy');delete stage.dataset.liveWaiting;delete stage.dataset.liveFailed;for(const property of ['--live-view-width','--live-view-height','--live-view-angle','--live-controls-clearance'])stage.style.removeProperty(property);};
+    const cleanup = () => {if(dead)return;dead=true;clearTimeout(hideTimer);for(const remove of removers)try{remove();}catch{}closePopup();const pip=document.getElementById('livePipBtn'),head=timeline.querySelector('.live-head');if(pip&&controls.contains(pip)&&head)head.append(pip);controls.remove();loader.remove();errorLabel.remove();stage.classList.remove('live-controls-enabled','live-player-stage','live-rotated','live-cursor-idle');stage.removeAttribute('aria-busy');delete stage.dataset.liveWaiting;delete stage.dataset.liveFailed;for(const property of ['--live-view-width','--live-view-height','--live-view-angle','--live-controls-clearance'])stage.style.removeProperty(property);};
     mounted={stage,sync,dispose:cleanup};
     try {
       if(popup.showPopover)popup.setAttribute('popover','manual');

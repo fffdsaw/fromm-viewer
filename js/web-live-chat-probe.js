@@ -205,7 +205,13 @@
     }
     return {invalidCount, addedCount};
   }
-  if (typeof module !== 'undefined' && module.exports) { module.exports = {probe, ProbeError, messageStore, applyMessages, sendNormalComment, parseSendAck, inputLimit}; return; }
+  // Like the app, comments that arrive together go on screen one row at a time, 0.1s apart, instead of the list
+  // jumping 2-3 rows per poll. A longer backlog is released faster (about a second in all) so the list never falls
+  // behind the broadcast. The pace is chosen when comments arrive and kept until they are all shown.
+  function releasePace(waiting) {
+    return waiting <= 10 ? {delay: 100, count: 1} : {delay: 50, count: Math.ceil(waiting / 20)};
+  }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = {probe, ProbeError, messageStore, applyMessages, sendNormalComment, parseSendAck, inputLimit, releasePace}; return; }
   const timeline = document.getElementById('timeline');
   if (!timeline) return;
   const style = document.createElement('style');
@@ -238,6 +244,33 @@
   let uncertainAttempt = null, activeAttempt = null, nextOutgoing = 0;
   const outgoing = new Map();
   let followLatest = true, unreadCount = 0, lastDiagnostic = '';
+  // shown: comment IDs released to the list; waiting: received but not yet shown; rate: the pace for what is
+  // waiting; primed: the first page (recent history) has been shown at once.
+  const paces = new WeakMap();
+  let dripTimer = 0;
+  function paceOf(store) {
+    let pace = paces.get(store);
+    if (!pace) paces.set(store, pace = {shown: new Set(), waiting: [], rate: null, primed: false});
+    return pace;
+  }
+  function scheduleDrip() {
+    const pace = paceOf(comments);
+    if (!pace.waiting.length) { pace.rate = null; return; }
+    if (dripTimer) return;
+    pace.rate ||= releasePace(pace.waiting.length);
+    dripTimer = setTimeout(() => {
+      dripTimer = 0;
+      // New arrivals while the timer ran reset the pace; choose it once for everything now waiting.
+      const {count} = pace.rate ||= releasePace(pace.waiting.length);
+      let released = 0;
+      while (pace.waiting.length && released < count) {
+        const id = pace.waiting.shift();
+        if (comments.items.has(id) && !pace.shown.has(id)) { pace.shown.add(id); released++; }
+      }
+      if (released && paceOf(comments) === pace) { renderedVersion = -1; show(); }
+      else scheduleDrip();
+    }, pace.rate.delay);
+  }
   const sendLabels = {
     'sending': '댓글 전송 중…',
     'accepted': '서버 접수됨 · 댓글 표시를 기다립니다',
@@ -275,7 +308,7 @@
     sendController?.abort(); sendController = null; activeAttempt = null; session = null; ackId = null; composing = false;
     outgoing.clear();
     controller?.abort(); controller = null; report = null; comments = messageStore(); renderedVersion = -1;
-    followLatest = true; unreadCount = 0; lastDiagnostic = '';
+    followLatest = true; unreadCount = 0; lastDiagnostic = ''; clearTimeout(dripTimer); dripTimer = 0;
   }
   function hide() {
     cancel();
@@ -505,11 +538,13 @@
     const anchors = [...list.children].filter(row => row.getBoundingClientRect().bottom > top)
       .map(row => ({row, offset: row.getBoundingClientRect().top - top}));
     if (renderedVersion !== comments.version) {
-      const entries = [...comments.items].sort((a, b) => a[1].createdAt - b[1].createdAt);
+      const pace = paceOf(comments);
+      let entries = [...comments.items].sort((a, b) => a[1].createdAt - b[1].createdAt);
       const rows = new Map([...list.children].map(row => [row.commentKey, row]));
       for (const [id, message] of outgoing) {
         const confirmed = message.messageId;
         if (confirmed && (comments.seen.has(confirmed) || comments.deleted.has(confirmed))) {
+          pace.shown.add(confirmed);
           if (comments.items.has(confirmed) && !rows.has(confirmed) && rows.has(id)) {
             rows.set(confirmed, rows.get(id));
             rows.delete(id);
@@ -519,6 +554,14 @@
           entries.push([id, message]);
         }
       }
+      // The first page (recent history), a hidden page and the reader's own comment show at once.
+      const atOnce = !pace.primed || document.hidden;
+      entries = entries.filter(([id]) => {
+        if (typeof id !== 'string' || pace.shown.has(id)) return true;
+        if (atOnce || id === ackId || rows.has(id)) { pace.shown.add(id); return true; }
+        if (!pace.waiting.includes(id)) { pace.waiting.push(id); pace.rate = null; }
+        return false;
+      });
       let arriving = 0;
       for (const [id, row] of rows) if (!comments.items.has(id) && !outgoing.has(id)) row.remove();
       let previous = null;
@@ -542,6 +585,7 @@
       }
       if (!wasFollowing) unreadCount += arriving;
       renderedVersion = comments.version;
+      scheduleDrip();
     }
     const label = ['messages-received', 'connected-no-messages'].includes(report.status) ? '' :
       (labels[report.status] || labels['network-error']) + (report.httpStatus ? ' (HTTP ' + report.httpStatus + ')' : '');
@@ -593,7 +637,7 @@
           const invalid = page.messages[0];
           report.messageShape = {messageId: type(invalid?.messageId), content: type(invalid?.content), nickname: type(invalid?.nickname), createdAt: type(invalid?.createdAt)};
         }
-        show();
+        show(); paceOf(comments).primed = true;
       }});
       if (current()) {
         if (result.status === 'banned') { comments = messageStore(); outgoing.clear(); renderedVersion = -1; }

@@ -76,6 +76,8 @@ async function measure(page, label) {
       titleText: title.textContent, metaText: meta.textContent,
       titleOverflow: getComputedStyle(title).textOverflow, metaOverflow: getComputedStyle(meta).textOverflow,
       titleScrollWidth: title.scrollWidth, metaScrollWidth: meta.scrollWidth,
+      elapsed: document.querySelector('.live-elapsed') ? rect('.live-elapsed') : null,
+      elapsedText: document.querySelector('.live-elapsed')?.textContent ?? null,
       scrollWidth: document.documentElement.scrollWidth};
   });
   reports.push({label, ...data});
@@ -83,9 +85,14 @@ async function measure(page, label) {
   assert.match(data.metaText, /SONG HA YOUNG/);
   assert.match(data.metaText, /시작/);
   if (!baseline && data.viewport.width > 700) {
-    assert.ok(Math.abs(data.title.top + data.title.height / 2 - data.meta.top - data.meta.height / 2) <= 2, label + ': title and artist/time share one desktop row');
-    assert.ok(data.meta.left >= data.title.right - 1, label + ': metadata is right of title');
-    assert.ok(data.head.height <= 53, label + ': compact desktop header');
+    // The broadcast's running time starts a second line under the title, like the app (2026-12-20).
+    assert.match(data.elapsedText, /^\d{2,}:\d{2}:\d{2}$/, label + ': running time reads HH:MM:SS');
+    assert.ok(data.elapsed.width > 0 && data.elapsed.top >= data.title.bottom - 1 && Math.abs(data.elapsed.left - data.title.left) <= 1, label + ': running time starts the line under the title');
+    assert.ok(Math.abs(data.elapsed.top + data.elapsed.height / 2 - data.meta.top - data.meta.height / 2) <= 2, label + ': artist/time share the running-time line');
+    assert.ok(data.meta.left >= data.elapsed.right - 1, label + ': metadata is right of the running time');
+    assert.ok(data.head.height <= 60, label + ': compact desktop header');
+  } else if (!baseline) {
+    assert.equal(data.elapsed.width, 0, label + ': phones keep their LIVE head unchanged');
   }
   if (output) {
     fs.mkdirSync(output, {recursive: true});
@@ -209,7 +216,34 @@ async function sendFrame(page, sequence) {
       });
       assert.equal(tile.text.includes('synthetic-host-uid'),false,'the host ID is not shown over the LIVE video');
       assert.ok(tile.hit==='video'&&tile.blurred===0&&tile.size[0]>200,`nothing covers or blurs the LIVE video: ${JSON.stringify(tile)}`);
-      assert.deepEqual(errors,[]);await context.close();reports.push({label:'web-live-tile-uncovered',synthetic:true});
+      // Idle LIVE hides the cursor with the controls, as the replay player does, over the whole stage (comments included);
+      // moving the mouse brings both back (Mac, 2026-12-20: the cursor stayed over the video).
+      await page.locator('#livePlayerLoading').waitFor({state:'hidden'});
+      const centre=await page.locator('#liveVideoGrid video').evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+      const idle=()=>page.evaluate(()=>document.querySelector('.live-player-controls').classList.contains('mvc-hidden'));
+      const shown=()=>page.evaluate(()=>{const stage=document.querySelector('.live-player-stage');return [stage,...stage.querySelectorAll('*')].filter(el=>getComputedStyle(el).cursor!=='none').map(el=>el.className||el.tagName);});
+      const videoCursor=()=>page.locator('#liveVideoGrid video').evaluate(el=>getComputedStyle(el).cursor);
+      await page.mouse.move(centre.x,centre.y);await page.waitForFunction(()=>!document.querySelector('.live-player-controls').classList.contains('mvc-hidden'));
+      assert.notEqual(await videoCursor(),'none','the cursor shows while the LIVE controls show');
+      await page.waitForFunction(()=>document.querySelector('.live-player-controls').classList.contains('mvc-hidden'),null,{timeout:5000});
+      assert.deepEqual(await shown(),[],'idle LIVE hides the cursor everywhere on the stage');
+      await page.mouse.move(centre.x+24,centre.y+12);await page.waitForFunction(()=>!document.querySelector('.live-player-controls').classList.contains('mvc-hidden'));
+      assert.equal(await idle(),false);assert.notEqual(await videoCursor(),'none','moving the mouse brings the LIVE cursor back');
+      assert.deepEqual(errors,[]);await context.close();reports.push({label:'web-live-tile-uncovered',synthetic:true,idleCursorHidden:true});
+    }
+    if(!baseline){
+      // The running time under the title counts from the broadcast start each whole second, like the app (00:21:49);
+      // a mock replay shows none, and leaving LIVE stops the timer.
+      const {context,page,errors}=await openFixture(browser,{width:1280,height:800});
+      const first=await page.evaluate(()=>{state.live.room.startedAt=new Date(Date.now()-(21*60+49)*1000-200).toISOString();renderLiveEntrances();return document.querySelector('.live-elapsed').textContent;});
+      assert.equal(first,'00:21:49','running time counts from the broadcast start');
+      await page.waitForFunction(()=>document.querySelector('.live-elapsed').textContent==='00:21:50',null,{timeout:2500});
+      assert.equal(await page.evaluate(()=>{state.live.config.mock=true;renderLiveView();return document.querySelector('.live-elapsed').hidden;}),true,'a mock replay has no running time');
+      await page.evaluate(()=>{state.live.config.mock=false;renderLiveView();});
+      assert.equal(await page.locator('.live-elapsed').isVisible(),true);
+      await page.evaluate(()=>setFilter('media'));await page.waitForTimeout(1200);
+      assert.equal(await page.evaluate(()=>liveElapsedTimer),0,'leaving LIVE stops the running-time timer');
+      assert.deepEqual(errors,[]);await context.close();reports.push({label:'live-running-time',synthetic:true});
     }
     if (!baseline) {
       const {context, page, errors} = await openFixture(browser, {width: 1440, height: 900}, true);

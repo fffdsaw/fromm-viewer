@@ -10,6 +10,7 @@ LIVE 방송은 브라우저에서 바로 재생합니다. 따로 설치할 것�
 - **Mac·휴대폰**: LIVE 도구가 없으므로 웹 오류를 그대로 보여 줍니다.
 - 실제 방송 확인(2026-12-20, Mac Chrome, 확장 1.1.1): 64바이트 키 방송에 웹으로 입장(`secretSend:"plain"`), Agora 연결 0.28초, 영상 1280×720 첫 장면 표시, 소리 재생. 자동 테스트 `node test/live-long-key.browser.cjs`는 가짜 SDK와 실제 SDK 파일 로딩만 확인합니다.
 - 영상 칸에 있던 방송자 ID 이름표는 없앴습니다(2026-12-20). 영상 플레이어용 규칙(`.live-video-tile > div`: 칸 전체 크기)이 이름표에도 걸려, 반투명 검정·흐림(blur 8px)이 영상 전체를 덮었습니다(진단 `video-visibility`의 `COVERED`). Windows는 그동안 LIVE 도구가 재생해서 드러나지 않았습니다.
+- PC(너비 701px 이상, 마우스)에서 LIVE 버튼 줄이 3초 뒤 사라질 때 커서도 LIVE 화면 전체(댓글 위 포함)에서 숨깁니다(2026-12-20). 다시보기와 같고, 마우스를 움직이면 둘 다 다시 보입니다. 다시보기의 커서 규칙(`css/glowme.css`의 `.modern-video-stage`)은 LIVE 화면(`.live-player-stage`)에 걸리지 않았습니다. 버튼 줄이 숨을 때 `js/web-live-controls.js`가 LIVE 화면에 `live-cursor-idle` 클래스를 붙이고 CSS가 커서를 숨깁니다(`:has()` 규칙은 페이지 전체를 느리게 해서 쓰지 않음). 휴대폰과 좁은 창은 그대로입니다.
 
 ## (예비) Windows LIVE 도구
 

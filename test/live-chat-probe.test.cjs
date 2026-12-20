@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {probe, messageStore, applyMessages} = require('../js/web-live-chat-probe.js');
+const {probe, messageStore, applyMessages, releasePace} = require('../js/web-live-chat-probe.js');
 const token = 'synthetic-chat-token';
 const roomId = 'synthetic-live-room';
 const room = {success: true, data: {liveChatRoom: {isFrozen: false, isBanned: false, muteExpiresAt: null}}};
@@ -100,6 +100,16 @@ test('comment storage is bounded, retains newest timestamps and ignores evicted 
   assert.equal(store.items.size, 100); assert.equal(Math.min(...[...store.items.values()].map(item => item.createdAt)), 150);
   assert.equal(applyMessages(store, batch, []).addedCount, 0); assert.equal(store.items.size, 100);
   applyMessages(store, [], Array.from({length: 700}, (_, index) => 'd' + index)); assert.equal(store.deleted.size, 500);
+});
+test('comments that arrive together are released one row per 0.1s, and a backlog drains within a second', () => {
+  for (const waiting of [1, 2, 5, 10]) assert.deepEqual(releasePace(waiting), {delay: 100, count: 1});
+  for (const waiting of [11, 20, 21, 40, 100, 250]) {
+    const {delay, count} = releasePace(waiting);
+    assert.equal(delay, 50); assert.ok(count >= 1);
+    // The pace chosen on arrival is kept until all of them are shown.
+    const ticks = Math.ceil(waiting / count);
+    assert.ok(ticks * delay <= 1000, `${waiting} waiting comments drain in ${ticks * delay}ms`);
+  }
 });
 test('unknown comment field types are counted without inventing rendered content', () => {
   const store = messageStore();

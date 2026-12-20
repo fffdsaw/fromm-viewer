@@ -1,3 +1,15 @@
+## One row at a time (2026-12-20)
+
+The app receives comments in batches (about every two seconds) but puts them on
+screen one row at a time, 0.1s apart, each step moving exactly one row (measured
+from a user's screen recording). The web polled every second and drew each batch
+at once, so the list jumped 2-3 rows. `js/web-live-chat-probe.js` now keeps newly
+received comments waiting and releases one row every 0.1s (`releasePace`). A
+backlog of more than 10 is released every 0.05s, several rows per step, so every
+batch is shown within a second. The first page (recent history), a hidden page and
+the reader's own comment show at once. A paused reader keeps their position and
+the "+N" count grows as rows are released.
+
 ## Current UI and latency guard (2026-11-09)
 
 LIVE comments remain opt-in with explicit sending. The initial millisecond cursor now

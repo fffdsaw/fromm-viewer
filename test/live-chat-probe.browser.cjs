@@ -87,6 +87,8 @@ const root = path.resolve(__dirname, '..');
         JSON.stringify({report: await page.evaluate(() => FrommChatProbe()), requests: requests.map(request => request.path)}));
       await page.waitForFunction(() => FrommChatProbe()?.receivedCount === 2);
       assert.ok(requests.length >= 4); assert.ok(requests.every(request => request.method === 'GET'));
+      // B arrives after the first page, so it takes its 0.1s turn in the list.
+      await page.waitForFunction(() => !!document.querySelector('[data-message-id="private-id-B"]'));
       assert.equal(await page.locator('.live-comment-row').count(), 1, 'duplicate/deleted comments do not remain');
       assert.match(await page.locator('.live-comments-list').innerText(), /private-comment-text-B/);
       assert.doesNotMatch(await page.locator('.live-comments-list').innerText(), /nickname A/);
@@ -211,6 +213,28 @@ const root = path.resolve(__dirname, '..');
       assert.ok(fit.left >= 0 && fit.right <= fit.width + 1 && fit.scrollWidth <= fit.width, 'diagnostic fits viewport');
       assert.ok(Math.abs(fit.left - fit.stageLeft) < 1, 'comments align with the video lower left');
       assert.ok(fit.inputBottom <= fit.stageBottom + 1 && fit.listHeight > 0, 'comments/input stay inside video');
+      // Comments that arrive together go on screen one row at a time, about 0.1s apart, like the app; the list stays
+      // on the latest row (2026-12-20: the web jumped 2-3 rows per poll).
+      await page.evaluate(() => {
+        window.stepRows = [];
+        const list = document.querySelector('.live-comments-list');
+        window.stepObserver = new MutationObserver(records => {
+          for (const record of records) for (const node of record.addedNodes) if (node.dataset?.messageId?.startsWith('synthetic-step-'))
+            stepRows.push({at: performance.now(), atBottom: list.scrollHeight - list.clientHeight - list.scrollTop < 2});
+        });
+        stepObserver.observe(list, {childList: true});
+      });
+      const stepIds = Array.from({length: 5}, (_, index) => 'synthetic-step-' + index);
+      extraMessages = stepIds.map((messageId, index) => ({messageId, nickname: 'synthetic step', content: 'step ' + index, createdAt: 350 + index}));
+      await page.waitForFunction(() => window.stepRows.length === 5);
+      await page.waitForTimeout(50);
+      const steps = await page.evaluate(() => { stepObserver.disconnect(); const list = document.querySelector('.live-comments-list');
+        return {gaps: stepRows.slice(1).map((row, index) => Math.round(row.at - stepRows[index].at)), bottom: list.scrollHeight - list.clientHeight - list.scrollTop < 2}; });
+      assert.ok(steps.gaps.every(gap => gap >= 60 && gap <= 400), `one row at a time, about 0.1s apart: ${steps.gaps}`);
+      assert.equal(steps.bottom, true, 'the list follows each new row');
+      extraMessages = []; deletedIds = stepIds;
+      await page.waitForFunction(() => !document.querySelector('[data-message-id^="synthetic-step-"]'));
+      deletedIds = [];
       burst = 1;
       await page.waitForFunction(() => document.querySelectorAll('.live-comment-row').length === 42);
       await page.waitForFunction(() => {const list = document.querySelector('.live-comments-list'); return list.scrollHeight - list.clientHeight - list.scrollTop < 2;});

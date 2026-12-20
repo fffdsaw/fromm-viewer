@@ -1,8 +1,8 @@
 // Vanilla host for the library's WebGL engine, card glass only (GlassCard: clear material,
 // radial rim bend, no swell, no droplets, no pull). Ported from glass-layer.tsx / glass-card.tsx
 // of github.com/bilalgursen/liquid-glass (MIT); the engine and dom-snapshot are used as shipped.
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl6-20261215';
-import { drawDom, drawAround } from './dom-snapshot.js?v=webgl6-20261215';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl7-20261220';
+import { drawDom, drawAround } from './dom-snapshot.js?v=webgl7-20261220';
 
 export const CARD_OPTICS = {
   bendMode: 'radial', borderColor: '#000000', borderAlpha: 0, borderWidth: 0.95, outlineColor: '#000000', outlineAlpha: 0, outlineWidth: 0.1,
@@ -12,7 +12,7 @@ export const CARD_DARK = { tintColor: '#282828', tint: 0.62, borderColor: '#ffff
 export const CARD_SHADOW = '0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08)';
 
 /** Mounts card glass on `host`. Returns { stop, stats } or null without WebGL2. */
-export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, optics = CARD_OPTICS, dark = CARD_DARK, skip = null, fill = null, still = false } = {}) {
+export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, optics = CARD_OPTICS, dark = CARD_DARK, skip = null, fill = null, still = false, follow = 0 } = {}) {
   const engine = getGlassEngine();
   if (!engine) return null;
   const canvas = document.createElement('canvas');
@@ -156,6 +156,10 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
   document.addEventListener('loadeddata', onLoad, true);
   document.addEventListener('transitionend', onLoad, true);
   document.addEventListener('animationend', onLoad, true);
+  // Fromm `follow` (ms): while it shows, the panel retakes the page picture this often, so what changes under it
+  // without an event (a playing preview, a moving tile, a node added) shows inside within that time. A `still` panel
+  // alone kept the picture it was opened over (user report 2026-12-20: the channel menu showed the page 1-2s late).
+  const follower = follow > 0 ? setInterval(() => { if (view.visible && !document.hidden) { page.stale = true; dirty(); } }, follow) : 0;
   engine.add(view);
   return {
     stats, view,
@@ -166,6 +170,6 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
       if (next.optics) optics = next.optics;
       view.dirty = true; engine.wake();
     },
-    stop() { clearTimeout(page.timer); engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
+    stop() { clearTimeout(page.timer); clearInterval(follower); engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
   };
 }

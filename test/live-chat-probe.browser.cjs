@@ -103,8 +103,29 @@ const root = path.resolve(__dirname, '..');
       const input = page.locator('.live-comment-input'), send = page.locator('.live-comment-send');
       await page.waitForFunction(() => !document.querySelector('.live-comment-input').disabled);
       const emoji=page.getByRole('button',{name:'댓글 이모지 선택',exact:true});
-      const emojiButton=await emoji.boundingBox();
-      assert.equal((await input.boundingBox()).x-emojiButton.x-emojiButton.width,width>=701?10:6);
+      const emojiButton=await emoji.boundingBox(),inputBox=await input.boundingBox(),sendBox=await send.boundingBox();
+      if(width>=701){
+        // PC: the chat composer's look (user choice 2026-12-21). The emoji button sits inside the input on its right,
+        // the typed text stops short of it, and the send button follows 6px after the input.
+        assert.deepEqual([emojiButton.x+emojiButton.width,emojiButton.y,emojiButton.height],[inputBox.x+inputBox.width-2,inputBox.y,inputBox.height],'emoji button inside the input, 2px from its right edge');
+        assert.equal(await input.evaluate(el=>getComputedStyle(el).paddingRight),'42px','typed text never runs under the emoji button');
+        assert.equal(sendBox.x-inputBox.x-inputBox.width,6);
+        assert.equal(await page.evaluate(()=>[...document.querySelectorAll('.live-comment-form button,.live-comment-form input')].map(el=>el.className.split(' ')[0]).join()),'live-comment-input,live-emoji-toggle,live-mini-btn','keyboard order follows the screen: input, emoji, send');
+        // Each theme: the input and emoji take the chat composer's colours, the focus ring the theme's colour, and the
+        // send button keeps its clear glass with light, shadowed text over the dark band under the comments.
+        await page.waitForFunction(()=>!!document.querySelector('.live-comment-send>.fixed-glass-surface'),null,{timeout:5000});
+        const looks=await page.evaluate(async()=>{
+          const out={},before=FrommThemes.value,input=document.querySelector('.live-comment-input'),emoji=document.querySelector('.live-emoji-toggle'),send=document.querySelector('.live-comment-send');
+          const colour=name=>{const probe=document.createElement('i');probe.style.color=`var(${name})`;document.body.append(probe);const c=getComputedStyle(probe).color;probe.remove();return c;};
+          for(const theme of ['glow','aqua','sky','lavender','neutral','classic']){
+            FrommThemes.set(theme);await new Promise(requestAnimationFrame);input.focus();
+            const i=getComputedStyle(input),e=getComputedStyle(emoji),s=getComputedStyle(send);
+            out[theme]={input:[i.backgroundColor,i.color,i.borderTopColor,i.outlineColor,i.outlineStyle].join('|')===[colour('--theme-card'),colour('--theme-text'),colour('--theme-line'),colour('--theme-accent'),'solid'].join('|'),
+              emoji:e.color===colour('--theme-accent'),send:[s.color,s.textShadow!=='none',!!send.querySelector(':scope>.fixed-glass-surface')]};
+          }
+          FrommThemes.set(before);input.blur();return out;});
+        for(const [theme,look] of Object.entries(looks))assert.deepEqual(look,{input:true,emoji:true,send:['rgb(255, 255, 255)',true,true]},theme);
+      }else assert.equal(inputBox.x-emojiButton.x-emojiButton.width,6,'phones keep the emoji button before the input');
       await input.fill('앞뒤');await input.evaluate(el=>el.setSelectionRange(1,1));await emoji.click();
       const picker=page.getByRole('dialog',{name:'댓글 이모지',exact:true});await picker.waitFor({state:'visible'});
       const emojiBox=await picker.boundingBox();assert.ok(emojiBox.x>=0&&emojiBox.y>=0&&emojiBox.x+emojiBox.width<=width&&emojiBox.y+emojiBox.height<=900,'emoji dialog fits the viewport');

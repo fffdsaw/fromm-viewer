@@ -220,8 +220,38 @@
   style.textContent += '.live-emoji-toggle{flex:0 0 34px;width:34px;height:34px;padding:5px;border:1px solid #ffffff60;border-radius:9px;background:#282b32;color:#fff;cursor:pointer}.live-emoji-toggle:disabled{opacity:.5;cursor:default}.live-emoji-picker{pointer-events:auto;position:fixed;inset:auto;margin:0;box-sizing:border-box;width:260px;max-width:calc(100vw - 24px);padding:10px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;border:1px solid #ffffff60;border-radius:12px;background:#20272a;color:#fff;box-shadow:0 6px 20px #0005;z-index:20}.live-emoji-picker[hidden],.live-emoji-picker[popover]:not(:popover-open){display:none}.live-emoji-picker button{min-width:0;height:36px;padding:0;border:0;border-radius:6px;background:transparent;color:#fff;font-size:24px;cursor:pointer}.live-emoji-picker button:hover{background:#ffffff20}.live-emoji-picker :focus-visible,.live-emoji-toggle:focus-visible{outline:2px solid #72ddbd;outline-offset:-2px}';
   const desktopComposer = matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');
   style.textContent += `
+    .live-comment-shell { display: contents; }
+    .live-comment-shell .live-emoji-toggle { order: -1; }
     @media ${desktopComposer.media} {
-      .live-emoji-toggle { margin-inline-end: 4px; }
+      /* PC: the chat composer's look (css/conversation.css, css/themes.css), user choice 2026-12-21: the
+         input in each theme's chat colours with the emoji button inside it on the right. */
+      .live-comment-form { align-items: center; }
+      .live-comment-shell { position: relative; display: flex; flex: 1; min-width: 0; }
+      .live-comment-shell .live-comment-input {
+        padding: 0 42px 0 12px !important;
+        border-color: var(--theme-line, #badfce) !important;
+        background: var(--theme-card, #fbfdfc) !important;
+        color: var(--theme-text, #193e34) !important;
+      }
+      .live-comment-shell .live-comment-input:focus-visible { outline: 2px solid var(--theme-accent, #167b65); outline-offset: 2px; }
+      .live-comment-shell .live-emoji-toggle {
+        position: absolute; top: 0; right: 2px; margin: 0; display: grid; place-items: center;
+        padding: 6px; border: 1px solid transparent; border-radius: 50%; background: transparent;
+        color: var(--theme-accent, #167b65);
+      }
+      .live-comment-shell .live-emoji-toggle svg { width: 21px; height: 21px; }
+      .live-comment-shell .live-emoji-toggle:is(:hover:not(:disabled), [aria-expanded="true"]) {
+        background: var(--theme-selected, #d9ece4); border-color: var(--theme-line, #badfce);
+      }
+      .live-comment-shell .live-emoji-toggle:disabled { opacity: .4; }
+      .live-comment-shell .live-emoji-toggle:focus-visible { outline: 2px solid var(--theme-accent, #167b65); outline-offset: -2px; }
+      /* The send button keeps its clear glass (user choice 2026-12-21); only its text changes. What shows
+         through it is the dark band under the comments (about 70% black at its height), whatever the video
+         or theme, so light text with the comments' shadow reads best; the light themes' dark text did not. */
+      #liveChatProbeStatus .live-comment-send,
+      :root[data-fromm-theme].glowme.glowme-phase3 #liveChatProbeStatus .live-comment-send {
+        color: #fff !important; text-shadow: 0 1px 3px #000;
+      }
       .live-comment-send-status {
         position: absolute;
         inset: auto 12px 52px;
@@ -377,7 +407,7 @@
       const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:6,ArrowUp:-6}[event.key];if(!step)return;
       event.preventDefault();const buttons=[...picker.children],index=buttons.indexOf(document.activeElement);buttons[(index+step+buttons.length)%buttons.length].focus();
     });
-    form.insertBefore(toggle,input);panel.append(picker);
+    input.after(toggle);panel.append(picker);
   }
   function updateComposer(panel) {
     const input = panel.querySelector('.live-comment-input'), button = panel.querySelector('.live-comment-send');
@@ -526,7 +556,10 @@
         form.requestSubmit();
       });
       form.addEventListener('submit', event => { event.preventDefault(); void submitComment(input); });
-      form.append(input, send); panel.append(scroll, text, form, sendStatus); stage.append(panel);
+      // The input and the emoji button share a shell: on PC the button sits inside the input like the
+      // chat composer's; on phones the shell lets both stay plain row items with the button first.
+      const shell = document.createElement('div'); shell.className = 'live-comment-shell'; shell.append(input);
+      form.append(shell, send); panel.append(scroll, text, form, sendStatus); stage.append(panel);
       addEmojiPicker(panel,input,form);
     }
     const list = panel.querySelector('.live-comments-list');

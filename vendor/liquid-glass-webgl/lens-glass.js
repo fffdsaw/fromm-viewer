@@ -11,11 +11,13 @@
 //  - `press: false`: no light runs into the glass while it is held (on a small control it filled
 //    the whole lens white).
 //  - `tone`: the control carrying the lens gets data-webgl-under="dark" or "light" after how light
-//    the page under the lens is, so its icon can stay legible over dark photos and videos.
+//    the page under the lens is, so its icon can stay legible over dark photos and videos. Its page
+//    picture is kept in memory rather than on the graphics card, so that lightness is read in the
+//    same frame as each new picture.
 // The page picture is otherwise retaken when the lens moves, the page scrolls or something under
 // it changes (at most every 48ms for a change alone).
-import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl6-20261215';
-import { drawDom } from './dom-snapshot.js?v=webgl6-20261215';
+import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl7-20261220';
+import { drawDom } from './dom-snapshot.js?v=webgl7-20261220';
 
 const OPTION_UNITS = 80, OPTICS = (OPTION_UNITS * 1.35) / 120;
 /** The look at the defaults; `optics` passed to mountLensGlass / update override these. */
@@ -57,14 +59,23 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
       if (now !== was) carrier.dataset.webglUnder = now;
     } catch { /* a picture that cannot be read: leave the icon as it is */ }
   };
-  // Fromm: reading the picture back stalls on the graphics card; while the page scrolls the picture is retaken
-  // every frame, so its lightness is read at most every 160ms (and once more after the last retake).
-  const tones = { at: -1e9, timer: 0, args: null };
+  // Fromm: reading a picture back from the graphics card stalls, so a toned lens keeps its picture in memory
+  // (willReadFrequently) and reads its lightness with every new picture, in the same frame: the icon turns as
+  // the page under it does (user report 2026-12-21: read at most every 160ms, the arrow turned a beat late).
+  // Should reads still cost more than 2ms on average (a browser that keeps the picture on the card anyway),
+  // they fall back to at most every 160ms, and once more after the last new picture.
+  const tones = { at: -1e9, timer: 0, args: null, cost: 0 };
+  const readTone = () => {
+    const start = performance.now();
+    tones.at = start; toneOf(page.ctx, ...tones.args);
+    const spent = performance.now() - start;
+    tones.cost = tones.cost ? tones.cost * 0.8 + spent * 0.2 : spent;
+  };
   const toneSoon = (...args) => {
     tones.args = args;
-    const wait = 160 - (performance.now() - tones.at);
-    if (wait <= 0) { tones.at = performance.now(); toneOf(page.ctx, ...args); return; }
-    if (!tones.timer) tones.timer = setTimeout(() => { tones.timer = 0; tones.at = performance.now(); toneOf(page.ctx, ...tones.args); }, wait);
+    const wait = (tones.cost > 2 ? 160 : 0) - (performance.now() - tones.at);
+    if (wait <= 0) { clearTimeout(tones.timer); tones.timer = 0; readTone(); return; }
+    if (!tones.timer) tones.timer = setTimeout(() => { tones.timer = 0; readTone(); }, wait);
   };
   const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
   const view = {
@@ -102,7 +113,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
             back.save(); back.setTransform(1, 0, 0, 1, 0, 0); back.fillStyle = css(surface); back.fillRect(0, 0, target.width, target.height); back.restore();
             if (plain) return false;
             const at = back.getTransform();
-            if (!page.ctx) page.ctx = page.canvas.getContext('2d');
+            if (!page.ctx) page.ctx = page.canvas.getContext('2d', tone && !scope ? { willReadFrequently: true } : undefined);
             const box = (scope || host).getBoundingClientRect();
             const s = scope ? 0 : pad;
             const key = `${target.width}:${target.height}:${at.a}:${keyOf(box)}:${Math.round(scrollX)}:${Math.round(scrollY)}`;

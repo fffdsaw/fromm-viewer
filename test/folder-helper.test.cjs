@@ -121,7 +121,7 @@ function protocolChecks(name, host) {
   };
   const reveal = parts => ask({ op: 'reveal', folderId: ID, path: parts });
   const hello = ask({ op: 'hello' });
-  assert.equal(hello.ok, true); assert.equal(hello.version, '1.0.0'); assert.equal(hello.platform, host.platform);
+  assert.equal(hello.ok, true); assert.equal(hello.version, host.version); assert.equal(hello.platform, host.platform);
   assert.deepEqual(reveal(['Artist']), { ok: false, code: 'NOT_LINKED' });
   // The wrong folder is refused, then the right one is linked.
   assert.deepEqual(ask({ op: 'link', folderId: ID, name: 'Fromm' }, { FROMM_FOLDER_HELPER_TEST_PICK: `${s.wrong}|${s.saveRoot}` }), { ok: true });
@@ -129,6 +129,12 @@ function protocolChecks(name, host) {
   assert.deepEqual(ask({ op: 'link', folderId: ID, name: 'Fromm' }, { FROMM_FOLDER_HELPER_TEST_PICK: '|' }), { ok: false, code: 'CANCELLED' }, 'closing the folder dialog');
   const saved = JSON.parse(fs.readFileSync(path.join(s.home, 'folders.json'), 'utf8'));
   assert.equal(fs.realpathSync(saved[ID]), fs.realpathSync(s.saveRoot));
+  // Windows: the matched folder's marker is hidden (Explorer shows a name starting with a dot; user report
+  // 2026-12-21), a marker that did not match is left alone, and a hidden marker still links and reveals.
+  if (host.hidden) {
+    assert.equal(host.hidden(path.join(s.saveRoot, '.fromm-viewer-folder')), true, 'the linked folder marker is hidden');
+    assert.equal(host.hidden(path.join(s.wrong, '.fromm-viewer-folder')), false, 'a folder that did not match keeps its marker as it was');
+  }
   const file = reveal(['Artist', 'Member', '260101_synthetic.jpg']);
   assert.equal(file.ok, true); assert.equal(file.selected, true);
   assert.equal(fs.realpathSync(file.opened), fs.realpathSync(path.join(s.saveRoot, 'Artist', 'Member', '260101_synthetic.jpg')));
@@ -138,7 +144,8 @@ function protocolChecks(name, host) {
   for (const bad of [['..', 'escape.txt'], ['Artist/..', 'x'], ['a\\b'], [''], ['.'], 'Artist', [1]]) assert.deepEqual(reveal(bad), { ok: false, code: 'BAD_REQUEST' }, JSON.stringify(bad));
   assert.deepEqual(ask({ op: 'reveal', folderId: 'not-an-id', path: ['x'] }), { ok: false, code: 'BAD_REQUEST' });
   assert.deepEqual(ask({ op: 'unknown' }), { ok: false, code: 'BAD_REQUEST' });
-  // A moved or replaced folder must be linked again.
+  // A moved or replaced folder must be linked again. (A new marker: Windows will not overwrite a hidden file in place.)
+  fs.rmSync(path.join(s.saveRoot, '.fromm-viewer-folder'));
   fs.writeFileSync(path.join(s.saveRoot, '.fromm-viewer-folder'), JSON.stringify({ id: OTHER }));
   assert.deepEqual(reveal(['Artist']), { ok: false, code: 'NOT_LINKED' });
   // Broken input still gets exactly one answer.
@@ -148,7 +155,13 @@ function protocolChecks(name, host) {
 
 test('Windows helper answers hello, link and reveal inside the linked folder only', { skip: !powershell && 'PowerShell not available' }, () => {
   protocolChecks('windows', {
-    platform: 'windows', install: installWindows,
+    platform: 'windows', version: '1.0.1', install: installWindows,
+    // Explorer's own test: the Hidden attribute (only Windows has it apart from the dot in the name).
+    hidden: process.platform === 'win32' ? file => {
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Item -Force -LiteralPath '${file.replace(/'/g, "''")}').Attributes.HasFlag([IO.FileAttributes]::Hidden)`], { encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout.trim() === 'True';
+    } : null,
     command: process.platform === 'win32' ? 'cmd.exe' : powershell,
     args: s => process.platform === 'win32' ? ['/d', '/c', path.join(s.install, 'folder-host.cmd'), 'chrome-extension://test/'] : ['-NoProfile', '-File', path.join(s.install, 'folder-helper.ps1')],
   });
@@ -156,7 +169,7 @@ test('Windows helper answers hello, link and reveal inside the linked folder onl
 
 test('Mac helper answers hello, link and reveal inside the linked folder only', { skip: process.platform !== 'darwin' && 'macOS only' }, () => {
   protocolChecks('mac', {
-    platform: 'mac',
+    platform: 'mac', version: '1.0.0',
     install(s) {
       const script = path.join(s.base, 'install.command');
       fs.writeFileSync(script, unzipFirst(fs.readFileSync(path.join(dist, 'Fromm-Folder-Helper-Mac.zip'))).data, { mode: 0o755 });

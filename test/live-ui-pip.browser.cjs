@@ -237,6 +237,15 @@ async function sendFrame(page, sequence) {
       const {context,page,errors}=await openFixture(browser,{width:1280,height:800});
       const first=await page.evaluate(()=>{state.live.room.startedAt=new Date(Date.now()-(21*60+49)*1000-200).toISOString();renderLiveEntrances();return document.querySelector('.live-elapsed').textContent;});
       assert.equal(first,'00:21:49','running time counts from the broadcast start');
+      // The start time wins over the room's own createdAt and over a nested createdAt (the host account's),
+      // whichever order the fields come in (user choice 2026-12-21); createdAt only when no start time is given.
+      const picked=await page.evaluate(()=>{
+        const ago=s=>new Date(Date.now()-s*1000-200).toISOString(),read=()=>{renderLiveEntrances();return document.querySelector('.live-elapsed').textContent;},out=[];
+        state.live.room={id:'fixture-room',title:'따르르르릉',createdAt:ago(3600),host:{createdAt:ago(7200)},startedAt:ago(21*60+49)};out.push(read());
+        state.live.room={id:'fixture-room',title:'따르르르릉',host:{createdAt:ago(7200),startedAt:ago(60)},startedAt:ago(21*60+49)};out.push(read());
+        state.live.room={id:'fixture-room',title:'따르르르릉',host:{createdAt:ago(7200)},createdAt:ago(5*60)};out.push(read());
+        state.live.room={id:'fixture-room',title:'따르르르릉',startedAt:ago(21*60+49)};out.push(read());return out;});
+      assert.deepEqual(picked,['00:21:49','00:21:49','00:05:00','00:21:49'],'startedAt first; the room\'s own createdAt only as a fallback');
       await page.waitForFunction(()=>document.querySelector('.live-elapsed').textContent==='00:21:50',null,{timeout:2500});
       assert.equal(await page.evaluate(()=>{state.live.config.mock=true;renderLiveView();return document.querySelector('.live-elapsed').hidden;}),true,'a mock replay has no running time');
       await page.evaluate(()=>{state.live.config.mock=false;renderLiveView();});

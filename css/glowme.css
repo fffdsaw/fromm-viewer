@@ -1501,7 +1501,8 @@ html.glowme .reply-content{color:#244c42}
  :root.glowme-phase3.pc-layout .viewer-header[data-glass-host]{isolation:isolate}
  /* Beats the themes' bar frost (themes.css, five-part selectors with !important). */
  :root:root.glowme-phase3.pc-layout .viewer-header[data-glass-ready][data-glass-host]::after{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-color:transparent!important}
- :root:root.glowme-phase3.pc-layout .viewer-header[data-glass-ready][data-glass-host]{box-shadow:0 16.5px 36px rgba(0,0,0,.08),0 26.4px 55.9px rgba(0,0,0,.08)!important}
+ /* Its border steps aside too (the WebGL card draws the rim; themes other than Glow ME drew a second line). */
+ :root:root.glowme-phase3.pc-layout .viewer-header[data-glass-ready][data-glass-host]{border-color:transparent!important;box-shadow:0 16.5px 36px rgba(0,0,0,.08),0 26.4px 55.9px rgba(0,0,0,.08)!important}
 }
 /* The WebGL card canvas follows the bar's size in the same layout (the engine's px size lands a frame
    later, which for one frame after a window resize stuck out past the window). Bar border 1px + 8/10px pad. */
@@ -1519,6 +1520,19 @@ html.glowme .reply-content{color:#244c42}
  :root:not(#_):not(#_) :is([data-webgl-host],[data-webgl-glass]:is(.control-glass-surface,.fixed-glass-surface,button))::before,
  :root:not(#_):not(#_) :is([data-webgl-host],[data-webgl-glass]:is(.control-glass-surface,.fixed-glass-surface,button))::after{display:none!important}
  :root:not(#_):not(#_) [data-webgl-glass]>.glass-edge-light{display:none!important}
+ /* The PC menu (and its settings sample) under WebGL: the WebGL glass draws the one rim; the CSS border and inset
+    lines drew a second (user report 2026-12-20: "two panes of glass"). The drop shadow stays. */
+ :root:not(#_):not(#_) :is(.morph-menu-skin.morph-menu-vertical,#glassSettingsDialog .glass-preview-menu)[data-webgl-glass]{border-color:transparent!important;box-shadow:0 18px 40px -18px #00000055,0 2px 8px #0000001a!important}
+ /* The other WebGL panels and sheets likewise (user, 2026-12-20: "the other effects too"): the save notice, the
+    settings dialog and its sample card, the search/date panel (and its inner ring). Each keeps its drop shadow. */
+ :root:not(#_):not(#_) :is(.save-result-card,#glassSettingsDialog,#glassSettingsDialog .glass-preview-card,#chatToolsPanel)[data-webgl-glass]{border-color:transparent!important}
+ :root:not(#_):not(#_) .save-result-card[data-webgl-glass]{box-shadow:0 18px 40px -18px #00000055,0 2px 8px #0000001a!important}
+ :root:not(#_):not(#_) #glassSettingsDialog[data-webgl-glass]{box-shadow:0 18px 44px #203c5433,0 2px 6px #203c5414!important}
+ :root:not(#_):not(#_)[data-fromm-theme='classic'] #glassSettingsDialog[data-webgl-glass]{box-shadow:0 18px 44px #0007!important}
+ :root:not(#_):not(#_) #glassSettingsDialog .glass-preview-card[data-webgl-glass]{box-shadow:0 8px 24px #0003!important}
+ :root:not(#_):not(#_) #chatToolsPanel[data-webgl-glass]{box-shadow:0 12px 26px #0000001f!important}
+ :root:not(#_):not(#_)[data-fromm-theme='glow'] #chatToolsPanel[data-webgl-glass]{box-shadow:0 12px 26px #244b3a20!important}
+ :root:not(#_):not(#_) #chatToolsPanel[data-webgl-glass]::before{display:none!important}
  /* A WebGL drop (scroll-to-top, latest-message arrow) over a dark photo or video: a light icon, as
     Apple's clear glass does; over a light page in the dark theme: a dark one (web-webgl-glass.js). */
  :root:not(#_):not(#_) [data-webgl-host][data-webgl-under="dark"]{color:#fff!important}

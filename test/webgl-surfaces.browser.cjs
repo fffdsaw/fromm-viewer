@@ -4,9 +4,14 @@
 // Synthetic page only.
 const http=require('node:http'),{chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {seedCollection}=require('./helpers/collection-fixture.cjs');
 const out=process.env.WEBGL_SURFACES_DIR;
 async function shot(page,name,clip){if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,name+'.png'),...(clip?{clip}:{})});}}
 const drawn=(page,selector)=>page.waitForFunction(s=>{const e=document.querySelector(s);return !!e&&e.hasAttribute('data-webgl-glass')&&e.hasAttribute('data-glass-ready')&&!!e.querySelector(':scope>canvas[data-glass-canvas]');},selector,{timeout:20000});
+// Under WebGL a surface keeps no CSS rim of its own (border or inset line): the WebGL glass draws the one rim
+// (user report 2026-12-20: menus and panels read as two panes of glass).
+const rimless=(page,selector)=>page.locator(selector).first().evaluate(e=>({border:getComputedStyle(e).borderTopColor,inset:/inset/.test(getComputedStyle(e).boxShadow)}));
+const NO_RIM={border:'rgba(0, 0, 0, 0)',inset:false};
 const faces=page=>page.evaluate(()=>[...document.querySelectorAll('[data-webgl-glass]')].map(e=>e.id||e.parentElement.id||e.className.split(' ')[0]));
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
@@ -15,11 +20,15 @@ try{
  {const {page,context,errors}=await open(forced('off'),server.url,{width:1440,height:900});await page.waitForTimeout(2500);
   assert.deepEqual(await faces(page),[],'no WebGL surface without the WebGL glass');
   // The picture module loads with the glass off too; it makes no photo copies until a glass draws.
-  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl6-20261215',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
+  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl7-20261220',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
   assert.deepEqual(errors,[]);await context.close();}
  const {page,context,errors}=await open(forced('on'),server.url,{width:1440,height:900});
  await page.waitForFunction(()=>document.querySelector('.viewer-header')?.hasAttribute('data-glass-ready'),null,{timeout:20000});
- assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl6-20261215',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
+ assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl7-20261220',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
+ // The header card: no CSS border beside its WebGL rim, in a theme that draws one (Aqua) as in Glow ME.
+ await page.evaluate(()=>FrommThemes.set('aqua'));await page.waitForTimeout(200);
+ assert.equal((await rimless(page,'.viewer-header')).border,'rgba(0, 0, 0, 0)','the header keeps no CSS border under its WebGL card');
+ await page.evaluate(()=>FrommThemes.set('glow'));
  // Header round control: a lens without a fringe over the bar's own colour; its CSS drop steps aside.
  await drawn(page,'#scanBtn');
  const scan=await page.locator('#scanBtn').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow,canvas:getComputedStyle(e.querySelector(':scope>canvas')).pointerEvents}));
@@ -81,7 +90,7 @@ try{
   await page.evaluate(()=>{window.__keptMessages=[state.messages,state.chatMessages];const t0=1791534600000;state.messages=Array.from({length:24},(_,i)=>({messageId:'big'+i,type:'image',userType:'star',content:`https://big.test/${i%2?'turned':'plain'}.jpg?i=${i}`,createdAt:t0-i*60000}));state.chatMessages=state.messages;state.filter='media';render();});
   await page.waitForFunction(()=>{const all=[...document.querySelectorAll('.gallery-image')].slice(0,2);return all.length===2&&all.every(i=>i.complete&&i.naturalWidth>0);},null,{timeout:15000});
   const small=await page.evaluate(async()=>{
-   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl6-20261215',location.href).href);
+   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl7-20261220',location.href).href);
    const imgs=[...document.querySelectorAll('.gallery-image')].slice(0,2);
    for(let k=0;k<100&&!imgs.every(i=>smallCopies.copyOf(i.currentSrc)?.bitmap);k++)await new Promise(r=>setTimeout(r,50));
    const pic=(img,off)=>{const r=img.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.ceil(r.width);c.height=Math.ceil(r.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
@@ -101,6 +110,7 @@ try{
  await drawn(page,'#saveResultModal .save-result-card');
  const card=await page.locator('#saveResultModal .save-result-card').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,filter:getComputedStyle(e).backdropFilter}));
  assert.deepEqual(card,{bg:'rgba(0, 0, 0, 0)',filter:'none'});
+ assert.deepEqual(await rimless(page,'#saveResultModal .save-result-card'),NO_RIM,'the save card keeps no CSS rim');
  await shot(page,'save-card');
  await page.evaluate(()=>{document.querySelector('#saveResultModal').hidden=true;});
  await page.waitForFunction(()=>!document.querySelector('#saveResultModal .save-result-card[data-webgl-glass]'),null,{timeout:10000});
@@ -110,6 +120,7 @@ try{
  await drawn(page,'#glassSettingsDialog');
  await drawn(page,'#glassSettingsDialog .glass-preview-menu');await drawn(page,'#glassSettingsDialog .glass-preview-card');
  assert.deepEqual((await page.evaluate(()=>FrommWebglGlass.own)).sort(),['plain','sheet']);
+ for(const sel of ['#glassSettingsDialog','#glassSettingsDialog .glass-preview-menu','#glassSettingsDialog .glass-preview-card'])assert.deepEqual(await rimless(page,sel),NO_RIM,sel+' keeps no CSS rim');
  await shot(page,'settings');
  // The sliders reach the WebGL glass: a change redraws the preview.
  const before=await page.locator('#glassSettingsDialog .glass-preview-menu>canvas').evaluate(c=>c.toDataURL().length);
@@ -118,6 +129,38 @@ try{
  await page.evaluate(()=>FrommGlassSettings.reset());
  await page.keyboard.press('Escape');
  await page.waitForFunction(()=>!document.querySelector('#glassSettingsDialog[data-webgl-glass]'),null,{timeout:10000});
+ // Search/date panel: a WebGL sheet without its CSS rim or its inner ring.
+ await page.evaluate(()=>FrommGlowME.setRailOpen(false));
+ await page.evaluate(()=>document.querySelector('#chatToolsBtn').click());
+ await drawn(page,'#chatToolsPanel');
+ assert.deepEqual(await rimless(page,'#chatToolsPanel'),NO_RIM,'the search panel keeps no CSS rim');
+ assert.equal(await page.locator('#chatToolsPanel').evaluate(e=>getComputedStyle(e,'::before').display),'none','nor its inner ring');
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>!document.querySelector('#chatToolsPanel[data-webgl-glass]'),null,{timeout:10000});
+ // Channel menu (user report 2026-12-20): one pane of glass (the CSS rim steps aside for the WebGL one), and
+ // while it is open what changes under it shows inside within a moment (it had kept the picture it opened over).
+ await seedCollection(page,'channel');await page.waitForTimeout(600);
+ await page.locator('[data-channel-content-menu]').click();
+ await drawn(page,'.morph-menu-skin');
+ assert.deepEqual(await rimless(page,'.morph-menu-skin'),NO_RIM,'the WebGL glass draws the menu\'s only rim');
+ assert.equal(await page.evaluate(()=>FrommWebglGlass.following),1,'the open menu follows the page under it');
+ // How yellow the middle of the menu looks on screen (a screenshot: what a person sees).
+ const box=await page.locator('.morph-menu-skin').boundingBox();
+ const tone=async()=>{const png=await page.screenshot({clip:{x:box.x+box.width*.3,y:box.y+box.height*.55,width:box.width*.4,height:box.height*.2}});
+  return page.evaluate(async b64=>{const im=new Image();im.src='data:image/png;base64,'+b64;await im.decode();
+   const x=Object.assign(document.createElement('canvas'),{width:im.width,height:im.height}).getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);
+   const d=x.getImageData(0,0,im.width,im.height).data;let y=0;for(let i=0;i<d.length;i+=4)y+=(d[i]+d[i+1])/2-d[i+2];return y/(d.length/4);},png.toString('base64'));};
+ await page.waitForTimeout(1500);const plain=await tone();
+ await page.locator('.morph-menu-skin').evaluate(e=>{const b=e.getBoundingClientRect(),p=document.createElement('div');p.id='menuProbe';
+  Object.assign(p.style,{position:'fixed',left:b.left-20+'px',top:b.top+b.height*.4+'px',width:b.width+40+'px',height:b.height*.5+'px',background:'#ffd400',zIndex:5});document.body.append(p);});
+ const t0=Date.now();let yellow=plain;
+ while(Date.now()-t0<3000&&yellow-plain<40){await page.waitForTimeout(100);yellow=await tone();}
+ console.log('Channel menu follows the page:',Math.round(plain),'->',Math.round(yellow),'in',Date.now()-t0,'ms');
+ assert.ok(yellow-plain>=40,`what appears under the open menu shows inside it (${Math.round(plain)} -> ${Math.round(yellow)})`);
+ await shot(page,'channel-menu');
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>!document.querySelector('.morph-menu-skin')&&FrommWebglGlass.following===0,null,{timeout:10000});
+ await page.evaluate(()=>{document.querySelector('#menuProbe').remove();setFilter('all');});
  // Glass off: every WebGL surface goes.
  await page.evaluate(()=>FrommGlassSettings.set({enabled:false},{immediate:true}));
  await page.waitForFunction(()=>!document.querySelector('[data-webgl-glass]'),null,{timeout:10000});

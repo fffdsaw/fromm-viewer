@@ -5,7 +5,8 @@
  *    artists, not the page behind the sidebar), with an RGB fringe at its rim.
  *  - scroll-to-top, the chat's latest-message arrow, their settings sample: a clear drop with a fringe;
  *  - the morph menu, the save-result card and their settings samples: a frosted panel with a bending
- *    edge and a fringe;
+ *    edge and a fringe; the menu (and its sample) with a thinner edge and one rim, and while it is open
+ *    it retakes its picture every 100ms (`follow`), so what moves under it shows inside at once;
  *  - round controls on the header (and the sidebar's settings button): a lens over the bar's own glass
  *    (its picture, so the control is of a piece with the bar), no fringe;
  *  - the settings dialog and the search/date panel: a frosted sheet without a fringe.
@@ -14,17 +15,23 @@
  * CSS body was tried in PR #211 and taken back: its white tint hazed the glass over dark media.)
  * Play/download buttons on cards keep their fixed glass: there can be dozens of them.
  * The settings sliders tune all of it (see `look`); 색수차 only where a fringe is drawn. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl6-20261215';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl6-20261215';
-import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl6-20261215';
-import {mountCardGlass,CARD_OPTICS} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl6-20261215';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl7-20261220';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl7-20261220';
+import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl7-20261220';
+import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl7-20261220';
 
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const DROP='#scrollTopBtn,#conversationNew,.glass-preview-lens';
 const PANEL='.save-result-card,.morph-menu-skin,.glass-preview-menu,.glass-preview-card';
+// The PC menu and its settings sample: one pane of glass (user report 2026-12-20: it read as glass in a frame).
+const MENU='.morph-menu-skin,.glass-preview-menu';
+// Dark menu rim: one soft white line (the panel's white border and black outline drew two).
+const MENU_DARK={...CARD_DARK,borderAlpha:.22,outlineAlpha:0};
 const CARD_BUTTONS='.card-download,.replay-download,.replay-play,.chat-media-download,.chat-sound-download,.chat-audio-play,.dl,.vote-image-save,.small-player-button,.glass-switch-thumb';
 const dark=()=>document.documentElement.dataset.frommTheme==='classic';
 let failed=false;
+// Menus that retake their picture on a timer while open (`follow`): for tests, it must reach 0 once they close.
+const following=new Set();
 const controlsOnly=()=>{try{return localStorage.getItem('fromm.webglGlass.v1')==='controls';}catch{return false;}};
 export function webglReady(){return !failed&&glassPC.matches&&webglGlassAllowed()&&!controlsOnly()&&!opaque.matches&&!contrast.matches;}
 
@@ -38,11 +45,12 @@ const scale=(v,def,max,low)=>v<=def?low+(1-low)*v/def:1+.5*(v-def)/(max-def);
 function look(kind){
  const p=glassPreferences.value,bend=scale(p.refraction,34,80,.3),thick=scale(p.thickness,28,60,.15),sat=p.saturation/100;
  const fringe=1+p.chromatic/100,bright=Math.max(-1,Math.min(1,(p.opacity-28)/32)),shine=p.specular;
- if(kind==='panel'||kind==='sheet'){
-  const sheet=kind==='sheet';
+ if(kind==='panel'||kind==='sheet'||kind==='menu'){
+  const sheet=kind==='sheet',menu=kind==='menu';
   return {
+   ...(menu?{dark:MENU_DARK}:{}),
    still:true,tint:(sheet?.86:.6)+.15*bright*(sheet&&bright>0?.6:1),blur:(sheet?14:2.5)+p.blur*1.5,
-   optics:{...CARD_OPTICS,bendMode:sheet?'radial':'edge',refraction:(sheet?1:1.2)*bend,bevel:thick,dispersion:sheet?0:.6*fringe,saturation:1.5*sat,light:shine/30},
+   optics:{...CARD_OPTICS,bendMode:sheet?'radial':'edge',refraction:(sheet?1:1.2)*bend,bevel:menu?thick*.4:thick,dispersion:sheet?0:.6*fringe,saturation:1.5*sat,light:shine/30},
   };
  }
  return {
@@ -53,6 +61,7 @@ function look(kind){
 
 function kindOf(el){
  if(el.classList.contains('rail-lens-surface'))return 'rail';
+ if(el.matches(MENU))return 'menu';
  if(el.matches(PANEL))return 'panel';
  const host=el.parentElement;
  if(!host||!el.matches('.control-glass-surface,.fixed-glass-surface')||host.matches(CARD_BUTTONS))return null;
@@ -80,17 +89,18 @@ function mount(el,kind){
  let glass=null;
  if(kind==='none')glass={view:{visible:false,dirty:false},update(){},refresh(){},stop(){}};
  else try{
-  if(kind==='panel'||kind==='sheet')glass=mountCardGlass(el,{...look(kind),fill:headerFill()});
+  if(kind==='panel'||kind==='sheet'||kind==='menu')glass=mountCardGlass(el,{...look(kind),fill:headerFill(),follow:el.matches('.morph-menu-skin')?100:0});
   // The sidebar lens magnifies the sidebar's own rows (its scope: the menu and the artist list), over
   // the sidebar's colour. A lens takes no press light: on a small control it filled the lens white.
   // A drop floats over photos and videos: its icon follows how light the page under it is (glowme.css).
   else glass=mountLensGlass(el,{optics:look(kind),press:false,tone:kind==='drop',fill:headerFill(),scope:kind==='rail'?el.closest('#sidebar')||el.closest('.glowme-nav'):null,skip:el.parentElement});
  }catch{glass=null;}
  if(!glass){unstyle();failed=true;return null;}
+ if(el.matches('.morph-menu-skin'))following.add(glass);
  const face={
   element:el,kind,get stats(){return glass.stats?{...glass.stats}:null;},filter:true,usesFallback:false,suspended:false,destroyed:false,resolved:Object.freeze({usesFallback:false}),
   update(){if(face.destroyed)return;glass.update(look(kind));},
-  destroy(){if(face.destroyed)return;face.destroyed=true;glass.stop();unstyle();},
+  destroy(){if(face.destroyed)return;face.destroyed=true;glass.stop();following.delete(glass);unstyle();},
   suspend(){face.suspended=true;glass.view.visible=false;},
   resume(){face.suspended=false;glass.refresh?.();glass.view.dirty=true;},
   scheduleRegen(){glass.refresh?.();},
@@ -148,4 +158,4 @@ new MutationObserver(records=>{
  }
 }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','open','hidden']});
 schedule();
-window.FrommWebglGlass=Object.freeze({get own(){return [...own.values()].map(f=>f.kind);},get ready(){return webglReady();},get stats(){return [...own.values()].map(f=>({kind:f.kind,...f.stats}));}});
+window.FrommWebglGlass=Object.freeze({get own(){return [...own.values()].map(f=>f.kind);},get following(){return following.size;},get ready(){return webglReady();},get stats(){return [...own.values()].map(f=>({kind:f.kind,...f.stats}));}});

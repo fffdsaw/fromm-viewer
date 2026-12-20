@@ -5,10 +5,18 @@
 ## 배포된 상태
 
 - 사이트: https://fffdsaw.github.io/fromm-viewer/ (main을 GitHub Pages가 배포)
-- 확장프로그램 1.1.0 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
+- 확장프로그램 1.1.1 (`downloads/chrome_extension.zip`, 원본 `chrome_extension/`)
 - 폴더 바로 열기 도우미 (`downloads/Fromm-Folder-Helper-Mac.zip`, `downloads/Fromm-Folder-Helper-Windows.cmd`, 원본 `helpers/folder/`)
 - Windows LIVE 도구 0.5.0 (Release `native-live-0.5.0`, 예비용)
 - 최근 병합: PR #213 (PC 사진·영상 CORS로 불러오기 → 맨 위로 검정·상단바 비침 지연 고침, 누른 새로고침 유리 유지, 사이드바 렌즈 넓힘; 병합 커밋 3b82533, Pages 배포·확인 성공), 그 전 PR #212 (WebGL 유리 원래대로 + 영상 포스터·사이드바 아티스트 줄 투시·누름 빛 끔·어두운 화면 위 흰 아이콘, 병합 커밋 1ad8854, Pages 배포·확인 성공), 그 전 PR #211 (WebGL 유리 몸통은 CSS 흐림·테두리만 WebGL, 맨 위로 검정·사이드바 투시 수정, 병합 커밋 8f1e312), PR #210·#209 (카드 밖 유리 전부 WebGL, 슬라이더 Apple 크기), PR #208 (PC 유리를 liquid-glass WebGL로: 머리 막대·설정 스위치·조절 막대, 병합 커밋 153ea36), 그 전 PR #207 (리퀴드 글라스 리뷰 후속, 병합 커밋 2e4be30), 그 전 PR #206 (PC 리퀴드 글라스 느낌, 병합 커밋 dc084fa), PR #205 (PC 렌즈 높이를 아티스트 줄 하나로 고정), 그 전전 PR #204 (PC 사이드바 가장자리·렌즈가 아티스트까지·안 읽은 표시 숫자만·이름표 없음; 병합 커밋 d45da7e), 그 전 PR #203 (음성 버튼 유리 켬, 눌림 효과, 파일 이름 `261209_01`, 크게 보기 미리 받기·병목 개선; 병합 커밋 7f89ff2, Pages 배포·확인 성공), 그 전 PR #202 (저장소 정리 js/·css/·downloads/, 폴더 저장 NotFoundError, 유리 끔 음성 버튼, 사진 실제 확장자, PC ⌘A 전체선택)
+
+## 진행 중: Mac 웹 LIVE 실제 방송 확인, 영상을 덮던 방송자 ID 이름표 제거 (브랜치 claude/lucid-keller-1ce1mk)
+
+- 사용자 Mac(실제 사이트, 확장 1.1.1, 2026-12-20 방송 중) `FrommDiag().recentLiveEvents`: `enter-succeeded` → `encryption-configured`(64바이트 키, `secretSend:"plain"`) → `join-succeeded`(278ms) → 영상·소리 `subscribe-succeeded` → `video-first-frame-rendered`(1280×720, `mediaVerified:true`) → `audio-play-requested`, 탭에 소리 아이콘. 1.1.1 고침과 긴 키 웹 재생이 실제 방송에서 처음 확인됨.
+- 새로 보인 문제: 영상 전체가 흐리고 어둡게 덮이고, 왼쪽 위에 윗부분이 잘린 방송자 ID 글자. 진단에 `video-visibility` `visible:false`, `COVERED`.
+- 원인: `ensureLiveTile`이 영상 칸에 이름표 div(`.live-video-label`, 글자 = 방송자 uid)를 넣는데, Agora 플레이어용 규칙 `.live-video-tile > div { width:100%!important; height:100%!important }`가 이름표에도 걸림 → 이름표가 칸 전체(옆 12px 빼고, `bottom:12px`라 위로 12px 밀림)를 덮고 반투명 검정 + `backdrop-filter: blur(8px)`. Windows는 LIVE 도구 재생이라 이 칸이 안 보여 숨어 있었음.
+- 고침(`index.html`, CRLF 유지): 이름표 만들기와 `.live-video-label` 규칙 삭제(방송자 ID는 화면에 보일 필요 없음).
+- 테스트(`test/live-ui-pip.browser.cjs`): `ensureLiveTile`로 만든 칸에 Agora처럼 플레이어 div와 실제 `<video>`를 넣고, 방송자 ID 글자가 없고, 영상 가운데 점의 맨 위 요소가 영상이고, 칸 안에 흐림 효과가 없는지 봄. 고치기 전 `index.html`에서는 실패("the host ID is not shown over the LIVE video"). 유닛 297 통과·0 실패, `live-ui-pip`·`live-long-key`·`live-fit-comments`·`conversation-rich-media-live`·`replay-live-hosts`·`native-diagnostics` 화면 테스트, `native-live/test/web-live.test.cjs`(14) 통과.
 
 ## 최근 병합: Mac 웹 LIVE 검은 화면 → 확장 1.1.1 (PR #214, 병합 커밋 7b38ba7, 2026-12-16, Pages 배포 확인, 실제 방송 확인 대기)
 
@@ -200,6 +208,6 @@ CI 기준: Node.js 22, Playwright 1.62.1, Chromium, axe-core 4.14.0.
 ## 알려진 한계
 
 - 폴더 바로 열기: 실제 Mac·Windows의 Chrome에서 직접 눌러 보지 않았습니다(보안 경고 창, 폴더 선택 창 위치).
-- LIVE 64바이트 키 웹 재생: 실제 방송으로 확인하지 않았습니다.
+- LIVE 64바이트 키 웹 재생: Mac Chrome에서 실제 방송 1회 확인(2026-12-20). Windows 웹 재생은 아직 실제 방송으로 보지 않았습니다(LIVE 도구로 넘어가는지 포함).
 - 이 작업 환경에서는 `votes`, `channel-photos` 화면 테스트의 저장 파일 이름이 `download`로 나옵니다. main에서도 같아 환경 문제로 보며, CI에서는 통과합니다.
 - `artist-folder-settings`, `conversation-rich-media-live`는 시간에 민감해 CI에서 가끔 한 번 실패합니다.

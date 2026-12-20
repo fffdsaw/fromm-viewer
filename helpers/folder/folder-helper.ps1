@@ -2,9 +2,11 @@
 # One request per launch: read one message from Chrome, answer once, exit.
 # It only opens Explorer inside folders the user linked by choosing them here,
 # and a folder is linked only when the page's marker file in it matches.
+# Once it matches, the marker file is marked hidden (Explorer shows a name that
+# starts with a dot; Finder hides it).
 # Windows PowerShell 5.1 compatible. Saved with a UTF-8 BOM for the Korean text.
 $ErrorActionPreference = 'Stop'
-$HelperVersion = '1.0.0'
+$HelperVersion = '1.0.1'
 $MarkerName = '.fromm-viewer-folder'
 
 function Get-ConfigDir {
@@ -74,6 +76,16 @@ function Test-Marker([string]$folder, [string]$id) {
   } catch { return $false }
 }
 
+# The page's marker in a folder that matched: hidden, so Explorer shows it only with
+# hidden items on (user report 2026-12-21). Best effort: a file that cannot be changed stays as it is.
+function Hide-Marker([string]$folder) {
+  try {
+    $marker = Get-Item -LiteralPath (Join-Path $folder $MarkerName) -Force
+    $hidden = [System.IO.FileAttributes]::Hidden
+    if (($marker.Attributes -band $hidden) -ne $hidden) { $marker.Attributes = $marker.Attributes -bor $hidden }
+  } catch {}
+}
+
 function Show-Note([string]$text) {
   if ($env:FROMM_FOLDER_HELPER_TEST_PICK) { return }
   Add-Type -AssemblyName System.Windows.Forms
@@ -123,6 +135,7 @@ function Invoke-Link($request) {
     if (-not $picked) { return @{ ok = $false; code = 'CANCELLED' } }
     $picked = [System.IO.Path]::GetFullPath($picked)
     if (Test-Marker $picked $request.folderId) {
+      Hide-Marker $picked
       $map = Read-Folders
       $map[$request.folderId] = $picked
       Save-Folders $map
@@ -144,6 +157,7 @@ function Invoke-Reveal($request) {
   if (-not $root) { return @{ ok = $false; code = 'NOT_LINKED' } }
   # Moved or replaced folders must be linked again.
   if (-not (Test-Marker $root $request.folderId)) { return @{ ok = $false; code = 'NOT_LINKED' } }
+  Hide-Marker $root
   $rootFull = [System.IO.Path]::GetFullPath($root).TrimEnd('\', '/')
   $target = $rootFull
   foreach ($part in $parts) { $target = Join-Path $target $part }

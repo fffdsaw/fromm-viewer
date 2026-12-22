@@ -13,11 +13,12 @@
 //  - `tone`: the control carrying the lens gets data-webgl-under="dark" or "light" after how light
 //    the page under the lens is, so its icon can stay legible over dark photos and videos. Its page
 //    picture is kept in memory rather than on the graphics card, so that lightness is read in the
-//    same frame as each new picture.
+//    same frame as each new picture. While a canvas draws the lists (js/web-canvas-stage.js) the
+//    picture stays on the card with that canvas, and a worker reads it (FrommCanvasTone).
 // The page picture is otherwise retaken when the lens moves, the page scrolls or something under
 // it changes (at most every 48ms for a change alone).
-import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl7-20261220';
-import { drawDom } from './dom-snapshot.js?v=webgl7-20261220';
+import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl8-20261222';
+import { drawDom } from './dom-snapshot.js?v=webgl8-20261222';
 
 const OPTION_UNITS = 80, OPTICS = (OPTION_UNITS * 1.35) / 120;
 /** The look at the defaults; `optics` passed to mountLensGlass / update override these. */
@@ -36,7 +37,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
   host.prepend(canvas);
   const ctx = canvas.getContext('2d');
   // page: the picture under this lens (or the whole scope), in device pixels.
-  const page = { canvas: document.createElement('canvas'), ctx: null, key: '', stale: true, at: -1e9, timer: 0, box: null, placed: '' };
+  const page = { canvas: document.createElement('canvas'), ctx: null, memory: false, key: '', stale: true, at: -1e9, timer: 0, box: null, placed: '' };
   let ready = false, last = '', movedAt = -1e9, w = 0, h = 0, corner = null, surface = [1, 1, 1];
   const skip = (el) => el === host || el === also || el === canvas || el.hasAttribute('data-glass-skip');
   const keyOf = (r) => `${Math.round(r.left * 2)}:${Math.round(r.top * 2)}:${Math.round(r.width * 2)}:${Math.round(r.height * 2)}`;
@@ -44,20 +45,17 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
   const stale = () => { page.stale = true; view.repaint = true; engine.wake(); };
   // How light the page under the lens is (its middle half; the glass colour where the picture is clear),
   // with some hysteresis so a photo of middling lightness does not flip the icon back and forth.
-  const toneOf = (pc, x, y, cw, ch) => {
-    const carrier = also || host;
-    try {
-      const d = pc.getImageData(x + (cw >> 2), y + (ch >> 2), Math.max(1, cw >> 1), Math.max(1, ch >> 1)).data;
-      const under = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
-      let sum = 0, n = 0;
-      for (let i = 0; i < d.length; i += 16) {
-        const a = d[i + 3] / 255;
-        sum += a * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 + (1 - a) * under; n++;
-      }
-      const light = n ? sum / n : under, was = carrier.dataset.webglUnder;
-      const now = light < 0.42 ? 'dark' : light > 0.55 ? 'light' : was || 'light';
-      if (now !== was) carrier.dataset.webglUnder = now;
-    } catch { /* a picture that cannot be read: leave the icon as it is */ }
+  const middle = (x, y, cw, ch) => [x + (cw >> 2), y + (ch >> 2), Math.max(1, cw >> 1), Math.max(1, ch >> 1)];
+  const toneOf = (d) => {
+    const carrier = also || host, under = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
+    let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 16) {
+      const a = d[i + 3] / 255;
+      sum += a * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 + (1 - a) * under; n++;
+    }
+    const light = n ? sum / n : under, was = carrier.dataset.webglUnder;
+    const now = light < 0.42 ? 'dark' : light > 0.55 ? 'light' : was || 'light';
+    if (now !== was) carrier.dataset.webglUnder = now;
   };
   // Fromm: reading a picture back from the graphics card stalls, so a toned lens keeps its picture in memory
   // (willReadFrequently) and reads its lightness with every new picture, in the same frame: the icon turns as
@@ -67,12 +65,23 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
   const tones = { at: -1e9, timer: 0, args: null, cost: 0 };
   const readTone = () => {
     const start = performance.now();
-    tones.at = start; toneOf(page.ctx, ...tones.args);
+    tones.at = start;
+    try { toneOf(page.ctx.getImageData(...middle(...tones.args)).data); } catch { /* a picture that cannot be read: leave the icon as it is */ }
     const spent = performance.now() - start;
     tones.cost = tones.cost ? tones.cost * 0.8 + spent * 0.2 : spent;
   };
+  // While a canvas draws the lists, the picture holds that canvas: reading it here would wait until the graphics card
+  // has drawn the list, every frame. A worker reads a snapshot of it instead (js/web-canvas-stage.js), a frame or two
+  // later; without a worker it is read once the page has stopped (180ms after the last new picture).
+  const onCanvas = () => document.documentElement.classList.contains('canvas-stage');
   const toneSoon = (...args) => {
     tones.args = args;
+    if (!page.memory) {
+      clearTimeout(tones.timer); tones.timer = 0;
+      if (window.FrommCanvasTone?.read(page.canvas, ...middle(...args), toneOf, tones)) return;
+      tones.timer = setTimeout(() => { tones.timer = 0; readTone(); }, 180);
+      return;
+    }
     const wait = (tones.cost > 2 ? 160 : 0) - (performance.now() - tones.at);
     if (wait <= 0) { clearTimeout(tones.timer); tones.timer = 0; readTone(); return; }
     if (!tones.timer) tones.timer = setTimeout(() => { tones.timer = 0; readTone(); }, wait);
@@ -113,7 +122,10 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
             back.save(); back.setTransform(1, 0, 0, 1, 0, 0); back.fillStyle = css(surface); back.fillRect(0, 0, target.width, target.height); back.restore();
             if (plain) return false;
             const at = back.getTransform();
-            if (!page.ctx) page.ctx = page.canvas.getContext('2d', tone && !scope ? { willReadFrequently: true } : undefined);
+            // A canvas keeps the kind of memory it first got: another one when the canvas stage came on or went.
+            const memory = tone && !scope && !onCanvas();
+            if (page.ctx && page.memory !== memory) { page.canvas = document.createElement('canvas'); page.ctx = null; page.key = ''; tones.cost = 0; }
+            if (!page.ctx) { page.memory = memory; page.ctx = page.canvas.getContext('2d', memory ? { willReadFrequently: true } : undefined); }
             const box = (scope || host).getBoundingClientRect();
             const s = scope ? 0 : pad;
             const key = `${target.width}:${target.height}:${at.a}:${keyOf(box)}:${Math.round(scrollX)}:${Math.round(scrollY)}`;
@@ -191,6 +203,8 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
   document.addEventListener('loadeddata', onLoad, true);
   document.addEventListener('transitionend', onLoad, true);
   document.addEventListener('animationend', onLoad, true);
+  // While a canvas draws the lists (js/web-canvas-stage.js) such a change shows only after its next redraw: it is told then.
+  document.addEventListener('fromm-canvas-painted', onLoad, true);
   engine.add(view);
   return {
     view,
@@ -199,7 +213,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
     stop() {
       clearTimeout(page.timer); clearTimeout(tones.timer); engine.remove(view); io.disconnect(); ro.disconnect(); mo?.disconnect();
       removeEventListener('scroll', onScroll, { capture: true }); removeEventListener('fromm-theme-change', onTheme);
-      document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true);
+      document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true); document.removeEventListener('fromm-canvas-painted', onLoad, true);
       canvas.remove(); delete host.dataset.glassReady; delete (also || host).dataset.webglUnder;
     },
   };

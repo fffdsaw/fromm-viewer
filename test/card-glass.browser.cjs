@@ -19,7 +19,7 @@ try{
  assert.deepEqual(software.errors,[]);await software.context.close();
  // fromm.webglGlass.v1 = controls forces the WebGL bar, as a GPU would (the other WebGL surfaces stay off:
  // software WebGL here is slow with all of them; test/webgl-surfaces.browser.cjs covers those).
- const forced={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>localStorage.setItem('fromm.webglGlass.v1','controls'));return c;}};
+ const forced={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(()=>{localStorage.setItem('fromm.webglGlass.v1','controls');/* the bar without the list's canvas (test/canvas-stage.browser.cjs covers that one) */localStorage.setItem('fromm.canvasStage.v1','off');});return c;}};
  const {page,context,errors}=await open(forced,server.url,{width:1440,height:900});
  await ready(page);
  let on=await look(page);

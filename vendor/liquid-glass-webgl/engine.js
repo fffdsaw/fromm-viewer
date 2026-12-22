@@ -647,8 +647,21 @@ vec2 radialBend(vec2 q, float d) {
 }
 // Frost after the bend: every tap is bent on its own, and taps outside the glass are left
 // out (the SVG filter saw nothing beyond the card), so the rim keeps its colour.
+// Fromm: with a colour split (uDisp), red and blue are read a little further along the
+// bend and a little short of it, as the SVG filter splits the blurred picture along its whole
+// displacement band: the split follows radialSplit (the bend's band on a gentler curve), so it
+// shows through the frost instead of only on the rim's last pixels.
+vec2 radialSplit(vec2 q, float d) {
+  vec2 c = q - vec2(uBodyX, 0.0);
+  float k = pow(radialRatio(d), 2.0) * smoothstep(1.5 * uCssPx, -0.5 * uCssPx, d);
+  return -c / max(length(c), 1e-4) * k * uRadial;
+}
+vec3 splitRead(vec2 at, vec2 s, float lod) {
+  return vec3(backdrop(toUv(at + s), lod).r, backdrop(toUv(at), lod).g, backdrop(toUv(at - s), lod).b);
+}
 vec3 frostedRadial(vec2 q, float dq, float sigma) {
   float lod = max(log2(sigma * 0.8 * uUnit) - 0.5, 0.0);
+  float split = uDisp * 0.35;
   vec3 sum = vec3(0.0);
   float total = 0.0;
   for (int i = 0; i < 32; i++) {
@@ -659,10 +672,13 @@ vec3 frostedRadial(vec2 q, float dq, float sigma) {
     // One shape per tap: it masks the tap and bends it.
     float dt = shape(t);
     float w = exp(-0.5 * r * r / (sigma * sigma)) * step(dt, 0.0);
-    sum += backdrop(toUv(uCenter + t + radialBend(t, dt)), lod) * w;
+    vec2 at = uCenter + t + radialBend(t, dt);
+    sum += (split > 0.0 ? splitRead(at, radialSplit(t, dt) * split, lod) : backdrop(toUv(at), lod)) * w;
     total += w;
   }
-  return total > 1e-4 ? sum / total : backdrop(toUv(uCenter + q + radialBend(q, dq)), lod);
+  if (total > 1e-4) return sum / total;
+  vec2 at = uCenter + q + radialBend(q, dq);
+  return split > 0.0 ? splitRead(at, radialSplit(q, dq) * split, lod) : backdrop(toUv(at), lod);
 }
 // How much of the frost this deep in the glass is read from the picture (0 = worked out here).
 // Within four of the picture's texels of the rim it is worked out in full: it changes too fast
@@ -1922,6 +1938,7 @@ function createEngine() {
             left: 0,
             top: 0,
             reach: 0,
+            scale: AROUND_SCALE,
             due: true,
             timer: 0,
             busy: false
@@ -1931,14 +1948,18 @@ function createEngine() {
       seen = a;
       const taken = a;
       const reach = clamp(f.height * MIRROR.reach, MIRROR.reachMin, Math.max(MIRROR.reachMin, MIRROR.reachMax));
-      const aw = Math.max(2, Math.ceil((m.width + 2 * reach) * AROUND_SCALE));
-      const ah = Math.max(2, Math.ceil((m.height + 2 * reach) * AROUND_SCALE));
+      // Fromm: a reflection may give its own picture scale (`scale`), how often it is retaken at most
+      // (`every`, ms) and how long a new picture takes to come in (`fade`, ms; 0: at once, and the pictures are not
+      // compared, which reads them back from the graphics card).
+      const sc = f.scale ?? AROUND_SCALE, every = f.every ?? AROUND_EVERY;
+      const aw = Math.max(2, Math.ceil((m.width + 2 * reach) * sc));
+      const ah = Math.max(2, Math.ceil((m.height + 2 * reach) * sc));
       const now = performance.now();
-      if (refresh || f.live && repaint || a.w !== aw || a.h !== ah || a.reach !== reach) a.due = true;
+      if (refresh || f.live && repaint || a.w !== aw || a.h !== ah || a.reach !== reach || a.scale !== sc) a.due = true;
       if (a.due && a.w && v.around === "moving" && !f.live) {
       } else if (a.due && a.w && busy && !f.live && now - a.at < AROUND_WAIT) {
         a.busy = true;
-      } else if (a.due && a.w && now - a.at < AROUND_EVERY) {
+      } else if (a.due && a.w && now - a.at < every) {
         if (!a.timer)
           a.timer = window.setTimeout(
             () => {
@@ -1947,7 +1968,7 @@ function createEngine() {
               v.repaint = true;
               wake();
             },
-            AROUND_EVERY - (now - a.at)
+            every - (now - a.at)
           );
       } else if (a.due) {
         a.due = false;
@@ -1958,11 +1979,11 @@ function createEngine() {
         const c = around.ctx;
         c.setTransform(1, 0, 0, 1, 0, 0);
         c.clearRect(0, 0, aw, ah);
-        c.setTransform(AROUND_SCALE, 0, 0, AROUND_SCALE, reach * AROUND_SCALE, reach * AROUND_SCALE);
+        c.setTransform(sc, 0, 0, sc, reach * sc, reach * sc);
         f.paint(c, reach);
         picture = a;
         if (a.since && now - a.since >= a.over) settle(a);
-        const over = Math.max(0, f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade);
+        const over = Math.max(0, f.fade ?? (f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade));
         const same = a.pic.tex !== null && a.w === aw && a.h === ah && a.reach === reach;
         const glanced = over > 0 ? glanceOf(around.canvas) : null;
         if (same && glanced && a.glance && unlike(glanced, a.glance) && mixerOf()) {
@@ -1970,8 +1991,8 @@ function createEngine() {
           a.since = now;
           a.over = over;
           a.even = !!f.live;
-          a.dx = (m.left - a.left) * AROUND_SCALE / aw;
-          a.dy = -(m.top - a.top) * AROUND_SCALE / ah;
+          a.dx = (m.left - a.left) * sc / aw;
+          a.dy = -(m.top - a.top) * sc / ah;
         } else if (!same) a.since = 0;
         a.glance = glanced;
         a.w = aw;
@@ -1980,6 +2001,7 @@ function createEngine() {
         a.left = m.left;
         a.top = m.top;
         a.reach = reach;
+        a.scale = sc;
         pictured.push(a);
         fresh = false;
       }
@@ -1989,8 +2011,8 @@ function createEngine() {
         share = t >= 1 ? 1 : a.even ? t : 0.5 - 0.5 * Math.cos(Math.PI * t);
         if (t < 1) turning.add(v);
       }
-      set("uAroundBox", (a.left - m.left - a.reach) / unit, (a.top - m.top - a.reach) / unit, a.w / AROUND_SCALE / unit, a.h / AROUND_SCALE / unit);
-      set("uAroundScale", AROUND_SCALE * unit);
+      set("uAroundBox", (a.left - m.left - a.reach) / unit, (a.top - m.top - a.reach) / unit, a.w / a.scale / unit, a.h / a.scale / unit);
+      set("uAroundScale", a.scale * unit);
       set("uReach", reach / unit);
     } else {
       set("uAroundBox", 0, 0, 1, 1);

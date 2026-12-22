@@ -146,6 +146,8 @@
     }else if(source.hls&&!v.canPlayType('application/vnd.apple.mpegurl')){stop();return;}
     else{
       if(resume>0)v.addEventListener('loadedmetadata',()=>{if(active===a&&resume<durationOf(v)-.5)v.currentTime=resume;},{once:true});
+      // With CORS as the page's other videos (index.html frommMediaCors): the list's canvas can show it.
+      if(window.frommMediaCors?.()){v.crossOrigin='anonymous';v.dataset.mediaCors='';}
       v.src=source.src;
     }
     play(a);

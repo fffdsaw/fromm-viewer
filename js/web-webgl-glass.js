@@ -15,10 +15,10 @@
  * CSS body was tried in PR #211 and taken back: its white tint hazed the glass over dark media.)
  * Play/download buttons on cards keep their fixed glass: there can be dozens of them.
  * The settings sliders tune all of it (see `look`); 색수차 only where a fringe is drawn. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl7-20261220';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl7-20261220';
-import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl7-20261220';
-import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl7-20261220';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl8-20261222';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl8-20261222';
+import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl8-20261222';
+import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl8-20261222';
 
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const DROP='#scrollTopBtn,#conversationNew,.glass-preview-lens';
@@ -102,7 +102,9 @@ function mount(el,kind){
   update(){if(face.destroyed)return;glass.update(look(kind));},
   destroy(){if(face.destroyed)return;face.destroyed=true;glass.stop();following.delete(glass);unstyle();},
   suspend(){face.suspended=true;glass.view.visible=false;},
-  resume(){face.suspended=false;glass.refresh?.();glass.view.dirty=true;},
+  // The glass hid from the engine when it paused, and its own watcher does not fire again while it stays on screen
+  // (scroll-to-top only fades out): shown again here, or it would keep the last picture it drew.
+  resume(){face.suspended=false;const r=el.getBoundingClientRect();glass.view.visible=r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;glass.refresh?.();glass.view.dirty=true;},
   scheduleRegen(){glass.refresh?.();},
   scheduleBuild(){},installFilter(){},rebuild(){face.update();},
   // The menu engine (vendor/meapri) eases the bend in and out while it morphs: the WebGL glass keeps its own.

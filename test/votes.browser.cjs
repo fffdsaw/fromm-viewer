@@ -93,6 +93,7 @@ const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2
    if(process.env.VOTE_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.VOTE_SCREENSHOT_DIR,`detail-${width}.png`)});
    assert.equal(await page.locator('.vote-close').count(),0,'explicit close button removed');
    assert.equal(await page.locator('#voteDetailDialog').evaluate(el=>getComputedStyle(el).scrollbarWidth),'thin');
+   assert.deepEqual(await page.locator('#voteDetailDialog').evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--theme-accent)';document.body.append(probe);const accent=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).scrollbarColor.startsWith(accent);}),true,'the dialog scrolls with a bar in the theme colour');
    assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('vote-dialog-open')),true);
    await page.locator('#voteDetailTitle').click();assert.equal(await page.locator('#voteDetailDialog').evaluate(el=>el.open),true,'inside click stays open');
    const [photo]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'선택지 1 사진 저장'}).click()]);
@@ -116,9 +117,9 @@ const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2
    await page.locator('.vote-list-item').first().waitFor();
    assert.match(await page.locator('.vote-list-item .vote-date').first().textContent(),/00:17:00 종료$/);
    for(const theme of ['glow','aqua','sky','lavender','neutral','classic']){
-    await page.evaluate(theme=>FrommThemes.set(theme),theme);await page.locator('.vote-list-item').first().hover();
-    const colors=await page.locator('.vote-list-item').first().evaluate(el=>{const probe=document.createElement('span');probe.style.backgroundColor='var(--theme-soft)';probe.style.borderColor='var(--theme-line)';document.body.append(probe);const result={background:getComputedStyle(el).backgroundColor,expected:getComputedStyle(probe).backgroundColor,line:getComputedStyle(el).borderBottomColor,expectedLine:getComputedStyle(probe).borderColor};probe.remove();return result;});
-    assert.equal(colors.background,colors.expected,theme+' vote hover follows the palette');assert.equal(colors.line,colors.expectedLine,theme+' vote separator follows the palette');
+    await page.evaluate(theme=>FrommThemes.set(theme),theme);await page.locator('.vote-list-item').first().hover();await page.waitForTimeout(250);
+    const colors=await page.locator('.vote-list-item').first().evaluate(el=>{const probe=document.createElement('span');probe.style.backgroundColor='var(--theme-soft)';probe.style.borderColor='var(--theme-line)';document.body.append(probe);const face=getComputedStyle(el,'::before'),pc=face.content!=='none';const result={rounded:pc&&getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)'&&parseFloat(face.borderRadius)>=12,background:pc?face.backgroundColor:getComputedStyle(el).backgroundColor,expected:getComputedStyle(probe).backgroundColor,line:getComputedStyle(el).borderBottomColor,expectedLine:getComputedStyle(probe).borderColor};probe.remove();return result;});
+    assert.equal(colors.background,colors.expected,theme+' vote hover follows the palette');assert.equal(colors.rounded,width===1440,theme+' vote hover is rounded on the PC');assert.equal(colors.line,colors.expectedLine,theme+' vote separator follows the palette');
    }
    await page.evaluate(()=>FrommThemes.set('glow'));
    assert.equal(await page.locator('.vote-list-item').count(),2);

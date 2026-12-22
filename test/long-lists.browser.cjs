@@ -23,7 +23,9 @@ const fill=(page,filter,count,pic)=>page.evaluate(async([filter,count,pic])=>{
  state.messages=Array.from({length:count},(_,i)=>({messageId:filter+i,type:photo(i)?'image':'text',userType:'star',content:photo(i)?`https://fixture.test/${pic}?i=${i}`:'합성 대화 '+i,createdAt:t0+i*60000}));
  state.chatMessages=state.messages;state.chatHistoryComplete=true;state.hasMoreMessages=false;state.chatAutoTopPending=false;await setFilter(filter);render();FrommViewState.cancel();
 },[filter,count,pic]);
-const goTo=async(page,y)=>{await page.evaluate(y=>{FrommViewState.cancel();scrollTo(0,y);},y);await page.waitForTimeout(500);};
+// Looked at as it is painted: a slow machine takes up to a second for one frame, and before that frame nothing has changed yet.
+const painted=page=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+const goTo=async(page,y)=>{await page.evaluate(y=>{FrommViewState.cancel();scrollTo(0,y);},y);await page.waitForTimeout(500);await painted(page);};
 // Every row's place on the page; whole=true: with nothing skipped.
 const places=(page,whole)=>page.evaluate(whole=>{const rows=[...document.querySelectorAll('#timeline>:is(.media-card,.chat-rich-message)')],far=rows.filter(r=>r.classList.contains('list-far'));
  if(whole)for(const r of far)r.classList.remove('list-far');
@@ -44,7 +46,7 @@ try{
  const {page,context,errors}=await open(browser,server),on=await page.evaluate(()=>!!window.FrommCanvasStage?.supported);
  if(on)await page.waitForFunction(()=>FrommCanvasStage.on);
  await fill(page,'image',600,'photo.svg');await page.waitForFunction(()=>state.infiniteRendered>=240);
- await page.locator('.media-card').nth(1).click();assert.equal(await page.locator('.media-card').nth(1).evaluate(e=>e.classList.contains('selected')),true,'a card is chosen');
+ await page.locator('.media-card').nth(1).click();await page.waitForFunction(()=>document.querySelectorAll('.media-card')[1].classList.contains('selected')); // (a click waits for a second one first)
  for(let y=0;y<=9000;y+=1500){await goTo(page,y);assert.equal(await empty(page),0,`no card near the window is left out at ${y}`);}
  await page.waitForFunction(()=>document.querySelectorAll('#timeline>.list-far').length>150);
  const down=await places(page,false);assert.ok(down.far>150,`cards far away are set aside (${down.far} of ${down.rows})`);
@@ -93,7 +95,7 @@ try{
   assert.ok(Math.abs(talk.w/talk.h-.75)<.01&&talk.h<=561&&talk.h>300&&talk.nw>=talk.w,`the photo in the conversation keeps its size (${JSON.stringify(talk)})`);
   await fill(page,'image',20,'small.jpg');await goTo(page,0);await page.waitForFunction(()=>{const i=document.querySelector('.gallery-image');return i?.complete&&i.closest('.thumb').classList.contains('media-ready');});await page.waitForTimeout(400);
   assert.match(await page.locator('.gallery-image').first().evaluate(i=>i.src),/small\.jpg/,'a small photo is shown as it is');
-  assert.equal(await page.evaluate(()=>FrommLongLists.report().failed),0);
+  assert.equal(await page.evaluate(()=>FrommLongLists.report().failed),0,'a copy was made of every large photo that stayed');
  }
  assert.deepEqual(errors,[]);await context.close();
 

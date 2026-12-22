@@ -10,8 +10,9 @@ const PC = matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');
 const timeline = document.querySelector('#timeline');
 
 /* 1. Rows far from the window keep their exact height and the browser skips what is in them (css/conversation.css
- * .list-far: a card's height goes on following its width, a chat row's is the one it had). They are whole again well before they, or the list's canvas (up to 1.5 windows ahead), come near: no row
- * shows up empty, and nothing on the page moves. */
+ * .list-far: a card's height goes on following its width, a chat row's is the one it had). They are whole again well
+ * before they, or the list's canvas (up to 1.5 windows ahead), come near: no row shows up empty, and nothing on the
+ * page moves. */
 const KEEP = 2.5; // windows above and below the one in view
 let rows = [], open = new Set(), changed = true, waiting = false, at = NaN, width = 0, frame = 0, rest = 0;
 
@@ -164,7 +165,7 @@ async function loaded(e) {
   if (made && made.k > k * 0.75) { stats.reused++; made.img = new WeakRef(img); url = made.url; } // (another tab may show it larger)
   else {
     const copy = await shrink(img, src, Math.max(1, Math.round(nw * k)), Math.max(1, Math.round(nh * k)));
-    if (copy) { stats.made++; url = keep(src, copy, k, img); } else stats.failed++;
+    if (copy) { stats.made++; url = keep(src, copy, k, img); } else if (img.isConnected) stats.failed++; // (else the list has moved on: no copy was needed)
   }
   // Loaded beforehand, the copy takes over within one frame.
   if (now && url) { const copy = new Image(); copy.src = url; await copy.decode().catch(() => {}); }

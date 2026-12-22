@@ -44,9 +44,14 @@ async function scrolling(browser,url,width){
  await page.mouse.wheel(0,80);await page.waitForTimeout(120);
  const before=await page.evaluate(()=>{
   window.reader=document.querySelector('[data-message-id="rich-49"]');window.readerTop=reader.getBoundingClientRect().top;
-  return{top:readerTop,rows:document.querySelectorAll('#timeline .msg').length,rich:[...document.querySelectorAll('#timeline .chat-rich-message')].map(el=>({visibility:getComputedStyle(el).contentVisibility,height:el.getBoundingClientRect().height}))};
+  return{top:readerTop,rows:document.querySelectorAll('#timeline .msg').length,rich:[...document.querySelectorAll('#timeline .chat-rich-message')].map(el=>{
+   // A row far from the window may be skipped (js/web-long-lists.js), at the height its own layout has.
+   const far=el.classList.contains('list-far'),visibility=getComputedStyle(el).contentVisibility,height=el.getBoundingClientRect().height;
+   if(far)el.classList.remove('list-far');const own=el.getBoundingClientRect().height;if(far)el.classList.add('list-far');
+   return{far,visibility,height,own};
+  })};
  });
- assert.ok(before.rich.length>=12);assert.ok(before.rich.every(row=>row.visibility==='visible'&&row.height>0),'rich cards use their own layout instead of skipped 80px placeholders: '+JSON.stringify(before.rich));
+ assert.ok(before.rich.length>=12);assert.ok(before.rich.every(row=>(row.far||row.visibility==='visible')&&row.height>0&&Math.abs(row.height-row.own)<.6),'rich cards use their own layout instead of skipped 80px placeholders: '+JSON.stringify(before.rich));
  // A slow response can arrive after the old 12-second prepend watch expired,
  // and after wheel input. It must preserve the NEW reader, not an old bookmark.
  // Also cover the active navigation/bookmark owner while media is still held.

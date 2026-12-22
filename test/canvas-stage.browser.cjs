@@ -74,11 +74,12 @@ async function open(context, url) {
 // Card boxes with the page at y (a slow runner was still finishing the earlier wheel scroll: move again until the
 // page stays at y). Every card first: the gallery adds a batch while its end is within 5000px of the screen, and
 // cards grow as their photos load, so how many there are at y depends on when the photos above loaded (a runner
-// once stopped a batch short at y without the canvas). At the bottom until the page stops growing, all of them.
+// once stopped a batch short at y without the canvas). At the bottom until every card is there and the page stops
+// growing (its height alone says too little: one frame of a slow runner can last longer than three of these looks).
 const boxesAt = async (page, y) => {
   for (let i = 0, still = 0, last = -1; i < 40 && still < 3; i++) {
-    const height = await page.evaluate(async () => {scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => setTimeout(r, 250)); return document.documentElement.scrollHeight;});
-    still = height === last ? still + 1 : 0;
+    const [height, all] = await page.evaluate(async () => {scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => setTimeout(r, 250)); return [document.documentElement.scrollHeight, state.infiniteRendered >= state.infiniteList.length];});
+    still = all && height === last ? still + 1 : 0;
     last = height;
   }
   for (let i = 0, still = 0; i < 30 && still < 2; i++) {

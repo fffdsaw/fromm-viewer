@@ -26,6 +26,11 @@ const chat=async(page,y)=>{await page.evaluate(()=>{const s=document.createEleme
 const at=()=>{const c=document.querySelector('.canvas-stage-view').getBoundingClientRect(),end=document.documentElement.scrollHeight-scrollY;
  return {off:Math.abs(document.querySelector('#timeline').getBoundingClientRect().top-document.querySelector('.canvas-stage-place').getBoundingClientRect().top),covers:c.top<=1&&c.bottom>=Math.min(innerHeight,end)-4};};
 
+// The page has stopped: no scrolling for a second and a few frames drawn since (a slow runner still scrolls on a second
+// after the last turn of the wheel, and one of its frames can last as long).
+const rested=page=>page.evaluate(()=>new Promise(done=>{let last=performance.now(),frames=0;const moved=()=>{last=performance.now();frames=0;};document.addEventListener('scroll',moved);
+ const look=()=>{if(++frames>4&&performance.now()-last>1000){document.removeEventListener('scroll',moved);done();}else requestAnimationFrame(look);};requestAnimationFrame(look);}));
+
 (async()=>{const server=await serve(process.env.SITE?path.resolve(process.env.SITE):undefined),browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
  const {page,context,errors}=await open(browser,server);
@@ -58,7 +63,7 @@ try{
  await page.mouse.move(600,500);for(let i=0;i<14;i++){await page.mouse.wheel(0,80);await page.waitForTimeout(60);}
  const draws=await page.evaluate(()=>{__change=false;return __draws.map((d,i)=>({...d,gap:i?Math.round(d.t-__draws[i-1].t):null}));});
  assert.ok(draws.length>=2&&draws.some(d=>d.scrolling)&&draws.every(d=>d.gap===null||!d.scrolling||d.moved||d.gap>=198),'small changes wait for each other while the page scrolls: '+JSON.stringify(draws.map(d=>[d.gap,d.moved,d.scrolling])));
- await page.waitForTimeout(900);
+ await rested(page);
  const held=await page.evaluate(async()=>{const c=document.querySelector('.canvas-stage-view'),paints=()=>FrommCanvasStage.report().paints,burst=()=>{const n=paints();for(let i=0;i<5;i++)c.onpaint();return paints()-n;};
   const scroll=()=>new Promise(r=>{document.addEventListener('scroll',r,{once:true});scrollBy(0,2);}),wait=ms=>new Promise(r=>setTimeout(r,ms)),out={rest:burst()};
   await wait(700);await scroll();out.scrolling=burst();const n=paints();await wait(900);out.after=paints()-n;

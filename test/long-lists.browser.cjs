@@ -81,6 +81,15 @@ try{
   const shown=await page.locator('.gallery-image').first().evaluate(i=>({w:i.naturalWidth,h:i.naturalHeight,box:i.getBoundingClientRect().width,full:i.dataset.fullSrc,from:i.dataset.smallOf}));
   assert.ok(shown.w<1200&&shown.w>=shown.box&&Math.abs(shown.w/shown.h-.75)<.01,`the copy is small, sharp and of the same shape (${JSON.stringify(shown)})`);
   assert.match(shown.full,/large\.jpg/);assert.match(shown.from,/large\.jpg/);
+  // A slow computer: after four seconds the original is shown, and the copy takes over when it comes.
+  await page.evaluate(()=>{const post=Worker.prototype.postMessage;window.quickAgain=()=>{Worker.prototype.postMessage=post;};Worker.prototype.postMessage=function(...a){setTimeout(()=>post.apply(this,a),6000);};});
+  await fill(page,'image',16,'large.jpg?slow&n');await goTo(page,0);
+  const kinds=()=>page.evaluate(()=>[...document.querySelectorAll('.gallery-image')].slice(0,15).reduce((n,i)=>{const seen=getComputedStyle(i).visibility==='visible';n[i.src.startsWith('blob:')?'copy':seen?'original':'waiting']++;return n;},{copy:0,original:0,waiting:0}));
+  await page.waitForFunction(()=>FrommLongLists.report().late>=6);
+  const slow=await kinds();assert.ok(slow.copy===0&&slow.original>=6,`the original is shown when a copy takes long (${JSON.stringify(slow)})`);
+  await page.waitForFunction(()=>[...document.querySelectorAll('.gallery-image')].every(i=>i.src.startsWith('blob:')&&i.complete&&i.closest('.thumb').classList.contains('media-ready')&&getComputedStyle(i).visibility==='visible'),null,{timeout:30000});
+  await page.evaluate(()=>quickAgain());await fill(page,'image',60,'large.jpg');await goTo(page,0);
+  await page.waitForFunction(()=>[...document.querySelectorAll('.gallery-image')].slice(0,8).every(i=>i.src.startsWith('blob:')&&i.complete));
   // The browser's own menu gets the original.
   const second=page.locator('.gallery-image').nth(1);await second.click({button:'right'});
   assert.match(await second.evaluate(i=>i.src),/large\.jpg/,'a right click puts the original back');

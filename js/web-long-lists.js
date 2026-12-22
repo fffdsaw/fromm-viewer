@@ -89,7 +89,7 @@ const WORKER = `onmessage = async ({ data: { id, src, w, h } }) => {
     postMessage({ id, copy: await canvas.convertToBlob(blob.type === 'image/png' ? { type: 'image/webp', quality: .92 } : { type: 'image/jpeg', quality: .92 }) });
   } catch { postMessage({ id }); }
 };`;
-const copies = new Map(), queue = [], stats = { made: 0, reused: 0, failed: 0 };
+const copies = new Map(), queue = [], answers = new Map(), stats = { made: 0, reused: 0, late: 0, failed: 0 };
 let workers = null, next = 1, moved = -1e9, step = -1e9;
 
 function crew() {
@@ -98,8 +98,8 @@ function crew() {
   try {
     const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
     for (let i = Math.min(3, Math.max(1, navigator.hardwareConcurrency >> 1)); i > 0; i--) {
-      const jobs = new Map(), worker = new Worker(url);
-      worker.onmessage = (e) => jobs.get(e.data.id)?.(e.data.copy);
+      const jobs = new Set(), worker = new Worker(url);
+      worker.onmessage = (e) => answers.get(e.data.id)?.(e.data.copy);
       workers.push({ worker, jobs });
     }
   } catch { /* no workers here: originals, as before */ }
@@ -114,14 +114,15 @@ function work() {
   for (const job of queue) job.away = away(job.img);
   queue.sort((a, b) => a.away - b.away);
   while (queue.length && free().jobs.size < AT_HAND) {
-    const { src, w, h, done } = queue.shift(), { worker, jobs } = free(), id = next++;
-    const end = (copy) => { if (!jobs.delete(id)) return; clearTimeout(clock); done(copy || null); work(); };
-    const clock = setTimeout(end, WAIT);
-    jobs.set(id, end);
+    const { src, w, h, done, late } = queue.shift(), { worker, jobs } = free(), id = next++;
+    // Nobody waits longer than this, but a copy that comes later is still used (the first ones, on a slow computer).
+    const clock = setTimeout(() => { stats.late++; jobs.delete(id); late(); work(); }, WAIT);
+    jobs.add(id);
+    answers.set(id, (copy) => { clearTimeout(clock); answers.delete(id); jobs.delete(id); done(copy || null); work(); });
     worker.postMessage({ id, src, w, h });
   }
 }
-const shrink = (img, src, w, h) => crew().length ? new Promise((done) => { queue.push({ img, src, w, h, done }); work(); }) : null;
+const shrink = (img, src, w, h, late) => crew().length ? new Promise((done) => { queue.push({ img, src, w, h, done, late }); work(); }) : null;
 function keep(src, copy, k, img) {
   const url = URL.createObjectURL(copy), old = copies.get(src);
   if (old && !old.img.deref()?.isConnected) URL.revokeObjectURL(old.url);
@@ -155,24 +156,28 @@ async function loaded(e) {
   if (!(k > 0 && k < 0.6)) return;
   // In view with the page at rest it shows at once, as before, and the copy takes its place later. Else it is not drawn
   // until the copy is there: drawing it once is what costs. (A card's photo fades in with its load event.)
-  const now = box.bottom > 0 && box.top < innerHeight && performance.now() - moved > 400;
+  let now = box.bottom > 0 && box.top < innerHeight && performance.now() - moved > 400;
   if (!now) {
     img.style.visibility = 'hidden';
     if (card) { e.stopImmediatePropagation(); shimmer(img, false); }
   }
+  const show = () => { // the original, as before
+    img.style.removeProperty('visibility');
+    shimmer(img, true);
+    if (card && !now && img.src === src) img.onload?.();
+    now = true;
+  };
   let url = '';
   const made = copies.get(src);
   if (made && made.k > k * 0.75) { stats.reused++; made.img = new WeakRef(img); url = made.url; } // (another tab may show it larger)
   else {
-    const copy = await shrink(img, src, Math.max(1, Math.round(nw * k)), Math.max(1, Math.round(nh * k)));
+    const copy = await shrink(img, src, Math.max(1, Math.round(nw * k)), Math.max(1, Math.round(nh * k)), () => { if (img.src === src) show(); });
     if (copy) { stats.made++; url = keep(src, copy, k, img); } else if (img.isConnected) stats.failed++; // (else the list has moved on: no copy was needed)
   }
   // Loaded beforehand, the copy takes over within one frame.
   if (now && url) { const copy = new Image(); copy.src = url; await copy.decode().catch(() => {}); }
-  if (!img.isConnected || img.src !== src || !url || img.dataset.photoWhole !== undefined) { // another picture by now, or no copy: as before
-    img.style.removeProperty('visibility');
-    shimmer(img, true);
-    if (card && !now && img.src === src) img.onload?.();
+  if (!img.isConnected || img.src !== src || !url || img.dataset.photoWhole !== undefined) { // another picture by now, or no copy
+    show();
     return;
   }
   img.dataset.smallOf = src;

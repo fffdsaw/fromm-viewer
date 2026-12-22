@@ -5,6 +5,7 @@
   - `engine.js`, `dom-snapshot.js`: 레지스트리 `/r/card.json`의 `engine.ts`, `dom-snapshot.ts`.
   - `runtime.js`, `draw.js`, `physics.js`, `tokens.js`: 레지스트리 `/r/switch.json`·`/r/slider.json`의 `controls/glass/*`.
   - `engine.js`에서 바꾼 곳 두 군데("Fromm:" 표시): 색수차를 켜면 휘어진 테두리에서도 빨강·파랑이 조금 다른 곳을 읽게 함(`radialSplit`), 주변 비춤(`reflection`)이 그림 크기·다시 찍는 간격·섞는 시간을 정할 수 있음(`scale`, `every`, `fade`). 값을 안 주면 원본과 같음.
+  - `engine.js`에 더한 것("Fromm:" 표시): `tune.sheen`(광택). 왼쪽 위에서 고르게 내려오는 옅은 흰빛만 얹고 테두리에는 아무것도 그리지 않음. 라이브러리 자체 빛(`light`)을 올리면 테두리에 흰 줄·주변 비춤·안쪽 그늘이 생겨 설정 > 광택에는 쓰지 않음.
   - 나머지 바꾼 곳은 모듈 주소에 `?v=` 꼬리표를 붙인 것, 그리고 `dom-snapshot.js`에서 `<video>`의 표지(poster)를 CORS 사본으로 그리는 것(재생 전이거나 화면을 못 그릴 때), CORS 사본을 400장까지 오래된 것부터 지우는 것(원본은 200장이 넘으면 전부 지움). 사이트는 PC에서 사진·영상을 crossorigin으로 불러와 사본 없이 바로 그려짐(index.html `mediaCorsAttr`). 또 crossorigin으로 불러진 사진·영상은 그릴 수 있는지 읽어 보는 검사(`isClean`, 큰 사진 전체를 메인 스레드에서 풀어냄)를 건너뛰고, 크게 줄여 그리는 큰 사진은 보이는 부분만 작게 만든 사본(`smallOf`: 사진 파일을 캐시에서 다시 읽어 `createImageBitmap`으로 메인 스레드 밖에서 줄임, 최대 96MB)으로 그림. 테스트·측정용으로 `smallCopies`(개수·메모리·끄기)를 내보냄.
 - 우리 연결 코드(React 없이):
   - `card-glass.js`: `glass-layer.tsx`·`glass-card.tsx`의 카드(clear, radial) 부분. 사이트의 `js/web-card-glass.js`가 PC 머리 막대(`.viewer-header`)에 붙임.

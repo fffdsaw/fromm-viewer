@@ -55,6 +55,12 @@ async function walk(browser,server,canvas){
   await seedCollection(page,mode,2);await page.waitForTimeout(200);
   assert.deepEqual(await inCanvas(page),where,mode+' list');
   const listed=await page.evaluate(()=>{scrollTo(0,300);return {y:Math.round(scrollY),card:Math.round(document.querySelector('.replay-card').getBoundingClientRect().top)};});
+  // The list's toolbar sticks to the window under the header (this list's canvas stays pinned to the window for it).
+  out[mode+'Tools']=await page.evaluate(()=>{const e=document.querySelector('.replay-toolbar'),r=e?.getBoundingClientRect();return r?[getComputedStyle(e).position,Math.round(r.top),Math.round(r.height)]:null;});
+  // Watchers with a small margin (the list's thumbnails and its next page) hear of an item below the window, no sooner.
+  out[mode+'Ahead']=await page.evaluate(async()=>{const e=document.createElement('div');e.style.height='1px';document.querySelector('#timeline').append(e);const seen=async by=>{scrollTo(0,scrollY+e.getBoundingClientRect().top-innerHeight-by);await new Promise(r=>setTimeout(r,100));
+   const room=Math.round(e.getBoundingClientRect().top-innerHeight);return [room,await new Promise(r=>{const io=new IntersectionObserver(([x])=>{io.disconnect();r(x.isIntersecting);},{rootMargin:'0px 0px 240px 0px'});io.observe(e);})];};const got=[await seen(100),await seen(300)];e.remove();scrollTo(0,300);await new Promise(r=>setTimeout(r,100));return got;});
+  assert.deepEqual(out[mode+'Ahead'],[[100,true],[300,false]],mode+' list: a watcher with a margin');
   await page.evaluate(open);
   assert.deepEqual(await inCanvas(page),OUT,mode+' player is drawn by the page itself');
   await page.waitForTimeout(300);out[mode]=await boxes(page,...player);

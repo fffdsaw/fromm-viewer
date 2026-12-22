@@ -15,10 +15,10 @@
  * CSS body was tried in PR #211 and taken back: its white tint hazed the glass over dark media.)
  * Play/download buttons on cards keep their fixed glass: there can be dozens of them.
  * The settings sliders tune all of it (see `look`); 색수차 only where a fringe is drawn. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl8-20261222';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl8-20261222';
-import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl8-20261222';
-import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl8-20261222';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl9-20261222';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl9-20261222';
+import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl9-20261222';
+import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl9-20261222';
 
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const DROP='#scrollTopBtn,#conversationNew,.glass-preview-lens';
@@ -40,22 +40,25 @@ export function webglReady(){return !failed&&glassPC.matches&&webglGlassAllowed(
 // its far end leaves readable glass (user report, 2026-12-11: 굴절 80, 두께 60, 색수차 100%, 밝기 60%
 // had turned panels grey and the sidebar lens unreadable): 굴절 and 두께 reach 1.5x their default bend
 // at the top, 색수차 doubles the fringe, 밝기 moves a panel's tint by at most 0.15 and frosts a lens by
-// at most 0.15.
+// at most 0.15. 광택 is an even soft light from the upper left (`sheen`), at most 16% white: turned up as the
+// library's own light it drew white lines, a mirrored band and an inner shade along the rim (user choice, 2026-12-22).
 const scale=(v,def,max,low)=>v<=def?low+(1-low)*v/def:1+.5*(v-def)/(max-def);
+/** Settings > 광택 (0-60) as the engine's sheen: also for the header's glass on the list canvas (web-canvas-stage.js). */
+export const sheenOf=specular=>.16*Math.max(0,Math.min(1,specular/60));
 function look(kind){
  const p=glassPreferences.value,bend=scale(p.refraction,34,80,.3),thick=scale(p.thickness,28,60,.15),sat=p.saturation/100;
- const fringe=1+p.chromatic/100,bright=Math.max(-1,Math.min(1,(p.opacity-28)/32)),shine=p.specular;
+ const fringe=1+p.chromatic/100,bright=Math.max(-1,Math.min(1,(p.opacity-28)/32)),sheen=sheenOf(p.specular);
  if(kind==='panel'||kind==='sheet'||kind==='menu'){
   const sheet=kind==='sheet',menu=kind==='menu';
   return {
    ...(menu?{dark:MENU_DARK}:{}),
    still:true,tint:(sheet?.86:.6)+.15*bright*(sheet&&bright>0?.6:1),blur:(sheet?14:2.5)+p.blur*1.5,
-   optics:{...CARD_OPTICS,bendMode:sheet?'radial':'edge',refraction:(sheet?1:1.2)*bend,bevel:menu?thick*.4:thick,dispersion:sheet?0:.6*fringe,saturation:1.5*sat,light:shine/30},
+   optics:{...CARD_OPTICS,bendMode:sheet?'radial':'edge',refraction:(sheet?1:1.2)*bend,bevel:menu?thick*.4:thick,dispersion:sheet?0:.6*fringe,saturation:1.5*sat,light:0,sheen},
   };
  }
  return {
   refract:37*bend,bevel:thick,magnify:.12,dispersion:kind==='plain'?0:.35*fringe,shadow:kind==='plain'?.05:.06,
-  frost:Math.max(0,Math.min(.15,bright*.2)),saturation:sat,light:1+shine/40,blurCenter:.35+p.blur*.5,blurEdge:2.2+p.blur,
+  frost:Math.max(0,Math.min(.15,bright*.2)),saturation:sat,light:1,sheen,blurCenter:.35+p.blur*.5,blurEdge:2.2+p.blur,
  };
 }
 

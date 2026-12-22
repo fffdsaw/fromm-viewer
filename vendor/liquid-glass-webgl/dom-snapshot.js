@@ -857,7 +857,8 @@ function drawDom(ctx, root, options) {
       return;
     }
     if (element instanceof HTMLCanvasElement) {
-      if (element.width && element.height && isClean(element)) ctx.drawImage(element, box.x, box.y, box.w, box.h);
+      // Fromm: the list's canvas (js/web-canvas-stage.js), moved on and not redrawn yet, holds its old stretch of the page.
+      if (element.width && element.height && isClean(element)) ctx.drawImage(element, box.x, box.y + (element.pictureOff || 0), box.w, box.h);
       return;
     }
     if (element instanceof HTMLImageElement) {

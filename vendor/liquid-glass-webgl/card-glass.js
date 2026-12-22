@@ -2,8 +2,8 @@
 // radial rim bend, no swell, no droplets, no pull). Ported from glass-layer.tsx / glass-card.tsx
 // of github.com/bilalgursen/liquid-glass (MIT); the engine and dom-snapshot carry small
 // changes of ours, marked "Fromm:".
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl8-20261222';
-import { drawDom, drawAround } from './dom-snapshot.js?v=webgl8-20261222';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl9-20261222';
+import { drawDom, drawAround } from './dom-snapshot.js?v=webgl9-20261222';
 
 export const CARD_OPTICS = {
   bendMode: 'radial', borderColor: '#000000', borderAlpha: 0, borderWidth: 0.95, outlineColor: '#000000', outlineAlpha: 0, outlineWidth: 0.1,
@@ -69,7 +69,7 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
         shadowSoftness: 34 * 0.6 * Math.max(0.05, o.shadowSoftness ?? 1),
         shadowOffset: 22 * 0.5 * Math.max(0, o.shadowOffset ?? 1),
         shadowFlush: o.shadowFlush, strength,
-        tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge },
+        tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge, sheen: o.sheen },
         color, border: border || undefined, borderAlpha, borderWidth: o.borderWidth,
         outline: outline ? { ...outline, width: Math.max(0, o.outlineWidth ?? 1) } : undefined,
         surface, edgeClear: 0.2, cursorLight: o.cursorLight ?? true, pointerLight: true,

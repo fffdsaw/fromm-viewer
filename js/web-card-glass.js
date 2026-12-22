@@ -3,9 +3,9 @@
  * tint of 85%, two soft shadows (the library's own values). Without WebGL2, with glass turned off,
  * reduced transparency or forced colours, the CSS frost of the header stays. While a canvas draws the lists
  * (web-canvas-stage.js) the header's glass is drawn from that canvas there, and this one steps aside. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl8-20261222';
-import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl8-20261222';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl8-20261222';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl9-20261222';
+import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl9-20261222';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl9-20261222';
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 let card=null,host=null,failed=false,started=false;
 function wanted(){
@@ -30,4 +30,7 @@ new MutationObserver(sync).observe(document.documentElement,{attributes:true,att
 const start=()=>{if(started)return;started=true;sync();};
 const idle=()=>typeof requestIdleCallback==='function'?requestIdleCallback(start,{timeout:2000}):setTimeout(start,300);
 if(document.readyState==='complete')idle();else addEventListener('load',idle,{once:true});
-window.FrommCardGlass={get card(){return card;}};
+// `sync`: the list canvas calls it as it comes on, before it puts its own glass on the header. Left to the watcher above,
+// this glass went a moment later and took the header's marks with it: the CSS frost came back over the new glass
+// (user report 2026-12-22: a dim header with a clear refresh button on it).
+window.FrommCardGlass={get card(){return card;},sync};

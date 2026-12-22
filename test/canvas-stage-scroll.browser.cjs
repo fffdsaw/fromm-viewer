@@ -1,0 +1,80 @@
+'use strict';
+// PC, the list drawn by the canvas (js/web-canvas-stage.js): how it moves with the page, and the header's glass on it.
+// Synthetic messages and photos only.
+//   node test/canvas-stage-scroll.browser.cjs        SITE=<folder> checks another copy of the site
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
+const {serve,seed}=require('./helpers/phase3-fixture.cjs');
+const photo=i=>`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="hsl(${i*53%360} 70% 70%)"/><circle cx="600" cy="300" r="120" fill="#fff"/></svg>`;
+async function open(browser,server){
+ const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,serviceWorkers:'block'});
+ await context.addInitScript(()=>localStorage.setItem('fromm.webglGlass.v1','on'));
+ const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/*',route=>{let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
+  if(u.hostname==='fixture.test')return route.fulfill({contentType:'image/svg+xml',headers:{'access-control-allow-origin':'*'},body:photo(+u.searchParams.get('i')||0)});
+  if(u.hostname.endsWith('frommyarti.com'))return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:{messages:[],posts:[],isLast:true,channels:[]}})});
+  return u.origin===new URL(server.url).origin?route.continue():route.abort();});
+ await page.goto(server.url);await seed(page);
+ return {page,context,errors};
+}
+// The conversation, every row laid out (rows far away otherwise count as 80px until they come near), the page at y.
+const chat=async(page,y)=>{await page.evaluate(()=>{const s=document.createElement('style');s.textContent='.msg{content-visibility:visible!important}';document.head.append(s);
+  const t0=1791534600000,m=Array.from({length:300},(_,i)=>({messageId:'c'+i,userType:i%5?'star':'fan',type:'text',content:'합성 대화 '+i,createdAt:t0+i*60000}));
+  state.messages=m;state.chatMessages=m;state.chatHistoryComplete=true;state.chatAutoTopPending=false;state.filter='all';renderChatWindow(filteredMessages(),290);});
+ await page.waitForFunction(()=>document.querySelectorAll('#timeline .msg').length>=290,null,{timeout:15000});
+ await page.waitForTimeout(800);await page.evaluate(y=>{FrommViewState?.cancel?.();scrollTo(0,y);},y);await page.waitForTimeout(800);};
+// The list's place against its empty box on the page, and whether the canvas covers the window.
+const at=()=>{const c=document.querySelector('.canvas-stage-view').getBoundingClientRect(),end=document.documentElement.scrollHeight-scrollY;
+ return {off:Math.abs(document.querySelector('#timeline').getBoundingClientRect().top-document.querySelector('.canvas-stage-place').getBoundingClientRect().top),covers:c.top<=1&&c.bottom>=Math.min(innerHeight,end)-4};};
+
+(async()=>{const server=await serve(process.env.SITE?path.resolve(process.env.SITE):undefined),browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
+try{
+ const {page,context,errors}=await open(browser,server);
+ if(!await page.evaluate(()=>window.FrommCanvasStage?.supported)){console.log(`canvas-stage-scroll: HTML-in-Canvas unsupported in ${browser.version()}, nothing to check`);return;}
+ await page.waitForFunction(()=>FrommCanvasStage.on);await chat(page,4000);
+ // 1. The browser moves the page by itself on the wheel. Over a box that has been scrolled (the list's box followed the
+ // page so) it first asks the page's own code which box the wheel is for: the page stood still until that code had
+ // time, and every scroll felt stiff (user report 2026-12-22).
+ const cdp=await browser.newBrowserCDPSession(),events=[];cdp.on('Tracing.dataCollected',e=>events.push(...e.value));
+ await cdp.send('Tracing.start',{transferMode:'ReportEvents',traceConfig:{includedCategories:['cc','input']}});
+ await page.mouse.move(600,500);const from=await page.evaluate(()=>scrollY);
+ await page.mouse.wheel(0,240);await page.waitForFunction(y=>Math.abs(scrollY-y-240)<2,from,{timeout:10000});
+ const over=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));await cdp.send('Tracing.end');await over;
+ const seen=name=>events.filter(e=>e.name===name).length;
+ assert.ok(seen('InputHandlerProxy::HandleGestureScrollBegin')>=1,'the wheel reached the browser\'s own scrolling');
+ assert.equal(seen('WidgetInputHandlerManager::FindScrollTargetOnMainThread'),0,'the wheel over the list does not wait for page code');
+ // 2. The canvas lies on the page, taller than the window: down and up again in small steps it goes to its next stretch
+ // about every third of a window, not with every step, and at every step it covers the window with the list in place.
+ const steps=await page.evaluate(async at=>{const look=eval(at),c=document.querySelector('.canvas-stage-view'),out={steps:0,moves:0,off:0,open:0};let last=c.style.top;
+  for(const by of [40,-40])for(let i=0;i<50;i++){scrollBy(0,by);await new Promise(requestAnimationFrame);const now=look();out.steps++;if(c.style.top!==last){out.moves++;last=c.style.top;}out.off=Math.max(out.off,now.off);if(!now.covers)out.open++;}
+  return out;},`(${at})`);
+ assert.ok(steps.moves>=2&&steps.moves<=18&&steps.off<1&&steps.open===0,'the canvas moves on in stretches: '+JSON.stringify(steps));
+ // 3. At the page's start and end, after a jump, and in a window of another size.
+ for(const [name,go] of [['end',()=>scrollTo(0,document.documentElement.scrollHeight)],['start',()=>scrollTo(0,0)],['jump',()=>document.querySelector('.msg[data-message-id="c150"]').scrollIntoView({block:'center'})]]){
+  const now=await page.evaluate(([go,at])=>{const height=document.documentElement.scrollHeight;eval(go)();return {...eval(at)(),grew:document.documentElement.scrollHeight-height};},[`(${go})`,`(${at})`]);
+  assert.ok(now.off<1&&now.covers&&now.grew===0,name+': '+JSON.stringify(now));await page.waitForTimeout(150);}
+ await page.setViewportSize({width:1200,height:620});await page.waitForTimeout(500);
+ const small=await page.evaluate(`(${at})()`);assert.ok(small.off<1&&small.covers,'a smaller window: '+JSON.stringify(small));
+ await page.setViewportSize({width:1440,height:900});await page.waitForTimeout(500);
+
+ // 4. The refresh button on the header shows the header's glass under it: with a new blur or tint it takes a new picture
+ // at once, not only at the next scroll (user report 2026-12-22: the button stayed clear on a frosted header).
+ await page.evaluate(()=>{const t0=1791534600000;state.messages=Array.from({length:40},(_,i)=>({messageId:'b'+i,type:'image',userType:'star',content:`https://fixture.test/p.jpg?i=${i}`,createdAt:t0-i*60000}));state.chatMessages=state.messages;state.filter='media';render();for(const b of document.querySelectorAll('.viewer-header button'))b.disabled=false;});
+ await page.waitForTimeout(1500);await page.evaluate(()=>{FrommThemes.set('classic');scrollTo(0,560);});await page.waitForTimeout(1200);await page.mouse.move(600,700);
+ const box=await page.locator('#scanBtn').boundingBox(),clip={x:Math.round(box.x)+4,y:Math.round(box.y)+4,width:Math.round(box.width)-8,height:Math.round(box.height)-8};
+ const shot=async()=>(await page.screenshot({clip})).toString('base64');
+ const differ=(a,b)=>page.evaluate(async list=>{const px=async s=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const c=new OffscreenCanvas(i.width,i.height).getContext('2d');c.drawImage(i,0,0);return c.getImageData(0,0,i.width,i.height).data;};
+  const [a,b]=await Promise.all(list.map(px));let most=0;for(let i=0;i<a.length;i++)most=Math.max(most,Math.abs(a[i]-b[i]));return most;},[a,b]);
+ // As it is against the same button made to take a new picture.
+ const stale=async()=>{let most=255;for(let i=0;i<8&&most>4;i++){await page.waitForTimeout(400);const now=await shot();await page.evaluate(()=>document.body.dispatchEvent(new Event('transitionend',{bubbles:true})));await page.waitForTimeout(500);most=await differ(now,await shot());if(most>4)return most;}return most;};
+ for(const [name,value] of [['blur',{blur:14}],['tint',{opacity:60}],['back',{blur:0,opacity:28}]]){
+  await page.evaluate(v=>FrommGlassSettings.set(v,{immediate:true}),value);await page.waitForTimeout(900);
+  const most=await stale();assert.ok(most<=4,`the refresh button follows the header's glass (${name}): ${most}`);}
+ // 5. The glass switched off and on (a player page opened and left does the same): the header keeps its marks, so the CSS
+ // frost of the bar without WebGL glass stays off it (the card glass before it stopped a moment later and took them away).
+ const marks=()=>page.evaluate(()=>{const h=document.querySelector('.viewer-header'),s=getComputedStyle(h,'::after');return {host:h.dataset.glassHost,ready:h.dataset.glassReady,canvases:h.querySelectorAll(':scope > canvas[data-glass-canvas]').length,frost:s.content!=='none'&&s.display!=='none'&&s.backdropFilter!=='none'&&s.visibility!=='hidden'};});
+ const before=await marks();assert.deepEqual(before,{host:'',ready:'',canvases:1,frost:false},'the canvas glass on the header');
+ for(const enabled of [false,true]){await page.evaluate(enabled=>FrommGlassSettings.set({enabled},{immediate:true}),enabled);await page.waitForFunction(on=>FrommCanvasStage.on===on,enabled);await page.waitForTimeout(1000);}
+ assert.deepEqual(await marks(),before,'glass off and on');
+ assert.deepEqual(errors,[]);await context.close();
+ console.log(`canvas-stage-scroll ok in ${browser.version()}: ${JSON.stringify(steps)}`);
+}finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

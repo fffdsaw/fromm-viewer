@@ -3,11 +3,11 @@
 // are Switch.tsx and RangeSlider.tsx's, line for line. What changed: the page's own <input>/<button>
 // keeps behaviour (role, keyboard, form value), so a click toggles and the range input drags; the
 // track takes the page's colours instead of the kit's blue (the `color` prop the kit offers).
-import { drawTrack, scaleOptics } from './draw.js?v=webgl8-20261222';
-import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './physics.js?v=webgl8-20261222';
+import { drawTrack, scaleOptics } from './draw.js?v=webgl9-20261222';
+import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './physics.js?v=webgl9-20261222';
 
 let runtimePromise = null;
-const runtime = () => (runtimePromise ??= import('./runtime.js?v=webgl8-20261222').then(({ getGlassRuntime }) => getGlassRuntime()));
+const runtime = () => (runtimePromise ??= import('./runtime.js?v=webgl9-20261222').then(({ getGlassRuntime }) => getGlassRuntime()));
 
 /** Registers a canvas with the shared renderer; the spec is read fresh every frame. */
 function glassCanvas(canvas, spec) {
@@ -94,7 +94,6 @@ const R_LINE = 16;
 const R_REST = { w: 101.3, h: 64 };
 const R_LENS = { w: 152, h: 96 };
 const R_PRESS_SCALE = R_LENS.h / 120;
-const R_PRESS_LEAD = 22;
 const R_MARGIN = { x: 80, top: 80, bottom: 220 };
 
 /**
@@ -117,9 +116,11 @@ export function mountGlassRange(canvas, area, { fraction = 0, trackHeight = 12, 
   const length = () => Math.max(areaW / unit, 1);
   const glassCenter = () => {
     const lens = pressedLens(sim.press.x, R_REST, R_LENS, restFrost, optics);
-    const pc = saturate(sim.press.x);
-    const inset = lens.hx * (1 - 0.44 * pc);
-    return { lens, x: Math.min(length() - inset, Math.max(inset, sim.value.x * length() - R_PRESS_LEAD * pc)) };
+    // Fromm: from the least value to the most the knob goes from one end to the other, where the page's own range
+    // input has its thumb (settings-panel.css: as wide as this knob). The kit holds the knob at the end for the
+    // first and last tenth of the values: pushed all the way it still read 4% (user report 2026-12-22).
+    const inset = R_REST.w / 2;
+    return { lens, x: inset + sim.value.x * (length() - 2 * inset) };
   };
   const view = glassCanvas(canvas, () => ({
     width: areaW + R_MARGIN.x * 2 * unit, height: (R_MARGIN.top + R_MARGIN.bottom) * unit, unit, cursorLight: true,

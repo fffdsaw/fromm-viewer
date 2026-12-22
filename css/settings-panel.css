@@ -152,8 +152,8 @@
  #glassSettingsDialog .glass-range[data-glass-ready]:has(input:not(:disabled)) .glass-range-art{visibility:visible}
  #glassSettingsDialog .glass-range[data-glass-ready]:has(input:not(:disabled))::before,
  #glassSettingsDialog .glass-range[data-glass-ready]:has(input:not(:disabled))::after{visibility:hidden}
- #glassSettingsDialog .glass-range[data-glass-ready] input:not(:disabled)::-webkit-slider-thumb{opacity:0}
- #glassSettingsDialog .glass-range[data-glass-ready] input:not(:disabled)::-moz-range-thumb{opacity:0}
+ #glassSettingsDialog .glass-range[data-glass-ready] input:not(:disabled)::-webkit-slider-thumb{width:38px;opacity:0}
+ #glassSettingsDialog .glass-range[data-glass-ready] input:not(:disabled)::-moz-range-thumb{width:38px;opacity:0}
 }
 
 @media(forced-colors:active){

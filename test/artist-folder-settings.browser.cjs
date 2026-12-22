@@ -144,12 +144,26 @@ try{
   window.__knobProbe={settled:face?.settled(),state:face?.state(),value:input.value};
   if(!face?.settled()||face.state().press!==0)return false;
   const rect=canvas.getBoundingClientRect(),track=input.parentElement.getBoundingClientRect();
-  // The resting knob (101.3 units wide, Apple's 38 px at this scale) stays inside the track: its centre is kept 50.65 units from either end.
-  const unit=rect.height/300,inset=50.65*unit,x=track.left-rect.left+Math.min(track.width-inset,Math.max(inset,track.width*face.state().value)),y=track.top+track.height/2-rect.top;
+  // The resting knob (101.3 units wide, Apple's 38 px at this scale) stays inside the track: its centre goes from 50.65 units from one end to as far from the other.
+  const unit=rect.height/300,inset=50.65*unit,x=track.left-rect.left+inset+face.state().value*(track.width-2*inset),y=track.top+track.height/2-rect.top;
   const d=canvas.getContext('2d').getImageData(Math.floor(x*canvas.width/rect.width),Math.floor(y*canvas.height/rect.height),1,1).data;
   window.__knobProbe.pixel=[...d];window.__knobProbe.at=[x,y,rect.width,rect.height,track.width,track.height];return d[0]>=235&&d[1]>=235&&d[2]>=235&&d[3]===255;
  // (Software WebGL here draws every glass in the open dialog slowly; a GPU settles at once.)
  },null,{timeout:15000}).catch(async error=>{console.error('released knob probe',JSON.stringify(await page.evaluate(()=>window.__knobProbe)));await page.waitForTimeout(500);console.error('half a second later',JSON.stringify(await page.evaluate(()=>document.querySelector('#glass-refraction + canvas').glassFace?.state())),'page errors',JSON.stringify(errors));throw error;});
+ // Every value has its own place for the knob, right to the ends (the first and last tenth of the values all drew it at the
+ // end: pushed all the way it still read 4%, user report 2026-12-22), and the page's own thumb lies under it: pressed at
+ // the knob's place for the least and the most value, the slider reads just that.
+ const knob=part=>page.waitForFunction(part=>{const input=document.querySelector('#glass-refraction'),canvas=input.nextElementSibling,face=canvas.glassFace,span=input.max-input.min;
+  if(window.__knobPart!==part){window.__knobPart=part;input.value=+input.min+part*span;input.dispatchEvent(new Event('input',{bubbles:true}));return false;}
+  const value=(input.value-input.min)/span;if(!face?.settled()||Math.abs(face.state().value-value)>.002)return false;
+  const rect=canvas.getBoundingClientRect(),track=input.parentElement.getBoundingClientRect(),k=canvas.width/rect.width,y=Math.floor((track.top+track.height/2-rect.top)*k),row=canvas.getContext('2d').getImageData(0,y,canvas.width,1).data;
+  let best=[0,0],from=-1;for(let x=0;x<=canvas.width;x++){const white=x<canvas.width&&row[x*4]>=250&&row[x*4+1]>=250&&row[x*4+2]>=250&&row[x*4+3]===255;if(white&&from<0)from=x;if(!white&&from>=0){if(x-from>best[1]-best[0])best=[from,x];from=-1;}}
+  return best[1]>best[0]&&{value,centre:(best[0]+best[1])/2/k+rect.left-track.left,width:(best[1]-best[0])/k,track:track.width};},part,{timeout:15000}).then(handle=>handle.jsonValue());
+ for(const part of [0,.04,.08,.5,.94,1]){const seen=await knob(part);
+  assert.ok(Math.abs(seen.centre-(19+seen.value*(seen.track-38)))<1.5,'the knob has its own place for the value: '+JSON.stringify(seen));}
+ const rail=await slider.locator('..').boundingBox();
+ for(const [x,end] of [[rail.x+19,'min'],[rail.x+rail.width-19,'max']]){await page.mouse.move(rail.x+rail.width/2,rail.y+rail.height/2);await page.mouse.down();await page.mouse.move(x,rail.y+rail.height/2,{steps:4});await page.mouse.up();
+  assert.equal(await slider.inputValue(),await slider.getAttribute(end),'the knob pushed to the end reads '+end);}
  await page.emulateMedia({reducedMotion:'reduce'});
  await slider.press('Home');assert.equal(await slider.inputValue(),'0');
  assert.equal(await slider.locator('..').locator('.glass-range-art').evaluate(e=>getComputedStyle(e).display),'none','reduced motion keeps the native thumb');

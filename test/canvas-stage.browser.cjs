@@ -39,16 +39,25 @@ async function open(context, url) {
     P.drawImage = function (src, ...rest) {
       const ours = src instanceof HTMLCanvasElement && src.classList.contains('canvas-stage-view') && /lens-glass\.js/.test(stack());
       if (window.__dropLogOn && ours) log.push({type: 'take', at: performance.now()});
-      // dropFollows(): the scroll-to-top drop's picture of the page (the canvas drawn at minus the drop's corner).
+      // dropFollows(): the scroll-to-top drop's picture of the page (the canvas drawn at its place from the drop's corner).
       if (ours && rest.length === 4) {
-        const r = document.querySelector('#scrollTopBtn')?.getBoundingClientRect();
-        if (r && Math.abs(rest[0] + r.left) < 3 && Math.abs(rest[1] + r.top) < 3) window.__dropPicture = this.canvas;
+        const r = document.querySelector('#scrollTopBtn')?.getBoundingClientRect(), sr = src.getBoundingClientRect();
+        if (r && Math.abs(rest[0] + r.left - sr.left) < 3 && Math.abs(rest[1] + r.top - sr.top - (src.pictureOff || 0)) < 3) window.__dropPicture = this.canvas;
       }
       return draw.call(this, src, ...rest);
     };
     P.getImageData = function (...args) {
       if (window.__dropLogOn) { const s = stack(); if (/lens-glass\.js/.test(s)) log.push({type: 'read', at: performance.now(), inFrame: /engine\.js/.test(s)}); }
       return read.apply(this, args);
+    };
+  });
+  // __stageAt(): how far the list drawn in the canvas is from its place on the page, and whether the canvas covers the
+  // window (up to the page's end).
+  await page.addInitScript(() => {
+    window.__stageAt = () => {
+      const c = document.querySelector('.canvas-stage-view').getBoundingClientRect(), end = document.documentElement.scrollHeight - scrollY;
+      return {off: Math.abs(document.querySelector('#timeline').getBoundingClientRect().top - document.querySelector('.canvas-stage-place').getBoundingClientRect().top),
+        covers: c.top <= 1 && c.bottom >= Math.min(innerHeight, end) - 4, tall: c.height / innerHeight};
     };
   });
   await page.route('https://big.test/**', route => route.fulfill({contentType:'image/svg+xml', headers:{'access-control-allow-origin':'*'}, body:photo(+new URL(route.request().url()).searchParams.get('i'))}));
@@ -357,15 +366,16 @@ const dropTrip = async (page, canvas) => {
     assert.deepEqual(rows, ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'], 'header rows stay clear over the glass in the dark theme');
     // The page-coloured inner corners under the opaque header would stay put while the list moves under the glass.
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.pc-media-row:not([hidden])'), '::after').display), 'none', 'no fixed corner pieces under the glass header');
-    // The page itself scrolls (wheel over the list); the list in the canvas follows, the canvas and the header
-    // glass are redrawn.
+    // The page itself scrolls (wheel over the list); the list in the canvas stays at its place on the page, and the
+    // header glass is redrawn. The canvas is taller than the window and moves with the page: it is redrawn only when it
+    // goes to its next stretch.
     await page.evaluate(() => FrommCanvasStage.reset());
     await page.mouse.move(700, 600);
     for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(60); }
     await page.waitForTimeout(400);
-    const after = await page.evaluate(() => ({y:scrollY, top:document.querySelector('.canvas-stage-scroll').scrollTop, report:FrommCanvasStage.report()}));
-    assert.ok(after.y > 600 && Math.abs(after.top - after.y) < 1, `page scrolled and the list followed: ${after.y} / ${after.top}`);
-    assert.ok(after.report.paints >= 3 && after.report.headerPictures >= 3, `canvas and header redrawn: ${JSON.stringify(after.report)}`);
+    const after = await page.evaluate(() => ({y:scrollY, ...__stageAt(), report:FrommCanvasStage.report()}));
+    assert.ok(after.y > 600 && after.off < 1 && after.covers && after.tall > 1.4, `page scrolled and the list followed: ${JSON.stringify({...after, report:0})}`);
+    assert.ok(after.report.paints >= 1 && after.report.headerPictures >= 3, `canvas and header redrawn: ${JSON.stringify(after.report)}`);
     // With the canvas on, the drop's picture holds the list's canvas and reading it back with getImageData waits for the
     // graphics card to draw the list (Windows: up to ~30ms a read). It is read without the page waiting instead
     // (FrommCanvasTone: a snapshot read by a worker): no getImageData on the page, the bytes arrive while the page still
@@ -551,7 +561,7 @@ const dropTrip = async (page, canvas) => {
     const dropOn = await dropGlass(page);
     // The scroll-to-top button moves the page (and so the list) back to the top.
     await page.evaluate(() => document.querySelector('#scrollTopBtn').click());
-    await page.waitForFunction(() => scrollY < 1 && document.querySelector('.canvas-stage-scroll').scrollTop < 1, null, {timeout:5000});
+    await page.waitForFunction(() => scrollY < 1 && __stageAt().off < 1 && __stageAt().covers, null, {timeout:5000});
     // Other tabs stay in the canvas: photos only, then the conversation.
     await page.evaluate(() => {state.filter = 'image'; render();});
     await page.waitForTimeout(300);
@@ -582,7 +592,7 @@ const dropTrip = async (page, canvas) => {
       const y0 = scrollY;
       el.scrollIntoView({block:'center'});
       const r = el.getBoundingClientRect();
-      return {moved: Math.abs(scrollY - y0) > 100, follows: Math.abs(document.querySelector('.canvas-stage-scroll').scrollTop - scrollY) < 1, centre: Math.round(r.top + r.height / 2)};
+      return {moved: Math.abs(scrollY - y0) > 100, follows: __stageAt().off < 1 && __stageAt().covers, centre: Math.round(r.top + r.height / 2)};
     });
     assert.ok(jump.moved && jump.follows && Math.abs(jump.centre - 450) < 60, `jump into view: ${JSON.stringify(jump)}`);
     assert.deepEqual(errors, []);

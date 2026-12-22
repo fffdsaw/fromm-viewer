@@ -1,11 +1,18 @@
 /* PC: the lists drawn through HTML-in-Canvas (Chrome 157+, <canvas content="drawable">).
  *
  * The list (#timeline: chat, media, photos, videos, voice, votes and the rest) moves into a box inside a
- * window-sized canvas that the browser paints itself (drawElementImage; clicks, selection and video controls
- * stay where they are drawn). Its old place keeps an empty box of the same size, so the page scrolls as before
- * (scroll position, older messages, jumps, the scroll-to-top button) and the box inside the canvas follows the
- * page scroll. The header's WebGL glass (vendor/liquid-glass-webgl, card glass values) takes its picture from that
- * canvas instead of redrawing the page in JavaScript, and follows Settings > 유리 효과 (the switch and the sliders);
+ * canvas that the browser paints itself (drawElementImage; clicks, selection and video controls stay where they
+ * are drawn). Its old place keeps an empty box of the same size, so the page scrolls as before (scroll position,
+ * older messages, jumps, the scroll-to-top button).
+ *
+ * The canvas lies on the page, up to two and a half windows tall, and shows that stretch of it: the browser moves it
+ * with the page by itself, as it moves any page, without waiting for a script. Only when the window comes near its
+ * end does it go to the next stretch and is redrawn (user report 2026-12-22: pinned to the window and redrawn for
+ * every step, scrolling felt stiff). The Replay and channel video lists stay pinned: their toolbar sticks to the
+ * window inside the list, so there every step needs a redraw anyway.
+ *
+ * The header's WebGL glass (vendor/liquid-glass-webgl, card glass values) takes its picture from that canvas instead
+ * of redrawing the page in JavaScript, and follows Settings > 유리 효과 (the switch and the sliders);
  * web-card-glass.js steps aside meanwhile. The other glass (buttons, menus, panels) keeps drawing itself and reads
  * the list from the canvas. Pictures and videos in the list load with CORS, because the browser leaves cross-origin
  * pictures without it out of the canvas.
@@ -29,10 +36,10 @@
  * layout and paint, pixel reads back from the graphics card, the drops' reads (tone*), what the slow frames spent
  * their time on, and a log of each frame over 20ms: report().slow). Counted only once the canvas has been on.
  */
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl8-20261222';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl9-20261222';
 // WebGL glass only on a graphics card (software WebGL takes 100ms+ a frame), or when `fromm.webglGlass.v1` says
 // 'on' (tests) / 'off'.
-import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl8-20261222';
+import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl9-20261222';
 
 const probe = document.createElement('canvas');
 probe.setAttribute('content', 'drawable');
@@ -132,9 +139,14 @@ function countCalls() {
 const MOVING = '.thumb,.infinite-sentinel,.video-loading-ring,.chat-audio-waveform,.live-badge';
 const style = document.createElement('style');
 style.textContent = `
-/* The canvas stays put; the box inside it does not scroll by hand (the page does) and follows the page. */
-.canvas-stage-view{position:fixed;top:0;z-index:0;display:block;margin:0;padding:0;border:0}
-.canvas-stage-scroll{display:block;box-sizing:border-box;overflow:hidden;overflow-anchor:none}
+/* The canvas moves with the page; the box inside it shows the stretch of the page the canvas lies on. */
+.canvas-stage-view{position:absolute;top:0;overflow-anchor:none;z-index:0;display:block;margin:0;padding:0;border:0}
+.canvas-stage-view.pinned{position:fixed}
+/* Clipped, not a scroller, and the list inside is moved by a margin: over a box that had been scrolled the browser
+   asks the page which box the wheel should move, and the page would stand still until its code answers. Pinned, the
+   box scrolls (a toolbar sticks inside it). */
+.canvas-stage-scroll{display:flow-root;box-sizing:border-box;overflow:clip;overflow-anchor:none}
+.canvas-stage-view.pinned .canvas-stage-scroll{overflow:hidden}
 .canvas-stage-inner{display:block;box-sizing:content-box;margin:0;border:0}
 .canvas-stage-place{display:block;overflow-anchor:none;pointer-events:none}
 /* Endless animations in the list hold still outside the view (data-stage-seen: in the view, set below). */
@@ -157,12 +169,14 @@ function mountHeaderGlass(host, source) {
   // The same marks as the card glass (card-glass.js), so the site's CSS treats this one alike.
   host.dataset.glassHost = '';
   const ctx = canvas.getContext('2d');
-  let w = 0, h = 0, corner = 24, surface = [1, 1, 1], color = [1, 1, 1], border = null, borderAlpha = 1, outline = null, darkGlass = false, lastFill = '';
+  let w = 0, h = 0, corner = 24, surface = [1, 1, 1], color = [1, 1, 1], border = null, borderAlpha = 1, outline = null, darkGlass = false, lastFill = '', retaken = false;
   const padX = 8, padTop = 10, padBottom = 10;
   // Copies the stage canvas under page rectangle (left, top, width, height) to ctx at (dx, dy) in CSS pixels.
   const copy = (target, left, top, width, height, dx, dy) => {
-    const d = source.getBoundingClientRect();
-    if (!d.width || !d.height) return;
+    const box = source.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    // Moved to its next stretch and not redrawn yet: its picture is still of the one before.
+    const d = new DOMRect(box.x, box.y + (source.pictureOff || 0), box.width, box.height);
     const kx = source.width / d.width, ky = source.height / d.height;
     const x0 = Math.max(left, d.left), y0 = Math.max(top, d.top), x1 = Math.min(left + width, d.right), y1 = Math.min(top + height, d.bottom);
     if (x1 <= x0 || y1 <= y0) return;
@@ -238,6 +252,7 @@ function mountHeaderGlass(host, source) {
             back.fillRect(-padX, -padTop, w + 2 * padX, h + padTop + padBottom);
             const r = host.getBoundingClientRect();
             copy(back, r.left - padX, r.top - padTop, w + 2 * padX, h + padTop + padBottom, -padX, -padTop);
+            retaken = true;
             stats.pictures++; stats.pictureMs = (stats.pictureMs || 0) + performance.now() - t0; count.header++;
             return true;
           },
@@ -249,7 +264,13 @@ function mountHeaderGlass(host, source) {
         screenX: rect.left + rect.width / 2, screenY: rect.top + rect.height / 2, scale: 1,
       };
     },
-    drawn: () => { if (host.dataset.glassReady === undefined) host.dataset.glassReady = ''; },
+    // After each new picture (a scroll, a photo that came up, a slider, the theme) the round buttons on the bar, which
+    // show it under them, take a new one of it (lens-glass.js): drawn before the bar in the same frame, or not told of
+    // the change, they would keep the old one until the next scroll.
+    drawn: () => {
+      if (host.dataset.glassReady === undefined) host.dataset.glassReady = '';
+      if (retaken) { retaken = false; canvas.dispatchEvent(new Event('fromm-canvas-painted')); }
+    },
     lost: () => { delete host.dataset.glassReady; },
   };
   const ro = new ResizeObserver(() => { view.dirty = true; engine.wake(); });
@@ -266,11 +287,17 @@ function mountHeaderGlass(host, source) {
   };
 }
 
+// How tall the canvas is and when it moves on, in windows: room behind (where the page came from) and ahead of the
+// window, and how little may be left ahead. A wheel turned fast goes about 60px a frame.
+const REACH = 1.5, BEHIND = 0.35, NEAR = 0.62;
+// At most this many pixels (a 4K window twice over); at least half a window of room.
+const PIXELS = 24e6;
+
 let stage = null;
 
 /* The page reads its height and moves its scroll right after drawing new messages (the jump to a message, the
  * latest message, older messages above): the empty box takes the list's new height first, before the
- * ResizeObserver would. A jump into view inside the list moves the page there at once. */
+ * ResizeObserver would. After a jump into view inside the list the canvas is there at once. */
 const heightOf = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight');
 const topOf = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
 const docHeight = () => heightOf.get.call(document.documentElement);
@@ -286,8 +313,8 @@ function followMoves() {
   if (moving) return;
   moving = true;
   Object.defineProperty(Element.prototype, 'scrollHeight', { ...heightOf, get() { if (stage && pageBox(this)) fresh(); return heightOf.get.call(this); } });
-  // The browser moves the box by itself for a focused field or find in page, and the page follows in the next frame:
-  // code that asks where the page is gets the new place at once.
+  // The browser moves the pinned box by itself for a focused field or find in page, and the page follows in the next
+  // frame: code that asks where the page is gets the new place at once.
   for (const name of ['scrollY', 'pageYOffset']) {
     const own = Object.getOwnPropertyDescriptor(window, name);
     Object.defineProperty(window, name, { ...own, get() { if (stage) stage.carry(); return own.get.call(window); } });
@@ -306,6 +333,7 @@ function followMoves() {
       s.fit();
       const out = into.apply(this, args);
       s.carry();
+      s.follow();
       return out;
     };
   }
@@ -530,13 +558,33 @@ function activate() {
   place.className = 'canvas-stage-place';
   place.setAttribute('aria-hidden', 'true');
   const ctx = canvas.getContext('2d');
-  const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: 0, expect: 0, observers: [] };
+  // The stretch of the page the canvas lies on: from `base`, `span` tall; `origin`: the page place its top is
+  // measured from; `end`: how far it may reach (the page's end); `painted`: the base its picture was drawn for.
+  const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: -1e9, expect: 0, observers: [],
+    base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, y: 0, down: true, pin: false };
   const root = document.documentElement;
-  // The box inside the canvas shows the page as it is scrolled (it cannot be scrolled by hand: the page is).
+  // Keeps the window on the canvas: moves it to the next stretch when little is left the way the page goes. The canvas
+  // and what it shows move together, so the rows stay where they are on the page.
   const follow = () => {
-    const y = pageY();
-    if (Math.abs(scroller.scrollTop - y) >= 0.5) scroller.scrollTop = y;
-    s.expect = scroller.scrollTop;
+    const y = pageY(), vh = root.clientHeight, last = Math.max(0, s.end - s.span);
+    if (Math.abs(y - s.y) >= 1) s.down = y > s.y;
+    s.y = y;
+    const left = s.down ? s.base + s.span - (y + vh) : y - s.base, room = s.span - vh;
+    const over = y < s.base - 1 || y + vh > s.base + s.span + 3 || s.base > last + 1;
+    const done = s.down ? s.base >= last - 1 : s.base <= 0;
+    let base = s.base;
+    if (s.pin) base = y;
+    else if (over || !done && left < Math.min(NEAR * vh, room * 0.6)) base = clamp(y - room * (s.down ? BEHIND : 1 - BEHIND), 0, last);
+    // Whole pixels of the screen: the list stays sharp.
+    base = Math.round(base * devicePixelRatio) / devicePixelRatio;
+    if (s.pin) {
+      if (Math.abs(scroller.scrollTop - base) >= 0.5 / devicePixelRatio) scroller.scrollTop = base;
+      base = s.expect = scroller.scrollTop;
+    } else s.expect = 0;
+    if (base === s.base) return;
+    s.base = base;
+    if (!s.pin) { inner.style.marginTop = -base + 'px'; canvas.style.top = base - s.origin + 'px'; }
+    canvas.pictureOff = s.painted - s.base;
   };
   // The list keeps the width it has in the main column, at the height its empty box has on the page.
   const fit = () => {
@@ -545,32 +593,51 @@ function activate() {
     const ms = getComputedStyle(main), ts = getComputedStyle(tl), m = main.getBoundingClientRect();
     const left = Math.max(0, Math.round(m.left + parseFloat(ms.borderLeftWidth)));
     const width = Math.max(0, vw - left);
-    // A positioned canvas keeps its own size (it does not stretch between left/right, top/bottom).
-    Object.assign(canvas.style, { left: left + 'px', width: width + 'px', height: vh + 'px' });
-    // The box too, before the size watcher below: it can scroll to the page's place at once.
-    Object.assign(scroller.style, { width: width + 'px', height: vh + 'px' });
+    // The list's width first: its height, measured next, depends on it.
+    const pl = m.left + parseFloat(ms.borderLeftWidth) + parseFloat(ms.paddingLeft) - left;
+    const column = main.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight);
+    canvas.style.width = scroller.style.width = width + 'px';
+    Object.assign(inner.style, { paddingLeft: pl + 'px', paddingRight: Math.max(0, width - pl - column) + 'px' });
     // Below the list: its margin, and what the page puts right after it (the message being sent, web-conversation.js).
     const mt = parseFloat(ts.marginTop) || 0, th = tl.offsetHeight;
     const mb = inner.getBoundingClientRect().bottom - (parseFloat(inner.style.paddingBottom) || 0) - tl.getBoundingClientRect().bottom;
     Object.assign(place.style, { height: th + 'px', marginTop: mt + 'px', marginBottom: mb + 'px' });
+    // The page's own height, without the canvas: its bottom may be what the page ends with (the list got shorter).
+    let whole = docHeight();
+    if (s.base + s.span > vh && whole <= s.base + s.span + 1) { canvas.style.height = '0px'; whole = docHeight(); }
+    s.end = Math.max(vh, whole - 2);
+    const pin = root.classList.contains('video-list-actions'), turned = pin !== s.pin;
+    s.pin = pin;
+    canvas.classList.toggle('pinned', pin);
+    inner.style.marginTop = s.pin ? '0px' : -s.base + 'px';
+    const room = s.pin ? 0 : clamp(PIXELS / (Math.max(1, width) * devicePixelRatio ** 2) - vh, vh * 0.5, vh * REACH);
+    s.span = Math.floor(Math.min(vh + room, s.end));
+    // A positioned canvas keeps its own size (it does not stretch between left/right, top/bottom).
+    // The box too, before the size watcher below: it can go to its stretch at once.
+    canvas.style.height = scroller.style.height = s.span + 'px';
+    const at = canvas.getBoundingClientRect(), set = (k) => parseFloat(canvas.style[k]) || 0;
+    s.origin = at.top + pageY() - set('top');
+    canvas.style.left = left - (at.left - set('left')) + 'px';
+    canvas.style.top = s.pin ? '0px' : s.base - s.origin + 'px';
     const top = place.getBoundingClientRect().top + pageY();
-    const pl = m.left + parseFloat(ms.borderLeftWidth) + parseFloat(ms.paddingLeft) - left;
-    const column = main.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight);
     Object.assign(inner.style, {
-      paddingLeft: pl + 'px', paddingRight: Math.max(0, width - pl - column) + 'px',
       paddingTop: Math.max(0, top - mt) + 'px',
       // The box ends where the page ends (a pixel over: the page's height is a rounded number), so a jump into view
       // by the browser stops there too.
-      paddingBottom: Math.max(0, docHeight() - (top + th + mb)) + 1 + 'px',
+      paddingBottom: Math.max(0, whole - (top + th + mb)) + 1 + 'px',
     });
+    // The page's watchers reach past the box in another way in a pinned one (web-canvas-observe.js).
+    if (turned) document.dispatchEvent(new Event('fromm-canvas-stage'));
   };
   s.fit = fit;
   s.follow = follow;
-  // The box moved by a jump into view: the page goes there at once (code right after reads scrollY).
+  // The pinned box moved by a jump into view: the page goes as far instead, at once (code right after reads scrollY).
   s.carry = () => {
+    const by = scroller.scrollTop - s.expect;
     // (A box that is not shown reads 0: nothing moved.)
-    if (Math.abs(scroller.scrollTop - s.expect) < 1 || !scroller.clientHeight) return;
-    pageTo(scrollX, scroller.scrollTop);
+    if (Math.abs(by) < 1 || !scroller.clientHeight) return;
+    s.expect = scroller.scrollTop;
+    pageTo(scrollX, pageY() + by);
     follow();
   };
   countCalls();
@@ -584,6 +651,7 @@ function activate() {
   put(inner, tl);
   if (sending?.id === 'conversationPending') put(inner, sending);
   root.classList.add('canvas-stage');
+  window.FrommCardGlass?.sync();
   cors(tl);
   const size = new ResizeObserver(([entry]) => {
     const box = entry.devicePixelContentBoxSize?.[0];
@@ -600,17 +668,23 @@ function activate() {
   addEventListener('resize', refit);
   // Before every other scroll listener (the capture phase): they read the rows' boxes against scrollY, and with the
   // list a step behind the page's own reading anchor (web-view-state.js) would scroll the same distance once more.
-  const onScroll = (e) => { if (e.target !== document) return; follow(); s.scrolledAt = performance.now(); frames(); };
+  const onScroll = (e) => {
+    if (e.target !== document) return;
+    follow();
+    // The canvas is not redrawn for a scroll: the header's glass takes the part of it that is under it now.
+    s.card?.redraw();
+    s.scrolledAt = performance.now(); frames();
+  };
   addEventListener('scroll', onScroll, { passive: true, capture: true });
-  // Something scrolled the box itself (a jump into view, focus, find in page): the page follows.
+  // Something scrolled the pinned box itself (a jump into view, focus, find in page): the page follows.
   scroller.addEventListener('scroll', s.carry, { passive: true });
-  // An endless animation runs only while in the box's view (the CSS above holds the rest still).
+  // An endless animation runs only while in the window (the CSS above holds the rest still).
   const seen = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (e.isIntersecting) e.target.dataset.stageSeen = '';
       else delete e.target.dataset.stageSeen;
     }
-  }, { root: scroller });
+  });
   // The browser loads lazy photos about 1250px before they come into the view, but inside a drawable canvas only once
   // they are in it (Chrome 158 and 159): chat photos came up late and moved the rows as the page scrolled. They are
   // asked for that far ahead here. (The gallery's photos load once in the view without the canvas too: index.html
@@ -656,21 +730,19 @@ function activate() {
   const settledOn = ['load', 'loadeddata', 'transitionend', 'animationend'];
   for (const type of settledOn) scroller.addEventListener(type, settled, true);
   s.observers.push(() => { cancelAnimationFrame(late); for (const type of settledOn) scroller.removeEventListener(type, settled, true); });
-  // The glass also retakes its picture when the page scrolls, in the frame before the canvas redraws at the new
-  // position, and photos coming back into view after a jump (맨 위로, then back down) show their dark placeholder
-  // for a frame or two before they are decoded again, with no event. Every redraw up to two seconds after the list
-  // moved tells the glass too (from the list's box, which lies under every glass), or a drop would keep that
-  // picture until the next scroll.
-  let paintedTop = scroller.scrollTop, movedAt = -1e9;
+  // The glass also retakes its picture when the page scrolls, and photos coming back into view after a jump (맨 위로,
+  // then back down) show their dark placeholder for a frame or two before they are decoded again, with no event.
+  // Every redraw up to two seconds after the page moved tells the glass too (from the list's box, which lies under
+  // every glass), or a drop would keep that picture until the next scroll.
   canvas.onpaint = () => {
     const t0 = performance.now();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawElementImage(scroller, 0, 0, canvas.width, canvas.height);
+    s.painted = s.base; canvas.pictureOff = 0;
     const ms = performance.now() - t0;
     stats.paints++; stats.drawMs += ms; count.paints++; count.drawMs += ms;
     s.card?.redraw();
-    if (scroller.scrollTop !== paintedTop) { paintedTop = scroller.scrollTop; movedAt = t0; }
-    if (t0 - movedAt < 2000) shown.add(scroller);
+    if (t0 - s.scrolledAt < 2000) shown.add(scroller);
     tell(true);
   };
   refit();

@@ -14,14 +14,15 @@
  *      match): the mean brightness of the solid CSS backgrounds beneath, with
  *      the glass engine's thresholds (vendor/meapri/liquid-glass.js
  *      adaptToBackdrop: >=0.55 light, <=0.45 dark, else keep the last). */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl7-20261220';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl8-20261222';
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const root=document.documentElement,header=document.querySelector('.viewer-header'),sidebar=document.querySelector('#sidebar');
 const rims=document.getElementsByClassName('glass-edge-light'),headerButtons=header?header.getElementsByTagName('button'):[];
 // Light direction is the unit vector from a rim toward the light; rest is top-left.
 const REST=Object.freeze({x:-.6,y:-.8,a:.6}),REACH=220,EASE=.3,SETTLE=.004;
 // Elements that count as photo/video under a bar, playback stages included. Text cards and the page do not.
-const MEDIA='img,video,canvas,picture,.thumb,.replay-thumb,.replay-thumb-empty,.media-wrap,.chat-media-visual,.replay-page-stage,.live-stage,.channel-player-stage';
+// (The canvas that draws the lists, web-canvas-stage.js, is the page itself: what lies in it counts.)
+const MEDIA='img,video,canvas:not([content]),picture,.thumb,.replay-thumb,.replay-thumb-empty,.media-wrap,.chat-media-visual,.replay-page-stage,.live-stage,.channel-player-stage';
 const ENTER=.3,LEAVE=.15,TONE_GAP=120,LIGHT=.55,DARK=.45;
 // Sample grids: a wide, short header and a tall, narrow rail.
 const bars=[{el:header,cols:12,rows:2},{el:sidebar,cols:2,rows:6}].filter(bar=>bar.el);
@@ -94,29 +95,65 @@ function brightness(el){
 }
 function later(){if(!toneTimer)toneTimer=setTimeout(()=>{toneTimer=0;changed();},TONE_GAP);}
 function clear(){
+ pass++;
  scheme=null;
  for(const bar of bars){bar.share=null;for(const name of['data-backdrop','data-glass-scheme'])if(bar.el.hasAttribute(name))bar.el.removeAttribute(name);}
+}
+// One point of one bar's grid: 1 if a photo or video lies under it; a solid background's brightness goes into tally.
+function lookAt(bar,r,row,col,tally){
+ const x=r.left+(col+.5)*r.width/bar.cols,y=r.top+(row+.5)*r.height/bar.rows;
+ if(x<0||y<0||x>=innerWidth||y>=innerHeight)return 0;
+ // Only what paints beneath the bar counts; overlays above it (e.g. the rail over the header) do not.
+ let beneath=false;
+ for(const el of document.elementsFromPoint(x,y)){
+  if(bar.el.contains(el)){beneath=true;continue;}
+  if(!beneath)continue;
+  // The other bar is glass too: look through it.
+  if(bars.some(other=>other!==bar&&other.el.contains(el)))continue;
+  if(el.closest(MEDIA))return 1;
+  const lum=brightness(el);
+  if(lum!==null){tally.sum+=lum;tally.count++;return 0;}
+  if(el===root)break;
+ }
+ return 0;
 }
 // One grid under one bar: its media share, and brightness samples added to tally.
 function look(bar,r,tally){
  let media=0;
- for(let row=0;row<bar.rows;row++)for(let col=0;col<bar.cols;col++){
-  const x=r.left+(col+.5)*r.width/bar.cols,y=r.top+(row+.5)*r.height/bar.rows;
-  if(x<0||y<0||x>=innerWidth||y>=innerHeight)continue;
-  // Only what paints beneath the bar counts; overlays above it (e.g. the rail over the header) do not.
-  let beneath=false;
-  for(const el of document.elementsFromPoint(x,y)){
-   if(bar.el.contains(el)){beneath=true;continue;}
-   if(!beneath)continue;
-   // The other bar is glass too: look through it.
-   if(bars.some(other=>other!==bar&&other.el.contains(el)))continue;
-   if(el.closest(MEDIA)){media++;break;}
-   const lum=brightness(el);
-   if(lum!==null){tally.sum+=lum;tally.count++;break;}
-   if(el===root)break;
-  }
- }
+ for(let row=0;row<bar.rows;row++)for(let col=0;col<bar.cols;col++)media+=lookAt(bar,r,row,col,tally);
  return media/(bar.cols*bar.rows);
+}
+// Two thresholds keep the frost from flickering while a cell edge crosses the bar
+// (each bar's own coverage; the attribute written by apply is shared).
+function shared(bar,share){const was=bar.share==='media';bar.share=(was?share>=LEAVE:share>=ENTER)?'media':'page';}
+function unseen(bar){for(const name of['data-backdrop','data-glass-scheme'])bar.el.removeAttribute(name);bar.share=null;}
+// While a canvas draws the lists (web-canvas-stage.js) they move only when the main thread draws a frame, and a grid of
+// 36 hit tests (about 1ms each on a long list) made that frame late: there the grid is looked at between frames, at
+// most 2ms at a time, and applied once every point is seen (a change meanwhile waits for the next pass).
+let pass=0,passing=false;
+function sliced(theme){
+ if(passing){toneDirty=true;later();return;}
+ passing=true;
+ const run=++pass,tally={sum:0,count:0},jobs=[];
+ for(const bar of bars){
+  const box=bar.el.checkVisibility()?bar.el.getBoundingClientRect():null;
+  if(!box||!box.width||!box.height)unseen(bar);else jobs.push({bar,box,media:0,i:0});
+ }
+ const step=()=>{
+  if(run!==pass){passing=false;return;}
+  const until=performance.now()+2;
+  for(const job of jobs){
+   const n=job.bar.cols*job.bar.rows;
+   for(;job.i<n;job.i++){
+    if(performance.now()>until){setTimeout(step,0);return;}
+    job.media+=lookAt(job.bar,job.box,Math.floor(job.i/job.bar.cols),job.i%job.bar.cols,tally);
+   }
+  }
+  passing=false;
+  for(const job of jobs)shared(job.bar,job.media/(job.bar.cols*job.bar.rows));
+  apply(tally,theme);
+ };
+ setTimeout(step,0);
 }
 function backdrop(on){
  if(!header)return;
@@ -131,15 +168,16 @@ function backdrop(on){
  const now=performance.now();
  if(now-toneAt<TONE_GAP){later();return;}
  toneAt=now;toneDirty=false;
+ if(root.classList.contains('canvas-stage')){sliced(theme);return;}
  const tally={sum:0,count:0};
  for(const bar of bars){
   const box=bar.el===header?r:bar.el.checkVisibility()?bar.el.getBoundingClientRect():null;
-  if(!box||!box.width||!box.height){for(const name of['data-backdrop','data-glass-scheme'])bar.el.removeAttribute(name);bar.share=null;continue;}
-  // Two thresholds keep the frost from flickering while a cell edge crosses the bar
-  // (each bar's own coverage; the attribute below is shared).
-  const share=look(bar,box,tally),was=bar.share==='media';
-  bar.share=(was?share>=LEAVE:share>=ENTER)?'media':'page';
+  if(!box||!box.width||!box.height)unseen(bar);else shared(bar,look(bar,box,tally));
  }
+ apply(tally,theme);
+}
+// The frost and the light or dark glass both bars wear, from one pass over their grids.
+function apply(tally,theme){
  const mean=tally.count?tally.sum/tally.count:null,fallback=scheme||(theme==='classic'?'dark':'light');
  scheme=mean===null?fallback:mean>=LIGHT?'light':mean<=DARK?'dark':fallback;
  const frost=bars.some(bar=>bar.share==='media')?'media':'page';

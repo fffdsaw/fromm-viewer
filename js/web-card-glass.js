@@ -1,15 +1,16 @@
 /* PC header as the liquid-glass library's GlassCard (WebGL, vendor/liquid-glass-webgl/card-glass.js):
  * the rim pulls what scrolls behind it towards the centre, a 3px frost, 1.5x saturation and a white
  * tint of 85%, two soft shadows (the library's own values). Without WebGL2, with glass turned off,
- * reduced transparency or forced colours, the CSS frost of the header stays. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl7-20261220';
-import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl7-20261220';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl7-20261220';
+ * reduced transparency or forced colours, the CSS frost of the header stays. While a canvas draws the lists
+ * (web-canvas-stage.js) the header's glass is drawn from that canvas there, and this one steps aside. */
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl8-20261222';
+import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl8-20261222';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl8-20261222';
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 let card=null,host=null,failed=false,started=false;
 function wanted(){
  const header=document.querySelector('.viewer-header');
- return !failed&&header&&webglGlassAllowed()&&glassPC.matches&&glassPreferences.value.enabled&&!opaque.matches&&!contrast.matches&&document.documentElement.classList.contains('pc-layout')?header:null;
+ return !failed&&header&&!document.documentElement.classList.contains('canvas-stage')&&webglGlassAllowed()&&glassPC.matches&&glassPreferences.value.enabled&&!opaque.matches&&!contrast.matches&&document.documentElement.classList.contains('pc-layout')?header:null;
 }
 function sync(){
  if(!started)return;

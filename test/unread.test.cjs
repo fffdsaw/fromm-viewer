@@ -14,7 +14,7 @@ test('unread badges are scoped per account, deduplicate across push/REST and kee
  }
  for(let i=0;i<rooms.length;i++)roomButtons.push(button());
  const doc={
-  hidden:false,createElement:glyph,
+  hidden:false,hasFocus:()=>true,createElement:glyph,
   querySelector(sel){if(sel==='#loginGate')return{classList:{contains:n=>n==='hidden'&&loggedIn}};if(sel==='#rooms')return{querySelectorAll:()=>roomButtons};return null;},
   addEventListener(){}
  };
@@ -43,7 +43,7 @@ test('unread badges are scoped per account, deduplicate across push/REST and kee
   Audio:class{pause(){}set currentTime(v){}play(){playCount++;return Promise.resolve();}},
   Notification:class{static permission='granted';constructor(){desktopCount++;}close(){}},
   window:{addEventListener(){},dispatchEvent(){},focus(){},FrommConversation:{loadFirebase:async()=>sdk}},
-  Event:class{},setInterval:()=>0,
+  Event:class{},matchMedia:()=>({matches:true}),setInterval:()=>0,
   setTimeout:()=>0,clearTimeout(){},clearInterval(){},
   console
  };

@@ -7,6 +7,14 @@
 - 위로 올려 읽는 중이면 **최신 대화 ↓** 버튼에 새 메시지 수가 보입니다.
 - 길이·금칙어·전송 가능 여부는 보내기 직전에 서버 규칙으로 다시 확인합니다.
 
+## 새 메시지 알림 (PC)
+
+- **설정 → 알림**에서 **새 메시지 알림음**과 **브라우저 알림**(화면에 뜨는 알림)을 따로 켭니다. 계정별로 기억하고 처음에는 꺼져 있습니다.
+- **브라우저 알림**을 켜면 예시 알림이 하나 뜹니다. 안 뜨면 컴퓨터 설정(Windows 설정 → 알림, Mac 시스템 설정 → 알림)에서 Chrome을 허용하세요.
+- Viewer 탭이 열려 있으면 다른 탭이나 다른 창을 쓰는 동안에도 알려 줍니다. 탭을 닫거나 같은 탭에서 다른 사이트로 옮기면 알릴 수 없습니다.
+- 보고 있는 대화방의 메시지는 알리지 않습니다. 한 번 알린 메시지는 새로고침해도 다시 알리지 않습니다.
+- 들어온 뒤 아직 아무 데도 누르지 않았으면 브라우저가 소리를 막습니다. 1분 안에 누르면 그때 소리가 납니다.
+
 ## 기기 저장
 
 - 대화 내용, 미디어 정보, 쓰던 글, 읽던 위치를 이 브라우저(IndexedDB)에 계정·아티스트별로 저장합니다. 사진·영상 원본 파일은 저장하지 않습니다.
@@ -29,6 +37,7 @@
 | 실시간 알림 | GET `/v2/auth/signin/firebase/secure/reader` → Firebase SDK 10.12.2(`vendor/firebase/`) |
 
 - 실시간 알림은 "새 글 있음" 신호로만 쓰고, 실제 대화는 위 목록 API로 받습니다. 알림 연결이 안 되면 3초마다, 연결 중에는 60초마다 확인합니다.
+- 새 메시지 알림(`js/web-unread.js`): 실시간 연결이 최신인 방은 바로, 아닌 방(연결 중·끊김)은 알림을 켠 PC에서 10초마다 목록 API로 확인합니다. 콘솔 `FrommUnread.report()`가 연결된 방 수, 첫 연결까지 걸린 시간, 울린 수를 보여 줍니다(이름·내용 없음).
 - 같은 밀리초에 메시지가 몰려 서버 위치 표시가 앞으로 가지 않으면 "다 받았다"로 처리하지 않습니다.
-- 테스트: `node --test test/conversation.test.cjs`, `node test/conversation.browser.cjs`, `node test/conversation-state.browser.cjs`, `node test/conversation-emoticons.browser.cjs` (합성 데이터).
+- 테스트: `node --test test/conversation.test.cjs`, `node test/conversation.browser.cjs`, `node test/conversation-state.browser.cjs`, `node test/conversation-emoticons.browser.cjs`, `node test/unread-alerts.browser.cjs` (합성 데이터).
 - 실제 계정에서의 수신·전송은 자동 검사로 확인하지 않았습니다.

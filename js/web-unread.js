@@ -4,22 +4,31 @@
  'use strict';
  const PREFIX='fromm.viewer.unread.v1:',PREF='fromm.viewer.alerts.v1:';
  let scope='',seen={},prefs={sound:false,desktop:false},unread=new Map(),latest=new Map();
- let roomIds=[],session=0,started=false,closePush=null,app=null,db=null,library=null,online=false,pollBusy=false;
- let pollTimer=0,syncTimer=0,previewAudio=null;
- const lastAlerts=new Map();
+ let roomIds=[],session=0,started=false,closePush=null,app=null,db=null,library=null,failed=false,pollBusy=false,pollAfter=0;
+ let previewAudio=null,lastSound=0,heldSound=0;
+ const lastAlerts=new Map(),news=new Map();
+ // Rooms the realtime reader is up to date with. With an alert on (PC) the others are read from the message list every
+ // 10 seconds, also while the tab is behind another one: connecting takes a while, and a lost connection says nothing.
+ const live=new Set(),LOOK=10000,pc=matchMedia('(hover:hover) and (pointer:fine)').matches;
+ const stats={from:0,firstLive:0,looks:0,sounds:0,heldSounds:0,notices:0,lastError:''};
  const $=s=>document.querySelector(s);
  const current=()=>{try{return currentAuth();}catch{return null;}};
  const authenticated=()=>!!current()?.token&&!!current()?.uuid&&$('#loginGate')?.classList.contains('hidden');
  const account=()=>{try{return currentAccountScope();}catch{return'';}};
  const rooms=()=>Array.isArray(state.rooms)?state.rooms:[];
  const hostFor=room=>String(room?.hostChatRoomId||'');
- const visibleRoom=host=>!document.hidden&&state.filter==='all'&&host===hostFor(state.room);
+ const alerting=()=>pc&&(prefs.sound||prefs.desktop);
+ // In view: not in a window that is only next to the one in use.
+ const visibleRoom=host=>!document.hidden&&(!pc||document.hasFocus())&&state.filter==='all'&&host===hostFor(state.room);
  const load=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')||fallback;}catch{return fallback;}};
- const store=()=>{if(!scope)return;try{localStorage.setItem(PREFIX+scope,JSON.stringify({seen}));}catch{}};
+ // seen: read up to here. told: the newest message of a room already announced, so a reload or a second tab does not again.
+ const told=()=>load(PREFIX+scope,{}).told||{};
+ const store=(news=told())=>{if(!scope)return;try{localStorage.setItem(PREFIX+scope,JSON.stringify({seen,told:news}));}catch{}};
+ const timeOf=message=>Number(new Date(message?.createdAt).getTime())||Number(message?.createdAt)||0;
  const prefStore=()=>{if(!scope)return;try{localStorage.setItem(PREF+scope,JSON.stringify(prefs));}catch{}};
  function setPrefs(patch){
   prefs={sound:typeof patch?.sound==='boolean'?patch.sound:prefs.sound,desktop:typeof patch?.desktop==='boolean'?patch.desktop:prefs.desktop};
-  prefStore();window.dispatchEvent(new Event('fromm-unread-prefs'));return {...prefs};
+  prefStore();readyTone();window.dispatchEvent(new Event('fromm-unread-prefs'));return {...prefs};
  }
  function markSeen(host){
   if(!scope||!host||!roomIds.includes(host))return;
@@ -51,9 +60,9 @@
   const time=Number(new Date(message?.createdAt).getTime())||Number(message?.createdAt)||0;
   return time+':'+String(message?.type||message?.userType||'')+':'+String(message?.content||'').slice(0,32);
  }
- function record(host,msg,source,{fresh=false}={}){
+ function record(host,msg){
   if(!roomIds.includes(host))return false;
-  const raw=msg?.createdAt,ms=Number(new Date(raw).getTime())||Number(raw)||0;
+  const ms=timeOf(msg);
   if(!Number.isFinite(ms)||!ms)return false;
   latest.set(host,Math.max(ms,latest.get(host)||0));
   if(visibleRoom(host)){markSeen(host);return false;}
@@ -63,39 +72,73 @@
   if(entry.has(key))return false;
   if(entry.size>=100)return false;
   entry.add(key);
-  if(fresh)announce(host);
   return true;
  }
+ // New is what this browser has not seen yet, whichever way it comes: while still connecting and after being away too.
+ function take(host,messages){
+  let newest=null;
+  for(const msg of messages)if(record(host,msg)&&(!newest||timeOf(msg)>timeOf(newest)))newest=msg;
+  if(!newest)return false;
+  announce(host,newest);paint();return true;
+ }
+ // Loaded ahead, while the page is in view: in a tab behind another one Chrome holds back a page's first sound file,
+ // and the sound never started there.
+ function readyTone(){if(pc&&prefs.sound&&!previewAudio&&!document.hidden)previewAudio=new Audio('assets/glowme/mellow-glass.mp3');}
+ function tone(){
+  previewAudio||=new Audio('assets/glowme/mellow-glass.mp3');
+  previewAudio.pause();previewAudio.currentTime=0;return previewAudio.play();
+ }
+ // Whether the sound was heard. The browser refuses it before the first click or key on the page: it plays then.
  function playSound(){
-  if(!prefs.sound)return;
-  try{
-   if(!previewAudio)previewAudio=new Audio('assets/glowme/mellow-glass.mp3');
-   previewAudio.pause();previewAudio.currentTime=0;
-   void previewAudio.play().catch(()=>{});
-  }catch{}
+  if(!prefs.sound)return Promise.resolve(false);
+  if(Date.now()-lastSound<3500)return Promise.resolve(true);
+  lastSound=Date.now();
+  const played=(async()=>{try{await tone();stats.sounds++;return true;}catch(error){lastSound=0;if(error?.name==='NotAllowedError'){heldSound=Date.now();stats.heldSounds++;}return false;}})();
+  return Promise.race([played,new Promise(done=>setTimeout(done,1000,false))]);
  }
- function preview(){try{
-  if(!previewAudio)previewAudio=new Audio('assets/glowme/mellow-glass.mp3');
-  previewAudio.pause();previewAudio.currentTime=0;return previewAudio.play().catch(()=>{});
- }catch{return Promise.resolve();}}
- function announce(host){
+ function releaseSound(){
+  if(!heldSound)return;
+  const recent=Date.now()-heldSound<60000;heldSound=0;
+  if(recent&&[...unread.values()].some(entry=>entry.size))void playSound();
+ }
+ const allowed=()=>'Notification' in window&&Notification.permission==='granted';
+ function words(message){
+  const kind=String(message.type||'').toLowerCase(),said={image:'사진을 보냈어요.',video:'영상을 보냈어요.',sound:'음성을 보냈어요.',audio:'음성을 보냈어요.'}[kind];
+  if(said)return said;
+  const text=kind==='text'&&typeof message.content==='string'?message.content.trim():'';
+  return text?text.slice(0,140):'새 메시지가 도착했어요.';
+ }
+ function show(title,options,onclick){
+  try{const notice=new Notification(title,options);stats.notices++;notice.onclick=()=>{window.focus();onclick?.();notice.close();};}catch{}
+ }
+ function announce(host,message){
   if(!prefs.sound&&!prefs.desktop)return;
-  const now=Date.now();if(now-(lastAlerts.get(host)||0)<3500)return;lastAlerts.set(host,now);
-  playSound();
-  if(!prefs.desktop||!('Notification' in window)||Notification.permission!=='granted')return;
-  const room=rooms().find(r=>hostFor(r)===host);
-  try{const title=room?.host?.nick||room?.chatRoomName||'Fromm Viewer';const notice=new Notification(title,{body:'새 메시지가 도착했어요.',tag:'fromm-viewer-'+host});
-   notice.onclick=()=>{window.focus();const index=rooms().findIndex(r=>hostFor(r)===host);if(index>=0)$('#rooms')?.querySelectorAll('.room')[index]?.click();notice.close();};
-  }catch{}
+  const before=told();if(timeOf(message)<=(Number(before[host])||0))return;
+  store({...before,[host]:timeOf(message)});
+  const now=Date.now(),again=now-(lastAlerts.get(host)||0)>=3500;
+  if(again)lastAlerts.set(host,now);
+  const heard=again?playSound():Promise.resolve(true);
+  if(!prefs.desktop||!allowed())return;
+  news.set(host,message);const version=session;
+  void heard.then(played=>{
+   const room=rooms().find(r=>hostFor(r)===host);if(version!==session||!room)return;
+   // The same room's notification is replaced; renotify makes it pop up again. Its own sound only when ours was not heard.
+   show(room.host?.nick||room.chatRoomName||'Fromm Viewer',{body:words(news.get(host)||message),icon:normalizeMediaUrl(room.host?.profileUrlThumbnail||room.host?.profileUrl||room.host?.defaultProfileUrl||'')||undefined,
+    tag:'fromm-viewer-'+host,renotify:again,silent:!prefs.sound||played},()=>{const index=rooms().findIndex(r=>hostFor(r)===host);if(index>=0)$('#rooms')?.querySelectorAll('.room')[index]?.click();});
+  });
  }
+ // Settings: what an alert is like.
+ function sample(){if(prefs.desktop&&allowed())show('Fromm Viewer',{body:'새 메시지가 오면 이렇게 알려 드려요.',icon:'assets/glowme/icon-192.png',tag:'fromm-viewer-sample',renotify:true,silent:true});}
+ async function preview(){sample();try{await tone();}catch{}}
  function stop(){
-  session++;closePush?.();closePush=null;online=false;
+  session++;closePush?.();closePush=null;failed=false;live.clear();
   if(db&&library)void library.terminate(db).catch(()=>{});db=null;
   if(app&&library)void library.deleteApp(app).catch(()=>{});app=null;library=null;
   started=false;pollBusy=false;
  }
  function reset(next){
-  stop();scope=next;unread.clear();latest.clear();lastAlerts.clear();seen={};roomIds=[];
+  stop();scope=next;unread.clear();latest.clear();lastAlerts.clear();news.clear();seen={};roomIds=[];heldSound=0;pollAfter=0;
+  Object.assign(stats,{from:Date.now(),firstLive:0,looks:0,sounds:0,heldSounds:0,notices:0,lastError:''});
   if(next){
    const stored=load(PREFIX+next,{});seen=stored&&typeof stored.seen==='object'&&stored.seen?stored.seen:{};
    const saved=load(PREF+next,{});prefs={sound:saved.sound===true,desktop:saved.desktop===true};
@@ -116,38 +159,37 @@
    const permitted=(Array.isArray(claims.accessHostChatRoomIds)?claims.accessHostChatRoomIds:[]).map(String);
    // Reuse the same per-room Firestore query as the existing live conversation.
    // A combined IN/IN query may require a different composite index.
-   const allowed=roomIds.filter(id=>permitted.includes(id)).slice(0,30);
-   if(!allowed.length)throw Error('No authorized rooms');
+   const readable=roomIds.filter(id=>permitted.includes(id)).slice(0,30);
+   if(!readable.length)throw Error('No authorized rooms');
    base=lib.initializeApp({apiKey:'AIzaSyDtg4wP4wu7L39eWpdVWV7QQNmfR-Gbcgc',projectId:'fromm-fan-361704',appId:'1:693404733592:android:f2add53f3fd5257d71c0ed'},'fromm-unread-'+crypto.randomUUID());
    const auth=lib.initializeAuth(base,{persistence:lib.inMemoryPersistence});
    await lib.signInWithCustomToken(auth,token);
    if(version!==session||!authenticated())return;
    model=lib.initializeFirestore(base,{experimentalAutoDetectLongPolling:true},'chat5');
-   const seeded=new Set();
-   for(const host of allowed){
+   for(const host of readable){
     const q=lib.query(lib.collection(model,'messages'),lib.where('hostChatRoomId','==',host),lib.where('userType','in',['star','bot']));
     const off=lib.onSnapshot(q,{includeMetadataChanges:true},snapshot=>{
-     if(version!==session||snapshot.metadata.fromCache)return;
-     online=true;
-     const first=!seeded.has(host);
-     let changed=false;
+     if(version!==session)return;
+     // Not from the server: still catching up, or the connection was lost. What it brings is not sent again later.
+     if(snapshot.metadata.fromCache)live.delete(host);
+     else{live.add(host);stats.firstLive||=Date.now();}
+     const messages=[];
      for(const diff of snapshot.docChanges()){
       if(diff.type!=='added'||!diff.doc||typeof diff.doc.data!=='function')continue;
       const msg=diff.doc.data()||{};
       if(msg.hostChatRoomId&&String(msg.hostChatRoomId)!==host)continue;
       if(!msg.messageId)msg.messageId=diff.doc.id;
       if(msg.createdAt&&typeof msg.createdAt.toMillis==='function')msg.createdAt=msg.createdAt.toMillis();
-      changed=record(host,msg,'rt',{fresh:!first})||changed;
+      messages.push(msg);
      }
-     seeded.add(host);
-     if(changed)paint();
-    },()=>{if(version===session){online=false;void poll();}});
+     take(host,messages);
+    },error=>{if(version===session){live.delete(host);failed=true;stats.lastError=String(error?.code||error?.name||'error');void poll();}});
     removers.push(off);
    }
    if(version!==session)return;
    closePush=()=>{for(const off of removers.splice(0))off();};
    library=lib;app=base;db=model;
-  }catch{online=false;}
+  }catch(error){if(version===session){failed=true;stats.lastError=String(error?.code||error?.status||error?.name||'error');}}
   finally{
    if(version!==session||!closePush){
     for(const off of removers.splice(0))off();
@@ -156,11 +198,14 @@
    }
   }
  }
- async function poll(){
-  if(pollBusy||!scope||!authenticated()||document.hidden||!roomIds.length)return;
-  pollBusy=true;const version=session;
+ // The message list: every room, or only those the realtime reader is not up to date with.
+ async function poll(all=false){
+  const hosts=roomIds.filter(host=>all||!live.has(host));
+  if(pollBusy||!scope||!authenticated()||!hosts.length||Date.now()<pollAfter)return;
+  if(document.hidden&&!alerting())return;
+  pollBusy=true;const version=session;stats.looks++;
   try{
-   for(const host of roomIds){
+   for(const host of hosts){
     if(version!==session||!authenticated())break;
     const start=Number(seen[host])||Date.now();
     if(start>=Date.now())continue;
@@ -170,25 +215,28 @@
       findEndAt:new Date().toISOString(),limit:'100'
      });
      if(version!==session)break;
-     const rows=extractMessages(response);
-     let changed=false;
-     for(const msg of rows)if(isArtist(msg))changed=record(host,msg,'rest',{fresh:true})||changed;
-     if(changed)paint();
-    }catch(error){if(error?.status===401||error?.status===403)break;if(error?.status===429)break;}
+     take(host,extractMessages(response).filter(msg=>isArtist(msg)));
+    }catch(error){if(error?.status===401||error?.status===403)break;if(error?.status===429){pollAfter=Date.now()+60000;break;}}
    }
   }finally{if(version===session)pollBusy=false;}
+ }
+ // After five minutes in a hidden tab Chrome lets a page's timer run once a minute; a worker's keeps its pace.
+ function everyLook(look){
+  try{const url=URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${LOOK})`],{type:'text/javascript'})),clock=new Worker(url);clock.onmessage=look;URL.revokeObjectURL(url);}
+  catch{setInterval(look,LOOK);}
  }
  function sync(){
   const now=authenticated()?account():'';
   if(now!==scope)reset(now);
   if(!scope)return;
+  readyTone();
   const next=[...new Set(rooms().map(hostFor).filter(Boolean))];
   if(next.join('|')!==roomIds.join('|')){
    roomIds=next;
    let newRoom=false;
    for(const host of next)if(!Number.isFinite(Number(seen[host]))||!(Number(seen[host])>0)){seen[host]=Date.now();newRoom=true;}
    if(newRoom)store();
-   stop();void startPush(session);void poll();
+   stop();void startPush(session);void poll(true);
   }
   paint();
   const active=hostFor(state.room);
@@ -196,10 +244,15 @@
   if(!started&&roomIds.length)void startPush(session);
  }
  window.FrommUnread=Object.freeze({
-  sync,markSeen,previewSound:preview,get prefs(){return {...prefs};},
-  setPrefs,getCount:host=>count(host),get connected(){return online;}
+  sync,markSeen,previewSound:preview,previewNotice:sample,get prefs(){return {...prefs};},
+  setPrefs,getCount:host=>count(host),get connected(){return live.size>0;},
+  // For checking a report of late or missing alerts: numbers only, no rooms, names or messages.
+  report:()=>({sound:prefs.sound,desktop:prefs.desktop,permission:'Notification' in window?Notification.permission:'unsupported',rooms:roomIds.length,live:live.size,
+   firstLiveSec:stats.firstLive?Math.round((stats.firstLive-stats.from)/100)/10:null,looks:stats.looks,sounds:stats.sounds,heldSounds:stats.heldSounds,notices:stats.notices,lastError:stats.lastError})
  });
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();void poll();}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();void poll(true);}});
+ if(pc)window.addEventListener('focus',sync);
+ if(pc)for(const type of ['pointerdown','keydown'])window.addEventListener(type,releaseSound,{capture:true,passive:true});
  window.addEventListener('pageshow',sync);
  window.addEventListener('storage',event=>{
   if(!scope)return;
@@ -218,8 +271,9 @@
    paint();
   }
  });
- syncTimer=setInterval(sync,4000);
- pollTimer=setInterval(()=>{void poll();if(!online){stop();void startPush(session);}},180000);
+ setInterval(sync,4000);
+ setInterval(()=>{if(!document.hidden)void poll(true);if(failed&&!live.size){stop();void startPush(session);}},180000);
+ if(pc)everyLook(()=>{if(alerting())void poll();});
  // A bfcache-restored page receives pageshow again; preserve the monitor timers.
  window.addEventListener('pagehide',stop);
  sync();

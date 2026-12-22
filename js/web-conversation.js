@@ -694,7 +694,7 @@
   document.body.append(dialog);storage.onclick=()=>{dialog.querySelector('#conversationStoreEnabled').disabled=!context?.storageAccount;dialog.querySelector('#conversationClear').disabled=!context?.storageAccount;dialog.querySelector('#conversationStoreEnabled').checked=!!context?.enabled;
    const alerts=window.FrommUnread?.prefs||{sound:false,desktop:false};
    dialog.querySelector('#conversationSoundEnabled').checked=alerts.sound;
-   dialog.querySelector('#conversationDesktopEnabled').checked=alerts.desktop;
+   dialog.querySelector('#conversationDesktopEnabled').checked=alerts.desktop&&'Notification' in window&&Notification.permission==='granted';
    dialog.querySelector('#conversationAlertState').textContent='소리와 브라우저 알림을 꺼도 사이드바 숫자 배지는 유지됩니다.';
    dialog.querySelector('#conversationStorageState').textContent=context?.storageError?'저장 공간 또는 브라우저 설정을 확인해주세요. 현재 대화 조회는 계속 사용할 수 있습니다.':'저장된 대화는 현재 기기에만 보관됩니다.';openChatSettings();};
   dialog.querySelector('#conversationStoreEnabled').onchange=event=>{const c=context;if(!roomCurrent(c)||!c.storageAccount)return;c.enabled=event.target.checked;if(!c.enabled)try{sessionStorage.removeItem(readerKey(c));}catch{}try{localStorage.setItem(storageKey(c.storageAccount),c.enabled?'on':'off');}catch{}if(c.enabled)void persist({force:true});paint();};
@@ -709,7 +709,8 @@
    if(!dialog.isConnected)return;
    const enabled=permission==='granted';
    checkbox.checked=enabled;window.FrommPreferenceSwitch?.sync(checkbox);window.FrommUnread?.setPrefs({desktop:enabled});
-   status.textContent=enabled?'브라우저 알림을 켰습니다.':'알림 권한을 허용해야 사용할 수 있습니다.';
+   if(enabled)window.FrommUnread?.previewNotice();
+   status.textContent=enabled?'알림을 켰습니다. 방금 화면에 알림이 안 떴다면 컴퓨터 설정에서 Chrome 알림을 허용해 주세요.':'주소창 왼쪽 버튼에서 이 사이트의 알림을 허용해야 사용할 수 있습니다.';
   };
   dialog.querySelector('#conversationStorageClose').onclick=()=>dialog.close();dialog.querySelector('#conversationClear').onclick=async()=>{
    const c=context;if(!authCurrent(c)||!c.storageAccount||!confirm('이 계정의 기기에 저장된 대화와 작성 중인 글을 지울까요? 서버 대화는 유지됩니다.'))return;

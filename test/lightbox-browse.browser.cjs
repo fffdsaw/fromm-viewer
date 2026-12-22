@@ -308,13 +308,14 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
    if(m[1]==='0')await gate.wait; // the oldest photo answers late
    return route.fallback();
   });
-  // Every frame: is the photo drawn, where, how opaque, and is the leaving copy still there.
+  // Every frame from the next key on: is the photo drawn, where, how opaque, and is the leaving copy still there. (Started
+  // at once, a slow runner put the photo before the key in the list too.)
   const record=()=>page.evaluate(()=>{
    window.__frames=[];const img=document.querySelector('#lightboxImage');
    const frame=()=>{const ghost=document.querySelector('#imageLightbox .lbx-ghost'),r=img.getBoundingClientRect();
     window.__frames.push({shown:!img.hidden&&r.width>0,left:r.left,opacity:+getComputedStyle(img).opacity,ghost:!!ghost,caption:document.querySelector('#lightboxCaption').textContent});
     window.__frame=requestAnimationFrame(frame);};
-   window.__frame=requestAnimationFrame(frame);
+   cancelAnimationFrame(window.__frame);addEventListener('keydown',()=>{window.__frame=requestAnimationFrame(frame);},{capture:true,once:true});
   });
   const frames=()=>page.evaluate(()=>{cancelAnimationFrame(window.__frame);return window.__frames;});
   const resting=async()=>{await page.waitForFunction(()=>{const img=document.querySelector('#lightboxImage');return !img.hidden&&!img.getAnimations().length&&!document.querySelector('#imageLightbox .lbx-ghost');});return page.locator('#lightboxImage').evaluate(img=>img.getBoundingClientRect().left);};

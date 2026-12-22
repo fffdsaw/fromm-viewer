@@ -494,7 +494,8 @@ const dropTrip = async (page, canvas) => {
       };
       const end = performance.now() + 1500;
       await new Promise((resolve) => { const step = () => { if (performance.now() > end) return resolve(); scrollBy(0, 40); requestAnimationFrame(step); }; requestAnimationFrame(step); });
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      // One whole grid (36 points, 2ms at a time) can take a busy runner more than a second.
+      for (let i = 0; i < 60 && (i < 10 || calls.all < 36 || document.querySelector('.viewer-header').dataset.backdrop !== 'media'); i++) await new Promise((resolve) => setTimeout(resolve, 100));
       D.elementsFromPoint = hit;
       return {...calls, backdrop: document.querySelector('.viewer-header').dataset.backdrop || null};
     });

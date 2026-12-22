@@ -48,6 +48,23 @@ try{
   for(const by of [40,-40])for(let i=0;i<50;i++){scrollBy(0,by);await new Promise(requestAnimationFrame);const now=look();out.steps++;if(c.style.top!==last){out.moves++;last=c.style.top;}out.off=Math.max(out.off,now.off);if(!now.covers)out.open++;}
   return out;},`(${at})`);
  assert.ok(steps.moves>=2&&steps.moves<=18&&steps.off<1&&steps.open===0,'the canvas moves on in stretches: '+JSON.stringify(steps));
+ // Small changes in the list while the page scrolls (a rim turning its light to the pointer, a row laid out below) are
+ // drawn together every 200ms, not one redraw of the whole tall canvas per frame (user report 2026-12-22: chat and photos
+ // still stiff); a new stretch is drawn at once, and what was held shows after the page stops.
+ await page.evaluate(()=>{const c=document.querySelector('.canvas-stage-view'),draw=c.onpaint,row=document.querySelector('.msg[data-message-id="c60"]');let n=0,top=c.style.top,scrolled=-1e9;window.__draws=[];
+  document.addEventListener('scroll',()=>{scrolled=performance.now();});
+  c.onpaint=e=>{const was=FrommCanvasStage.report().paints,t=performance.now();draw(e);if(FrommCanvasStage.report().paints>was){__draws.push({t,moved:c.style.top!==top,scrolling:t-scrolled<350});top=c.style.top;}};
+  window.__change=true;const step=()=>{if(!__change)return;row.style.outline=`1px solid rgb(${n++%256} 0 0)`;requestAnimationFrame(step);};step();});
+ await page.mouse.move(600,500);for(let i=0;i<14;i++){await page.mouse.wheel(0,80);await page.waitForTimeout(60);}
+ const draws=await page.evaluate(()=>{__change=false;return __draws.map((d,i)=>({...d,gap:i?Math.round(d.t-__draws[i-1].t):null}));});
+ assert.ok(draws.length>=2&&draws.some(d=>d.scrolling)&&draws.every(d=>d.gap===null||!d.scrolling||d.moved||d.gap>=198),'small changes wait for each other while the page scrolls: '+JSON.stringify(draws.map(d=>[d.gap,d.moved,d.scrolling])));
+ await page.waitForTimeout(900);
+ const held=await page.evaluate(async()=>{const c=document.querySelector('.canvas-stage-view'),paints=()=>FrommCanvasStage.report().paints,burst=()=>{const n=paints();for(let i=0;i<5;i++)c.onpaint();return paints()-n;};
+  const scroll=()=>new Promise(r=>{document.addEventListener('scroll',r,{once:true});scrollBy(0,2);}),wait=ms=>new Promise(r=>setTimeout(r,ms)),out={rest:burst()};
+  await wait(700);await scroll();out.scrolling=burst();const n=paints();await wait(900);out.after=paints()-n;
+  // A video playing in the list keeps its frames.
+  const v=document.createElement('video');Object.defineProperty(v,'paused',{value:false});document.querySelector('#timeline').append(v);await wait(300);await scroll();out.playing=burst();v.remove();return out;});
+ assert.deepEqual({...held,after:held.after>=1},{rest:5,scrolling:1,after:true,playing:5},'held only while the page scrolls: '+JSON.stringify(held));
  // 3. At the page's start and end, after a jump, and in a window of another size.
  for(const [name,go] of [['end',()=>scrollTo(0,document.documentElement.scrollHeight)],['start',()=>scrollTo(0,0)],['jump',()=>document.querySelector('.msg[data-message-id="c150"]').scrollIntoView({block:'center'})]]){
   const now=await page.evaluate(([go,at])=>{const height=document.documentElement.scrollHeight;eval(go)();return {...eval(at)(),grew:document.documentElement.scrollHeight-height};},[`(${go})`,`(${at})`]);

@@ -277,7 +277,7 @@ function mountHeaderGlass(host, source) {
 
 // How tall the canvas is and when it moves on, in windows: room behind (where the page came from) and ahead of the
 // window, and how little may be left ahead. A wheel turned fast goes about 60px a frame.
-const REACH = 1.5, BEHIND = 0.35, NEAR = 0.62;
+const REACH = 1.5, BEHIND = 0.35, NEAR = 0.62, HOLD = 200;
 // At most this many pixels (a 4K window twice over); at least half a window of room.
 const PIXELS = 24e6;
 
@@ -548,7 +548,7 @@ function activate() {
   const ctx = canvas.getContext('2d');
   // The stretch of the page the canvas lies on: from `base`, `span` tall; `origin`: the page place its top is
   // measured from; `end`: how far it may reach (the page's end); `painted`: the base its picture was drawn for.
-  const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: -1e9, expect: 0, observers: [],
+  const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: -1e9, paintedAt: -1e9, expect: 0, observers: [],
     base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, y: 0, down: true, pin: false };
   const root = document.documentElement;
   // Keeps the window on the canvas: moves it to the next stretch when little is left the way the page goes. The canvas
@@ -722,8 +722,25 @@ function activate() {
   // then back down) show their dark placeholder for a frame or two before they are decoded again, with no event.
   // Every redraw up to two seconds after the page moved tells the glass too (from the list's box, which lies under
   // every glass), or a drop would keep that picture until the next scroll.
+  //
+  // While the page scrolls the canvas goes with it by itself, but the list inside keeps changing a little: a button's
+  // rim turns its light to the pointer it passes, a row far below is laid out. Each such change redrew the whole canvas,
+  // up to 2.5 windows tall, on every frame (user report 2026-12-22: chat and photos still stiff). They are drawn together
+  // now, HOLD ms after the last redraw. Not held: a new stretch (its place on the page is empty until it is drawn), the
+  // pinned lists, and a video playing in the list.
+  const videos = tl.getElementsByTagName('video');
+  let held = 0;
+  const hold = (now) => {
+    if (s.pin || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD) return false;
+    for (const v of videos) if (!v.paused) return false;
+    if (!held) held = setTimeout(() => { held = 0; canvas.requestPaint?.(); }, Math.max(0, s.paintedAt + HOLD - now));
+    return true;
+  };
+  s.observers.push(() => clearTimeout(held));
   canvas.onpaint = () => {
     const t0 = performance.now();
+    if (hold(t0)) return;
+    s.paintedAt = t0;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawElementImage(scroller, 0, 0, canvas.width, canvas.height);
     s.painted = s.base; canvas.pictureOff = 0;

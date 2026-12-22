@@ -10,7 +10,7 @@ const PC = matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');
 const timeline = document.querySelector('#timeline');
 
 /* 1. Rows far from the window keep their exact height and the browser skips what is in them (css/conversation.css
- * .list-far). They are whole again well before they, or the list's canvas (up to 1.5 windows ahead), come near: no row
+ * .list-far: a card's height goes on following its width, a chat row's is the one it had). They are whole again well before they, or the list's canvas (up to 1.5 windows ahead), come near: no row
  * shows up empty, and nothing on the page moves. */
 const KEEP = 2.5; // windows above and below the one in view
 let rows = [], open = new Set(), changed = true, waiting = false, at = NaN, width = 0, frame = 0, rest = 0;
@@ -24,6 +24,11 @@ const settled = (row) => {
     else if (!el.paused || (chat && el.localName === 'video' && el.preload !== 'none' && !el.readyState && !el.error)) return false;
   }
   return true;
+};
+// Of a card only the part under its photo: the photo's part is a fixed share of the card's width.
+const height = (row) => {
+  const h = row.getBoundingClientRect().height, photo = row.classList.contains('media-card') && row.querySelector(':scope>.thumb');
+  return photo && h ? h - photo.getBoundingClientRect().height - 2 : h;
 };
 // The first row (they lie in order down the page) of which `test` is true.
 const first = (test) => { let a = 0, b = rows.length; while (a < b) { const m = (a + b) >> 1; if (test(rows[m].getBoundingClientRect())) b = m; else a = m + 1; } return a; };
@@ -43,7 +48,7 @@ function sort() {
   const near = new Set(rows.slice(low, high)), leave = [];
   waiting = false;
   for (const row of open) if (!near.has(row)) {
-    if (settled(row)) leave.push([row, row.getBoundingClientRect().height]);
+    if (settled(row)) leave.push([row, height(row)]);
     else waiting = true; // looked at again when a picture has loaded
   }
   for (const row of near) {
@@ -52,16 +57,16 @@ function sort() {
     const photo = ahead && row.querySelector('.gallery-image[loading="lazy"]');
     if (photo) photo.loading = 'eager';
   }
-  for (const [row, height] of leave) if (height > 0) {
-    row.style.setProperty('--list-far-h', height + 'px');
+  for (const [row, h] of leave) if (h > 0) {
+    row.style.setProperty('--list-far-h', h + 'px');
     row.classList.add('list-far');
     open.delete(row);
   }
 }
 const plan = () => { if (!frame && !rest) frame = requestAnimationFrame(sort); };
-// Another width gives every row another height: all are whole while it changes.
+// Another width gives a chat row another height: these are whole while it changes.
 const remeasure = () => {
-  for (const row of timeline.querySelectorAll(':scope>.list-far')) whole(row);
+  for (const row of timeline.querySelectorAll(':scope>.chat-rich-message.list-far')) whole(row);
   changed = true;
   clearTimeout(rest);
   rest = setTimeout(() => { rest = 0; plan(); }, 300);
@@ -192,7 +197,7 @@ if (timeline) {
   }, { passive: true });
   new MutationObserver(() => { changed = true; plan(); }).observe(timeline, { childList: true });
   new ResizeObserver(() => { const w = timeline.clientWidth; if (w !== width) { width = w; remeasure(); } }).observe(timeline);
-  PC.addEventListener('change', remeasure);
+  PC.addEventListener('change', () => { if (!PC.matches) for (const row of timeline.querySelectorAll(':scope>.list-far')) whole(row); remeasure(); });
   timeline.addEventListener('load', loaded, true);
   for (const type of ['pointerdown', 'contextmenu']) timeline.addEventListener(type, original, true);
 }

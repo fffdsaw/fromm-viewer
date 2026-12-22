@@ -52,6 +52,11 @@ try{
  same(down,await places(page,true),'photos');
  await goTo(page,0);assert.equal(await empty(page),0,'back at the top the cards are whole');
  assert.equal(await page.locator('.media-card').nth(1).evaluate(e=>e.classList.contains('selected')&&e.querySelector('.card-title').checkVisibility({contentVisibilityAuto:true})),true,'the chosen card is still chosen');
+ // The page's own scrollbar comes and goes (settings open and close): a card's height follows its width at once, also far away
+ // and also for the moment the browser shows such a card (a jump, a find in the page).
+ const widths=await page.evaluate(()=>{const tl=document.querySelector('#timeline'),card=document.querySelector('#timeline>.media-card.list-far'),h=()=>card.getBoundingClientRect().height,out=[];
+  for(const w of [1160,1175,901]){tl.style.width=w+'px';const far=h();card.style.contentVisibility='visible';const seen=h();card.style.contentVisibility='';card.classList.remove('list-far');out.push([far,seen,h()]);card.classList.add('list-far');}tl.style.width='';return out;});
+ for(const [far,seen,own] of widths)assert.ok(Math.abs(far-own)<.05&&Math.abs(seen-own)<.05,`a card far away has its own height at any width (${far} / ${seen} / ${own})`);
  // Another window width: other heights, measured again.
  await page.setViewportSize({width:1000,height:700});await page.waitForTimeout(900);await goTo(page,6000);await goTo(page,3000);
  const narrow=await places(page,false);assert.ok(narrow.far>100,'cards are set aside again at the new width');same(narrow,await places(page,true),'photos at another width');

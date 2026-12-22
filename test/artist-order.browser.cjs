@@ -26,9 +26,11 @@ try{
   // The switch travels like the other settings switches and the list unfolds.
   const art=()=>toggle.locator('canvas').evaluate(c=>c.toDataURL());
   const resting=await art();
+  // The unfolding lasts 0.2 seconds: it is looked for in the page, in the frame after the click (asked from here it could be over on a busy machine).
+  await list.evaluate(el=>{window.orderUnfolds=null;document.querySelector('#artistOrderCustom').addEventListener('click',()=>requestAnimationFrame(()=>{window.orderUnfolds=el.getAnimations().length>0;}),{once:true});});
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-checked'),'true');
-  assert.ok(await list.evaluate(el=>el.getAnimations().length>0),'the list opens with the same height animation as the save-folder list');
+  assert.ok(await (await page.waitForFunction(()=>window.orderUnfolds!==null&&{seen:window.orderUnfolds})).evaluate(e=>e.seen),'the list opens with the same height animation as the save-folder list');
   const moving=await art();await page.waitForTimeout(700);const settled=await art();
   assert.notEqual(moving,settled,'the switch animates instead of snapping');
   assert.notEqual(settled,resting);

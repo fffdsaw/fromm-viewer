@@ -14,7 +14,7 @@
      test/startup-preload.test.cjs checks this. -->
 <link rel="preload" as="script" href="js/web-canvas-observe.js?v=webgl9-20261222">
 <link rel="preload" as="script" href="js/web-startup.js?v=startup-20261203">
-<link rel="preload" as="style" href="css/glowme.css?v=vote-hover-20261222">
+<link rel="preload" as="style" href="css/glowme.css?v=vote-photo-20261223">
 <link rel="preload" as="style" href="css/conversation.css?v=long-lists2-20261222">
 <link rel="preload" as="style" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="preload" as="style" href="css/themes.css?v=vote-scrollbar-20261222">
@@ -36,7 +36,7 @@
 <link rel="preload" as="script" href="js/web-small-player.js?v=seek-length-20261206">
 <link rel="preload" as="script" href="js/web-chat-audio.js?v=lightbox-browse-20261209">
 <link rel="preload" as="script" href="js/web-ui-a11y.js?v=list-polish-20261107">
-<link rel="preload" as="script" href="js/web-view-state.js?v=rich-media-live-20261125">
+<link rel="preload" as="script" href="js/web-view-state.js?v=text-anchor-20261223">
 <link rel="preload" as="script" href="js/web-glowme.js?v=webgl9-20261222">
 <link rel="preload" as="script" href="js/web-unread.js?v=fan-nick-20261222">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
@@ -1298,7 +1298,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(max-width:600px){.mvc-popover label.mvc-mobile-volume{display:flex;margin-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.modern-video-controls,.modern-video-controls.mvc-hidden{transition:none}}
 </style>
-<link rel="stylesheet" href="css/glowme.css?v=vote-hover-20261222">
+<link rel="stylesheet" href="css/glowme.css?v=vote-photo-20261223">
 <script src="js/web-video-download.js?v=pool-20261109"></script>
 <script src="js/web-save-folder.js?v=folder-open-20261210"></script>
 <script src="js/web-folder-open.js?v=folder-open-20261210"></script>
@@ -3891,7 +3891,7 @@ function voteImageSource(option,original=false){
 async function saveVoteImage(vote,index,button,current){
   const option=vote?.options?.[index], url=voteImageSource(option,true);
   if(!url || !current() || button.disabled) return;
-  const status=button.parentElement.querySelector(".vote-image-status");
+  const status=button.closest(".vote-option").querySelector(".vote-image-status");
   button.disabled=true;
   setDownloadButtonFeedback(button,"active");
   status.textContent="";
@@ -3932,7 +3932,7 @@ function voteDetailMarkup(vote,profile=null){
       const percent=results ? votePercent(option?.percentage) : null, pick=voteArtistPick(vote,option);
       const image=voteImageSource(option), safeImage=!!image;
       return `<li class="vote-option ${pick ? "artist-pick" : ""}">
-        ${safeImage ? `<img src="${esc(image)}" alt="선택지 ${index+1} 사진" loading="lazy" referrerpolicy="no-referrer"><button class="btn vote-image-save" type="button" data-option-index="${index}" aria-label="선택지 ${index+1} 사진 저장">${downloadFeedbackIcon()}사진 저장</button><span class="vote-image-status" role="status"></span>` : ""}
+        ${safeImage ? `<div class="vote-photo"><img src="${esc(image)}" alt="선택지 ${index+1} 사진" loading="lazy" referrerpolicy="no-referrer"><button class="btn vote-image-save" type="button" data-option-index="${index}" aria-label="선택지 ${index+1} 사진 저장">${downloadFeedbackIcon()}사진 저장</button></div><span class="vote-image-status" role="status"></span>` : ""}
         <div class="vote-option-top"><span>${esc(voteText(option?.text) || `선택지 ${index+1}`)}</span><strong class="vote-percentage">${percent===null ? "미제공" : `${percent}%`}</strong></div>
         ${pick ? voteArtistBadge(profile) : ""}
         ${percent!==null ? `<div class="vote-bar" aria-hidden="true"><span style="width:${percent}%"></span></div>` : ""}</li>`;
@@ -3976,7 +3976,7 @@ async function openVoteDetail(id){
     body.innerHTML=voteDetailMarkup(vote,profile);
     for(const button of body.querySelectorAll(".vote-image-save")) button.onclick=()=>saveVoteImage(vote,Number(button.dataset.optionIndex),button,current);
     for(const image of body.querySelectorAll(".vote-artist-profile")) image.addEventListener("error",()=>image.remove(),{once:true});
-    for(const image of body.querySelectorAll(".vote-option>img")) image.addEventListener("error",()=>{image.replaceWith(Object.assign(document.createElement("span"),{textContent:"선택지 사진을 불러오지 못했습니다.",className:"vote-note"}));},{once:true});
+    for(const image of body.querySelectorAll(".vote-photo>img")) image.addEventListener("error",()=>{image.replaceWith(Object.assign(document.createElement("span"),{textContent:"선택지 사진을 불러오지 못했습니다.",className:"vote-note"}));},{once:true});
   }catch(error){
     if(current()){
       dialog.querySelector("#voteDetailTitle").textContent="투표";
@@ -12900,7 +12900,7 @@ autoConnectSaved();
 
 
 <script src="js/web-ui-a11y.js?v=list-polish-20261107"></script>
-<script src="js/web-view-state.js?v=rich-media-live-20261125"></script>
+<script src="js/web-view-state.js?v=text-anchor-20261223"></script>
 <script src="js/web-glowme.js?v=webgl9-20261222" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=fan-nick-20261222"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>

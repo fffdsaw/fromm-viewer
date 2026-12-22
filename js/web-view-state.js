@@ -214,7 +214,10 @@
  // compensated, so a wheel/scrollbar action never returns to an old bookmark.
  const timeline=document.querySelector('#timeline');
  const mediaScope=()=>JSON.stringify([currentAccountScope(),key(),state.scanGeneration,state.infiniteVersion]);
- const mediaReady=()=>viewerDesktop.matches&&state.filter==='all'&&!document.hidden&&!document.querySelector('#loginGate:not(.hidden)')&&!!timeline.querySelector(':scope > .chat-rich-message');
+ // Rows of words only too: far from the window they stand in at 80px (index.html .msg) and take their own height when they
+ // come near it, which moved the message being read 12-25px, seconds after a reload on a slow PC (2026-12-22).
+ const mediaReady=()=>viewerDesktop.matches&&state.filter==='all'&&!document.hidden&&!document.querySelector('#loginGate:not(.hidden)');
+ const mediaRows=()=>!!timeline.querySelector(':scope > .chat-rich-message');
  function mediaPoint(element){
   if(!element||!viewerDesktop.matches)return element;
   // If a partially visible card gains intrinsic height, anchor its visible
@@ -234,7 +237,7 @@
   try{
    if(!mediaReady()){mediaAnchor=null;return;}
    if(pending||restoring||motionCleanup||anchorCleanup||latestCleanup||chatWaiting()){rebaseMediaAnchor();return;}
-   if(latestFollowing&&state.infiniteRendered>=state.infiniteList.length){scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});rebaseMediaAnchor();return;}
+   if(latestFollowing&&state.infiniteRendered>=state.infiniteList.length){if(mediaRows())scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});rebaseMediaAnchor();return;}
    const previous=mediaAnchor;
    if(previous?.element.isConnected&&previous.scope===mediaScope()){
     const top=previous.element.getBoundingClientRect().top+scrollY,max=Math.max(0,document.documentElement.scrollHeight-innerHeight);

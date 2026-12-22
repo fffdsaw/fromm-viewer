@@ -102,6 +102,15 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
    const bookmark=await page.evaluate(async()=>{const db=FrommConversationCore.createStore(),value=await db.read('cache-a@example.test','host-a');await db.close();return value.meta.view});
    assert.equal(bookmark.latest,false);const beforeAgain=historyRequests;await page.reload();await page.waitForFunction(()=>FrommConversation.status.phase==='connected');await page.waitForTimeout(300);
    assert.equal(historyRequests,beforeAgain);assert.ok(Math.abs(await page.locator(`[data-message-id="${bookmark.id}"]`).evaluate(el=>el.getBoundingClientRect().top)-bookmark.offset)<4,'restores the same message and viewport offset');
+   // Rows of words far from the window stand in at 80px. When they take their own height later (after the restore has
+   // settled, seconds later on a slow PC) the message being read stays where it is.
+   if(cfg.width>=701){
+    const kept=await page.evaluate(async id=>{FrommViewState.cancel({keepMedia:true});/* as a turn of the wheel does */const frames=async()=>{for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);};await frames();
+     const row=document.querySelector(`[data-message-id="${id}"]`),top=()=>row.getBoundingClientRect().top,before=top(),above=row.previousElementSibling,moved=[];
+     for(const height of ['120px','55px','']){above.style.height=height;await frames();moved.push(Math.round((top()-before)*10)/10);}
+     return{rich:document.querySelectorAll('#timeline>.chat-rich-message').length,moved};},bookmark.id);
+    assert.equal(kept.rich,0);assert.ok(kept.moved.every(by=>Math.abs(by)<1),'text rows above change their height without moving the reader '+JSON.stringify(kept));
+   }
    // A reload immediately after reading movement cannot wait for a 500ms IDB debounce.
    const immediate=await page.evaluate(async()=>{FrommViewState.cancel();renderChatWindow(filteredMessages(),700);scrollTo(0,940);/* Let the new virtual viewport paint; still below the 500ms persistence debounce. */for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);const e=[...document.querySelectorAll('#timeline .msg')].find(el=>el.getBoundingClientRect().bottom>chatHeaderInset()+8);return{id:e.dataset.messageId,offset:e.getBoundingClientRect().top};});
    await page.reload();await page.waitForFunction(()=>FrommConversation.status.phase==='connected');await page.waitForFunction(({id,offset})=>{const e=document.querySelector(`[data-message-id="${id}"]`);return e&&Math.abs(e.getBoundingClientRect().top-offset)<4},immediate).catch(async error=>{throw new Error('immediate reload anchor '+JSON.stringify({expected:immediate,actual:await page.evaluate(id=>({y:scrollY,top:document.querySelector(`[data-message-id="${id}"]`)?.getBoundingClientRect().top,session:Object.keys(sessionStorage).filter(k=>k.startsWith('fromm.conversation.view:')).map(k=>sessionStorage.getItem(k)),pending:FrommViewState.position,start:state.chatWindowStart}),immediate.id)}),{cause:error})});assert.equal(historyRequests,beforeAgain,'reload restores its anchor without a historical rescan');

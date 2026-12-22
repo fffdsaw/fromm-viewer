@@ -559,8 +559,9 @@ function activate() {
     Object.assign(inner.style, {
       paddingLeft: pl + 'px', paddingRight: Math.max(0, width - pl - column) + 'px',
       paddingTop: Math.max(0, top - mt) + 'px',
-      // A window of slack below: the box can always reach the page's scroll position.
-      paddingBottom: Math.max(0, docHeight() - (top + th + mb)) + vh + 'px',
+      // The box ends where the page ends (a pixel over: the page's height is a rounded number), so a jump into view
+      // by the browser stops there too.
+      paddingBottom: Math.max(0, docHeight() - (top + th + mb)) + 1 + 'px',
     });
   };
   s.fit = fit;

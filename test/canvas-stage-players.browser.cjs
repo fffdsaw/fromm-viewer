@@ -62,6 +62,10 @@ async function walk(browser,server,canvas){
   assert.deepEqual(await inCanvas(page),where,mode+' list again');
   await page.evaluate(y=>scrollTo(0,y),listed.y);
   assert.deepEqual(await page.evaluate(()=>({y:Math.round(scrollY),card:Math.round(document.querySelector('.replay-card').getBoundingClientRect().top)})),listed,mode+' list at its place');
+  // The browser brings the last card into view: no further than the page goes (the card would jump back a frame later).
+  const last=page.locator('.replay-card').last(),top=()=>last.evaluate(e=>Math.round(e.getBoundingClientRect().top));
+  await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(100);await last.scrollIntoViewIfNeeded();const jumped=await top();await page.waitForTimeout(300);
+  assert.ok(Math.abs(await top()-jumped)<=2,mode+' list: the last card stays where the browser put it');
  }
  // Moving the list in and out of the canvas keeps the page where it is and what has the focus.
  const place=await page.evaluate(async canvas=>{
@@ -81,11 +85,15 @@ async function walk(browser,server,canvas){
  delete out.ahead;
  // The wheel moves the page once: the chat's reading anchor compares the rows with scrollY in the scroll event, so the
  // list follows the page before any other scroll listener runs (it was a step behind: every scroll counted twice).
- const wheel=await page.evaluate(()=>{const row=[...document.querySelectorAll('#timeline .msg')].find(e=>e.getBoundingClientRect().top>500);window.__row=row;return {top:row.getBoundingClientRect().top,y:scrollY,last:document.documentElement.scrollHeight-innerHeight};});
- assert.ok(wheel.last-wheel.y>400,'room to scroll: '+JSON.stringify(wheel));
- await page.mouse.move(700,500);await page.mouse.wheel(0,240);await page.waitForFunction(y=>scrollY>y,wheel.y);await page.waitForTimeout(500);
- const wheeled=await page.evaluate(()=>window.__row.getBoundingClientRect().top);
- assert.ok(Math.abs(wheel.top-wheeled-240)<3,`a 240px wheel moves the rows 240px, not ${wheel.top-wheeled}`);
+ // Up to three tries: a photo that settles during the wheel moves the rows as well (without the canvas too).
+ let moved;
+ for(let n=0;n<3&&!(Math.abs(moved-240)<3);n++){
+  const wheel=await page.evaluate(()=>{const row=[...document.querySelectorAll('#timeline .msg')].find(e=>e.getBoundingClientRect().top>500);window.__row=row;return {top:row.getBoundingClientRect().top,y:scrollY,last:document.documentElement.scrollHeight-innerHeight};});
+  assert.ok(wheel.last-wheel.y>400,'room to scroll: '+JSON.stringify(wheel));
+  await page.mouse.move(700,500);await page.mouse.wheel(0,240);await page.waitForFunction(y=>scrollY>y,wheel.y);await page.waitForTimeout(500);
+  moved=wheel.top-await page.evaluate(()=>window.__row.getBoundingClientRect().top);
+ }
+ assert.ok(Math.abs(moved-240)<3,`a 240px wheel moves the rows 240px, not ${moved}`);
  // A video put into the list without CORS loads again with it, and plays on (a channel card's hover preview).
  out.plays=await page.evaluate(async()=>{const v=document.createElement('video');v.muted=true;v.loop=true;v.src='assets/glowme/mellow-glass.mp3';document.querySelector('#timeline').append(v);v.play().catch(()=>{});
   for(let i=0;i<60&&!(v.currentTime>.1);i++)await new Promise(r=>setTimeout(r,50));const plays=!v.paused&&v.currentTime>0;v.remove();return plays;});
@@ -122,7 +130,9 @@ try{
  assert.deepEqual(phone.errors,[]);
  const supported=await phone.page.evaluate(()=>FrommCanvasStage.supported);await phone.context.close();
  if(!supported){console.log(`canvas-stage-players: HTML-in-Canvas unsupported in ${browser.version()}, lists stay in the page`);return;}
- const [on,off]=await Promise.all([walk(browser,server,true),walk(browser,server,false)]);
+ // One window at a time: without a graphics card, two windows of the installed Chrome keep its graphics process so busy
+ // drawing themselves that neither page gets a turn, and both stand still for good.
+ const on=await walk(browser,server,true),off=await walk(browser,server,false);
  assert.deepEqual(on,off,'player pages laid out as without the canvas');
  console.log(`canvas-stage-players ok in ${browser.version()}: ${JSON.stringify({live:on.live['.live-stage'],full:on.full['.live-stage'],replay:on.replay['.replay-page-stage'],channel:on.channel['.channel-player-stage']})}`);
 }finally{await browser.close();await server.close();}

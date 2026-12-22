@@ -102,10 +102,10 @@
   if(recent&&[...unread.values()].some(entry=>entry.size))void playSound();
  }
  const allowed=()=>'Notification' in window&&Notification.permission==='granted';
- function words(message){
+ function words(message,room){
   const kind=String(message.type||'').toLowerCase(),said={image:'사진을 보냈어요.',video:'영상을 보냈어요.',sound:'음성을 보냈어요.',audio:'음성을 보냈어요.'}[kind];
   if(said)return said;
-  const text=kind==='text'&&typeof message.content==='string'?message.content.trim():'';
+  const text=kind==='text'&&typeof message.content==='string'?messageText(message,room).trim():'';
   return text?text.slice(0,140):'새 메시지가 도착했어요.';
  }
  function show(title,options,onclick){
@@ -123,7 +123,7 @@
   void heard.then(played=>{
    const room=rooms().find(r=>hostFor(r)===host);if(version!==session||!room)return;
    // The same room's notification is replaced; renotify makes it pop up again. Its own sound only when ours was not heard.
-   show(room.host?.nick||room.chatRoomName||'Fromm Viewer',{body:words(news.get(host)||message),icon:normalizeMediaUrl(room.host?.profileUrlThumbnail||room.host?.profileUrl||room.host?.defaultProfileUrl||'')||undefined,
+   show(room.host?.nick||room.chatRoomName||'Fromm Viewer',{body:words(news.get(host)||message,room),icon:normalizeMediaUrl(room.host?.profileUrlThumbnail||room.host?.profileUrl||room.host?.defaultProfileUrl||'')||undefined,
     tag:'fromm-viewer-'+host,renotify:again,silent:!prefs.sound||played},()=>{const index=rooms().findIndex(r=>hostFor(r)===host);if(index>=0)$('#rooms')?.querySelectorAll('.room')[index]?.click();});
   });
  }

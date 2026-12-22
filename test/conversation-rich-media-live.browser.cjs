@@ -19,6 +19,13 @@ async function mediaRoutes(page,wait=()=>Promise.resolve()){
  });return requested;
 }
 async function screenshot(page,name){if(output){fs.mkdirSync(output,{recursive:true});await page.screenshot({path:path.join(output,name+'.png')});}}
+// One turn of the wheel, until the page has all of it. The browser scrolls on its own thread and the page gets it with a
+// later frame (often 150ms on a busy machine): a jump made before that has the turn added on top of it.
+async function turn(page,by){
+ const seen=await page.evaluate(()=>{if(window.wheelTurns===undefined){window.wheelTurns=0;addEventListener('wheel',()=>wheelTurns++,{capture:true,passive:true});}return wheelTurns;});
+ await page.mouse.wheel(0,by);await page.waitForFunction(seen=>wheelTurns>seen,seen);
+ await page.evaluate(async()=>{for(let y=scrollY,still=0,i=0;still<6&&i<180;i++){await new Promise(requestAnimationFrame);still=scrollY===y?still+1:0;y=scrollY;}});
+}
 async function scrolling(browser,url,width){
  const {page,context,errors}=await open(browser,url,{width});let release;
  const gate=new Promise(resolve=>release=resolve),requested=await mediaRoutes(page,()=>gate);
@@ -33,15 +40,15 @@ async function scrolling(browser,url,width){
   await new Promise(requestAnimationFrame);
  },width);
  // Exercise the real prepend observer rather than invoking prepend directly.
- await page.mouse.move(width*.6,450);await page.mouse.wheel(0,-1800);
+ await page.mouse.move(width*.6,450);await turn(page,-1800);
  await page.waitForFunction(()=>state.chatWindowStart<initialStart&&document.querySelector('#timeline .chat-rich-message'));
- for(let i=0;i<4;i++){await page.mouse.wheel(0,-900);await page.waitForTimeout(90);if(await page.evaluate(()=>state.chatWindowStart<=24))break;}
+ for(let i=0;i<4;i++){await turn(page,-900);if(await page.evaluate(()=>state.chatWindowStart<=24))break;}
  await page.waitForFunction(()=>document.querySelector('[data-message-id="rich-42"] video'));
  await page.evaluate(async()=>{
   document.querySelector('[data-message-id="rich-49"]').scrollIntoView({block:'center'});
   for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
  });
- await page.mouse.wheel(0,80);await page.waitForTimeout(120);
+ await turn(page,80);
  const before=await page.evaluate(()=>{
   window.reader=document.querySelector('[data-message-id="rich-49"]');window.readerTop=reader.getBoundingClientRect().top;
   return{top:readerTop,rows:document.querySelectorAll('#timeline .msg').length,rich:[...document.querySelectorAll('#timeline .chat-rich-message')].map(el=>{
@@ -51,6 +58,7 @@ async function scrolling(browser,url,width){
    return{far,visibility,height,own};
   })};
  });
+ assert.ok(before.top>0&&before.top<900,'the message being read is in the window: '+before.top);
  assert.ok(before.rich.length>=12);assert.ok(before.rich.every(row=>(row.far||row.visibility==='visible')&&row.height>0&&Math.abs(row.height-row.own)<.6),'rich cards use their own layout instead of skipped 80px placeholders: '+JSON.stringify(before.rich));
  // A slow response can arrive after the old 12-second prepend watch expired,
  // and after wheel input. It must preserve the NEW reader, not an old bookmark.
@@ -118,7 +126,7 @@ async function live(browser,url){
  }
  // Away from the top, insert new cards around existing nodes. A playing audio
  // element must neither detach/pause nor move the reader to the newest card.
- await page.locator('#timeline .media-card').nth(10).scrollIntoViewIfNeeded();await page.mouse.wheel(0,80);await page.waitForTimeout(120);
+ await page.locator('#timeline .media-card').nth(10).scrollIntoViewIfNeeded();await turn(page,80);
  const anchor=await page.evaluate(async()=>{
   FrommViewState.cancel();window.liveAnchor=[...document.querySelectorAll('#timeline .media-card')].find(el=>el.getBoundingClientRect().bottom>chatHeaderInset()+8);window.liveVoice=liveAnchor.querySelector('audio');liveVoice.muted=true;liveVoice.loop=true;liveAnchor.querySelector('.chat-audio-play').click();window.livePauses=0;liveVoice.addEventListener('pause',()=>livePauses++);
   return{id:liveAnchor.dataset.messageId,top:liveAnchor.getBoundingClientRect().top};

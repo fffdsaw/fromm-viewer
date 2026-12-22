@@ -10,7 +10,7 @@ function source(name){
  assert.ok(short||full,name);return (short||full)[0];
 }
 function setup(){
- const c=vm.createContext({Date,Map,Number,String,Array,Set,JSON,AbortController,setTimeout,clearTimeout,
+ const c=vm.createContext({window:{},Date,Map,Number,String,Array,Set,JSON,AbortController,setTimeout,clearTimeout,
   auth:{token:'test-token',uuid:'device-not-user',accountKey:'account-a'},
   state:{chatMessages:[],onlyMyReplies:false,filter:'all',chatQuery:''},
   chatMatchCache:null,replyIdentity:{context:null,id:'',status:'idle',owner:null,promise:null},
@@ -20,7 +20,7 @@ function setup(){
   compareMessages:(a,b)=>new Date(a.createdAt)-new Date(b.createdAt),
   voteSearchText:()=>''
  });
- for(const n of ['replyUserId','replyAuthContext','replyAuthCurrent','currentReplyUserId','isArtist','looksLikeIdOnly','normalizeQuotedValue','getQuotedMessage','isReplyToMe','chatMessageMatches','messageStableKey','chatContextEnabled','chatMessageVisible','chatMatches','filteredMessages','localDateKeyFromISO','chatDateSet','calendarActivityInfo','firstMessageOnDate','resetReplyIdentity','ensureReplyIdentity']) vm.runInContext(source(n),c);
+ for(const n of ['replyUserId','replyAuthContext','replyAuthCurrent','currentReplyUserId','isArtist','messageText','looksLikeIdOnly','normalizeQuotedValue','getQuotedMessage','quotedPreview','isReplyToMe','chatMessageMatches','messageStableKey','chatContextEnabled','chatMessageVisible','chatMatches','filteredMessages','localDateKeyFromISO','chatDateSet','calendarActivityInfo','firstMessageOnDate','resetReplyIdentity','ensureReplyIdentity']) vm.runInContext(source(n),c);
  c.replyIdentity.context=c.replyAuthContext();c.replyIdentity.status='ready';c.replyIdentity.id='fan-a';return c;
 }
 const reply=(id,userId,patch={})=>({messageId:id,userType:'star',type:'text',content:'답장 본문',createdAt:'2026-10-25T05:00:00Z',mentionedMessage:{messageId:'original',userId,content:'인용 원문'},...patch});

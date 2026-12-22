@@ -91,8 +91,11 @@ const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2
    assert.match(await page.locator('.vote-artist-profile').getAttribute('src'),/avatar-a/);
    await page.waitForFunction(()=>document.querySelector('.vote-option img')?.naturalWidth>0);
    if(process.env.VOTE_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.VOTE_SCREENSHOT_DIR,`detail-${width}.png`)});
+   const place=()=>page.locator('.vote-photo').first().evaluate(el=>{const image=el.querySelector('img')?.getBoundingClientRect(),button=el.querySelector('.vote-image-save'),box=button.getBoundingClientRect(),style=getComputedStyle(button);return{on:!!image&&box.top>=image.top&&box.right<=el.getBoundingClientRect().right&&style.position==='absolute',round:box.width===box.height&&style.borderRadius==='50%',words:parseFloat(style.fontSize)>0};});
+   assert.deepEqual(await place(),width===1440?{on:true,round:true,words:false}:{on:false,round:false,words:true},'the save button is a round one on the photo on the PC, and below it with its words on a phone');
    assert.equal(await page.locator('.vote-close').count(),0,'explicit close button removed');
    assert.equal(await page.locator('#voteDetailDialog').evaluate(el=>getComputedStyle(el).scrollbarWidth),'thin');
+   assert.deepEqual(await page.locator('#voteDetailDialog').evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--theme-accent)';document.body.append(probe);const accent=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).scrollbarColor.startsWith(accent);}),true,'the dialog scrolls with a bar in the theme colour');
    assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('vote-dialog-open')),true);
    await page.locator('#voteDetailTitle').click();assert.equal(await page.locator('#voteDetailDialog').evaluate(el=>el.open),true,'inside click stays open');
    const [photo]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'선택지 1 사진 저장'}).click()]);
@@ -106,6 +109,9 @@ const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2
    const dialogBox=await page.locator('#voteDetailDialog').boundingBox();
    await page.mouse.move(dialogBox.x+30,dialogBox.y+20);await page.mouse.down();await page.mouse.move(2,2);await page.mouse.up();
    assert.equal(await page.locator('#voteDetailDialog').evaluate(el=>el.open),true,'dragging from inside to backdrop must not dismiss');
+   await page.locator('.vote-photo>img').first().evaluate(image=>image.dispatchEvent(new Event('error')));
+   assert.equal(await page.locator('.vote-photo>.vote-note').first().innerText(),'선택지 사진을 불러오지 못했습니다.');
+   assert.deepEqual(await place(),{on:false,round:false,words:true},'without the photo the button keeps its words and covers nothing');
    await page.mouse.click(2,2);await page.waitForFunction(()=>!document.querySelector('#voteDetailDialog').open);
    await page.waitForFunction(()=>!document.documentElement.classList.contains('vote-dialog-open'));
    await opener.click();await page.getByRole('heading',{name:'합성 투표 1',exact:true}).waitFor();
@@ -116,9 +122,9 @@ const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2
    await page.locator('.vote-list-item').first().waitFor();
    assert.match(await page.locator('.vote-list-item .vote-date').first().textContent(),/00:17:00 종료$/);
    for(const theme of ['glow','aqua','sky','lavender','neutral','classic']){
-    await page.evaluate(theme=>FrommThemes.set(theme),theme);await page.locator('.vote-list-item').first().hover();
-    const colors=await page.locator('.vote-list-item').first().evaluate(el=>{const probe=document.createElement('span');probe.style.backgroundColor='var(--theme-soft)';probe.style.borderColor='var(--theme-line)';document.body.append(probe);const result={background:getComputedStyle(el).backgroundColor,expected:getComputedStyle(probe).backgroundColor,line:getComputedStyle(el).borderBottomColor,expectedLine:getComputedStyle(probe).borderColor};probe.remove();return result;});
-    assert.equal(colors.background,colors.expected,theme+' vote hover follows the palette');assert.equal(colors.line,colors.expectedLine,theme+' vote separator follows the palette');
+    await page.evaluate(theme=>FrommThemes.set(theme),theme);await page.locator('.vote-list-item').first().hover();await page.waitForTimeout(250);
+    const colors=await page.locator('.vote-list-item').first().evaluate(el=>{const probe=document.createElement('span');probe.style.backgroundColor='var(--theme-soft)';probe.style.borderColor='var(--theme-line)';document.body.append(probe);const face=getComputedStyle(el,'::before'),pc=face.content!=='none';const result={rounded:pc&&getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)'&&parseFloat(face.borderRadius)>=12,background:pc?face.backgroundColor:getComputedStyle(el).backgroundColor,expected:getComputedStyle(probe).backgroundColor,line:getComputedStyle(el).borderBottomColor,expectedLine:getComputedStyle(probe).borderColor};probe.remove();return result;});
+    assert.equal(colors.background,colors.expected,theme+' vote hover follows the palette');assert.equal(colors.rounded,width===1440,theme+' vote hover is rounded on the PC');assert.equal(colors.line,colors.expectedLine,theme+' vote separator follows the palette');
    }
    await page.evaluate(()=>FrommThemes.set('glow'));
    assert.equal(await page.locator('.vote-list-item').count(),2);

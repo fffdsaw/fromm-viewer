@@ -112,10 +112,10 @@
 }
 /* Keep existing hidden/overlay scrollbar behavior; recolor visible scrollbars. */
 :root[data-fromm-theme],:root[data-fromm-theme] *{scrollbar-color:var(--theme-accent) transparent}
-:root[data-fromm-theme] :is(#rooms,#chatToolsPanel,.search-panel-scroll,.glass-settings-body,.mvc-popover){scrollbar-color:var(--theme-accent) transparent}
+:root[data-fromm-theme] :is(#rooms,#chatToolsPanel,.vote-dialog,.search-panel-scroll,.glass-settings-body,.mvc-popover){scrollbar-color:var(--theme-accent) transparent}
 :root[data-fromm-theme]::-webkit-scrollbar-thumb,:root[data-fromm-theme] ::-webkit-scrollbar-thumb,:root[data-fromm-theme] :is(#rooms,#chatToolsPanel,.search-panel-scroll)::-webkit-scrollbar-thumb{background:var(--theme-accent);border-color:var(--theme-bg)}
 :root[data-fromm-theme]::-webkit-scrollbar-track,:root[data-fromm-theme] ::-webkit-scrollbar-track,:root[data-fromm-theme] :is(#rooms,#chatToolsPanel,.search-panel-scroll)::-webkit-scrollbar-track{background:transparent}
-@media(forced-colors:active){:root[data-fromm-theme] .small-player{--small-player-fill:Highlight;--small-player-rest:GrayText}:root[data-fromm-theme],:root[data-fromm-theme] *,:root[data-fromm-theme] :is(#rooms,#chatToolsPanel,.search-panel-scroll,.glass-settings-body,.mvc-popover){scrollbar-color:auto}}
+@media(forced-colors:active){:root[data-fromm-theme] .small-player{--small-player-fill:Highlight;--small-player-rest:GrayText}:root[data-fromm-theme],:root[data-fromm-theme] *,:root[data-fromm-theme] :is(#rooms,#chatToolsPanel,.vote-dialog,.search-panel-scroll,.glass-settings-body,.mvc-popover){scrollbar-color:auto}}
 
 /* Complete palette coverage for selection, polls, list filters and composer. */
 :root[data-fromm-theme] .download-selection-box{border-color:var(--theme-accent)!important;background:color-mix(in srgb,var(--theme-accent) 18%,transparent)!important}

@@ -549,7 +549,7 @@ function activate() {
   // The stretch of the page the canvas lies on: from `base`, `span` tall; `origin`: the page place its top is
   // measured from; `end`: how far it may reach (the page's end); `painted`: the base its picture was drawn for.
   const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: -1e9, paintedAt: -1e9, expect: 0, observers: [],
-    base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, y: 0, down: true, pin: false };
+    base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, empty: true, y: 0, down: true, pin: false };
   const root = document.documentElement;
   // Keeps the window on the canvas: moves it to the next stretch when little is left the way the page goes. The canvas
   // and what it shows move together, so the rows stay where they are on the page.
@@ -599,7 +599,9 @@ function activate() {
     canvas.classList.toggle('pinned', pin);
     inner.style.marginTop = s.pin ? '0px' : -s.base + 'px';
     const room = s.pin ? 0 : clamp(PIXELS / (Math.max(1, width) * devicePixelRatio ** 2) - vh, vh * 0.5, vh * REACH);
-    s.span = Math.floor(Math.min(vh + room, s.end));
+    // Whole pixels of the screen, like `base`: on a scaled display (125%, 150%, 225%) half a pixel more made the canvas
+    // one pixel taller or shorter at every new stretch, and each new size empties it (see the size watcher below).
+    s.span = Math.floor(Math.min(vh + room, s.end) * devicePixelRatio) / devicePixelRatio;
     // A positioned canvas keeps its own size (it does not stretch between left/right, top/bottom).
     // The box too, before the size watcher below: it can go to its stretch at once.
     canvas.style.height = scroller.style.height = s.span + 'px';
@@ -645,8 +647,10 @@ function activate() {
     const box = entry.devicePixelContentBoxSize?.[0];
     const cw = entry.contentRect.width, ch = entry.contentRect.height;
     scroller.style.width = cw + 'px'; scroller.style.height = ch + 'px';
-    canvas.width = box ? box.inlineSize : Math.round(cw * devicePixelRatio);
-    canvas.height = box ? box.blockSize : Math.round(ch * devicePixelRatio);
+    const w = box ? box.inlineSize : Math.round(cw * devicePixelRatio), h = box ? box.blockSize : Math.round(ch * devicePixelRatio);
+    // Setting a size empties the canvas, the same size too. `empty`: drawn again at once, not HOLD ms later (user
+    // report 2026-12-22: the conversation went blank for 0.2 seconds again and again while it was scrolled).
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; s.empty = true; canvas.requestPaint?.(); }
     follow();
   });
   size.observe(canvas, { box: 'device-pixel-content-box' });
@@ -726,12 +730,12 @@ function activate() {
   // While the page scrolls the canvas goes with it by itself, but the list inside keeps changing a little: a button's
   // rim turns its light to the pointer it passes, a row far below is laid out. Each such change redrew the whole canvas,
   // up to 2.5 windows tall, on every frame (user report 2026-12-22: chat and photos still stiff). They are drawn together
-  // now, HOLD ms after the last redraw. Not held: a new stretch (its place on the page is empty until it is drawn), the
-  // pinned lists, and a video playing in the list.
+  // now, HOLD ms after the last redraw. Not held: a new stretch (its place on the page is empty until it is drawn), a
+  // canvas emptied by a new size, the pinned lists, and a video playing in the list.
   const videos = tl.getElementsByTagName('video');
   let held = 0;
   const hold = (now) => {
-    if (s.pin || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD) return false;
+    if (s.pin || s.empty || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD) return false;
     for (const v of videos) if (!v.paused) return false;
     if (!held) held = setTimeout(() => { held = 0; canvas.requestPaint?.(); }, Math.max(0, s.paintedAt + HOLD - now));
     return true;
@@ -743,7 +747,7 @@ function activate() {
     s.paintedAt = t0;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawElementImage(scroller, 0, 0, canvas.width, canvas.height);
-    s.painted = s.base; canvas.pictureOff = 0;
+    s.painted = s.base; s.empty = false; canvas.pictureOff = 0;
     const ms = performance.now() - t0;
     stats.paints++; stats.drawMs += ms; count.paints++; count.drawMs += ms;
     s.card?.redraw();

@@ -5,8 +5,8 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const {serve,seed}=require('./helpers/phase3-fixture.cjs');
 const photo=i=>`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="hsl(${i*53%360} 70% 70%)"/><circle cx="600" cy="300" r="120" fill="#fff"/></svg>`;
-async function open(browser,server){
- const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,serviceWorkers:'block'});
+async function open(browser,server,size={viewport:{width:1440,height:900},deviceScaleFactor:1}){
+ const context=await browser.newContext({...size,serviceWorkers:'block'});
  await context.addInitScript(()=>localStorage.setItem('fromm.webglGlass.v1','on'));
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',route=>{let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
@@ -31,7 +31,7 @@ const at=()=>{const c=document.querySelector('.canvas-stage-view').getBoundingCl
 const rested=page=>page.evaluate(()=>new Promise(done=>{let last=performance.now(),frames=0;const moved=()=>{last=performance.now();frames=0;};document.addEventListener('scroll',moved);
  const look=()=>{if(++frames>4&&performance.now()-last>1000){document.removeEventListener('scroll',moved);done();}else requestAnimationFrame(look);};requestAnimationFrame(look);}));
 
-(async()=>{const server=await serve(process.env.SITE?path.resolve(process.env.SITE):undefined),browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
+(async()=>{const server=await serve(process.env.SITE?path.resolve(process.env.SITE):undefined),options={args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})},browser=await chromium.launch(options);
 try{
  const {page,context,errors}=await open(browser,server);
  if(!await page.evaluate(()=>window.FrommCanvasStage?.supported)){console.log(`canvas-stage-scroll: HTML-in-Canvas unsupported in ${browser.version()}, nothing to check`);return;}
@@ -98,5 +98,35 @@ try{
  for(const enabled of [false,true]){await page.evaluate(enabled=>FrommGlassSettings.set({enabled},{immediate:true}),enabled);await page.waitForFunction(on=>FrommCanvasStage.on===on,enabled);await page.waitForTimeout(1000);}
  assert.deepEqual(await marks(),before,'glass off and on');
  assert.deepEqual(errors,[]);await context.close();
+ // 6. A display at 125% (a real scale: Playwright's deviceScaleFactor leaves the canvas's own pixels alone). Going through
+ // the conversation, the canvas moves from stretch to stretch and keeps its size: a size of one pixel more or less
+ // emptied it, and the list stayed blank until the next drawing 0.2 seconds later (user report 2026-12-22).
+ const scaled=await chromium.launch({...options,args:[...options.args,'--force-device-scale-factor=1.25','--window-size=1280,700']});
+ try{
+  const {page,context,errors}=await open(scaled,server,{viewport:null});await page.waitForFunction(()=>FrommCanvasStage.on);
+  // A window height at which 2.5 windows end on half a pixel of this display.
+  // (The window takes heights of its own rounding: tried until one fits.)
+  const cdp=await context.newCDPSession(page),{windowId}=await cdp.send('Browser.getWindowForTarget');let height=0;
+  for(let h=704;h<724&&!height;h++){await cdp.send('Browser.setWindowBounds',{windowId,bounds:{width:1280,height:h}});
+   height=await page.waitForFunction(()=>{const vh=document.documentElement.clientHeight;return devicePixelRatio===1.25&&Math.floor(vh*2.5)%4===2&&vh;},null,{timeout:900}).then(found=>found.jsonValue(),()=>0);}
+  assert.ok(height,'a window height with half a pixel');
+  await chat(page,9000);
+  const run=await page.evaluate(async()=>{const c=document.querySelector('.canvas-stage-view'),ctx=c.getContext('2d'),draw=ctx.drawElementImage,own=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,'height');
+   const o={moves:0,sizes:0,blank:0},frame=async()=>{await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r));if(empty)o.blank++;};let empty=false,top=c.style.top;
+   Object.defineProperty(c,'height',{configurable:true,get(){return own.get.call(this);},set(v){o.sizes++;empty=true;own.set.call(this,v);}});
+   ctx.drawElementImage=function(...a){empty=false;return draw.apply(this,a);};
+   // The clock stands still: on a slow machine the 0.2 seconds are over by the next frame, and nothing would be seen.
+   const now=performance.now();performance.now=()=>now;
+   // (Steps that do not fit the display's pixels: the stretches start at every kind of place.)
+   for(const end=Date.now()+25000;Date.now()<end&&o.moves<8;){scrollBy(0,-173);await frame();if(c.style.top!==top){top=c.style.top;o.moves++;}}
+   const going={...o};
+   // A size that does change (the window's) is drawn at once, right after another drawing too.
+   scrollBy(0,-2);await frame();c.style.height=parseFloat(c.style.height)-8+'px';for(let i=0;i<4;i++)await frame();
+   delete performance.now;return {going,resized:o.sizes-going.sizes,blank:o.blank};});
+  assert.ok(run.going.moves>=3,'the canvas moved on: '+JSON.stringify(run));
+  assert.deepEqual({...run.going,moves:0},{moves:0,sizes:0,blank:0},'the canvas keeps its size and its picture: '+JSON.stringify(run));
+  assert.ok(run.resized>=1&&run.blank===0,'a new size is drawn at once: '+JSON.stringify(run));
+  steps.scaled=run;assert.deepEqual(errors,[]);
+ }finally{await scaled.close();}
  console.log(`canvas-stage-scroll ok in ${browser.version()}: ${JSON.stringify(steps)}`);
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

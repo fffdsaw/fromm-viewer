@@ -50,7 +50,7 @@
  }
  const copyMeta=c=>({count:state.messages.length,complete:!!state.chatHistoryComplete,cursorEnd:state.cursorEnd?.toISOString?.()||null,pageRequestLimit:state.pageRequestLimit,observedPageLimit:state.historyObservedPageLimit||0,
   conflictCandidateCount:c.conflictCandidateCount||0,conflictCandidateBytes:c.conflictCandidateBytes||0,
-  syncedUntil:c.syncedUntil||0,draft:c.draft||'',emoticonDraft:c.selectedEmoticon||null,outbox:c.outbox||null,accepted:c.accepted||[],view:viewPosition(c)});
+  syncedUntil:c.syncedUntil||0,fanNick:window.FrommFanNick?.nick()||'',draft:c.draft||'',emoticonDraft:c.selectedEmoticon||null,outbox:c.outbox||null,accepted:c.accepted||[],view:viewPosition(c)});
  function rememberConflict(c,id,canonical,candidates=[],{pending=false,overflow=false}={}){
   id=String(id||'');if(!id)return false;
   const previous=c.conflicts.get(id),base=previous?.canonical||canonical||null,values=[...(previous?.candidates||[])];let changed=false,overflowed=!!(previous?.overflow||overflow),added=[];
@@ -331,6 +331,7 @@
       c.conflicts.set(id,{...conflict,canonical:settled.canonical,candidates:settled.candidates});
       if(conflict.overflow)c.conflictOverflowIds.add(id);
      }
+     if(!window.FrommFanNick?.nick())window.FrommFanNick?.set(state.room,cached.meta.fanNick);
      c.conflictCandidateCount=Number(cached.meta.conflictCandidateCount)||0;c.conflictCandidateBytes=Number(cached.meta.conflictCandidateBytes)||0;
      const hotComplete=state.chatHistoryComplete===true,diskById=new Map(diskMessages.map(message=>[core.messageKey(message),message])),merged=new Map(diskById),hotCanonicalUpdates=[];
      // Keep the persisted value as the storage canonical; preserve any hot
@@ -395,6 +396,7 @@
   const job=(async()=>{
    const payload=await frommApiRequest(`/v2/chat/fanChatRooms/${encodeURIComponent(c.roomId)}`,{signal:owner.signal});
    if(!roomCurrent(c)||owner.signal.aborted||owner.parent!==c.owner)throw new DOMException('대화방이 바뀌었습니다.','AbortError');
+   if(window.FrommFanNick?.learn(state.room,payload))saveSoon();
    c.rules=core.readRules(payload);return c.rules;
   })();c.ruleJob=job;
   try{return await job;}catch(error){

@@ -129,6 +129,25 @@ try{
  await page.evaluate(()=>FrommGlassSettings.set({refraction:80,chromatic:100,opacity:60},{immediate:true}));
  await page.waitForFunction(b=>document.querySelector('#glassSettingsDialog .glass-preview-menu>canvas').toDataURL().length!==b,before,{timeout:10000});
  await page.evaluate(()=>FrommGlassSettings.reset());
+ // 광택 all the way up (user report 2026-12-22: white lines and a bent band along the rim): on every glass here it is an
+ // even soft light from the upper left. Next to 광택 0 no pixel gets darker, neighbours change alike (no line), the top
+ // gains the most and the bottom next to nothing.
+ await page.evaluate(()=>{window.__theme=document.documentElement.dataset.frommTheme;FrommThemes.set('classic');});
+ await drawn(page,'#glassSettingsDialog');await drawn(page,'#glassSettingsDialog .glass-preview-menu');await drawn(page,'#glassSettingsDialog .glass-preview-card');await drawn(page,'#scanBtn');await page.waitForTimeout(1000);
+ const gloss=await page.evaluate(async()=>{
+  const glass={menu:'.glass-preview-menu>canvas',card:'.glass-preview-card>canvas',sheet:'#glassSettingsDialog>canvas[data-glass-canvas]',drop:'.glass-preview-lens canvas[data-glass-canvas]',round:'#scanBtn>canvas[data-glass-canvas]'};
+  const grab=async specular=>{FrommGlassSettings.set({specular},{immediate:true});await new Promise(r=>setTimeout(r,1000));const got={};
+   for(const k in glass){const c=document.querySelector(glass[k]),x=Object.assign(document.createElement('canvas'),{width:c.width,height:c.height}).getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0);got[k]={w:c.width,h:c.height,d:x.getImageData(0,0,c.width,c.height).data};}return got;};
+  const none=await grab(0),full=await grab(60),out={};
+  for(const k in glass){const {w,h,d:a}=none[k],b=full[k].d,rows=[];let darkest=0,step=0;
+   for(let y=0;y<h;y++){let sum=0,n=0,left=null;for(let x=0;x<w;x++){const i=(y*w+x)*4;if(a[i+3]<255||b[i+3]<255){left=null;continue;}
+     const was=(a[i]+a[i+1]+a[i+2])/3,d=(b[i]+b[i+1]+b[i+2])/3-was,share=d/Math.max(20,255-was);darkest=Math.min(darkest,d);if(left!==null)step=Math.max(step,Math.abs(share-left));left=share;sum+=share;n++;}
+    if(n>3)rows.push(sum/n);}
+   out[k]={same:full[k].w===w&&full[k].h===h,darkest:+darkest.toFixed(1),step:+step.toFixed(3),top:+rows[0].toFixed(3),middle:+rows[rows.length>>1].toFixed(3),bottom:+rows.at(-1).toFixed(3)};}
+  FrommGlassSettings.reset();return out;});
+ console.log('광택 0 -> 60:',JSON.stringify(gloss));
+ for(const [k,g]of Object.entries(gloss))assert.ok(g.same&&g.darkest>=-1&&g.step<.08&&g.top>.1&&g.top<=.17&&g.top>g.middle&&g.middle>g.bottom&&g.bottom<.03,`광택 on the ${k} is an even light from above: ${JSON.stringify(g)}`);
+ await page.evaluate(()=>FrommThemes.set(window.__theme));
  await page.keyboard.press('Escape');
  await page.waitForFunction(()=>!document.querySelector('#glassSettingsDialog[data-webgl-glass]'),null,{timeout:10000});
  // Search/date panel: a WebGL sheet without its CSS rim or its inner ring.

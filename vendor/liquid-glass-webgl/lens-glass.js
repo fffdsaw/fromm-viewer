@@ -23,7 +23,7 @@ import { drawDom } from './dom-snapshot.js?v=webgl9-20261222';
 const OPTION_UNITS = 80, OPTICS = (OPTION_UNITS * 1.35) / 120;
 /** The look at the defaults; `optics` passed to mountLensGlass / update override these. */
 export const LENS_OPTICS = Object.freeze({
-  refract: 37, magnify: 0.12, dispersion: 0, bevel: 1, shadow: 0.06, frost: 0, saturation: 1, light: 1, blurCenter: 0.35, blurEdge: 2.2,
+  refract: 37, magnify: 0.12, dispersion: 0, bevel: 1, shadow: 0.06, frost: 0, saturation: 1, light: 1, sheen: 0, blurCenter: 0.35, blurEdge: 2.2,
 });
 
 export function mountLensGlass(host, { optics = {}, scope = null, plain = false, press = true, tone = false, fill = null, skip: also = null } = {}) {
@@ -115,7 +115,7 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
         bevel: 62 * OPTICS * Math.max(0.05, o.bevel), shadow: o.shadow / strength, shadowSoftness: 34 * OPTICS, shadowOffset: 22 * OPTICS,
         strength, color: [1, 1, 1], surface, edgeClear: 0,
         // The rim's mirror of the surroundings greys a lens on a light page: off.
-        tune: { reflection: 0, saturation: o.saturation },
+        tune: { reflection: 0, saturation: o.saturation, sheen: o.sheen },
         refraction: {
           paint: (back) => {
             const target = back.canvas;

@@ -40,6 +40,7 @@ import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } fr
 // WebGL glass only on a graphics card (software WebGL takes 100ms+ a frame), or when `fromm.webglGlass.v1` says
 // 'on' (tests) / 'off'.
 import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl9-20261222';
+import { sheenOf } from './web-webgl-glass.js?v=webgl9-20261222';
 
 const probe = document.createElement('canvas');
 probe.setAttribute('content', 'drawable');
@@ -63,10 +64,10 @@ const TINT = 0.85, BLUR = 3;
 /* Settings > 유리 효과 sliders on the header glass, mapped as for the panels (js/web-webgl-glass.js):
  * at the defaults the header is the card glass above; 굴절 and 두께 bend up to 1.5x (down to 0.3x / 0.15x), 흐림
  * adds frost, 채도 scales the 1.5x saturation, 색수차 adds a fringe, 유리 밝기 moves the tint by at most 0.15 (never past
- * 0.95: some glass stays), 광택 adds a highlight. */
+ * 0.95: some glass stays), 광택 adds an even soft light from the upper left (nothing at the rim). */
 function look() {
   const p = prefs(), d = window.FrommGlassSettings?.defaults || {};
-  const base = { refraction: 1, bevel: 1, blur: BLUR, saturation: OPTICS.saturation, dispersion: 0, tint: 0, light: 0 };
+  const base = { refraction: 1, bevel: 1, blur: BLUR, saturation: OPTICS.saturation, dispersion: 0, tint: 0, sheen: 0 };
   if (!p) return base;
   const scale = (v, def, max, low) => v <= def ? low + (1 - low) * v / def : 1 + 0.5 * (v - def) / (max - def);
   return {
@@ -76,14 +77,14 @@ function look() {
     saturation: OPTICS.saturation * p.saturation / (d.saturation || 100),
     dispersion: 0.6 * p.chromatic / 100,
     tint: 0.15 * clamp((p.opacity - (d.opacity ?? 28)) / 32, -1, 1),
-    light: p.specular / 30,
+    sheen: sheenOf(p.specular),
   };
 }
 
-const stats = { active: false, paints: 0, drawMs: 0, pictures: 0, around: 0, gaps: [], work: [], parts: { code: [], layout: [], paint: [] }, slow: [], scrolling: false, plain: 0, reads: [], long: [],
+const stats = { active: false, paints: 0, drawMs: 0, pictures: 0, gaps: [], work: [], parts: { code: [], layout: [], paint: [] }, slow: [], scrolling: false, plain: 0, reads: [], long: [],
   tone: { reads: 0, results: 0, skipped: 0, waited: 0, issueMs: [], postMs: [], fetchMs: [], lagMs: [], lagFrames: [] } };
 // Running counts for the stutter log (report().slow): what happened between one frame and the next.
-const count = { paints: 0, drawMs: 0, header: 0, around: 0, copies: 0, reads: 0, readMs: 0, hits: 0, hitMs: 0, loads: 0, tones: 0, toneMs: 0 };
+const count = { paints: 0, drawMs: 0, header: 0, copies: 0, reads: 0, readMs: 0, hits: 0, hitMs: 0, loads: 0, tones: 0, toneMs: 0 };
 
 const fileOf = (url) => String(url || '').split(/[?#]/)[0].split('/').pop();
 // The counters for report(), put in place when the canvas first comes on (a page without it keeps the browser's own).
@@ -213,8 +214,9 @@ function mountHeaderGlass(host, source) {
       const bevel = lerp(DESIGN_HEIGHT * 0.42, 62, 0);
       const radius = corner === null ? 999 : corner;
       const L = look();
-      const o = { ...OPTICS, refraction: L.refraction, bevel: L.bevel, saturation: L.saturation, dispersion: L.dispersion, light: L.light };
-      const strength = Math.max(clamp(o.light ?? 1, 0, 3), 1e-4);
+      const o = { ...OPTICS, refraction: L.refraction, bevel: L.bevel, saturation: L.saturation, dispersion: L.dispersion };
+      // The library's rim light, mirror and inner shade stay off.
+      const strength = 1e-4;
       return {
         left: -padX - host.clientLeft, top: -padTop - host.clientTop, width: w + 2 * padX, height: h + padTop + padBottom,
         unit, cx: padX + w / 2, cy: padTop + h / 2, hx: w / 2, hy: h / 2, radius, bodyX: 0,
@@ -224,24 +226,10 @@ function mountHeaderGlass(host, source) {
         shadowSoftness: 34 * 0.6 * Math.max(0.05, o.shadowSoftness ?? 1),
         shadowOffset: 22 * 0.5 * Math.max(0, o.shadowOffset ?? 1),
         shadowFlush: o.shadowFlush, strength,
-        tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge },
+        tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge, sheen: L.sheen },
         color, border: border || undefined, borderAlpha, borderWidth: o.borderWidth,
         outline: outline ? { ...outline, width: Math.max(0, o.outlineWidth ?? 1) } : undefined,
         surface, edgeClear: 0.2, cursorLight: false, pointerLight: true,
-        // The colours just outside the bar on its rim follow the list while it scrolls: retaken with every redraw
-        // (the engine otherwise holds them while the page scrolls and retakes them once it stops), at a quarter of
-        // the size (the rim shows them blurred), and coming in at once: a fade compares the old and new pictures,
-        // which reads them back from the graphics card (what made Windows stutter).
-        reflection: {
-          height: h, live: true, every: 0, fade: 0, scale: 0.25,
-          paint: (around, reach) => {
-            stats.around++; count.around++;
-            const r = host.getBoundingClientRect();
-            around.fillStyle = rgbCss(surface);
-            around.fillRect(-reach, -reach, w + 2 * padX + 2 * reach, h + padTop + padBottom + 2 * reach);
-            copy(around, r.left - padX - reach, r.top - padTop - reach, w + 2 * padX + 2 * reach, h + padTop + padBottom + 2 * reach, -reach, -reach);
-          },
-        },
         refraction: {
           paint: (back) => {
             const t0 = performance.now();
@@ -370,7 +358,7 @@ function frames() {
   // stutter log with how long the frame before it kept the main thread ('drawing': from its start until its
   // drawing was done, and that in parts: 'code', 'layout', 'paint'), the time after that until this frame
   // ('between': other work, or waiting on the graphics card), and what happened in between (canvas redraws,
-  // header pictures, rim pictures, canvas copies, pixel reads, hit tests, photos loaded).
+  // header pictures, canvas copies, pixel reads, hit tests, photos loaded).
   if (stats.scrolling) return;
   stats.scrolling = true;
   let last = 0, before = { ...count }, tickAt = performance.now();
@@ -807,7 +795,7 @@ window.FrommCanvasStage = {
     return {
       supported, active: !!stage, tab: typeof state === 'undefined' ? '' : state.filter, plainPictures: stats.plain,
       paints: stats.paints, drawMsAvg: stats.paints ? +(stats.drawMs / stats.paints).toFixed(2) : 0,
-      headerPictures: stats.pictures, headerPictureMsAvg: stats.pictures ? +((stats.pictureMs || 0) / stats.pictures).toFixed(2) : 0, headerAround: stats.around,
+      headerPictures: stats.pictures, headerPictureMsAvg: stats.pictures ? +((stats.pictureMs || 0) / stats.pictures).toFixed(2) : 0,
       frames: g.length, frameP50: pct(g, 0.5), frameP95: pct(g, 0.95), frameMax: pct(g, 1), over20ms: g.filter((x) => x > 20).length, over50ms: g.filter((x) => x > 50).length,
       drawingP50: pct(stats.work, 0.5), drawingP95: pct(stats.work, 0.95),
       codeP50: pct(stats.parts.code, 0.5), layoutP50: pct(stats.parts.layout, 0.5), paintP50: pct(stats.parts.paint, 0.5),
@@ -823,6 +811,6 @@ window.FrommCanvasStage = {
       toneLagMsP50: pct(t.lagMs, 0.5), toneLagMsP95: pct(t.lagMs, 0.95), toneLagFramesP50: pct(t.lagFrames, 0.5), toneLagFramesMax: pct(t.lagFrames, 1),
     };
   },
-  reset() { stats.paints = stats.drawMs = stats.pictures = stats.pictureMs = stats.around = 0; stats.gaps.length = 0; stats.work.length = 0; for (const k in stats.parts) stats.parts[k].length = 0; stats.slow.length = 0; stats.reads.length = 0; stats.long.length = 0;
+  reset() { stats.paints = stats.drawMs = stats.pictures = stats.pictureMs = 0; stats.gaps.length = 0; stats.work.length = 0; for (const k in stats.parts) stats.parts[k].length = 0; stats.slow.length = 0; stats.reads.length = 0; stats.long.length = 0;
     const t = stats.tone; t.reads = t.results = t.skipped = t.waited = 0; for (const k of ['issueMs', 'postMs', 'fetchMs', 'lagMs', 'lagFrames']) t[k].length = 0; },
 };

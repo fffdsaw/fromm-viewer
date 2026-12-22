@@ -454,7 +454,7 @@ uniform vec4 uDrops[4];
 uniform float uDropCount;
 uniform vec4 uBlob;
 uniform vec2 uBlobShape, uBlobNeck, uBlobFade;
-uniform float uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth, uFresnel;
+uniform float uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth, uFresnel, uSheen;
 uniform float uShadow, uShadowSoft, uShadowOffset, uShadowFlush;
 uniform float uLightMix, uEdgeClear;
 uniform vec3 uSurface, uColor, uBorder;
@@ -1159,6 +1159,9 @@ void main() {
   float white = uLight.w > 0.0 ? uLight.w * max(1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3), 0.0) : 0.0;
   if (uNearCount > 0.0) white = white * ownLight + lightNear;
   if (white > 0.0) glass = mix(glass, vec3(1.0), min(white, 1.0));
+
+  // Fromm: sheen, an even soft light over the face from the upper left, with nothing drawn at the rim (tune.sheen).
+  if (uSheen > 0.0) { float fall = 1.0 - smoothstep(-1.0, 1.0, ny * 0.8 + nx * 0.2); glass = mix(glass, vec3(1.0), uSheen * fall * fall * lit); }
 
   // Caustic: warm light gathering inside the bottom edge.
   glass += vec3(1.0, 0.92, 0.86) * smoothstep(0.72, 0.98, depth) * down * uCaustic * lit;
@@ -2075,6 +2078,7 @@ function createEngine() {
     set("uTopBase", 0.02 * m.strength * (k.reflection ?? 1));
     set("uRimWidth", Math.max(0.05, k.rimWidth ?? 1));
     set("uFresnel", 0.02 * (k.fresnel ?? 1));
+    set("uSheen", clamp(k.sheen ?? 0));
     const reached = m.reflection ? clamp(m.reflection.height * MIRROR.reach, MIRROR.reachMin, Math.max(MIRROR.reachMin, MIRROR.reachMax)) : 0;
     const deep = Math.max(0.01, MIRROR.depth) * Math.max(1, Math.min(m.hx, m.hy, reached || Infinity)) / unit;
     set("uMirror", clamp(MIRROR.line) * mirror, MIRROR.band * mirror, deep, clamp(MIRROR.dim));

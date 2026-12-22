@@ -300,6 +300,8 @@ const dropTrip = async (page, canvas) => {
   await at(await page.evaluate(() => scrollY + 230));
   trip.step = canvas ? await dropFollows(page) : null;
   await at(0);
+  // Faded out: up to 3s here on software graphics (the button's class goes with the first scroll event drawn).
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#scrollTopBtn')).opacity === '0', null, {timeout:10000}).catch(() => {});
   await page.waitForTimeout(1400);
   trip.hidden = await page.evaluate(() => getComputedStyle(document.querySelector('#scrollTopBtn')).opacity);
   await at(1500);
@@ -421,9 +423,43 @@ const dropTrip = async (page, canvas) => {
       return {paints: FrommCanvasStage.report().paints, loads};
     });
     assert.ok(rest.paints <= 2 + 2 * rest.loads, `canvas rests while nothing moves: ${JSON.stringify(rest)}`);
-    // With 광택 up, the header's rim shows the colours just outside it (the engine's reflection). It follows the list
-    // while the page scrolls (the engine held it until the page stopped, then faded it in over 0.6s), and reads no
-    // picture back from the graphics card (the fade compared the old and new pictures with getImageData).
+    // With 광택 all the way up, the header's glass is an even soft light from the upper left and nothing else: next to
+    // 광택 0 no pixel gets darker, none gains more than the light's 16% white, no line shows (neighbours change alike)
+    // and it fades towards the bottom. (The library's own light drew white lines, a mirrored band and an inner shade
+    // along the rim: user report 2026-12-22.)
+    const gloss = await page.evaluate(async () => {
+      const c = document.querySelector('.viewer-header [data-glass-canvas]');
+      const at = async (specular) => {
+        FrommGlassSettings.set({specular}, {immediate:true});
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        const copy = Object.assign(document.createElement('canvas'), {width:c.width, height:c.height}), x = copy.getContext('2d', {willReadFrequently:true});
+        x.drawImage(c, 0, 0);
+        return x.getImageData(0, 0, c.width, c.height).data;
+      };
+      const none = await at(0), full = await at(60), again = await at(0);
+      let darkest = 0, brightest = 0, step = 0, rest = 0;
+      const rows = [];
+      for (let y = 0; y < c.height; y++) {
+        let sum = 0, n = 0, left = null;
+        for (let x = 0; x < c.width; x++) {
+          const i = (y * c.width + x) * 4;
+          if (none[i + 3] < 255 || full[i + 3] < 255) { left = null; continue; }
+          const d = (full[i] + full[i + 1] + full[i + 2] - none[i] - none[i + 1] - none[i + 2]) / 3;
+          rest = Math.max(rest, Math.abs(again[i] - none[i]));
+          darkest = Math.min(darkest, d); brightest = Math.max(brightest, d);
+          // Per 1% white of the pixel's own room to white: the light, whatever colour lies under it.
+          const share = d / Math.max(1, 255 - (none[i] + none[i + 1] + none[i + 2]) / 3);
+          if (left !== null) step = Math.max(step, Math.abs(share - left));
+          left = share; sum += share; n++;
+        }
+        if (n > c.width / 2) rows.push(sum / n);
+      }
+      return {rest, darkest:+darkest.toFixed(1), brightest:+brightest.toFixed(1), step:+step.toFixed(3), top:+rows[2].toFixed(3), middle:+rows[rows.length >> 1].toFixed(3), bottom:+rows.at(-3).toFixed(3)};
+    });
+    console.log('header 광택 0 -> 60:', JSON.stringify(gloss));
+    assert.ok(gloss.rest === 0 && gloss.darkest >= -1 && gloss.brightest > 10 && gloss.brightest <= .16 * 255 + 1 && gloss.step < .03, `광택 only lightens, evenly, with no line at the rim: ${JSON.stringify(gloss)}`);
+    assert.ok(gloss.top > .1 && gloss.top > gloss.middle && gloss.middle > gloss.bottom && gloss.bottom < .02, `the light comes from above and fades out: ${JSON.stringify(gloss)}`);
+    // It reads no picture back from the graphics card while the page scrolls.
     const rim = await page.evaluate(async () => {
       FrommGlassSettings.set({specular:30}, {immediate:true});
       await new Promise((resolve) => setTimeout(resolve, 800));
@@ -442,9 +478,9 @@ const dropTrip = async (page, canvas) => {
       const r = FrommCanvasStage.report();
       P.getImageData = read;
       FrommGlassSettings.reset();
-      return {around: r.headerAround, pictures: r.headerPictures, compared};
+      return {pictures: r.headerPictures, compared};
     });
-    assert.ok(rim.around >= 2 && rim.compared === 0, `header rim follows the scroll, nothing read back: ${JSON.stringify(rim)}`);
+    assert.ok(rim.pictures >= 2 && rim.compared === 0, `header glass follows the scroll, nothing read back: ${JSON.stringify(rim)}`);
     // What lies under the header (web-glass-light.js: a grid of hit tests at most every 120ms while the
     // page scrolls) is looked at between frames, 2ms at a time: inside a frame the whole grid made it late (with the
     // canvas the list moves only when the main thread draws). The header still learns what is under it.

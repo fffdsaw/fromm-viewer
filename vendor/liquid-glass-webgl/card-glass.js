@@ -69,7 +69,7 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
         shadowSoftness: 34 * 0.6 * Math.max(0.05, o.shadowSoftness ?? 1),
         shadowOffset: 22 * 0.5 * Math.max(0, o.shadowOffset ?? 1),
         shadowFlush: o.shadowFlush, strength,
-        tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge },
+        tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge, sheen: o.sheen },
         color, border: border || undefined, borderAlpha, borderWidth: o.borderWidth,
         outline: outline ? { ...outline, width: Math.max(0, o.outlineWidth ?? 1) } : undefined,
         surface, edgeClear: 0.2, cursorLight: o.cursorLight ?? true, pointerLight: true,

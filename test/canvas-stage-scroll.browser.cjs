@@ -70,6 +70,21 @@ try{
   // A video playing in the list keeps its frames.
   const v=document.createElement('video');Object.defineProperty(v,'paused',{value:false});document.querySelector('#timeline').append(v);await wait(300);await scroll();out.playing=burst();v.remove();return out;});
  assert.deepEqual({...held,after:held.after>=1},{rest:5,scrolling:1,after:true,playing:5},'held only while the page scrolls: '+JSON.stringify(held));
+ // A row above the window takes its own height while the page scrolls (80px until it comes near; a photo without a size):
+ // the page scrolls as far, and the text being read stays where it is on the screen. Its picture was held up to 0.2
+ // seconds: the text jumped as far and back again, seen most as the scrolling stopped (user report 2026-12-23).
+ const twitch=await page.evaluate(async()=>{const c=document.querySelector('.canvas-stage-view'),ctx=c.getContext('2d'),draw=ctx.drawElementImage,frame=async()=>{await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r));};
+  FrommViewState.cancel();scrollTo(0,4000);await new Promise(r=>setTimeout(r,900));
+  const rows=[...document.querySelectorAll('#timeline>.msg')],top=el=>el.getBoundingClientRect().top,read=rows.find(r=>top(r)>innerHeight/2),above=rows[rows.findIndex(r=>top(r)>0)-6],o={off:[],moved:[],drawn:0,still:0};
+  let inPicture=null;ctx.drawElementImage=function(...a){o.drawn++;inPicture=top(read)-top(c);return draw.apply(this,a);};c.requestPaint();await frame();await frame();
+  // The clock stands still: a held picture stays held, however slow this machine is.
+  const now=performance.now();performance.now=()=>now;const seen=()=>top(c)+inPicture;
+  for(const by of [13,40,-30,-12.4]){scrollBy(0,-2);await frame();const before=seen();above.style.paddingTop=(parseFloat(getComputedStyle(above).paddingTop)||0)+by+'px';await frame();await frame();
+   o.moved.push(+(seen()-before).toFixed(1));o.off.push(+(seen()-top(read)).toFixed(1));}
+  // A change that moves nothing in view still waits.
+  scrollBy(0,-2);await frame();const n=o.drawn;read.style.outline='1px solid red';await frame();await frame();o.still=o.drawn-n;
+  delete performance.now;ctx.drawElementImage=draw;above.style.paddingTop=read.style.outline='';await new Promise(r=>setTimeout(r,600));return o;});
+ assert.ok(twitch.off.length===4&&twitch.off.every(v=>Math.abs(v)<=.6)&&twitch.moved.every(v=>Math.abs(v)<=1)&&twitch.still===0,'the text being read stays in its place on the screen: '+JSON.stringify(twitch));
  // 3. At the page's start and end, after a jump, and in a window of another size.
  for(const [name,go] of [['end',()=>scrollTo(0,document.documentElement.scrollHeight)],['start',()=>scrollTo(0,0)],['jump',()=>document.querySelector('.msg[data-message-id="c150"]').scrollIntoView({block:'center'})]]){
   const now=await page.evaluate(([go,at])=>{const height=document.documentElement.scrollHeight;eval(go)();return {...eval(at)(),grew:document.documentElement.scrollHeight-height};},[`(${go})`,`(${at})`]);

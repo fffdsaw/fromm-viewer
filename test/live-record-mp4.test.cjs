@@ -48,6 +48,14 @@ test('chunk borders do not matter and a changed picture size keeps avc3',()=>{
  for(const step of [1009,4099,65536])assert.deepEqual(Buffer.from(read(step).tail),Buffer.from(all.tail),'chunks of '+step);
  assert.equal(inside(boxes(Buffer.from(all.tail)).trak[0],'mdia','minf','stbl','stsd').toString('latin1',20,24),'avc3');
 });
+test('fragments without a picture or without sound do not end the index',()=>{
+ const media=part=>Buffer.concat([u32(part.mdat),Buffer.from('mdat'),Buffer.alloc(part.mdat-8)]),index=create();index.push(head);
+ // Chrome writes such a fragment with an empty run at time 0; the next one goes on where the last sample ended.
+ for(const part of [fragment(1,0,0),fragment(2,90000,0,{sounds:0}),fragment(3,0,144384,{pictures:0}),fragment(4,180000,288768)]){index.push(part.moof);index.push(media(part));}
+ const [video,audio]=boxes(Buffer.from(index.finish(true).tail)).trak,length=trak=>Number(inside(trak,'mdia','mdhd').readBigUInt64BE(32));
+ assert.equal(length(video),270000);assert.equal(length(audio),288768+144384);
+ assert.equal(table(inside(video,'mdia','minf','stbl','co64'),12,2).length,3);assert.equal(table(inside(audio,'mdia','minf','stbl','stsz'),16,1).length,3*141);
+});
 test('an unknown or unfinished layout keeps the recorder\'s own file',()=>{
  const part=fragment(1,0,0),media=Buffer.concat([u32(part.mdat),Buffer.from('mdat'),Buffer.alloc(part.mdat-8)]),end=(...parts)=>{const index=create();for(const bytes of parts)index.push(bytes);return index.finish(true);};
  assert.ok(end(head,part.moof,media));

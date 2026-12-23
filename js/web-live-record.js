@@ -39,6 +39,9 @@
     function readFragment(moof, position) {
       for (const {type, bytes: traf} of children(moof)) {
         if (type !== 'traf') continue;
+        // A fragment without a sample for this track (no picture or sound arrived meanwhile) names the time 0: nothing to read.
+        const runs = children(traf).filter(item => item.type === 'trun' && word(item.bytes, 12));
+        if (!runs.length) continue;
         const tfhd = child(traf, 'tfhd'), tfdt = child(traf, 'tfdt'), track = tracks.get(word(tfhd, 12)), flags = word(tfhd, 8) & 0xffffff;
         let p = 16, base = position, {duration, size, flags: sampleFlags} = track.preset;
         if (flags & 0x1) { base = long(tfhd, p); p += 8; }
@@ -52,8 +55,7 @@
           if (last < 0 || track.durations[last] + gap < 0) throw new Error('MP4_TIME');
           track.durations[last] += gap; track.end = start;
         }
-        for (const {type: kind, bytes: trun} of children(traf)) {
-          if (kind !== 'trun') continue;
+        for (const {bytes: trun} of runs) {
           const has = word(trun, 8) & 0xffffff, count = word(trun, 12);
           if (!(has & 0x1) || has & 0x800) throw new Error('MP4_RUN');
           let q = 20, first = null;

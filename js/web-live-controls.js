@@ -56,6 +56,7 @@
     const sync = () => {
       if(dead)return;if(!stage.isConnected||!live()){dispose();return;}
       const pip=document.getElementById('livePipBtn');if(pip&&pip.parentElement!==$('.live-pip-slot'))$('.live-pip-slot').append(pip);
+      const record=window.FrommLiveRecord?.button();if(record&&record.parentElement!==$('.mvc-right'))$('.mvc-right').prepend(record);
       const loading=busy();if(loader.hidden===loading)loader.hidden=!loading;
       const showError=error()&&(!presentation()?.ready||state.live.status==='error'||state.live.client?.connectionState==='DISCONNECTED');if(errorLabel.hidden===showError)errorLabel.hidden=!showError;
       const status=String(loading);if(stage.getAttribute('aria-busy')!==status)stage.setAttribute('aria-busy',status);

@@ -350,7 +350,8 @@
         else sort.textContent=direction==='asc'?'과거순 ⌄':'최근순 ⌄';
       }
     }
-    const playerOrLive=mediaPC.matches&&((state.filter==='live'&&!active)||state.filter==='all');
+    // Nothing to save in the conversation, a player and the votes: what was chosen in another tab waits there.
+    const playerOrLive=mediaPC.matches&&((state.filter==='live'&&!active)||state.filter==='all'||state.filter==='vote');
     batchTools.hidden=playerOrLive||(!active&&!selectionCount);batchTools.inert=playerOrLive||(!active&&selectionCount===0);
     const save=$('#saveSelectedBtn'),busy=!!(state.mediaBulkSaving||state.postBulkSaving);
     const replayProgress=syncReplaySaveButton(save,active);

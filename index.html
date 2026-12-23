@@ -37,7 +37,7 @@
 <link rel="preload" as="script" href="js/web-chat-audio.js?v=lightbox-browse-20261209">
 <link rel="preload" as="script" href="js/web-ui-a11y.js?v=list-polish-20261107">
 <link rel="preload" as="script" href="js/web-view-state.js?v=text-anchor-20261223">
-<link rel="preload" as="script" href="js/web-glowme.js?v=webgl9-20261222">
+<link rel="preload" as="script" href="js/web-glowme.js?v=vote-bar-20261223">
 <link rel="preload" as="script" href="js/web-unread.js?v=fan-nick-20261222">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=live-record-20261223">
@@ -9144,6 +9144,7 @@ function chooseDownloadItem(kind,item,event={}){
 
 let downloadClickGesture=null;
 let downloadDragClickUntil=0;
+let saveNoticePress=false; // the press under way closed the save notice
 
 function flushDownloadClick(){
   const g=downloadClickGesture;
@@ -9210,6 +9211,7 @@ function bindDownloadSelection(el,kind,item){
   el.addEventListener("click",e=>{
     if(performance.now()<downloadDragClickUntil){e.preventDefault();e.stopPropagation();return;}
     if(pcChatDownloadsOnly() || e.detail>1 || downloadSelectionControl(e)) return;
+    if(saveNoticePress && e.detail){e.preventDefault();return;}
     e.preventDefault();
     flushDownloadClick();
     const g={el,kind,item,event:{shiftKey:e.shiftKey},context:downloadSelectionContext(),generation:state.scanGeneration,applied:false};
@@ -12552,9 +12554,10 @@ async function saveSelectedToFolder({selected:only=null,single=false,button:feed
 $("#saveResultClose").onclick=closeSaveResultModal;
 $("#saveResultOpenFolder").onclick=()=>{void openSavedFolder();};
 $("#saveResultOkBtn").onclick=closeSaveResultModal;
-// PC: Enter, or a click anywhere outside the notice, closes it. The outside
-// click still reaches what it pressed (saving or opening the next item needs
-// no extra click); typing keeps Enter.
+// PC: Enter, or a click anywhere outside the notice, closes it. A click on a
+// card in the list only closes it: it does not choose the card (user report
+// 2026-12-23); a double click still opens it, a drag still chooses. Buttons and
+// tabs still get the click that closes; typing keeps Enter.
 const saveNoticePC=window.matchMedia("(min-width:701px) and (hover:hover) and (pointer:fine)");
 function saveNoticeOpen(){const sheet=$("#saveResultModal");return !!sheet&&!sheet.hidden&&sheet.classList.contains("open");}
 document.addEventListener("keydown",event=>{
@@ -12565,8 +12568,9 @@ document.addEventListener("keydown",event=>{
   event.preventDefault();event.stopPropagation();closeSaveResultModal();
 },true);
 document.addEventListener("pointerdown",event=>{
+  saveNoticePress=false;
   if(event.button!==0||!saveNoticePC.matches||!saveNoticeOpen()||event.target?.closest?.("#saveResultModal .save-result-card"))return;
-  closeSaveResultModal();
+  saveNoticePress=true;closeSaveResultModal();
 },true);
 $("#retryFailedBtn").onclick=retryFailedSaves;
 
@@ -12917,7 +12921,7 @@ autoConnectSaved();
 
 <script src="js/web-ui-a11y.js?v=list-polish-20261107"></script>
 <script src="js/web-view-state.js?v=text-anchor-20261223"></script>
-<script src="js/web-glowme.js?v=webgl9-20261222" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
+<script src="js/web-glowme.js?v=vote-bar-20261223" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=fan-nick-20261222"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=live-record-20261223"></script>

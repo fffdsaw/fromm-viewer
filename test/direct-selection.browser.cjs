@@ -136,6 +136,27 @@ async function selectionSize(page) {
       assert.ok(fs.readFileSync(await saved.path(),'utf8').includes('<svg'));
       await page.waitForFunction(()=>state.selected.size===0);
       await page.locator('#saveResultClose').click();await page.locator('#saveResultModal').waitFor({state:'hidden'});
+      if(!mobile){
+        // PC: a click on a card that closes the save result does only that: the card is not chosen (user report 2026-12-23).
+        const notice=page.locator('#saveResultModal'),shown=async()=>{await page.evaluate(()=>showSaveNotice('저장 완료 · 1개'));await page.locator('#saveResultModal.open #saveResultSummary').waitFor();};
+        await shown();await photo.locator('img').click();await notice.waitFor({state:'hidden'});await page.waitForTimeout(400);
+        assert.equal(await page.evaluate(()=>state.selected.size),0,'the click that closes the save result chooses nothing');
+        await photo.locator('img').click();assert.equal(await selectionSize(page),1,'the next click chooses as always');
+        // What was chosen stays chosen, a double click still opens the photo, a drag still chooses, and the card's button still works.
+        await shown();await photo.locator('img').click();await notice.waitFor({state:'hidden'});await page.waitForTimeout(400);
+        assert.equal(await page.evaluate(()=>state.selected.size),1,'the closing click does not take a choice away');
+        await page.evaluate(()=>{clearDownloadSelection();});
+        await shown();await photo.locator('img').dblclick();assert.equal(await page.locator('#imageLightbox.open').count(),1);await page.locator('#lightboxClose').click();assert.equal(await selectionSize(page),0);
+        await shown();const box=await photo.boundingBox();await page.mouse.move(box.x+40,box.y+40);await page.mouse.down();await page.mouse.move(box.x+box.width+60,box.y+80,{steps:6});await page.mouse.up();
+        await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>state.selected.size),2,'a drag chooses while the save result is up');
+        // 투표 has nothing to save: the bar of the other tab does not come along, and is back there with its choice.
+        const bar=page.locator('.batch-selection-tools');assert.equal(await bar.isVisible(),true);
+        await page.evaluate(()=>{return setFilter('vote');});await page.waitForTimeout(500);
+        assert.deepEqual(await page.evaluate(()=>[state.filter,...['.batch-selection-tools','#saveSelectedBtn','.selection-save-visual','#clearSelectionBtn'].map(s=>document.querySelector(s).checkVisibility())]),['vote',false,false,false,false],'no save bar in the votes');
+        await page.evaluate(()=>setFilter('media'));await photo.waitFor();await page.waitForTimeout(500);
+        assert.deepEqual(await page.evaluate(()=>[state.selected.size,document.querySelector('.batch-selection-tools').checkVisibility()]),[2,true],'back in 미디어 the choice and its bar are there');
+        await page.evaluate(()=>{clearDownloadSelection();FrommViewState.cancel();scrollTo(0,0);});
+      }
       await page.evaluate(() => {state.filter = 'video'; render();});
       await page.locator('#timeline video').scrollIntoViewIfNeeded();
       const sound=page.locator('.mvc-compact-controls [data-compact="sound"]').first();

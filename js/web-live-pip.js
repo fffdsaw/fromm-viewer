@@ -200,8 +200,10 @@
     window.videoPipLeft(video, () => window.returnToLivePip().finally(finish), finish);
   }
   function keepsStage() {
-    if (!owner || !(isLive() || parked) || !state.live.config?.isStreaming || state.live.config.mock || state.live.status === 'error' ||
-        owner.sequence !== state.live.connectionSeq || owner.room !== state.live.currentLiveRoomId) return false;
+    if (!(isLive() || parked) || !state.live.config?.isStreaming || state.live.config.mock || state.live.status === 'error') return false;
+    // A LIVE being recorded stays connected on the other tabs too.
+    if (window.FrommLiveRecord?.keeps()) return true;
+    if (!owner || owner.sequence !== state.live.connectionSeq || owner.room !== state.live.currentLiveRoomId) return false;
     if (returning) return true;
     if (pipWindow && !pipWindow.closed) return source === nativeSource();
     const video = document.pictureInPictureElement;
@@ -244,7 +246,7 @@
     if (parked) void stopLivePlayback();
     else closeAll();
   }
-  window.FrommLivePip = Object.freeze({keepsStage, parkStage, restoreStage, isParked: () => !!parked});
+  window.FrommLivePip = Object.freeze({keepsStage, parkStage, restoreStage, sync, isParked: () => !!parked});
   const originalRender = renderLiveView, originalStop = stopLivePlayback;
   renderLiveView = function (...args) { if (!keepsStage()) endPiP(); const result = originalRender.apply(this, args); sync(); return result; };
   stopLivePlayback = function (...args) { closeAll(); const result = originalStop.apply(this, args); sync(); return result; };

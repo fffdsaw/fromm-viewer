@@ -40,9 +40,10 @@
 <link rel="preload" as="script" href="js/web-glowme.js?v=webgl9-20261222">
 <link rel="preload" as="script" href="js/web-unread.js?v=fan-nick-20261222">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
-<link rel="preload" as="script" href="js/web-live-pip.js?v=header-ink-20261206">
+<link rel="preload" as="script" href="js/web-live-pip.js?v=live-record-20261223">
 <link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-comment-bar-20261221">
-<link rel="preload" as="script" href="js/web-live-controls.js?v=live-idle-cursor-20261220">
+<link rel="preload" as="script" href="js/web-live-record.js?v=live-record-20261223">
+<link rel="preload" as="script" href="js/web-live-controls.js?v=live-record-20261223">
 <link rel="preload" as="script" href="js/web-video-playlist.js?v=replay-back-20261207">
 <link rel="preload" as="script" href="js/web-compact-player.js?v=card-preview-20261207">
 <link rel="preload" as="script" href="js/web-card-preview.js?v=text-post-20261220">
@@ -1261,7 +1262,19 @@ body.download-marquee-active{user-select:none;cursor:default}
  /* Idle LIVE hides the cursor with the controls, as the replay player does; moving the mouse brings both back.
     js/web-live-controls.js sets the class with mvc-hidden (a :has() rule here slowed every style recalculation). */
  .live-player-stage.live-cursor-idle,.live-player-stage.live-cursor-idle *{cursor:none!important}
+ /* LIVE recording (js/web-live-record.js). The time opens to the left of the row's first button, in room the row always
+    keeps on its dark ground: no control and no comment moves when a recording starts. */
+ .live-controls-enabled .live-player-controls .mvc-panel{padding-left:64px}
+ .live-rec-btn{position:relative}
+ .live-rec-core{fill:#ff4d5e;rx:5.5px;transform-box:fill-box;transform-origin:center;transition:rx .2s ease,transform .2s ease}.live-rec-ring{transition:opacity .2s ease}
+ .live-rec-btn.on .live-rec-core{rx:2.4px;transform:scale(1.2)}.live-rec-btn.on .live-rec-ring{opacity:0}
+ .live-rec-time{position:absolute;right:calc(100% - 6px);top:50%;color:#fff;font-size:13px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px #000c;opacity:0;visibility:hidden;transform:translate(8px,-50%);transition:opacity .2s ease,transform .2s ease,visibility 0s linear .2s}
+ .live-rec-btn.on .live-rec-time{opacity:1;visibility:visible;transform:translate(0,-50%);transition-delay:0s}
+ .live-rec-chip{flex:none;align-self:center;height:16px;margin-block:-1px;padding:0 7px;border-radius:99px;background:#d92f43;color:#fff;font-size:11px;line-height:16px;font-weight:700;font-variant-numeric:tabular-nums}
+ /* On the other tabs the LIVE item's dot turns into the same square while a recording runs. */
+ .fromm-live-recording #pcViewSwitch .pc-view-dot{border-radius:2px;background:#e52f42}
 }
+@media(prefers-reduced-motion:reduce){.live-rec-btn :is(.live-rec-core,.live-rec-ring,.live-rec-time){transition:none}}
 .live-player-stage:fullscreen{width:100vw;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0;background:#080b10}
 .live-player-stage.live-rotated #liveVideoGrid{position:absolute;inset:auto;left:50%;top:50%;width:var(--live-view-width)!important;height:var(--live-view-height)!important;transform:translate(-50%,-50%) rotate(var(--live-view-angle));transform-origin:center}
 .live-player-stage.mvc-menu-fallback{z-index:500}.live-control-badge{font-size:11px;font-weight:700;letter-spacing:.04em;display:flex;align-items:center;gap:6px}.live-control-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:#ff6486}
@@ -4429,11 +4442,12 @@ function liveErrorText(error){
 function syncHeaderLiveIndicator(){
   // Preserve the existing broadcast detection; its indicator is the LIVE item (rail, and the PC header).
   const streaming=state.live.entrances.length>0 || !!state.live.config?.isStreaming;
+  const recording=document.documentElement.classList.contains("fromm-live-recording");
   document.documentElement.classList.toggle("glowme-live-broadcasting",streaming);
   for(const liveNav of document.querySelectorAll('.glowme-nav [data-glow-nav="live"],#pcViewSwitch [data-pc-view="live"]')){
     liveNav.classList.toggle("is-streaming",streaming);
-    liveNav.title=streaming ? "진행 중인 LIVE 보기" : "LIVE";
-    liveNav.setAttribute("aria-label",streaming ? "LIVE 방송 중" : "LIVE");
+    liveNav.title=recording ? "LIVE 녹화 중" : streaming ? "진행 중인 LIVE 보기" : "LIVE";
+    liveNav.setAttribute("aria-label",recording ? "LIVE 녹화 중" : streaming ? "LIVE 방송 중" : "LIVE");
   }
 }
 
@@ -12868,6 +12882,8 @@ if(window.visualViewport){
 }
 
 window.addEventListener("beforeunload",()=>{
+  // Chrome asks first while a LIVE is recorded (js/web-live-record.js): staying must find the broadcast still connected.
+  if(window.FrommLiveRecord?.active()) return;
   stopLivePolling();
   try{stopReplayPlayback();}catch{}
   try{ state.live.client?.leave?.(); }catch{}
@@ -12904,9 +12920,10 @@ autoConnectSaved();
 <script src="js/web-glowme.js?v=webgl9-20261222" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=fan-nick-20261222"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
-<script src="js/web-live-pip.js?v=header-ink-20261206"></script>
+<script src="js/web-live-pip.js?v=live-record-20261223"></script>
 <script src="js/web-live-chat-probe.js?v=live-comment-bar-20261221"></script>
-<script src="js/web-live-controls.js?v=live-idle-cursor-20261220"></script>
+<script src="js/web-live-record.js?v=live-record-20261223"></script>
+<script src="js/web-live-controls.js?v=live-record-20261223"></script>
 <link rel="stylesheet" href="css/video-playlist.css?v=full-queue-20261117">
 <script src="js/web-video-playlist.js?v=replay-back-20261207"></script>
 <script src="js/web-compact-player.js?v=card-preview-20261207"></script>

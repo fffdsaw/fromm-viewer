@@ -730,13 +730,36 @@ function activate() {
   // While the page scrolls the canvas goes with it by itself, but the list inside keeps changing a little: a button's
   // rim turns its light to the pointer it passes, a row far below is laid out. Each such change redrew the whole canvas,
   // up to 2.5 windows tall, on every frame (user report 2026-12-22: chat and photos still stiff). They are drawn together
-  // now, HOLD ms after the last redraw. Not held: a new stretch (its place on the page is empty until it is drawn), a
+  // now, HOLD ms after the last redraw. Not held: rows in view that moved in the list (below), a new stretch (its place on the page is empty until it is drawn), a
   // canvas emptied by a new size, the pinned lists, and a video playing in the list.
   const videos = tl.getElementsByTagName('video');
+  // The rows the picture has, and where in it. A row above the window took its own height
+  // (80px until it comes near, index.html .msg; a photo without a size), and the page scrolled as far to keep the text
+  // being read in its place (web-view-state.js): with a held picture that text jumped, and back at the next drawing
+  // (user report 2026-12-23: the conversation twitches as the scrolling stops).
+  let drawnRows = [];
+  const inView = (from, to) => {
+    const list = tl.children;
+    let a = 0, z = list.length;
+    while (a < z) { const m = (a + z) >> 1; if (list[m].getBoundingClientRect().bottom > from) z = m; else a = m + 1; }
+    const found = [];
+    for (let row; (row = list[a]); a++) { const box = row.getBoundingClientRect(); if (box.top >= to) break; if (box.height) found.push([row, box.top]); }
+    return found;
+  };
+  const shifted = () => {
+    const top = canvas.getBoundingClientRect().top;
+    for (const [row, y] of drawnRows) {
+      if (!row.isConnected) return true; // the list was made anew
+      const box = row.getBoundingClientRect();
+      if (box.bottom > 0 && box.top < innerHeight && Math.abs(box.top - top - y) > 0.5) return true;
+    }
+    return false;
+  };
   let held = 0;
   const hold = (now) => {
     if (s.pin || s.empty || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD) return false;
     for (const v of videos) if (!v.paused) return false;
+    if (shifted()) return false;
     if (!held) held = setTimeout(() => { held = 0; canvas.requestPaint?.(); }, Math.max(0, s.paintedAt + HOLD - now));
     return true;
   };
@@ -748,6 +771,8 @@ function activate() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawElementImage(scroller, 0, 0, canvas.width, canvas.height);
     s.painted = s.base; s.empty = false; canvas.pictureOff = 0;
+    const top = canvas.getBoundingClientRect().top;
+    drawnRows = s.pin ? [] : inView(top, top + s.span).map(([row, y]) => [row, y - top]);
     const ms = performance.now() - t0;
     stats.paints++; stats.drawMs += ms; count.paints++; count.drawMs += ms;
     s.card?.redraw();

@@ -6,22 +6,24 @@ const vm=require('node:vm');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 const source=name=>{const m=html.match(new RegExp('^(?:async )?function '+name+'\\([^]*?^}', 'm'));assert.ok(m,name);return m[0];};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};
-function setup(response){
- const calls=[],warnings=[];
+function setup(response,{pc=false}={}){
+ const calls=[],warnings=[],waits=[];
+ // The waits before asking again (5, 15 and 30 s) are noted and made a thousand times shorter.
+ const timer=(run,ms,...a)=>{if(ms>=4900){waits.push(ms);ms/=1000;}return setTimeout(run,ms,...a);};
  const state={room:{hostChatRoomId:'fixture'},scanGeneration:1,messages:[],chatMessages:[],chatCache:new Map(),roomCache:new Map(),
   cursorEnd:new Date('2026-10-27'),pageTarget:500,pageRequestLimit:500,hasMoreMessages:true,seenMessageKeys:new Set(),
   infiniteList:[],infiniteRendered:0,filter:'all',historyBlockedUntil:0,historyLastRequestAt:0};
  const c=vm.createContext({state,Set,Map,Date,Math,Number,Promise,AbortController,DOMException,window:{},
-  setTimeout,clearTimeout,navigator:{},document:{hidden:false},console:{warn:(...a)=>warnings.push(a)},
+  setTimeout:timer,clearTimeout,viewerDesktop:{matches:pc},navigator:{},document:{hidden:false},console:{warn:(...a)=>warnings.push(a)},
   $:()=>({textContent:''}),syncLoadingUI(){},updateHistoryStatus(){},renderCountsOnly(){},renderDateCalendar(){},
   exposeChatHistorySnapshot(){state.chatMessages=state.chatHistoryComplete?state.messages:state.messages.slice(-300);},
   cleanFailureReason:String,chatCacheKey:()=> 'fixture',saveRoomCache(){},buildMediaSequences(){state.built=(state.built||0)+1;},
-  apiErrorStatus:e=>e?.status||0,extractMessages:data=>data.messages,
+  apiErrorStatus:e=>e?.status||0,isAuthenticationFailure:e=>[401,403].includes(e?.status),render:()=>{state.drawn=(state.drawn||0)+1;},extractMessages:data=>data.messages,
   compareMessages:(a,b)=>new Date(a.createdAt)-new Date(b.createdAt),
   requestHistoryPage:async(...args)=>{calls.push(args);return response(...args);},
  });
- for(const name of ['constrainedMediaConnection','historyAbortError','historyDelay','stopHistoryWork','scheduleHistoryBackground','mergeSortedMessages','publishCompleteHistory','loadMoreHistory','ensureAllHistory','ensureFullChatHistory']) vm.runInContext(source(name),c);
- return{c,state,calls,warnings,stop:()=>c.stopHistoryWork()};
+ for(const name of ['constrainedMediaConnection','historyAbortError','historyDelay','stopHistoryWork','scheduleHistoryBackground','scheduleHistoryRetry','mergeSortedMessages','publishCompleteHistory','loadMoreHistory','ensureAllHistory','ensureFullChatHistory']) vm.runInContext(source(name),c);
+ return{c,state,calls,warnings,waits,stop:()=>c.stopHistoryWork()};
 }
 const message=(id,time='2026-10-25T01:00:00Z')=>({messageId:id,type:'text',createdAt:time});
 test('concurrent scroll/full-history/save callers share one cursor request and one metadata snapshot',async()=>{
@@ -107,4 +109,43 @@ test('artist cache keeps at most two metadata snapshots and evicts the matching 
 for(const status of [401,500,503]) test(`HTTP ${status} pauses metadata instead of issuing a smaller-limit fallback`,async()=>{
  const h=setup(async()=>{throw Object.assign(new Error(`HTTP ${status}`),{status});});
  try{await h.c.loadMoreHistory();assert.equal(h.calls.length,1);assert.equal(h.state.historyTimer,null);assert.equal(h.state.hasMoreMessages,true);assert.notEqual(h.state.chatHistoryComplete,true);}finally{h.stop();}
+});
+
+// PC: a failed request is asked again by itself (user request 2026-12-24).
+const until=async(test,ms=9000)=>{for(const end=Date.now()+ms;Date.now()<end;){if(test())return true;await new Promise(r=>setTimeout(r,20));}return false;};
+const failing=(status,more)=>Object.assign(new Error(status?`HTTP ${status}`:'Failed to fetch'),status?{status}:{},more);
+test('PC: after a failure the history goes on by itself from where it stopped',async()=>{
+ let n=0;const h=setup(async()=>{n++;if(n===1)return{messages:[message('one')]};if(n===2)throw failing(503);return{messages:[]};},{pc:true});
+ try{await h.c.loadMoreHistory();assert.equal(h.calls.length,2);assert.ok(h.state.historyError);assert.equal(h.state.hasMoreMessages,true);
+  assert.ok(await until(()=>h.state.chatHistoryComplete),'it was completed without anybody doing anything');
+  assert.deepEqual(h.waits,[5000]);assert.equal(h.calls.length,3);assert.equal(+h.calls[2][1],+h.calls[1][1],'the request that failed is the one asked again');
+  assert.equal(h.state.historyError,null);assert.equal(h.state.messages.length,1);
+ }finally{h.stop();}
+});
+test('PC: three more tries after 5, 15 and 30 seconds, then the pause and its message stay',async()=>{
+ const h=setup(async()=>{throw failing(0);},{pc:true});
+ try{await h.c.loadMoreHistory();assert.ok(await until(()=>h.calls.length===4&&h.state.historyError));
+  await new Promise(r=>setTimeout(r,1000));assert.equal(h.calls.length,4);assert.deepEqual(h.waits,[5000,15000,30000]);
+  assert.ok(h.state.historyError);assert.equal(h.state.historyTimer,null);assert.equal(h.state.historyRetryTimer,null);assert.equal(h.state.hasMoreMessages,true);
+ }finally{h.stop();}
+});
+test('PC: an answer in between gives the next failure its three tries again',async()=>{
+ let n=0;const h=setup(async()=>{n++;if(n===1||n===3)throw failing(500);if(n===2)return{messages:[message('one')]};return{messages:[]};},{pc:true});
+ try{await h.c.loadMoreHistory();assert.ok(await until(()=>h.state.chatHistoryComplete));assert.deepEqual(h.waits,[5000,5000]);assert.equal(h.state.drawn,1,'the chat that showed only the failure is drawn once');}finally{h.stop();}
+});
+test('PC: a rate limit is waited out as long as the server says',async()=>{
+ const h=setup(async()=>{throw failing(429,{retryAfterMs:42000});},{pc:true});
+ try{await h.c.loadMoreHistory();assert.equal(h.waits.length,1);assert.ok(h.waits[0]>41000&&h.waits[0]<=42000,String(h.waits[0]));}finally{h.stop();}
+});
+for(const [name,answer] of [['an expired login',async()=>{throw failing(401);}],['no permission',async()=>{throw failing(403);}],['a refused request',async()=>{throw failing(404);}],
+ ['a record that does not go on',async()=>({messages:[message('bad','invalid')]})]]) test(`PC: ${name} is not asked again`,async()=>{
+ const h=setup(answer,{pc:true});
+ try{await h.c.loadMoreHistory();assert.ok(h.state.historyError);assert.deepEqual(h.waits,[]);assert.equal(h.calls.length,1);}finally{h.stop();}
+});
+test('phones and tablets wait for a refresh as before; another artist or logout ends the waiting',async()=>{
+ const phone=setup(async()=>{throw failing(500);});
+ try{await phone.c.loadMoreHistory();assert.deepEqual(phone.waits,[]);assert.equal(phone.state.historyRetryTimer,undefined);}finally{phone.stop();}
+ const pc=setup(async()=>{throw failing(500);},{pc:true});
+ await pc.c.loadMoreHistory();assert.ok(pc.state.historyRetryTimer);pc.stop();assert.equal(pc.state.historyRetryTimer,null);assert.equal(pc.state.historyRetries,0);
+ await new Promise(r=>setTimeout(r,1000));assert.equal(pc.calls.length,1);
 });

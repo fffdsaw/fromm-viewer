@@ -207,7 +207,9 @@ test('Channel detail/download and LIVE entry sources are preserved; media save r
     'fetchLiveEntrances', 'refreshLiveStatus', 'connectAgoraLive']) {
     const current=(name==='connectAgoraLive'?undoLongKeyChange(name,fn(name)):fn(name)).replace(
       /&&\r?\n    \(\(state\.filter==="live" && state\.live\.centerMode==="live"\) \|\| window\.FrommLivePip\?\.isParked\(\)\);/,
-      '&& state.filter==="live" && state.live.centerMode==="live";');
+      '&& state.filter==="live" && state.live.centerMode==="live";')
+      // 2026-12-24, approved by the user: a list that is never answered is given up after 15 s (test/stability.browser.cjs).
+      .replace(/answerInTime\(signal=>(frommApiRequest\(FROMM_COMPAT\.endpoints\.liveEntrances,\{base:FROMM_CHANNEL_API_BASE),signal\}\),\r?\n      "방송 목록 확인 시간이 초과되었습니다\."\);/, '$1});');
     assert.equal(current, fn(name, baseline), name);
   }
   // Channel player gains browser history routing, without changing its

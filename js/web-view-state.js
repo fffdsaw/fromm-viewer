@@ -273,7 +273,8 @@
  function retire(node){
   if(node.isConnected)return;
   for(const img of node.querySelectorAll('.media-wrap img,.emoticon-img')){
-   img.dataset.chatImageRetired='1';img.onload=img.onerror=null;cleanupImageBlobUrl(img);img.removeAttribute('src');
+   // An empty picture, not "no src": Chrome keeps a picture whose src was taken off, and its whole row, in memory for good.
+   img.dataset.chatImageRetired='1';img.onload=img.onerror=null;cleanupImageBlobUrl(img);img.src='data:,';
   }
  }
  function release(){for(const node of pool.values())retire(node);pool.clear();}

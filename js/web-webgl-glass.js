@@ -6,7 +6,8 @@
  *  - scroll-to-top, the chat's latest-message arrow, their settings sample: a clear drop with a fringe;
  *  - the morph menu, the save-result card and their settings samples: a frosted panel with a bending
  *    edge and a fringe; the menu (and its sample) with a thinner edge and one rim, and while it is open
- *    it retakes its picture every 100ms (`follow`), so what moves under it shows inside at once;
+ *    it retakes its picture every 100ms (`follow`), and with the list drawn by a canvas (web-canvas-stage.js) in the
+ *    same frame as each drawing of the list, so what moves under it shows inside at once;
  *  - round controls on the header (and the sidebar's settings button): a lens over the bar's own glass
  *    (its picture, so the control is of a piece with the bar), no fringe;
  *  - the settings dialog and the search/date panel: a frosted sheet without a fringe.
@@ -15,10 +16,10 @@
  * CSS body was tried in PR #211 and taken back: its white tint hazed the glass over dark media.)
  * Play/download buttons on cards keep their fixed glass: there can be dozens of them.
  * The settings sliders tune all of it (see `look`); 색수차 only where a fringe is drawn. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl9-20261222';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl9-20261222';
-import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl9-20261222';
-import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl9-20261222';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl10-20261224';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl10-20261224';
+import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl10-20261224';
+import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl10-20261224';
 
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const DROP='#scrollTopBtn,#conversationNew,.glass-preview-lens';

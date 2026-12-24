@@ -154,7 +154,9 @@
   schedule();
  }
  function travel(latest=false,valid=()=>true){
-  cancel();state.chatAutoTopPending=false;
+  // On the way to the newest message the reader already belongs there: the message box growing by a line of status, or a
+  // message coming in, does not stop the trip halfway.
+  cancel();state.chatAutoTopPending=false;latestFollowing=latest;
   const view=key(),chat=state.filter==='all',list=chat&&(latest||state.chatHistoryComplete)?filteredMessages():null;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){
    if(list?.length)renderChatWindow(list,latest?list.length-1:0);
@@ -215,7 +217,7 @@
   const align=()=>{
    queued=0;
    if(closed||ticket!==serial||!valid()||document.hidden){cleanup();return;}
-   if(soft&&document.documentElement.scrollHeight-innerHeight-scrollY>8){glide(valid);return;}
+   const left=document.documentElement.scrollHeight-innerHeight-scrollY;if(soft&&left>8&&!far(left)){glide(valid);return;}
    scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
    capture();
   };
@@ -237,7 +239,14 @@
  const GLIDE=350,WAIT=1500;
  let coming=[],gliding=false,wheeled=false,ended=0;
  const calm=()=>document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // Further than this the page goes at once. glide and settleLatest ask the same question: when only glide did, each called the
+ // other without end once many messages came together (coming back to a room), the page stayed above them, and the error
+ // passed for a lost connection, "연결 재시도 중…" (user report 2026-12-24).
+ const far=distance=>distance>innerHeight*1.5;
  function arrive(rows,valid=()=>true){
+  // Many at once, or only older ones in between: nothing rolls in and no picture is waited for, the newest is there at once.
+  // (Counted, not measured: measuring here gives the new row its height too early, and the page went 17px back.)
+  if(!rows.length||rows.length>8){settleLatest(valid);return;}
   for(const row of rows){
    const entry={row,valid,ready:false},left=new Set(row.querySelectorAll(PICTURES));coming.push(entry);
    const there=media=>{left.delete(media);if(!left.size&&!entry.ready){entry.ready=true;clearTimeout(entry.timer);show();}};
@@ -277,7 +286,7 @@
  function glide(valid){
   cancel();latestFollowing=true;
   const end=()=>Math.max(0,document.documentElement.scrollHeight-innerHeight);
-  if(calm()||end()-scrollY>innerHeight*1.5||end()-scrollY<1){settleLatest(valid,!calm());return;}
+  if(calm()||far(end()-scrollY)||end()-scrollY<1){settleLatest(valid,!calm());return;}
   const ticket=serial;let frame=0,from=scrollY,goal=end(),started=performance.now();
   const cleanup=()=>{cancelAnimationFrame(frame);gliding=false;ended=performance.now();if(motionCleanup===cleanup)motionCleanup=null;};
   motionCleanup=cleanup;gliding=true;wheeled=false;

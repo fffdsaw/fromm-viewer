@@ -2,8 +2,8 @@
 // radial rim bend, no swell, no droplets, no pull). Ported from glass-layer.tsx / glass-card.tsx
 // of github.com/bilalgursen/liquid-glass (MIT); the engine and dom-snapshot carry small
 // changes of ours, marked "Fromm:".
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl9-20261222';
-import { drawDom, drawAround } from './dom-snapshot.js?v=webgl9-20261222';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl10-20261224';
+import { drawDom, drawAround } from './dom-snapshot.js?v=webgl10-20261224';
 
 export const CARD_OPTICS = {
   bendMode: 'radial', borderColor: '#000000', borderAlpha: 0, borderWidth: 0.95, outlineColor: '#000000', outlineAlpha: 0, outlineWidth: 0.1,
@@ -25,7 +25,7 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
   const ctx = canvas.getContext('2d');
   const stats = { pictures: 0, pictureMs: 0, lastPictureMs: 0 };
   let w = 0, h = 0, corner = 24, surface = [1, 1, 1], color = [1, 1, 1], border = null, borderAlpha = 1, outline = null, darkGlass = false, ready = false;
-  const page = { canvas: document.createElement('canvas'), ctx: null, key: '', at: -1e9, stale: true, fill: '', read: '', scrolled: false, timer: 0 };
+  const page = { canvas: document.createElement('canvas'), ctx: null, key: '', at: -1e9, stale: true, fill: '', read: '', scrolled: false, timer: 0, drawn: false };
   const view = {
     canvas, ctx, dirty: true, visible: false, button: false, pull: false, grow: 1,
     step: () => live && view.visible,
@@ -98,14 +98,14 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
             if (!page.ctx) page.ctx = page.canvas.getContext('2d');
             // Fromm: a hover animation under the bar marks the picture stale every frame; a stale-only retake
             // waits for 48ms since the last one (scroll and resize still retake at once).
-            const soon = page.stale && key === page.key && now - page.at < 48;
+            const soon = page.stale && !page.drawn && key === page.key && now - page.at < 48;
             if (soon && !page.timer) page.timer = setTimeout(() => { page.timer = 0; view.dirty = true; engine.wake(); }, 48 - (now - page.at));
             // Fromm `still`: a panel over the page takes a new picture only when something under it changed,
             // it moved or the page scrolled (no retake every 120ms while the pointer lights it).
             const again = !soon && (page.stale || key !== page.key || !still && now - page.at > (live ? 12 : 120));
             if (again) {
               const t0 = performance.now();
-              page.stale = false; page.key = key; page.at = now;
+              page.stale = page.drawn = false; page.key = key; page.at = now;
               if (page.canvas.width !== target.width || page.canvas.height !== target.height) { page.canvas.width = target.width; page.canvas.height = target.height; }
               const pc = page.ctx;
               pc.setTransform(1, 0, 0, 1, 0, 0);
@@ -163,6 +163,11 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
   // without an event (a playing preview, a moving tile, a node added) shows inside within that time. A `still` panel
   // alone kept the picture it was opened over (user report 2026-12-20: the channel menu showed the page 1-2s late).
   const follower = follow > 0 ? setInterval(() => { if (view.visible && !document.hidden) { page.stale = true; dirty(); } }, follow) : 0;
+  // While a canvas draws the lists (js/web-canvas-stage.js) it tells each time it has drawn them: the panel is drawn with
+  // that picture in the same frame, so a video playing under it is no longer up to `follow` late inside (user report
+  // 2026-12-24). The timer above stays for the rest of the page, and for browsers without that canvas.
+  const onDrawn = () => { if (view.visible && !document.hidden) { page.stale = page.drawn = true; engine.now(view); } };
+  if (follow > 0) document.addEventListener('fromm-canvas-drawn', onDrawn);
   engine.add(view);
   return {
     stats, view,
@@ -173,6 +178,6 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
       if (next.optics) optics = next.optics;
       view.dirty = true; engine.wake();
     },
-    stop() { clearTimeout(page.timer); clearInterval(follower); engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true); document.removeEventListener('fromm-canvas-painted', onLoad, true); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
+    stop() { clearTimeout(page.timer); clearInterval(follower); document.removeEventListener('fromm-canvas-drawn', onDrawn); engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true); document.removeEventListener('fromm-canvas-painted', onLoad, true); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
   };
 }

@@ -1,4 +1,4 @@
-import { convexEdgeMap } from './assets/convex-edge.js?v=webgl9-20261222';
+import { convexEdgeMap } from './assets/convex-edge.js?v=webgl10-20261224';
 
 function Dt(s) {
   const e = qt(s);
@@ -214,7 +214,7 @@ function Gt() {
   try {
     k = new Worker(new URL(
       /* @vite-ignore */
-      "" + new URL("assets/MapWorker-tpM-Txsc.js?v=webgl9-20261222", import.meta.url).href,
+      "" + new URL("assets/MapWorker-tpM-Txsc.js?v=webgl10-20261224", import.meta.url).href,
       import.meta.url
     ), {
       type: "module",

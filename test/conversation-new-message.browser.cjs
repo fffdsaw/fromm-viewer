@@ -2,7 +2,9 @@
 // PC, the conversation (chosen by the user 2026-12-24):
 //  1. a new message while the newest one is in view: the page rolls up to it, a photo once, with its whole height
 //     (it was there from one frame to the next, a photo in two steps, and older messages were seen for a moment)
-//  2. after a refresh the reader is where they were, also with a photo or a video cut by the upper edge (250-480px off)
+//  2. many at once, or one while a photo grows or while the button's trip is under way: the page still ends at the newest one
+//     (it stayed thousands of px above, and an error in putting them there passed for a lost connection)
+//  3. after a refresh the reader is where they were, also with a photo or a video cut by the upper edge (250-480px off)
 // The whole site against a synthetic server, no account.   node test/conversation-new-message.browser.cjs     SITE=<folder> checks another copy, GLASS=on with the canvas
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {serve}=require('./helpers/phase3-fixture.cjs');
@@ -70,6 +72,36 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),T0=Date.now()-3600e3;
    await page.evaluate(()=>document.querySelector('#conversationNew').click());await page.waitForFunction(()=>!FrommViewState.returning&&document.documentElement.scrollHeight-innerHeight-scrollY<2);await wait(300);
    // Less motion wished: at once, but still once.
    await page.emulateMedia({reducedMotion:'reduce'});const s=await seen(t,'image','https://fixture.test/new5.svg',1500);assert.equal(s.end,0);assert.ok(s.steps<=2&&s.first>400,JSON.stringify(s));await t.close();
+  },
+  async 'many new messages at once'(){
+   const t=await open(),{page}=t;await page.evaluate(()=>{window.lost=0;setInterval(()=>{if(FrommConversation.status.phase==='retry')lost++;},50);});
+   // Five photos: few enough to be waited for, but taller together than the page rolls. Over 100 come in two answers of the server, the newer half first.
+   let all=700;for(const [count,photo] of [[5,()=>true],[60,i=>i%9===4],[130,i=>i%9===4]]){
+    let id;for(let i=0;i<count;i++){id=t.arrives(photo(i)?'image':'text',photo(i)?`https://fixture.test/new-many${count}-${i}.svg`:'합성 밀린 대화 '+i);await wait(2);}
+    await t.there(id);await page.waitForFunction(n=>state.messages.length===n,all+=count,{timeout:15000});await wait(2200);
+    const now=await page.evaluate(()=>({drawn:state.infiniteRendered===state.infiniteList.length,button:!document.querySelector('#conversationNew').hidden,lost,phase:FrommConversation.status.phase}));
+    assert.deepEqual([await t.end(),now],[0,{drawn:true,button:false,lost:0,phase:'connected'}],count+' at once');
+   }await t.close();
+  },
+  async 'the way to the newest message is not cut short'(){
+   const t=await open(),{page}=t;await page.mouse.move(700,400);let n=0;
+   // At the end, and still there a moment later. (On a slow computer a photo that comes in is followed a frame later: looked at again. A page that has stopped halfway stays there.)
+   const rests=async()=>{let left;for(let i=0;i<14;i++){await wait(500);left=await t.end()||await wait(300)||await t.end();if(!left)break;}return left;};
+   const comes=()=>page.evaluate(id=>FrommConversation.reconcileHistory([{messageId:id,hostChatRoomId:'host',type:'text',userType:'star',content:'합성 도중 대화',createdAt:new Date().toISOString()}]),'late'+n++);
+   // A photo has grown, the page follows in the next frame, and the message comes in between.
+   await page.evaluate(()=>{FrommViewState.settleLatest();const row=[...document.querySelectorAll('#timeline>.msg')].at(-1);row.style.minHeight=row.offsetHeight+480+'px';return FrommConversation.reconcileHistory([{messageId:'between',hostChatRoomId:'host',type:'text',userType:'star',content:'합성 사이 대화',createdAt:new Date().toISOString()}]);});
+   assert.equal(await rests(),0,'a photo that has just grown');
+   // The button's trip, from near by and from messages that are no longer drawn below; the message box grows by a line, or a message comes in.
+   for(const far of [false,true])for(const what of ['box','message']){
+    if(far)await page.evaluate(()=>{renderChatWindow(filteredMessages(),100);FrommViewState.settleAnchor(document.querySelectorAll('#timeline>.msg')[100],()=>200);});else await page.mouse.wheel(0,-3000);
+    await wait(700);assert.ok(await t.end()>2000);
+    await page.evaluate(()=>document.querySelector('#conversationNew').click());await wait(120);assert.equal(await page.evaluate(()=>FrommViewState.returning),true,'on the way');
+    if(what==='box')await page.evaluate(()=>{const box=document.querySelector('#conversationDock');box.style.paddingTop=parseFloat(getComputedStyle(box).paddingTop)+24+'px';});else await comes();
+    assert.deepEqual([await rests(),await page.evaluate(()=>state.infiniteList.length-state.infiniteRendered)],[0,0],`${what}, ${far?'far':'near'}`);
+    await page.evaluate(()=>{document.querySelector('#conversationDock').style.paddingTop='';});await wait(300);
+   }
+   // The reader's own wheel still stops it.
+   await page.mouse.wheel(0,-6000);await wait(700);await page.evaluate(()=>document.querySelector('#conversationNew').click());await wait(100);await page.mouse.wheel(0,-300);await wait(700);await comes();await wait(700);assert.ok(await t.end()>300,'the wheel up stops the trip, and a message does not start it again');await t.close();
   },
   async 'a refresh keeps the place at a photo or a video cut by the upper edge'(){
    const t=await open(),{page}=t;await page.mouse.move(700,400);

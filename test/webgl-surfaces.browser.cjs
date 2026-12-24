@@ -20,11 +20,11 @@ try{
  {const {page,context,errors}=await open(forced('off'),server.url,{width:1440,height:900});await page.waitForTimeout(2500);
   assert.deepEqual(await faces(page),[],'no WebGL surface without the WebGL glass');
   // The picture module loads with the glass off too; it makes no photo copies until a glass draws.
-  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl9-20261222',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
+  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl10-20261224',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
   assert.deepEqual(errors,[]);await context.close();}
  const {page,context,errors}=await open(forced('on'),server.url,{width:1440,height:900});
  await page.waitForFunction(()=>document.querySelector('.viewer-header')?.hasAttribute('data-glass-ready'),null,{timeout:20000});
- assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl9-20261222',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
+ assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl10-20261224',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
  // The header card: no CSS border beside its WebGL rim, in a theme that draws one (Aqua) as in Glow ME.
  await page.evaluate(()=>FrommThemes.set('aqua'));await page.waitForTimeout(200);
  assert.equal((await rimless(page,'.viewer-header')).border,'rgba(0, 0, 0, 0)','the header keeps no CSS border under its WebGL card');
@@ -92,7 +92,7 @@ try{
   await page.evaluate(()=>{FrommViewState.cancel();scrollTo(0,0);});
   await page.waitForFunction(()=>{const all=[...document.querySelectorAll('.gallery-image')].slice(0,2);return all.length===2&&all.every(i=>i.complete&&i.naturalWidth>0);},null,{timeout:15000});
   const small=await page.evaluate(async()=>{
-   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl9-20261222',location.href).href);
+   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl10-20261224',location.href).href);
    const imgs=[...document.querySelectorAll('.gallery-image')].slice(0,2);
    for(let k=0;k<100&&!imgs.every(i=>smallCopies.copyOf(i.currentSrc)?.bitmap);k++)await new Promise(r=>setTimeout(r,50));
    const pic=(img,off)=>{const r=img.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.ceil(r.width);c.height=Math.ceil(r.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);

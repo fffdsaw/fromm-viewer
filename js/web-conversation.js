@@ -411,10 +411,14 @@
   // Keep the tolerance to one dock height plus a small layout margin. A 220px
   // floor can label a reader in the middle of a short cached conversation as
   // "latest" and make a data-only cache flush pull the viewport downward.
-  return !readingSelection&&state.infiniteRendered>=state.infiniteList.length&&(!!window.FrommViewState?.gliding||document.documentElement.scrollHeight-(scrollY+innerHeight)<Math.max(80,(dock?.offsetHeight||0)+16));
+  // PC: a photo that has just grown leaves the page above the newest message until the next frame. A message coming in at
+  // that moment took it for a reader who had gone up, and the page stayed there (on coming to a room, 2026-12-24).
+  return !readingSelection&&state.infiniteRendered>=state.infiniteList.length&&(!!window.FrommViewState?.gliding||viewerDesktop.matches&&!!window.FrommViewState?.followingLatest||document.documentElement.scrollHeight-(scrollY+innerHeight)<Math.max(80,(dock?.offsetHeight||0)+16));
  }
  function updateView(oldList,changes,follow){
   if(state.filter!=='all'||!context)return;
+  // First, because the end of a trip to the first or the newest message puts the rows in order that are looked at below.
+  window.FrommViewState?.cancel();
   const c=context,next=filteredMessages(),timeline=document.querySelector('#timeline');
   const nodes=new Map([...timeline.querySelectorAll('.msg')].map(el=>[el.dataset.messageId,el]));
   const oldKeys=new Set(oldList.map(messageStableKey));
@@ -423,7 +427,6 @@
   const oldEnd=last?oldList.findIndex(m=>messageStableKey(m)===last.dataset.messageId):-1;
   const start=first?next.findIndex(m=>messageStableKey(m)===first.dataset.messageId):-1;
   const end=last?next.findIndex(m=>messageStableKey(m)===last.dataset.messageId):-1;
-  window.FrommViewState?.cancel();
   if(first&&last&&start>=0&&end>=start){
    state.infiniteList=next;state.chatWindowStart=start;state.infiniteRendered=end+1;
    if(follow&&oldEnd===oldList.length-1){
@@ -502,11 +505,13 @@
   if(changes.some(message=>isArtist(message)&&isMedia(message)))await buildMediaSequences(true,()=>roomCurrent(c));
   else if(state.mediaSequenceStamp?.source===state.messages)state.mediaSequenceStamp.length=state.messages.length;
   if(!roomCurrent(c))return;
+  // The latest-message button was pressed a moment ago: its trip ends at the message that comes in now.
+  const trip=viewing(c)&&!!window.FrommViewState?.returning&&window.FrommViewState.followingLatest&&!follow;
   if(viewing(c))updateView(oldList,changes,follow||reconciled);
   else if(gallery()&&receiving(c)&&typeof refreshInfiniteListAfterFetch==='function')await refreshInfiniteListAfterFetch(state.infiniteVersion,{live:true});
   // A pending sticker and its composer preview can change height before the
   // first follow frame. A confirmed own send must still enter the latest window.
-  if(reconciled)showLatest(c);
+  if(reconciled||trip)showLatest(c);
   renderCountsOnly();updateChatSearchCount();renderDateCalendar();if(gallery())window.FrommGlowME?.syncHeader();
   saveSoon();
  }

@@ -15,7 +15,7 @@
 <link rel="preload" as="script" href="js/web-canvas-observe.js?v=webgl10-20261224">
 <link rel="preload" as="script" href="js/web-startup.js?v=startup-20261203">
 <link rel="preload" as="style" href="css/glowme.css?v=vote-photo-20261223">
-<link rel="preload" as="style" href="css/conversation.css?v=stable-20261224">
+<link rel="preload" as="style" href="css/conversation.css?v=unread-20261224">
 <link rel="preload" as="style" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="preload" as="style" href="css/themes.css?v=vote-scrollbar-20261222">
 <link rel="preload" as="style" href="css/settings-panel.css?v=webgl10-20261224">
@@ -32,13 +32,13 @@
 <link rel="preload" as="script" href="js/web-themes.js?v=controls-live-20261116">
 <link rel="preload" as="script" href="js/web-conversation-core.js?v=conflict-fields-20261210">
 <link rel="preload" as="script" href="js/web-fan-nickname.js?v=fan-nick-20261222">
-<link rel="preload" as="script" href="js/web-conversation.js?v=stable2-20261224">
+<link rel="preload" as="script" href="js/web-conversation.js?v=unread-20261224">
 <link rel="preload" as="script" href="js/web-small-player.js?v=seek-length-20261206">
 <link rel="preload" as="script" href="js/web-chat-audio.js?v=lightbox-browse-20261209">
 <link rel="preload" as="script" href="js/web-ui-a11y.js?v=list-polish-20261107">
-<link rel="preload" as="script" href="js/web-view-state.js?v=stable2-20261224">
+<link rel="preload" as="script" href="js/web-view-state.js?v=unread-20261224">
 <link rel="preload" as="script" href="js/web-glowme.js?v=vote-bar-20261223">
-<link rel="preload" as="script" href="js/web-unread.js?v=fan-nick-20261222">
+<link rel="preload" as="script" href="js/web-unread.js?v=unread-20261224">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=live-record-20261223">
 <link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-comment-bar-20261221">
@@ -1316,7 +1316,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <script src="js/web-save-folder.js?v=folder-open-20261210"></script>
 <script src="js/web-folder-open.js?v=folder-open-20261210"></script>
 <script src="js/web-artists.js?v=artist-order-20261203"></script>
-<link rel="stylesheet" href="css/conversation.css?v=stable-20261224">
+<link rel="stylesheet" href="css/conversation.css?v=unread-20261224">
 <link rel="stylesheet" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="stylesheet" href="css/themes.css?v=vote-scrollbar-20261222">
 <link rel="stylesheet" href="css/settings-panel.css?v=webgl10-20261224">
@@ -1328,7 +1328,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <script src="js/web-themes.js?v=controls-live-20261116"></script>
 <script src="js/web-conversation-core.js?v=conflict-fields-20261210"></script>
 <script src="js/web-fan-nickname.js?v=fan-nick-20261222"></script>
-<script src="js/web-conversation.js?v=stable2-20261224"></script>
+<script src="js/web-conversation.js?v=unread-20261224"></script>
 <script src="js/web-small-player.js?v=seek-length-20261206"></script>
 <script src="js/web-chat-audio.js?v=lightbox-browse-20261209"></script>
 </head>
@@ -8267,6 +8267,7 @@ function selectRoom(i, btn,{restoreHistoryPosition=false}={}){
   }
 
   restoreFullChatCache();
+  window.FrommConversation?.enterRoom?.();
   ensureReplyIdentity();
   state.chatAutoTopPending = !keepMediaTab && !restorePosition;
 
@@ -9595,6 +9596,7 @@ function buildChatRangeNodes(start,end,includeStartDate=false){
       nodes.push(sep);
     }
 
+    const unreadLine=window.FrommConversation?.lineBefore?.(m);if(unreadLine)nodes.push(unreadLine);
     nodes.push(renderMessage(m));
   }
 
@@ -9796,10 +9798,13 @@ function renderFullConversation(version){
   // On first entry, render a bounded window ending at the newest message.
   // Merely scrolling a first-page DOM to the bottom would show old messages.
   const position=window.FrommViewState?.position;
+  // PC: new messages are opened at the first of them (js/web-conversation.js openUnread).
+  const unreadAt=window.FrommConversation?.unreadLine?.(list)??-1;
   if(position&&!position.latest&&position.id){
     const index=list.findIndex(m=>messageStableKey(m)===position.id);
     if(index>=0){state.chatAutoTopPending=false;renderChatWindow(list,index);void FrommViewState.restore();return;}
   }
+  if(unreadAt>=0&&(state.chatAutoTopPending||position?.latest||window.FrommConversation.atUnread)&&window.FrommConversation.openUnread(list))return;
   if(state.chatAutoTopPending||position?.latest){
     const latest=renderChatWindow(list,list.length-1);
     if(latest){
@@ -12961,9 +12966,9 @@ autoConnectSaved();
 
 
 <script src="js/web-ui-a11y.js?v=list-polish-20261107"></script>
-<script src="js/web-view-state.js?v=stable2-20261224"></script>
+<script src="js/web-view-state.js?v=unread-20261224"></script>
 <script src="js/web-glowme.js?v=vote-bar-20261223" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
-<script src="js/web-unread.js?v=fan-nick-20261222"></script>
+<script src="js/web-unread.js?v=unread-20261224"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=live-record-20261223"></script>
 <script src="js/web-live-chat-probe.js?v=live-comment-bar-20261221"></script>

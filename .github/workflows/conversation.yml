@@ -83,6 +83,11 @@ jobs:
         env:
           PLAYWRIGHT_CHANNEL: ${{ matrix.channel }}
         run: node test/conversation-new-message.browser.cjs
+      - name: A room with new messages opens where it was read up to
+        timeout-minutes: 4
+        env:
+          PLAYWRIGHT_CHANNEL: ${{ matrix.channel }}
+        run: node test/conversation-unread-line.browser.cjs
       - name: Search, date, and reply navigation regressions
         timeout-minutes: 3
         env:

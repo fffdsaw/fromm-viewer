@@ -240,6 +240,10 @@ body.conversation-open #timeline .msg.me,body.conversation-open .conversation-pe
  .canvas-stage #timeline .thumb:not(.media-ready)>.gallery-image{visibility:hidden}
  /* A new message waiting for its picture (js/web-view-state.js arrive): laid out, so that the picture is loaded, but out of sight. */
  #timeline>.msg.arriving{position:fixed;top:0;left:0;width:var(--conversation-column-width,100%);visibility:hidden;pointer-events:none}
+ /* Above the first new message of a room (js/web-conversation.js unreadLine). */
+ #timeline>.unread-line{display:flex;align-items:center;gap:10px;margin:7px 0 5px;color:var(--theme-accent);font-size:12.5px;font-weight:600;line-height:18px;white-space:nowrap}
+ #timeline>.unread-line::before,#timeline>.unread-line::after{content:"";flex:1;height:1px;background:currentColor;opacity:.38}
+ #timeline>.unread-line.arriving{display:none}
  /* js/web-long-lists.js: the "loading" gloss and the list-end spinner rest while they are out of the window. */
  #timeline .list-unseen:is(.thumb,.infinite-sentinel),#timeline .infinite-sentinel.list-unseen::after{animation-play-state:paused!important}
  #timeline.timeline:has(>.chat-rich-message){overflow-anchor:none}

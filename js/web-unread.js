@@ -20,6 +20,10 @@
  const alerting=()=>pc&&(prefs.sound||prefs.desktop);
  // In view: not in a window that is only next to the one in use.
  const visibleRoom=host=>!document.hidden&&(!pc||document.hasFocus())&&state.filter==='all'&&host===hostFor(state.room);
+ // PC: a room is read as far as its messages have been in view, not by opening it (js/web-conversation.js markRead).
+ const gradual=()=>!!window.FrommConversation?.gradual;
+ // PC: what has come to a room that is not open, for the moment it is opened. In memory only.
+ const ahead=new Map(),looked=new Map(),soon=new Map();
  const load=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')||fallback;}catch{return fallback;}};
  // seen: read up to here. told: the newest message of a room already announced, so a reload or a second tab does not again.
  const told=()=>load(PREFIX+scope,{}).told||{};
@@ -30,8 +34,26 @@
   prefs={sound:typeof patch?.sound==='boolean'?patch.sound:prefs.sound,desktop:typeof patch?.desktop==='boolean'?patch.desktop:prefs.desktop};
   prefStore();readyTone();window.dispatchEvent(new Event('fromm-unread-prefs'));return {...prefs};
  }
+ // Everything up to this time has been in view.
+ function readTo(host,time){
+  if(!scope||!roomIds.includes(host)||!(time>(Number(seen[host])||0)))return;
+  seen[host]=time;forget(host);store();paint();
+ }
+ function forget(host){
+  const entry=unread.get(host),until=Number(seen[host])||0;if(!entry)return;
+  for(const [key,at] of entry)if(at<=until)entry.delete(key);
+  if(!entry.size)unread.delete(host);
+ }
+ // The open room knows all of its messages; here there may be only the newest hundred of them.
+ function setLeft(host,messages,newest){
+  if(!scope||!roomIds.includes(host))return;
+  const before=count(host),entry=new Map([...unread.get(host)||[]].filter(([,at])=>at>newest));
+  for(const message of messages)entry.set(newKey(message),timeOf(message));
+  if(entry.size)unread.set(host,entry);else unread.delete(host);
+  if(count(host)!==before)paint();
+ }
  function markSeen(host){
-  if(!scope||!host||!roomIds.includes(host))return;
+  if(!scope||!host||!roomIds.includes(host)||gradual())return;
   const prev=Number(seen[host])||0;
   const next=Math.max(prev,latest.get(host)||0,Date.now());
   const had=unread.has(host);
@@ -65,14 +87,17 @@
   const ms=timeOf(msg);
   if(!Number.isFinite(ms)||!ms)return false;
   latest.set(host,Math.max(ms,latest.get(host)||0));
-  if(visibleRoom(host)){markSeen(host);return false;}
+  const inView=visibleRoom(host);
+  if(inView&&!gradual()){markSeen(host);return false;}
   if(ms<=(Number(seen[host])||0))return false;
-  let entry=unread.get(host);if(!entry){entry=new Set();unread.set(host,entry);}
+  // The newest message is in view: this one will be too, as soon as the conversation has it.
+  if(inView&&window.FrommConversation.upToDate)return false;
+  let entry=unread.get(host);if(!entry){entry=new Map();unread.set(host,entry);}
   const key=newKey(msg);
   if(entry.has(key))return false;
-  if(entry.size>=100)return false;
-  entry.add(key);
-  return true;
+  if(entry.size>=(pc?1000:100))return false;
+  entry.set(key,ms);
+  return !inView;
  }
  // New is what this browser has not seen yet, whichever way it comes: while still connecting and after being away too.
  function take(host,messages){
@@ -137,7 +162,7 @@
   started=false;pollBusy=false;
  }
  function reset(next){
-  stop();scope=next;unread.clear();latest.clear();lastAlerts.clear();news.clear();seen={};roomIds=[];heldSound=0;pollAfter=0;
+  stop();scope=next;unread.clear();latest.clear();lastAlerts.clear();news.clear();ahead.clear();looked.clear();for(const timer of soon.values())clearTimeout(timer);soon.clear();seen={};roomIds=[];heldSound=0;pollAfter=0;
   Object.assign(stats,{from:Date.now(),firstLive:0,looks:0,sounds:0,heldSounds:0,notices:0,lastError:''});
   if(next){
    const stored=load(PREFIX+next,{});seen=stored&&typeof stored.seen==='object'&&stored.seen?stored.seen:{};
@@ -182,7 +207,7 @@
       if(msg.createdAt&&typeof msg.createdAt.toMillis==='function')msg.createdAt=msg.createdAt.toMillis();
       messages.push(msg);
      }
-     take(host,messages);
+     if(take(host,messages))lookSoon(host);
     },error=>{if(version===session){live.delete(host);failed=true;stats.lastError=String(error?.code||error?.name||'error');void poll();}});
     removers.push(off);
    }
@@ -207,18 +232,44 @@
   try{
    for(const host of hosts){
     if(version!==session||!authenticated())break;
-    const start=Number(seen[host])||Date.now();
-    if(start>=Date.now())continue;
-    try{
-     const response=await frommApiJson(FROMM_COMPAT.endpoints.messages(host),{
-      findStartAt:new Date(Math.max(start-1000,Date.now()-30*86400000)).toISOString(),
-      findEndAt:new Date().toISOString(),limit:'100'
-     });
-     if(version!==session)break;
-     take(host,extractMessages(response).filter(msg=>isArtist(msg)));
-    }catch(error){if(error?.status===401||error?.status===403)break;if(error?.status===429){pollAfter=Date.now()+60000;break;}}
+    if(!await look(host,version))break;
    }
   }finally{if(version===session)pollBusy=false;}
+ }
+ const isOpen=host=>host===hostFor(state.room)&&state.filter==='all';
+ // One room. False: no more requests now.
+ async function look(host,version){
+  const start=Number(seen[host])||Date.now();
+  if(start>=Date.now())return true;
+  try{
+   const from=Math.max(start-1000,Date.now()-30*86400000);
+   const response=await frommApiJson(FROMM_COMPAT.endpoints.messages(host),{findStartAt:new Date(from).toISOString(),findEndAt:new Date().toISOString(),limit:'100'});
+   if(version!==session)return false;
+   const rows=extractMessages(response);
+   take(host,rows.filter(msg=>isArtist(msg)));keep(host,from,rows);
+   return true;
+  }catch(error){if(error?.status===401||error?.status===403)return false;if(error?.status===429){pollAfter=Date.now()+60000;return false;}return true;}
+ }
+ // PC, a room with new messages that is not open: they are kept, and the pictures seen first are loaded.
+ function keep(host,from,rows){
+  if(!pc||isOpen(host))return;
+  if(!count(host)){ahead.delete(host);return;}
+  // A full answer has only the newest hundred: the ones before them are missing, so the room is not opened with these.
+  ahead.set(host,{from,rows:rows.length<100?rows:null});
+  if(document.hidden)return;
+  const fresh=rows.filter(msg=>isArtist(msg)&&timeOf(msg)>(Number(seen[host])||0)).sort((a,b)=>timeOf(a)-timeOf(b));
+  for(const message of fresh.slice(0,8))window.FrommChatLayout?.warm(message);
+ }
+ // The realtime reader tells that there is something new, the message list has it the way the conversation needs it:
+ // asked once, and again after half a minute at the earliest. Not when more than a hundred are waiting (keep).
+ function lookSoon(host){
+  if(!pc||soon.has(host)||isOpen(host)||ahead.get(host)?.rows===null&&count(host)>=100)return;
+  const version=session;
+  soon.set(host,setTimeout(()=>{
+   soon.delete(host);
+   if(version!==session||!authenticated()||document.hidden||!count(host)||isOpen(host)||Date.now()<pollAfter)return;
+   looked.set(host,Date.now());void look(host,version);
+  },Math.max(1200,(looked.get(host)||0)+30000-Date.now())));
  }
  // After five minutes in a hidden tab Chrome lets a page's timer run once a minute; a worker's keeps its pace.
  function everyLook(look){
@@ -236,6 +287,8 @@
    let newRoom=false;
    for(const host of next)if(!Number.isFinite(Number(seen[host]))||!(Number(seen[host])>0)){seen[host]=Date.now();newRoom=true;}
    if(newRoom)store();
+   // After a refresh the last room is opened before this file is there.
+   window.FrommConversation?.unreadKnown?.();
    stop();void startPush(session);void poll(true);
   }
   paint();
@@ -245,7 +298,12 @@
  }
  window.FrommUnread=Object.freeze({
   sync,markSeen,previewSound:preview,previewNotice:sample,get prefs(){return {...prefs};},
-  setPrefs,getCount:host=>count(host),get connected(){return live.size>0;},
+  setPrefs,getCount:host=>count(host),readTo,setLeft,
+  // Up to when this browser has seen a room; 0 when it is not known (yet). Asked as a room opens: nothing is started here.
+  seenAt(host){const now=authenticated()?account():'';return now?Number((now===scope?seen:load(PREFIX+now,{}).seen)?.[host])||0:0;},
+  // Kept messages of a room that follow, without a gap, on what is known of it up to this time.
+  takeAhead(host,until){const kept=ahead.get(host);if(!kept?.rows||kept.from>until)return null;ahead.delete(host);return kept;},
+  get connected(){return live.size>0;},
   // For checking a report of late or missing alerts: numbers only, no rooms, names or messages.
   report:()=>({sound:prefs.sound,desktop:prefs.desktop,permission:'Notification' in window?Notification.permission:'unsupported',rooms:roomIds.length,live:live.size,
    firstLiveSec:stats.firstLive?Math.round((stats.firstLive-stats.from)/100)/10:null,looks:stats.looks,sounds:stats.sounds,heldSounds:stats.heldSounds,notices:stats.notices,lastError:stats.lastError})
@@ -266,7 +324,7 @@
    if(!remembered.seen||typeof remembered.seen!=='object')return;
    const oldSeen=seen;seen=remembered.seen;
    for(const host of roomIds){
-    if(Number(seen[host]||0)>Number(oldSeen[host]||0)&&Number(seen[host])>=Number(latest.get(host)||0))unread.delete(host);
+    if(Number(seen[host]||0)>Number(oldSeen[host]||0))forget(host);
    }
    paint();
   }

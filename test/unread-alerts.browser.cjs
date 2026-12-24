@@ -92,9 +92,11 @@ const cases={
   await send('host-a',t.star('seen'));await pause(500);assert.equal((await t.heard()).sounds,2,'no alert for the conversation in view');
   await pause(3100);await t.page.evaluate(()=>{window.__focus=false;});await send('host-a',t.star('unfocused'));await t.wait('another window in use',3,2000);
   await t.page.evaluate(()=>{window.__focus=true;window.dispatchEvent(new Event('focus'));});assert.equal(await t.page.evaluate(()=>FrommUnread.getCount('host-a')),0,'back in the window: read');
-  await pause(12500);assert.equal(t.calls.length,before,'no extra requests while connected');
+  // (PC: a room with new messages that is not open is asked for them once, for the moment it is opened. No reading again and again.)
+  const ahead=()=>{const extra=t.calls.slice(before);assert.ok(extra.every(call=>call.host==='host-b'),'nothing for the open room');return extra;};
+  await pause(12500);assert.equal(ahead().length,1,'no extra requests while connected');
   // Alerts off: no reading every 10 seconds, connected or not.
-  await t.page.evaluate(()=>{FrommUnread.setPrefs({sound:false,desktop:false});for(const h of ['host-a','host-b'])window.__send(h,[],true);});await pause(12500);assert.equal(t.calls.length,before,'no extra requests with the alerts off');await t.done();return ms;
+  await t.page.evaluate(()=>{FrommUnread.setPrefs({sound:false,desktop:false});for(const h of ['host-a','host-b'])window.__send(h,[],true);});await pause(12500);const extra=ahead();assert.ok(extra.length===1||extra.length===2&&extra[1].at-extra[0].at>=30000,'no extra requests with the alerts off');await t.done();return ms;
  },
  async 'sound waits for the first click'(b,s){
   const t=await enter(b,s,{blocked:true,away:600000});await t.page.waitForFunction(()=>window.__blocked>0&&window.__notices.length>0,null,{timeout:SOON});

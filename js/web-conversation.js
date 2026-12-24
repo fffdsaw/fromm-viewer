@@ -71,6 +71,7 @@
  }
  function showLatest(c,{animate=false}={}){
   if(!viewing(c))return;
+  c.entry=null;
   pendingCount=0;window.FrommViewState?.cancel();state.chatAutoTopPending=false;
   if(animate&&viewerDesktop.matches&&window.FrommViewState?.toLatest){FrommViewState.toLatest(()=>viewing(c));return;}
   const list=filteredMessages();
@@ -95,8 +96,87 @@
    clearTimeout(latestEnterTimer);latestEnterTimer=0;
    latestHideTimer=setTimeout(()=>{latestHideTimer=0;if(newButton){newButton.hidden=true;newButton.classList.remove('conversation-latest-leaving');}},180);
   }
-  const badge=newButton.querySelector('.conversation-latest-count');badge.hidden=!pendingCount;badge.textContent=pendingCount>99?'99+':String(pendingCount);
-  newButton.setAttribute('aria-label',pendingCount?`새 메시지 ${pendingCount}개 · 최신 대화로 이동`:'최신 대화로 이동');
+  const left=gradual(c)?c.unread.length:pendingCount;
+  const badge=newButton.querySelector('.conversation-latest-count');badge.hidden=!left;badge.textContent=left>99?'99+':String(left);
+  newButton.setAttribute('aria-label',left?`새 메시지 ${left}개 · 최신 대화로 이동`:'최신 대화로 이동');
+ }
+ // PC: a room with new messages opens where this browser had read up to, with a line above the first new one (mockup B, chosen
+ // by the user 2026-12-24). A message is read once its foot has been above the message box: the number in the room list and on
+ // the latest-message button goes down with it.
+ //  c.readTo  read up to here        c.unread  the artist's messages after that, oldest first        c.line  {key,node,count}
+ //  c.entry   from opening the room until the server has told what is new, or until the reader moves the page
+ const gradual=c=>!!c&&viewerDesktop.matches&&Number.isFinite(c.readTo);
+ function startReading(c){
+  c.readTo=window.FrommUnread?.seenAt?.(c.host)||Infinity;c.readFrom=c.readTo;c.unread=[];c.line=null;c.held=null;c.quiet=0;
+  c.entry=gradual(c)?{opened:false}:null;
+ }
+ function countUnread(c){
+  if(!gradual(c)){c.unread=[];return;}
+  // Read further in another tab.
+  c.readTo=Math.max(c.readTo,window.FrommUnread?.seenAt?.(c.host)||0);
+  const rows=[];
+  for(let i=state.messages.length-1;i>=0;i--){const message=state.messages[i];if(core.messageTime(message)<=c.readTo)break;if(isArtist(message))rows.push(message);}
+  c.unread=rows.reverse();
+  if(state.messages.length)window.FrommUnread?.setLeft(c.host,c.unread,newest(state.messages.slice(-1)));
+ }
+ // Where the line stands in the list, -1 without one. Decided while the room is being opened, and kept for the visit.
+ function unreadLine(list){
+  const c=context;if(!gradual(c)||!roomCurrent(c))return-1;
+  if(!c.entry)return c.line?list.findIndex(message=>messageStableKey(message)===c.line.key):-1;
+  let first=-1,count=0;
+  for(let i=list.length-1;i>=0&&core.messageTime(list[i])>c.readFrom;i--)if(isArtist(list[i])){first=i;count++;}
+  // All that is loaded is new, and there is more before it: not known yet where the new ones begin.
+  if(first<0||first===0&&!state.chatHistoryComplete){c.line?.node.remove();c.line=null;return-1;}
+  const node=c.line?.node||document.createElement('div');
+  if(!c.line){node.className='unread-line';node.setAttribute('role','separator');}
+  const text=`여기부터 새 대화 ${count}개`;if(node.textContent!==text){node.textContent=text;node.setAttribute('aria-label',text);}
+  c.line={key:messageStableKey(list[first]),node,count};
+  return first;
+ }
+ // For the code that draws the rows (index.html buildChatRangeNodes): the line goes right before this message.
+ const lineBefore=message=>context?.line&&context.line.key===messageStableKey(message)&&roomCurrent(context)?context.line.node:null;
+ function openUnread(list=filteredMessages()){
+  const c=context,index=unreadLine(list);
+  if(index<0||!c.entry||state.filter!=='all'||!renderChatWindow(list,index)||!c.line.node.isConnected)return false;
+  state.chatAutoTopPending=false;c.entry.opened=true;c.quiet=performance.now()+700;
+  FrommViewState.openAt(c.line.node,()=>roomCurrent(c)&&state.filter==='all');
+  readSoon();return true;
+ }
+ let readFrame=0,readTimer=0;
+ function readSoon(){
+  if(readFrame||!context?.unread.length)return;
+  readFrame=requestAnimationFrame(()=>{readFrame=0;if(context)markRead(context);});
+ }
+ function markRead(c){
+  if(!c.unread.length||!gradual(c)||!viewing(c)||!document.hasFocus())return;
+  // Just opened: the pictures are still getting their size, and more rows are in view than there will be.
+  const early=c.restoring||state.chatAutoTopPending||window.FrommViewState?.pending?250:c.quiet-performance.now();
+  if(early>0){clearTimeout(readTimer);readTimer=setTimeout(readSoon,early+20);return;}
+  const rows=document.querySelectorAll('#timeline>.msg:not(.arriving)'),foot=dock.getBoundingClientRect().top+6;
+  let low=0,high=rows.length;while(low<high){const middle=low+high>>1;if(rows[middle].getBoundingClientRect().bottom<=foot)low=middle+1;else high=middle;}
+  const times=new Map(c.unread.map(message=>[messageStableKey(message),core.messageTime(message)]));
+  // At the end all is read, also a message that has no row (index.html chatMessageVisible).
+  let time=low===rows.length&&state.infiniteRendered>=state.infiniteList.length?core.messageTime(c.unread.at(-1)):0;
+  for(let i=low-1;i>=0&&!time;i--)time=times.get(rows[i].dataset.messageId)||0;
+  if(time)readUntil(c,time);
+ }
+ function readUntil(c,time){
+  if(!(time>c.readTo))return;
+  c.readTo=time;c.unread=c.unread.filter(message=>core.messageTime(message)>time);
+  window.FrommUnread?.readTo(c.host,time);updateLatestButton();
+ }
+ // What came to this room while it was closed (js/web-unread.js keep), added before the room is drawn for the first time.
+ // Only when it follows on what is stored without a gap; the server is asked for the same time again anyway.
+ function joinAhead(c,until=c.syncedUntil||newest(state.messages)){
+  const kept=gradual(c)&&state.messages.length&&window.FrommUnread?.takeAhead?.(c.host,until);
+  if(!kept)return false;
+  const known=new Set(state.messages.map(core.messageKey)),fresh=kept.rows.filter(row=>core.messageKey(row)&&core.messageTime(row)&&!known.has(core.messageKey(row))&&(!row.hostChatRoomId||String(row.hostChatRoomId)===c.host));
+  if(!fresh.length)return false;
+  c.syncedUntil||=until;
+  state.messages=mergeSortedMessages(state.messages,fresh);for(const row of fresh)state.seenMessageKeys.add(core.messageKey(row));
+  if(state.chatHistoryComplete){state.chatMessages=state.messages;state.chatCache.set(chatCacheKey(),state.messages);}else exposeChatHistorySnapshot();
+  chatMatchCache=null;saveRoomCache();buildMediaSequences();
+  return true;
  }
  function layout(){
   cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(()=>{
@@ -109,6 +189,11 @@
    const inputRect=input.getBoundingClientRect(),dockRect=dock.getBoundingClientRect();
    document.body.style.setProperty('--conversation-actions-width',Math.max(0,rect.right-inputRect.right)+'px');
    const height=dockRect.height,previous=parseFloat(document.body.style.getPropertyValue('--conversation-height')),position=scrollY,follow=atLatest();
+   if(window.FrommViewState?.opening){
+    document.body.style.setProperty('--conversation-height',height+'px');
+    if(!(Math.abs(height-previous)<=.5))FrommViewState.reopen();
+    updateLatestButton();return;
+   }
    const anchor=!follow&&state.filter==='all'?[...document.querySelectorAll('#timeline .msg')].find(el=>el.getBoundingClientRect().bottom>chatHeaderInset()+8):null;
    const anchorTop=anchor?.getBoundingClientRect().top;
    document.body.style.setProperty('--conversation-height',height+'px');
@@ -297,7 +382,7 @@
  }
  function beforeRoom(room,{restore=true,restoreViewOnEntry=true}={}){
   const previous=context,carry=roomCurrent(previous)&&String(room?.hostChatRoomId)===previous.host?{draft:input?.value||'',selectedEmoticon:previous.selectedEmoticon,outbox:previous.outbox,accepted:previous.accepted}:null;
-  if(context&&roomCurrent(context)){context.draft=input?.value||'';memories.delete(memoryKey(context));memories.set(memoryKey(context),{draft:context.draft,selectedEmoticon:context.selectedEmoticon,outbox:context.outbox,accepted:context.accepted.slice(),lastView:viewPosition(context),sendNotBefore:context.sendNotBefore,readNotBefore:context.readNotBefore});if(memories.size>120)memories.delete(memories.keys().next().value);void persist();}
+  if(context&&roomCurrent(context)){context.draft=input?.value||'';memories.delete(memoryKey(context));memories.set(memoryKey(context),{draft:context.draft,selectedEmoticon:context.selectedEmoticon,outbox:context.outbox,accepted:context.accepted.slice(),lastView:viewPosition(context),sendNotBefore:context.sendNotBefore,readNotBefore:context.readNotBefore,knownUntil:context.syncedUntil});if(memories.size>120)memories.delete(memories.keys().next().value);void persist();}
   stop();clearTimeout(saveTimer);pendingCount=0;if(input)input.value='';document.querySelector('#conversationPending')?.remove();
   const auth=currentAuth(),host=String(room?.hostChatRoomId||'');
   if(!host||!auth.token||!auth.uuid){context=null;restoreJob=null;paint();return;}
@@ -306,7 +391,7 @@
    phase:'connecting',notice:'',denied:false,rules:null,ruleJob:null,sending:false,feed:null,refreshFeed:null,refreshPromise:null,finishRefresh:null,pushClose:null,pushOnline:false,pushBusy:false,syncedUntil:0,sendNotBefore:0,enabled:true,cacheEpoch:'',storageAccount:''};
   const remembered=memories.get(memoryKey(c))||carry;if(remembered)Object.assign(c,remembered);
   if(input)input.value=c.draft;
-  context=c;
+  context=c;startReading(c);
   restoreJob=(async()=>{
    try{
     await Promise.resolve();if(!roomCurrent(c))return;
@@ -377,6 +462,7 @@
       c.cached=true;c.saved=true;c.syncedUntil=Number.isFinite(cached.meta.syncedUntil)&&cached.meta.syncedUntil>0&&cached.meta.syncedUntil<Date.now()+60000?cached.meta.syncedUntil:newest(messages);
       for(const message of diskMessages)c.persisted.set(core.messageKey(message),message);
       if(!remembered){c.selectedEmoticon=core.cleanEmoticon(cached.meta.emoticonDraft);c.draft=typeof cached.meta.draft==='string'?cached.meta.draft.slice(0,10000):'';const pending=cleanPending(cached.meta.outbox);c.outbox=pending?{...pending,uncertain:true}:null;c.accepted=Array.isArray(cached.meta.accepted)?cached.meta.accepted.map(cleanPending).filter(Boolean).slice(0,20):[];}
+      joinAhead(c,c.syncedUntil);countUnread(c);
       const view=(c.enabled?savedReader(c):null)||remembered?.lastView||cached.meta.view;
       const resumeView=restoreViewOnEntry&&view&&typeof view.id==='string'&&Number.isFinite(view.offset)&&Math.abs(view.offset)<20000&&messages.some(m=>messageStableKey(m)===view.id);
       if(resumeView){c.lastView=view;window.FrommViewState?.resume(view);state.chatAutoTopPending=false;}
@@ -429,32 +515,41 @@
   const end=last?next.findIndex(m=>messageStableKey(m)===last.dataset.messageId):-1;
   if(first&&last&&start>=0&&end>=start){
    state.infiniteList=next;state.chatWindowStart=start;state.infiniteRendered=end+1;
-   if(follow&&oldEnd===oldList.length-1){
-    // PC: no older rows are put in above now. They moved the page, and other messages were seen for a moment.
-    const pc=viewerDesktop.matches&&!!window.FrommViewState?.arrive,fresh=[];
-    let begin=Math.max(pc?start:0,next.length-600);
-    if([...timeline.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended))begin=Math.min(begin,start);
+   const pc=viewerDesktop.matches&&!!window.FrommViewState?.arrive,fresh=[],entered=pc&&!!c.entry&&unreadLine(next)>=0;
+   const fill=(begin,stop)=>{
     const dates=new Map([...timeline.querySelectorAll('.date-sep')].map(el=>[el.dataset.date,el]));
     const wanted=new Set();let position=timeline.firstChild;
     const place=node=>{wanted.add(node);if(node!==position)timeline.insertBefore(node,position);position=node.nextSibling;};
-    for(let i=begin;i<next.length;i++){
+    for(let i=begin;i<stop;i++){
      const message=next[i],day=dateKey(message);
      if(i===begin||day!==dateKey(next[i-1])){
       let separator=dates.get(day);if(!separator){separator=document.createElement('div');separator.className='date-sep';separator.dataset.date=day;separator.id='chat-date-'+day;separator.textContent=day;}
       separator.toggleAttribute('data-window-date',i===begin&&i>0&&day===dateKey(next[i-1]));place(separator);
      }
+     const line=lineBefore(message);if(line)place(line);
      let node=nodes.get(messageStableKey(message));
      if(!node){node=renderMessage(message);if(i>end)fresh.push(node);}
      place(node);
     }
     for(const node of [...timeline.childNodes])if(!wanted.has(node))node.remove();
-    state.chatWindowStart=begin;state.infiniteRendered=next.length;
+    state.chatWindowStart=begin;state.infiniteRendered=stop;
+   };
+   if(follow&&oldEnd===oldList.length-1){
+    // PC: no older rows are put in above now. They moved the page, and other messages were seen for a moment.
+    let begin=Math.max(pc?start:0,next.length-600);
+    if([...timeline.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended))begin=Math.min(begin,start);
+    fill(begin,next.length);
     // A new row can change height after its first content-visibility paint.
     // Reuse the bounded, user-cancellable latest alignment instead of one scroll.
-    if(pc)FrommViewState.arrive(fresh,()=>viewing(c));
+    if(entered&&c.line.node.isConnected){c.entry.opened=true;c.quiet=performance.now()+700;FrommViewState.arrive(fresh,()=>viewing(c),c.line.node);}
+    else if(pc)FrommViewState.arrive(fresh,()=>viewing(c));
     else if(window.FrommViewState?.settleLatest)FrommViewState.settleLatest(()=>viewing(c));
     else requestAnimationFrame(()=>{if(viewing(c))window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});});
-   }else pendingCount+=changes.filter(m=>!oldKeys.has(messageStableKey(m))).length;
+   }else{
+    pendingCount+=changes.filter(m=>!oldKeys.has(messageStableKey(m))).length;
+    // PC: older ones that came after newer ones were left out between the rows already drawn.
+    if(pc&&next.slice(start,end+1).some(message=>!nodes.has(messageStableKey(message))))fill(start,end+1);
+   }
    for(const message of changes){const node=nodes.get(messageStableKey(message));
     if(node?.isConnected){const activeMedia=[...node.querySelectorAll('audio,video')].some(media=>!media.paused&&!media.ended);if(activeMedia)continue;const replacement=renderMessage(message);node.replaceWith(replacement);nodes.set(messageStableKey(message),replacement);}
    }
@@ -507,11 +602,18 @@
   if(!roomCurrent(c))return;
   // The latest-message button was pressed a moment ago: its trip ends at the message that comes in now.
   const trip=viewing(c)&&!!window.FrommViewState?.returning&&window.FrommViewState.followingLatest&&!follow;
-  if(viewing(c))updateView(oldList,changes,follow||reconciled);
+  countUnread(c);
+  // With the newest in view, what comes is seen as it comes: no number for a moment.
+  if(follow&&!c.entry&&c.unread.length&&viewing(c)&&document.hasFocus())readUntil(c,core.messageTime(c.unread.at(-1)));
+  // Opened at the line, and it belongs further up now; or so many are new that updateView would not draw it: opened there.
+  const place=c.entry?.opened&&c.line?.key,list=c.entry&&viewing(c)?filteredMessages():null,at=list?unreadLine(list):-1;
+  if(at>=0&&(place?c.line.key!==place:follow&&list.length-at>600)&&openUnread(list))paint();
+  else if(viewing(c)){updateView(oldList,changes,follow||reconciled);if(place&&c.entry&&c.line?.node.isConnected&&!follow&&!reconciled)FrommViewState.openAt(c.line.node,()=>viewing(c));}
   else if(gallery()&&receiving(c)&&typeof refreshInfiniteListAfterFetch==='function')await refreshInfiniteListAfterFetch(state.infiniteVersion,{live:true});
   // A pending sticker and its composer preview can change height before the
   // first follow frame. A confirmed own send must still enter the latest window.
   if(reconciled||trip)showLatest(c);
+  readSoon();
   renderCountsOnly();updateChatSearchCount();renderDateCalendar();if(gallery())window.FrommGlowME?.syncHeader();
   saveSoon();
  }
@@ -557,8 +659,13 @@
   c.feedFilter=state.filter;
   c.feed=core.createFeed({current:()=>receiving(c)&&(state.messages.length>0||state.chatHistoryComplete&&Number.isFinite(c.syncedUntil)&&c.syncedUntil>0),latest:()=>c.syncedUntil||newest(state.messages),interval:()=>c.outbox||c.accepted.length||c.pushHintUntil>Date.now()?3000:c.pushOnline?60000:3000,limit:c.feedLimit||100,
    requestPage:options=>requestFeedPage(c,options),
-   onMessages:rows=>merge(c,rows,{source:'server'}),onSynced:time=>{c.syncedUntil=time;saveSoon();},
-   onState:(phase,error)=>{if(!roomCurrent(c))return;if(error?.status===429&&!error.localCooldown)c.readNotBefore=Date.now()+Math.max(30000,error.retryAfterMs||0);if(phase!=='syncing'||c.phase!=='connected')c.phase=phase;if(phase==='error')c.notice=error?.message||'동기화를 확인해주세요.';if(phase==='denied'){c.denied=true;c.rules=null;stop(c);}if(phase!=='error'&&c.rules&&!c.sending&&!c.outbox)c.notice='';paint();}});
+   onMessages:rows=>{
+    // Coming to a room, the newest hundred come first and the ones before them after that: shown together.
+    const limit=c.feedLimit||100,oldest=rows.reduce((time,row)=>Math.min(time,core.messageTime(row)||Infinity),Infinity),held=c.held||[];
+    if(c.entry&&viewing(c)&&rows.length>=limit&&oldest>(c.syncedUntil||newest(state.messages))&&held.length<2000){c.held=[...held,...rows];return;}
+    c.held=null;return merge(c,[...held,...rows],{source:'server'});
+   },onSynced:time=>{c.syncedUntil=time;c.entry=null;saveSoon();},
+   onState:(phase,error)=>{if(!roomCurrent(c))return;if(c.held&&['retry','error'].includes(phase)){const rows=c.held;c.held=null;void merge(c,rows,{source:'server'});}if(error?.status===429&&!error.localCooldown)c.readNotBefore=Date.now()+Math.max(30000,error.retryAfterMs||0);if(phase!=='syncing'||c.phase!=='connected')c.phase=phase;if(phase==='error')c.notice=error?.message||'동기화를 확인해주세요.';if(phase==='denied'){c.denied=true;c.rules=null;stop(c);}if(phase!=='error'&&c.rules&&!c.sending&&!c.outbox)c.notice='';paint();}});
   c.feed.start();void connectPush(c);if(viewing(c)&&!c.rules)void getRules(c).catch(()=>{});
  }
  function refreshLatest(c){
@@ -735,16 +842,30 @@
    storage.focus({preventScroll:true});
   });
   new ResizeObserver(layout).observe(document.querySelector('.main'));new ResizeObserver(layout).observe(dock);
+  window.addEventListener('focus',()=>{if(context?.unread.length&&roomCurrent(context)){countUnread(context);updateLatestButton();}readSoon();});window.addEventListener('resize',readSoon);
+  // The reader moves the page: from now on it is not put at the line any more.
+  for(const type of ['wheel','touchstart','pointerdown','keydown'])window.addEventListener(type,event=>{
+   if(!context?.entry)return;
+   if(type==='wheel'?event.deltaY>0&&atLatest():type==='pointerdown'?event.target.closest?.('#conversationDock,#rooms'):type==='keydown'&&(!['PageDown','PageUp','Home','End','ArrowDown','ArrowUp',' '].includes(event.key)||event.target.matches?.('input,select,textarea')))return;
+   context.entry=null;
+  },{passive:true});
   window.addEventListener('resize',layout);window.visualViewport?.addEventListener('resize',layout);window.visualViewport?.addEventListener('scroll',layout);
-  window.addEventListener('scroll',()=>{updateLatestButton();if(viewing(context)&&!context.restoring){checkpoint(context);clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist(),500);}},{passive:true});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(roomCurrent(context)){context.draft=input.value;void persist();}stop();}else sync();});
+  window.addEventListener('scroll',()=>{updateLatestButton();readSoon();if(viewing(context)&&!context.restoring){checkpoint(context);clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist(),500);}},{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(roomCurrent(context)){context.draft=input.value;void persist();}stop();}else{
+   // Coming back to a room left at its newest message is like opening it.
+   if(viewing(context)&&!context.restoring&&!context.unread.length&&atLatest()){startReading(context);countUnread(context);}
+   sync();readSoon();
+  }});
   window.addEventListener('pagehide',()=>{if(roomCurrent(context)){checkpoint(context);context.draft=input.value;void persist();}stop();});window.addEventListener('pageshow',sync);window.addEventListener('online',sync);
   window.addEventListener('storage',event=>{const c=context;if(c&&event.key===epochKey(c.storageAccount,c.host)&&c.cacheEpoch!==epoch(c.storageAccount,c.host)){clearTimeout(saveTimer);c.notice='다른 창에서 저장 기록을 갱신했습니다. 이 창을 새로고침하면 이어서 저장합니다.';paint();}if(c&&event.key===storageKey(c.storageAccount)){c.enabled=storageEnabled(c.storageAccount);if(!c.enabled)clearTimeout(saveTimer);paint();}});
   new MutationObserver(sync).observe(document.querySelector('#loginGate'),{attributes:true,attributeFilter:['class']});
-  const originalFilter=setFilter;setFilter=async function(...args){const promise=originalFilter.apply(this,args);sync();try{return await promise;}finally{sync();}};
+  const originalFilter=setFilter;setFilter=async function(...args){if(args[0]==='all'&&state.filter!=='all'&&roomCurrent(context)&&!context.restoring){startReading(context);joinAhead(context);countUnread(context);}const promise=originalFilter.apply(this,args);sync();try{return await promise;}finally{sync();}};
   paint();
  }
  const api={mount,beforeRoom,sync,refresh,historyChanged,reconcileHistory(rows){if(!roomCurrent(context)||!Array.isArray(rows))return;return merge(context,rows,{source:'history'});},stop(){stop();memories.clear();context=null;restoreJob=null;clearTimeout(saveTimer);pendingCount=0;if(input)input.value='';document.querySelector('#conversationPending')?.remove();paint();},canShowCached:()=>roomCurrent(context)&&context.cached&&state.chatMessages.length>0,
+  unreadLine,openUnread,lineBefore,get atUnread(){return !!context?.entry?.opened;},enterRoom(){const c=context;if(!roomCurrent(c))return;joinAhead(c,Math.max(c.knownUntil||0,newest(state.messages)));countUnread(c);},
+  unreadKnown(){const c=context;if(!roomCurrent(c))return;if(gradual(c)){FrommUnread.readTo(c.host,c.readTo);countUnread(c);return;}startReading(c);if(!gradual(c)||c.restoring)return;joinAhead(c);countUnread(c);if(c.unread.length&&viewing(c)&&state.infiniteList.length)render();},
+  get gradual(){return roomCurrent(context)&&gradual(context);},get upToDate(){return roomCurrent(context)&&!context.entry&&!context.unread.length&&atLatest();},
   get restoring(){return!!context?.restoring;},get ready(){return restoreJob||Promise.resolve();},loadFirebase:sdk,
   get status(){return{phase:context?.phase||'idle',persisted:!!context?.saved,storageError:!!context?.storageError,push:!!context?.pushOnline};},flush:()=>persist({force:true})};
  window.FrommConversation=api;

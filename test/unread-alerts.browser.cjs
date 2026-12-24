@@ -95,8 +95,19 @@ const cases={
   // (PC: a room with new messages that is not open is asked for them once, for the moment it is opened. No reading again and again.)
   const ahead=()=>{const extra=t.calls.slice(before);assert.ok(extra.every(call=>call.host==='host-b'),'nothing for the open room');return extra;};
   await pause(12500);assert.equal(ahead().length,1,'no extra requests while connected');
-  // Alerts off: no reading every 10 seconds, connected or not.
-  await t.page.evaluate(()=>{FrommUnread.setPrefs({sound:false,desktop:false});for(const h of ['host-a','host-b'])window.__send(h,[],true);});await pause(12500);const extra=ahead();assert.ok(extra.length===1||extra.length===2&&extra[1].at-extra[0].at>=30000,'no extra requests with the alerts off');await t.done();return ms;
+  // Alerts off, connected: nothing more is asked.
+  await t.page.evaluate(()=>FrommUnread.setPrefs({sound:false,desktop:false}));await pause(12500);const extra=ahead();assert.ok(extra.length===1||extra.length===2&&extra[1].at-extra[0].at>=29500,'no extra requests with the alerts off');// (30 s in the page; noted here some ms later)
+  await t.done();return ms;
+ },
+ async 'connection refused, alerts off'(b,s){
+  // The clock is moved on by half a minute instead of waiting for it.
+  const t=await enter(b,s,{reader:false}),later=()=>t.page.evaluate(()=>{const now=Date.now;Date.now=()=>now.call(Date)+30000;});
+  await t.page.evaluate(()=>FrommUnread.setPrefs({sound:false,desktop:false}));await pause(1000);t.rows['host-b'].push(t.star('quiet'));
+  const from=Date.now();await later();await t.page.waitForFunction(()=>FrommUnread.getCount('host-b')===1,null,{timeout:SOON,polling:100}).catch(()=>assert.fail('the new message is not noticed with the alerts off'));const ms=Date.now()-from;
+  assert.deepEqual([(await t.heard()).sounds,(await t.heard()).notices.length],[0,0],'counted, without a sound or a notification');
+  const looks=()=>t.calls.filter(call=>call.host==='host-a').length,one=looks();await pause(11500);assert.equal(looks(),one,'every half minute, not every 10 seconds');
+  await t.page.evaluate(()=>{window.__hidden=true;document.dispatchEvent(new Event('visibilitychange'));});await later();const before=t.calls.length;await pause(12500);
+  assert.equal(t.calls.length,before,'nothing is asked while the tab is not in view');await t.done();return ms;
  },
  async 'sound waits for the first click'(b,s){
   const t=await enter(b,s,{blocked:true,away:600000});await t.page.waitForFunction(()=>window.__blocked>0&&window.__notices.length>0,null,{timeout:SOON});

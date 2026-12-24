@@ -99,7 +99,7 @@ async function folder(browser){
   const account=currentAccountScope();await FrommSaveFolder.open(account,{change:true});localStorage.setItem('fromm.saveTabsAsked.v1:'+account,'live');dispatchEvent(new StorageEvent('storage',{key:'fromm.saveTabsAsked.v1:'+account}));
   const live=await (await showDirectoryPicker()).getDirectoryHandle('Live',{create:true}),mine=await live.getDirectoryHandle('합성 가수',{create:true}),file=await (await mine.getFileHandle('261222 합성 LIVE_ 첫_방송 녹화.mp4',{create:true})).createWritable();await file.write('kept');await file.close();
   await fixture.join();});
- await page.waitForFunction(()=>!document.querySelector('.live-rec-btn').disabled);await (await control(page)).click();await wait(page,3500);
+ await page.waitForFunction(()=>!document.querySelector('.live-rec-btn').disabled);await (await control(page)).click();const began=Date.now();await wait(page,3500);
  // The picture changes size mid-broadcast (a turned phone): the same file goes on.
  await page.evaluate(()=>{fixture.canvas.width=640;fixture.canvas.height=360;});await wait(page,3000);
  // Another tab: the recording goes on without sound in the room, and the LIVE item says so.
@@ -108,7 +108,9 @@ async function folder(browser){
  assert.deepEqual(away,{parked:true,active:true,left:0,quiet:0,title:'LIVE 녹화 중'},'leaving the LIVE tab keeps the recording');
  await page.evaluate(()=>setFilter('live'));await wait(page,900);
  const back=await page.evaluate(()=>({same:document.querySelector('#timeline .live-stage')===fixture.stage,parked:FrommLivePip.isParked(),left:fixture.left,chip:document.querySelector('.live-rec-chip')?.textContent}));
- assert.equal(back.same&&!back.parked&&back.left===0,true,JSON.stringify(back));assert.match(back.chip,/^녹화 중 00:0\d$/);
+ assert.equal(back.same&&!back.parked&&back.left===0,true,JSON.stringify(back));assert.match(back.chip,/^녹화 중 00:\d\d$/);
+ // (Against the time that has really passed: a slow machine is past ten seconds here.)
+ const ran=(Date.now()-began)/1000,said=Number(back.chip.slice(-2));assert.ok(said<=ran+1&&said>=ran-3,`the recording says ${said} s after ${ran.toFixed(1)} s`);
  // The connection comes back with new tracks: a second file takes over without a click.
  const first=await page.evaluate(()=>{fixture.leave();return document.querySelector('.live-rec-time').textContent;});await wait(page,900);
  assert.equal(await page.locator('.live-rec-chip').textContent(),'녹화 다시 연결 중');

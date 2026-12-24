@@ -36,11 +36,11 @@
  * layout and paint, pixel reads back from the graphics card, the drops' reads (tone*), what the slow frames spent
  * their time on, and a log of each frame over 20ms: report().slow). Counted only once the canvas has been on.
  */
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl9-20261222';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl10-20261224';
 // WebGL glass only on a graphics card (software WebGL takes 100ms+ a frame), or when `fromm.webglGlass.v1` says
 // 'on' (tests) / 'off'.
-import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl9-20261222';
-import { sheenOf } from './web-webgl-glass.js?v=webgl9-20261222';
+import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl10-20261224';
+import { sheenOf } from './web-webgl-glass.js?v=webgl10-20261224';
 
 const probe = document.createElement('canvas');
 probe.setAttribute('content', 'drawable');
@@ -776,6 +776,8 @@ function activate() {
     const ms = performance.now() - t0;
     stats.paints++; stats.drawMs += ms; count.paints++; count.drawMs += ms;
     s.card?.redraw();
+    // An open menu's glass over the list takes the new picture in this same frame, as the header's just did (card-glass.js `follow`).
+    document.dispatchEvent(new Event('fromm-canvas-drawn'));
     if (t0 - s.scrolledAt < 2000) shown.add(scroller);
     tell(true);
   };

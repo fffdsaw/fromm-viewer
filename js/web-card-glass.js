@@ -3,9 +3,9 @@
  * tint of 85%, two soft shadows (the library's own values). Without WebGL2, with glass turned off,
  * reduced transparency or forced colours, the CSS frost of the header stays. While a canvas draws the lists
  * (web-canvas-stage.js) the header's glass is drawn from that canvas there, and this one steps aside. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl9-20261222';
-import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl9-20261222';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl9-20261222';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl10-20261224';
+import {mountCardGlass} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl10-20261224';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl10-20261224';
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 let card=null,host=null,failed=false,started=false;
 function wanted(){

@@ -2644,6 +2644,13 @@ function createEngine() {
       gl.deleteTexture(p.front.tex);
     },
     wake,
+    // Fromm: draws one view at once, not at the next frame (card-glass.js: the list under it was drawn just now).
+    now: (v) => {
+      if (dead || !v.visible || !views.has(v)) return;
+      const refresh = v.dirty;
+      v.dirty = v.repaint = false;
+      draw(v, refresh, true);
+    },
     light: (v, how) => {
       if (v.button === true || how?.press) flash(v, void 0, void 0, void 0, how?.on, how?.press === true && v.button !== true, how?.brief);
       else flash(v, void 0, void 0, how?.on ?? hostOf(v) ?? void 0, void 0, false, how?.brief);

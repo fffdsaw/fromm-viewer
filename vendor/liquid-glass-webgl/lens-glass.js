@@ -17,8 +17,8 @@
 //    picture stays on the card with that canvas, and a worker reads it (FrommCanvasTone).
 // The page picture is otherwise retaken when the lens moves, the page scrolls or something under
 // it changes (at most every 48ms for a change alone).
-import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl9-20261222';
-import { drawDom } from './dom-snapshot.js?v=webgl9-20261222';
+import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl10-20261224';
+import { drawDom } from './dom-snapshot.js?v=webgl10-20261224';
 
 const OPTION_UNITS = 80, OPTICS = (OPTION_UNITS * 1.35) / 120;
 /** The look at the defaults; `optics` passed to mountLensGlass / update override these. */

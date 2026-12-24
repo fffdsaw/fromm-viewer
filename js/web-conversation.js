@@ -46,7 +46,7 @@
  function viewPosition(c){
   if(state.filter==='all'&&!c.restoring&&!state.chatAutoTopPending&&!window.FrommViewState?.pending){const row=[...document.querySelectorAll('#timeline .msg')].find(el=>el.getBoundingClientRect().bottom>chatHeaderInset()+8);
    // A photo or a video has another height until it is there again: js/web-view-state.js keepHeight.
-   if(row){const box=row.getBoundingClientRect();c.lastView={id:row.dataset.messageId,offset:box.top,latest:atLatest(),...(row.classList.contains('chat-rich-message')?{height:box.height}:{})};}
+   if(row)c.lastView={id:row.dataset.messageId,offset:row.getBoundingClientRect().top,latest:atLatest(),...window.FrommViewState?.tall?.(row)};
   }return c.lastView||null;
  }
  const copyMeta=c=>({count:state.messages.length,complete:!!state.chatHistoryComplete,cursorEnd:state.cursorEnd?.toISOString?.()||null,pageRequestLimit:state.pageRequestLimit,observedPageLimit:state.historyObservedPageLimit||0,

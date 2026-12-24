@@ -73,10 +73,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),T0=Date.now()-3600e3;
   },
   async 'a refresh keeps the place at a photo or a video cut by the upper edge'(){
    const t=await open(),{page}=t;await page.mouse.move(700,400);
-   for(const [id,part] of [['m20',.45],['m17',.45],['m35',.8]]){
+   // (0: not cut, its upper edge right below the header)
+   for(const [id,part] of [['m20',.45],['m17',.45],['m35',.8],['m40',0]]){
     await page.mouse.wheel(0,-300);await wait(200); // (a reader's own move)
     for(let i=0;i<4;i++){await page.evaluate(([id,part])=>{const row=document.querySelector(`#timeline>.msg[data-message-id="${id}"]`),box=row.getBoundingClientRect();scrollBy(0,box.top+box.height*part-chatHeaderInset()-10);},[id,part]);await wait(300);}
-    const place=()=>page.evaluate(id=>{const row=document.querySelector(`#timeline>.msg[data-message-id="${id}"]`),box=row?.getBoundingClientRect();return row?{top:box.top,height:box.height,held:row.style.minHeight}:null;},id),was=await place();assert.ok(was.top<chatEdge&&was.height>300,JSON.stringify([id,was]));
+    const place=()=>page.evaluate(id=>{const row=document.querySelector(`#timeline>.msg[data-message-id="${id}"]`),box=row?.getBoundingClientRect();return row?{top:box.top,height:box.height,held:row.style.minHeight}:null;},id),was=await place();assert.ok(was.top<120&&was.height>300,JSON.stringify([id,was]));
     await page.reload();await page.waitForFunction(id=>{const e=document.querySelector(`#timeline>.msg[data-message-id="${id}"] :is(img,video)`);return e&&(e.naturalWidth||e.readyState||e.poster);},id,{timeout:20000});await wait(1800);
     const now=await place();assert.ok(Math.abs(now.top-was.top)<3&&Math.abs(now.height-was.height)<3&&!now.held,`${id}: ${JSON.stringify([was,now])}`);
    }await t.close();
@@ -86,7 +87,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),T0=Date.now()-3600e3;
    await t.there(t.arrives('image','https://fixture.test/new6.svg'));await wait(1500);assert.equal(await t.end(),0);assert.equal(await page.evaluate(()=>waited),0);await t.close();
   },
  };
- const chatEdge=60,failed=[],names=Object.keys(parts).filter(name=>!process.env.PART||name.includes(process.env.PART));
+ const failed=[],names=Object.keys(parts).filter(name=>!process.env.PART||name.includes(process.env.PART));
  try{
   // Two at a time: each is a page of its own.
   await Promise.all([0,1].map(async k=>{for(let i=k;i<names.length;i+=2)try{await parts[names[i]]();console.log('ok   '+names[i]);}catch(error){failed.push(names[i]);console.log('FAIL '+names[i]+'\n     '+String(error.message).split('\n').slice(0,3).join(' ').slice(0,500));}}));

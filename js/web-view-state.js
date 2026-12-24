@@ -14,7 +14,7 @@
   if(state.filter==='all'&&!el)return false;
   const dockHeight=state.filter==='all'?(document.querySelector('#conversationDock')?.offsetHeight||0):0;
   const latest=state.filter==='all'&&state.infiniteRendered>=state.infiniteList.length&&(latestFollowing||document.documentElement.scrollHeight-(window.scrollY+window.innerHeight)<=Math.max(80,dockHeight+16));
-  positions.set(key(),{y:scrollY,id:el?.dataset.messageId||'',vote:el?.dataset.voteId||'',offset:el?.getBoundingClientRect().top||0,height:el?.classList.contains('chat-rich-message')?el.getBoundingClientRect().height:0,latest});
+  positions.set(key(),{y:scrollY,id:el?.dataset.messageId||'',vote:el?.dataset.voteId||'',offset:el?.getBoundingClientRect().top||0,...tall(el),latest});
   // Navigation history is bounded; only scalar positions/IDs are retained.
   if(positions.size>120)positions.delete(positions.keys().next().value);
   return true;
@@ -60,7 +60,7 @@
    if(pos.latest&&state.filter==='all'){
     pending=null;settleLatest(()=>job.key===key()&&state.filter==='all');
    }else if(el){
-    if(pos.offset<chatHeaderInset()+8)keepHeight(el,pos.height);
+    keepHeight(el,pos);
     scrollBy({top:el.getBoundingClientRect().top-pos.offset,behavior:'instant'});
     pending=null;
     const anchor=mediaPoint(el);
@@ -74,9 +74,11 @@
  // The row being read can be a photo or a video cut by the upper edge. Until its picture is there again it is only a few
  // lines high: all of it lay above the window then, the next row was taken for the one being read, and the page was
  // 250-480px off as the picture came (2026-12-24). It keeps the height it had until then.
- function keepHeight(el,height){
-  const media=viewerDesktop.matches&&height>0&&el.querySelector(':scope.chat-rich-message :is(.media-wrap img,.media-wrap video,.emoticon-img)');
-  if(!media||el.getBoundingClientRect().height>height-1||typeof ResizeObserver!=='function')return;
+ const PICTURES='.media-wrap img,.media-wrap video,.emoticon-img';
+ function tall(row){const media=row?.classList.contains('chat-rich-message')&&row.querySelector(PICTURES);return media?{height:row.getBoundingClientRect().height,media:media.localName}:{};}
+ function keepHeight(el,{height,media:kind}){
+  const media=viewerDesktop.matches&&height>0&&el.querySelector(PICTURES);
+  if(!media||media.localName!==kind||el.getBoundingClientRect().height>height-1||typeof ResizeObserver!=='function')return;
   const before=media.getBoundingClientRect().height,done=()=>{watch.disconnect();clearTimeout(timer);media.removeEventListener('error',done);away?.disconnect();el.style.removeProperty('min-height');};
   const watch=new ResizeObserver(()=>{if(Math.abs(media.getBoundingClientRect().height-before)>1)done();}),timer=setTimeout(done,10000);
   // Only while it is the one being read. (As it is drawn: rows above load, and a scroll event sees it 2500px away for a moment.)
@@ -232,7 +234,7 @@
  // PC, a new message while the newest one is in view (mockup A, chosen by the user 2026-12-24): the page rolls up to it
  // and the message comes in from below. It used to be there from one frame to the next, a photo even in two steps: first a
  // small empty row, then its whole height. Now its picture is waited for, out of sight, and everything moves once.
- const GLIDE=350,WAIT=1500,PICTURES='.media-wrap img,.media-wrap video,.emoticon-img';
+ const GLIDE=350,WAIT=1500;
  let coming=[],gliding=false,wheeled=false,ended=0;
  const calm=()=>document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches;
  function arrive(rows,valid=()=>true){
@@ -343,7 +345,7 @@
  },{passive:true});
  document.addEventListener('keydown',e=>{if(['PageDown','PageUp','Home','End','ArrowDown','ArrowUp'].includes(e.key)&&!e.target.matches('input,select,textarea'))cancel({keepMedia:true});});
  function resume(position){cancel();active=key();positions.set(active,position);pending={key:active,position,serial};}
- window.FrommViewState=Object.freeze({capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding;}});
+ window.FrommViewState=Object.freeze({capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding;}});
 })();
 
 /* PC chat media: reuse overlapping rows within one synchronous render and

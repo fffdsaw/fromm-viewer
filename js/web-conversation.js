@@ -605,9 +605,9 @@
   countUnread(c);
   // With the newest in view, what comes is seen as it comes: no number for a moment.
   if(follow&&!c.entry&&c.unread.length&&viewing(c)&&document.hasFocus())readUntil(c,core.messageTime(c.unread.at(-1)));
-  // Opened at the line, and it belongs further up now: opened there.
-  const place=c.entry?.opened&&c.line?.key,moved=!!place&&viewing(c)&&unreadLine(filteredMessages())>=0&&c.line.key!==place;
-  if(moved&&openUnread())paint();
+  // Opened at the line, and it belongs further up now; or so many are new that updateView would not draw it: opened there.
+  const place=c.entry?.opened&&c.line?.key,list=c.entry&&viewing(c)?filteredMessages():null,at=list?unreadLine(list):-1;
+  if(at>=0&&(place?c.line.key!==place:follow&&list.length-at>600)&&openUnread(list))paint();
   else if(viewing(c)){updateView(oldList,changes,follow||reconciled);if(place&&c.entry&&c.line?.node.isConnected&&!follow&&!reconciled)FrommViewState.openAt(c.line.node,()=>viewing(c));}
   else if(gallery()&&receiving(c)&&typeof refreshInfiniteListAfterFetch==='function')await refreshInfiniteListAfterFetch(state.infiniteVersion,{live:true});
   // A pending sticker and its composer preview can change height before the

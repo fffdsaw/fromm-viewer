@@ -75,7 +75,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),T0=Date.now()-6*3600e3;
    await t.enter('two');await wait(300);tag=t.arrive('one',130);await t.enter('one');await wait(900);s=await t.look();
    assert.equal(s.line,'여기부터 새 대화 130개');assert.equal(s.next,tag+'-1');assert.ok(Math.abs(s.at-84)<=2,JSON.stringify(s));assert.equal(s.button,'99+');assert.deepEqual(s.rail,['99+',0]);assert.equal(s.order,true);await whole(t,'one','130 at once');
    // Known before opening, but not all of them: the room does not open with a gap.
-   await t.enter('two');await wait(300);t.arrive('one',120);await t.told('one',100);await wait(600);await t.enter('one');s=await t.look();assert.equal(s.order,true);await whole(t,'one','120 more');
+   await t.enter('two');await wait(300);const first=Number(s.seen.at(-1).split('-')[1])+1;t.arrive('one',640);await t.told('one',100);await wait(600);await t.enter('one');await wait(900);s=await t.look();
+   assert.equal(s.line,`여기부터 새 대화 ${130-first+1+640}개`);assert.equal(s.next,tag+'-'+first);assert.ok(Math.abs(s.at-84)<=2,JSON.stringify(s));assert.equal(s.order,true);await whole(t,'one','640 more');
    // The site opened anew: the room that was open last, its messages from the browser's own store.
    await page.locator('#conversationNew').click();await page.waitForFunction(()=>FrommUnread.getCount('one')===0,null,{timeout:8000});await wait(900);tag=t.arrive('one',20);await page.goto('about:blank');await page.goto(server.url);await t.ready('one');await wait(1800);
    s=await t.look();assert.equal(s.line,'여기부터 새 대화 20개');assert.equal(s.next,tag+'-1');assert.ok(Math.abs(s.at-84)<=2,JSON.stringify(s));assert.equal(s.rail[0],s.button);await t.close();

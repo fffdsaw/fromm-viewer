@@ -60,7 +60,7 @@
    if(pos.latest&&state.filter==='all'){
     pending=null;settleLatest(()=>job.key===key()&&state.filter==='all');
    }else if(el){
-    keepHeight(el,pos.height);
+    if(pos.offset<chatHeaderInset()+8)keepHeight(el,pos.height);
     scrollBy({top:el.getBoundingClientRect().top-pos.offset,behavior:'instant'});
     pending=null;
     const anchor=mediaPoint(el);
@@ -77,9 +77,11 @@
  function keepHeight(el,height){
   const media=viewerDesktop.matches&&height>0&&el.querySelector(':scope.chat-rich-message :is(.media-wrap img,.media-wrap video,.emoticon-img)');
   if(!media||el.getBoundingClientRect().height>height-1||typeof ResizeObserver!=='function')return;
-  const before=media.getBoundingClientRect().height,done=()=>{watch.disconnect();clearTimeout(timer);media.removeEventListener('error',done);el.style.removeProperty('min-height');};
+  const before=media.getBoundingClientRect().height,done=()=>{watch.disconnect();clearTimeout(timer);media.removeEventListener('error',done);away?.disconnect();el.style.removeProperty('min-height');};
   const watch=new ResizeObserver(()=>{if(Math.abs(media.getBoundingClientRect().height-before)>1)done();}),timer=setTimeout(done,10000);
-  el.style.minHeight=height+'px';watch.observe(media);media.addEventListener('error',done);
+  // Only while it is the one being read. (As it is drawn: rows above load, and a scroll event sees it 2500px away for a moment.)
+  const away=typeof IntersectionObserver==='function'?new IntersectionObserver(seen=>{if(!seen.at(-1).isIntersecting)done();}):null;
+  el.style.minHeight=height+'px';watch.observe(media);away?.observe(el);media.addEventListener('error',done);
  }
  // After rebuilding a virtual message window, media can gain height later.
  // Keep the same message at its prior viewport offset for a bounded period.
@@ -260,7 +262,10 @@
    clearTimeout(timer);row.classList.remove('arriving');
    if(!row.isConnected||!valid()||!follow||calm())continue;
    // Its own height from the first frame, not the 80px of a row the browser has not looked at yet (index.html .msg).
-   row.style.contentVisibility='visible';row.style.transformOrigin=row.classList.contains('me')?'100% 100%':'0 100%';
+   row.style.contentVisibility='visible';
+   // From the bubble's own corner: from the row's, a sent bubble came 3px from the side.
+   const own=row.classList.contains('me')?'right':'left',box=row.getBoundingClientRect(),bubble=(row.querySelector('.bubble')||row).getBoundingClientRect();
+   row.style.transformOrigin=bubble[own]-box.left+'px 100%';
    const motion=row.animate([{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:300,delay:40,easing:'ease-out',fill:'backwards'});
    motion.onfinish=motion.oncancel=()=>{row.style.removeProperty('content-visibility');row.style.removeProperty('transform-origin');};
   }

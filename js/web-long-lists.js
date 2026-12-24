@@ -34,7 +34,7 @@ const height = (row) => {
 // The loading gloss of a photo and the spinner at the end of the list never end by themselves, and one of them out of
 // the window kept the browser at work for as long as the tab was open (css/conversation.css .list-unseen).
 const SHINE = '.thumb,.infinite-sentinel';
-const shining = new IntersectionObserver((entries) => {
+const shining = typeof IntersectionObserver !== 'function' ? null : new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {
     const still = target.classList.contains('media-ready'); // the photo is there: nothing moves any more
     target.classList.toggle('list-unseen', PC.matches && !still && !isIntersecting);
@@ -215,8 +215,10 @@ if (timeline) {
     if (!(Math.abs(scrollY - at) < innerHeight / 2)) plan();
   }, { passive: true });
   new MutationObserver(() => { changed = true; plan(); }).observe(timeline, { childList: true });
-  shines([timeline], (el) => shining.observe(el));
-  new MutationObserver(shone).observe(timeline, { childList: true, subtree: true });
+  if (shining) {
+    shines([timeline], (el) => shining.observe(el));
+    new MutationObserver(shone).observe(timeline, { childList: true, subtree: true });
+  }
   new ResizeObserver(() => { const w = timeline.clientWidth; if (w !== width) { width = w; remeasure(); } }).observe(timeline);
   PC.addEventListener('change', () => { if (!PC.matches) for (const row of timeline.querySelectorAll(':scope>.list-far')) whole(row); remeasure(); });
   timeline.addEventListener('load', loaded, true);

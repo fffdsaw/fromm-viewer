@@ -238,6 +238,8 @@ body.conversation-open #timeline .msg.me,body.conversation-open .conversation-pe
  #timeline>.media-card.list-far>.thumb{margin-top:calc(-1*(100%/1.45 + var(--list-far-h)))}
  /* Drawn by a canvas (js/web-canvas-stage.js), a photo arriving under its placeholder would redraw the whole list for nothing. */
  .canvas-stage #timeline .thumb:not(.media-ready)>.gallery-image{visibility:hidden}
+ /* A new message waiting for its picture (js/web-view-state.js arrive): laid out, so that the picture is loaded, but out of sight. */
+ #timeline>.msg.arriving{position:fixed;top:0;left:0;width:var(--conversation-column-width,100%);visibility:hidden;pointer-events:none}
  /* js/web-long-lists.js: the "loading" gloss and the list-end spinner rest while they are out of the window. */
  #timeline .list-unseen:is(.thumb,.infinite-sentinel),#timeline .infinite-sentinel.list-unseen::after{animation-play-state:paused!important}
  #timeline.timeline:has(>.chat-rich-message){overflow-anchor:none}

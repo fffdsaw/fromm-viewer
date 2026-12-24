@@ -3,6 +3,36 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 
+// PC: a room is read as far as it has been seen (js/web-conversation.js), and what is new is kept for the moment it is opened.
+test('unread counts go down as far as a room has been read, and new messages are kept without a gap',async()=>{
+ const HOUR=3600e3,t0=Date.now()-2*HOUR,store=new Map([['fromm.viewer.unread.v1:me',JSON.stringify({seen:{'room-a':t0,'room-b':t0}})]]);
+ const rooms=['room-a','room-b'].map(id=>({hostChatRoomId:id,host:{nick:id}})),asked=[],answers=new Map(),warmed=[],timers=[];
+ const star=(id,min)=>({messageId:id,createdAt:t0+min*60e3,userType:'star',type:'text',content:'합성 '+id}),fan=(id,min)=>({...star(id,min),userType:'fan'});
+ answers.set('room-a',[star('a3',3),fan('mine',2),star('a2',2),star('a1',1)]);answers.set('room-b',Array.from({length:100},(_,i)=>star('b'+i,100-i)));
+ const conversation={gradual:true,upToDate:false,loadFirebase:async()=>{throw new Error('synthetic: no realtime connection');}};
+ const context={state:{rooms,room:null,filter:'image'},currentAuth:()=>({token:'t',uuid:'u'}),currentAccountScope:()=>'me',
+  document:{hidden:false,hasFocus:()=>true,createElement:()=>({setAttribute(){}}),querySelector:sel=>sel==='#loginGate'?{classList:{contains:()=>true}}:null,addEventListener(){}},
+  frommApiRequest:async()=>{throw new Error('synthetic');},frommApiJson:async(host,query)=>{asked.push({host,from:Date.parse(query.findStartAt)});return{rows:answers.get(host)};},FROMM_COMPAT:{endpoints:{messages:host=>host}},extractMessages:reply=>reply.rows,isArtist:m=>m.userType==='star',
+  localStorage:{getItem:key=>store.get(key)||null,setItem:(key,value)=>store.set(key,value)},Audio:class{},window:{addEventListener(){},dispatchEvent(){},FrommConversation:conversation,FrommChatLayout:{warm:m=>warmed.push(m.messageId)}},
+  Event:class{},matchMedia:()=>({matches:true}),setInterval:()=>0,setTimeout:(run,ms)=>{timers.push({run,ms});return timers.length;},clearTimeout(){},Date,console};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../js/web-unread.js'),'utf8'),context,{filename:'js/web-unread.js'});
+ const unread=context.window.FrommUnread;for(let i=0;i<60;i++)await Promise.resolve();
+ assert.equal(unread.getCount('room-a'),3,'only the artist counts');assert.equal(unread.getCount('room-b'),100);assert.equal(unread.seenAt('room-a'),t0);
+ assert.deepEqual(warmed.slice(0,3),['a1','a2','a3'],'the oldest new ones are seen first');
+ // Kept for the opening of the room: only when they follow on what is known of it, once, and never a part of them.
+ assert.equal(unread.takeAhead('room-a',t0-2000),null,'something may be missing in between');
+ assert.deepEqual([...unread.takeAhead('room-a',t0).rows].map(m=>m.messageId),['a3','mine','a2','a1']);assert.equal(unread.takeAhead('room-a',t0),null);
+ assert.equal(unread.takeAhead('room-b',t0),null,'a full answer has only the newest hundred');
+ // Opening the room does not read it; what has been in view does.
+ context.state.room=rooms[0];context.state.filter='all';unread.markSeen('room-a');unread.sync();assert.equal(unread.getCount('room-a'),3);
+ unread.readTo('room-a',t0+2*60e3);assert.equal(unread.getCount('room-a'),1);unread.readTo('room-a',t0+60e3);assert.equal(unread.getCount('room-a'),1,'never back');
+ assert.equal(JSON.parse(store.get('fromm.viewer.unread.v1:me')).seen['room-a'],t0+2*60e3,'kept for the next visit');
+ // The open room has all of its messages.
+ unread.setLeft('room-a',[star('a3',3),star('a4',4)],t0+4*60e3);assert.equal(unread.getCount('room-a'),2);unread.setLeft('room-a',[],t0+4*60e3);assert.equal(unread.getCount('room-a'),0);
+ // The phone, and a narrow window: read by opening it, as before.
+ conversation.gradual=false;context.state.room=rooms[1];unread.markSeen('room-b');assert.equal(unread.getCount('room-b'),0);
+});
+
 test('unread badges are scoped per account, deduplicate across push/REST and keep toggles independent',async()=>{
  const store=new Map(),listeners=new Map(),rest=new Map(),roomButtons=[];
  const rooms=[{hostChatRoomId:'room-a',host:{nick:'아티스트 A'}},{hostChatRoomId:'room-b',host:{nick:'아티스트 B'}}];

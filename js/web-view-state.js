@@ -34,7 +34,7 @@
   if(motionCleanup || latestCleanup || anchorCleanup || chatWaiting())return;
   if(active===key()&&!pending&&capture()){pending={key:active,position:positions.get(active)||{y:scrollY},serial:++serial};}
  }
- function cancel({keepMedia=false}={}){if(!keepMedia)mediaAnchor=null;anchorCleanup?.();anchorCleanup=null;motionCleanup?.();motionCleanup=null;latestCleanup?.();latestCleanup=null;latestFollowing=false;pending=null;serial++;}
+ function cancel({keepMedia=false}={}){if(!keepMedia)mediaAnchor=null;anchorCleanup?.();anchorCleanup=null;motionCleanup?.();motionCleanup=null;latestCleanup?.();latestCleanup=null;latestFollowing=false;pending=null;opening=null;serial++;}
  async function restore(){
   if(restoring||!pending||pending.key!==key()||state.filter==='live')return;
   if(state.filter==='all'&&(state.chatHistoryLoading||!state.chatHistoryComplete)&&!state.chatMessages.length&&!window.FrommConversation?.canShowCached())return;
@@ -131,7 +131,7 @@
    rebaseMediaAnchor();
   }};
  }
- function settleAnchor(el,inset,valid=()=>true,watchMs=0){
+ function settleAnchor(el,inset,valid=()=>true,watchMs=0,atOnce=false){
   cancel();watchMs=Math.max(0,Math.min(2000,Number(watchMs)||0));const ticket=serial;let count=0,queued=false,closed=false,observer=null,timer=0;
   const timeline=document.querySelector('#timeline'),header=document.querySelector('.viewer-header');
   const cleanup=()=>{closed=true;observer?.disconnect();clearTimeout(timer);timeline?.removeEventListener('load',schedule,true);document.fonts?.removeEventListener('loadingdone',schedule);document.fonts?.removeEventListener('loadingerror',schedule);document.removeEventListener('keydown',cleanup,true);document.removeEventListener('visibilitychange',visibility);if(anchorCleanup===cleanup)anchorCleanup=null;};
@@ -147,7 +147,7 @@
   // Replies can move again when nearby media/fonts finish after the first frames.
   // Observe only a few containers for a bounded period; user input cancels it.
   if(watchMs>0){
-   if(typeof ResizeObserver==='function'){observer=new ResizeObserver(schedule);for(const node of [el,timeline,header])if(node)observer.observe(node);}
+   if(typeof ResizeObserver==='function'){observer=new ResizeObserver(atOnce?()=>{align();}:schedule);for(const node of [el,timeline,header])if(node)observer.observe(node);}
    timeline?.addEventListener('load',schedule,true);document.addEventListener('keydown',cleanup,true);document.addEventListener('visibilitychange',visibility);
    document.fonts?.addEventListener('loadingdone',schedule);document.fonts?.addEventListener('loadingerror',schedule);timer=setTimeout(()=>{align();cleanup();},watchMs);
   }
@@ -243,12 +243,18 @@
  // other without end once many messages came together (coming back to a room), the page stayed above them, and the error
  // passed for a lost connection, "연결 재시도 중…" (user report 2026-12-24).
  const far=distance=>distance>innerHeight*1.5;
- function arrive(rows,valid=()=>true){
+ // line: the one above the first new message, on coming to a room (js/web-conversation.js). The page goes no further than to it.
+ const LINE='unread-line',lineInset=()=>chatHeaderInset()+72;
+ let opening=null;
+ // The message box changed its height while the page goes to the line (that reckons with it), or has just come there.
+ function reopen(){if(opening&&!motionCleanup)openAt(opening.line,opening.valid);}
+ function arrive(rows,valid=()=>true,line=null){
+  if(line&&rows.length>8){glide(valid,line);return;}
   // Many at once, or only older ones in between: nothing rolls in and no picture is waited for, the newest is there at once.
   // (Counted, not measured: measuring here gives the new row its height too early, and the page went 17px back.)
   if(!rows.length||rows.length>8){settleLatest(valid);return;}
   for(const row of rows){
-   const entry={row,valid,ready:false},left=new Set(row.querySelectorAll(PICTURES));coming.push(entry);
+   const entry={row,valid,line,ready:false},left=new Set(row.querySelectorAll(PICTURES));coming.push(entry);
    const there=media=>{left.delete(media);if(!left.size&&!entry.ready){entry.ready=true;clearTimeout(entry.timer);show();}};
    for(const media of [...left]){
     if(media.localName==='img'){if(media.complete&&media.naturalWidth){left.delete(media);continue;}media.loading='eager';for(const type of ['load','error'])media.addEventListener(type,()=>there(media),{once:true});}
@@ -258,19 +264,19 @@
    }
    if(!left.size)entry.ready=true;
    // In its place among the messages, but taking no room and not seen: css/conversation.css .msg.arriving.
-   else{row.classList.add('arriving');entry.timer=setTimeout(()=>{left.clear();there();},WAIT);}
+   else{row.classList.add('arriving');if(row.previousElementSibling?.classList.contains(LINE))row.previousElementSibling.classList.add('arriving');entry.timer=setTimeout(()=>{left.clear();there();},WAIT);}
   }
-  if(!show(true))glide(valid);
+  if(!show(true)&&!line)glide(valid);
  }
  // The messages come in the order they were written: a text waits for the photo before it.
  function show(now=false){
   let ready=0;while(ready<coming.length&&(coming[ready].ready||!coming[ready].row.isConnected))ready++;
   if(!ready)return false;
-  const list=coming.splice(0,ready),{valid}=list.at(-1);
+  const list=coming.splice(0,ready),{valid}=list.at(-1),line=list.find(entry=>entry.line)?.line;
   // A reader who has gone up meanwhile stays there.
   const follow=now||gliding||document.documentElement.scrollHeight-innerHeight-scrollY<100;
   for(const {row,timer} of list){
-   clearTimeout(timer);row.classList.remove('arriving');
+   clearTimeout(timer);row.classList.remove('arriving');if(row.previousElementSibling?.classList.contains(LINE))row.previousElementSibling.classList.remove('arriving');
    if(!row.isConnected||!valid()||!follow||calm())continue;
    // Its own height from the first frame, not the 80px of a row the browser has not looked at yet (index.html .msg).
    row.style.contentVisibility='visible';
@@ -280,25 +286,37 @@
    const motion=row.animate([{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:300,delay:40,easing:'ease-out',fill:'backwards'});
    motion.onfinish=motion.oncancel=()=>{row.style.removeProperty('content-visibility');row.style.removeProperty('transform-origin');};
   }
-  if(follow&&valid())glide(valid);
+  if(follow&&valid())glide(valid,line);
   return true;
  }
- function glide(valid){
-  cancel();latestFollowing=true;
-  const end=()=>Math.max(0,document.documentElement.scrollHeight-innerHeight);
+ function glide(valid,line){
+  cancel();latestFollowing=!line;
+  const last=()=>Math.max(0,document.documentElement.scrollHeight-innerHeight),end=()=>line?.isConnected?Math.max(0,Math.min(last(),scrollY+line.getBoundingClientRect().top-lineInset()-12)):last();
+  if(line&&(calm()||far(Math.abs(end()-scrollY))||end()-scrollY<1)){openAt(line,valid);return;}
   if(calm()||far(end()-scrollY)||end()-scrollY<1){settleLatest(valid,!calm());return;}
   const ticket=serial;let frame=0,from=scrollY,goal=end(),started=performance.now();
   const cleanup=()=>{cancelAnimationFrame(frame);gliding=false;ended=performance.now();if(motionCleanup===cleanup)motionCleanup=null;};
-  motionCleanup=cleanup;gliding=true;wheeled=false;
+  motionCleanup=cleanup;gliding=true;wheeled=false;if(line)opening={line,valid};
   const step=now=>{
    if(ticket!==serial||!valid()||document.hidden){cleanup();return;}
    if(end()>goal+.5){from=scrollY;started=now;}
    goal=end();
    const t=Math.min(1,Math.max(0,(now-started)/GLIDE));
    scrollTo({top:from+(goal-from)*(1-Math.pow(1-t,3)),behavior:'instant'});
-   if(t<1)frame=requestAnimationFrame(step);else{cleanup();settleLatest(valid,true);}
+   if(t<1)frame=requestAnimationFrame(step);else{cleanup();if(line)openAt(line,valid);else settleLatest(valid,true);}
   };
   frame=requestAnimationFrame(step);
+ }
+ // The line near the top, with a little of what was read before above it. A page that ends sooner shows its end: few new
+ // messages are seen together with the line. It stays there while pictures around it get their size.
+ function openAt(line,valid=()=>true){
+  cancel();
+  // Rows around it have their own height from the first frame, not the 80px of a row the browser has not looked at yet
+  // (index.html .msg): the line was 174px off for one frame.
+  const near=innerHeight*1.5,top=line.getBoundingClientRect().top;
+  for(const way of ['previousElementSibling','nextElementSibling'])for(let row=line[way];row&&Math.abs(row.getBoundingClientRect().top-top)<near*2;row=row[way])if(row.classList.contains('msg'))row.style.contentVisibility='visible';
+  scrollBy({top:line.getBoundingClientRect().top-lineInset()-12,behavior:'instant'});
+  settleAnchor(line,lineInset,valid,2000,true);opening={line,valid};
  }
  // Track the current reader continuously, independently of navigation/bookmark
  // timers. Manual scroll changes the reader; only document-layout movement is
@@ -354,14 +372,14 @@
  },{passive:true});
  document.addEventListener('keydown',e=>{if(['PageDown','PageUp','Home','End','ArrowDown','ArrowUp'].includes(e.key)&&!e.target.matches('input,select,textarea'))cancel({keepMedia:true});});
  function resume(position){cancel();active=key();positions.set(active,position);pending={key:active,position,serial};}
- window.FrommViewState=Object.freeze({capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding;}});
+ window.FrommViewState=Object.freeze({capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,openAt,reopen,get opening(){return!!(opening&&(anchorCleanup||motionCleanup));},tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding&&latestFollowing;}});
 })();
 
 /* PC chat media: reuse overlapping rows within one synchronous render and
  * keep a bounded geometry/working-HTTP-URL cache, without binary image data. */
 (() => {
  'use strict';
- const geometry=new Map();let scope='',pool=new Map(),ticket=0,records=new WeakMap(),images=new WeakMap();
+ const geometry=new Map(),early=new Map();let scope='',pool=new Map(),ticket=0,records=new WeakMap(),images=new WeakMap();
  const enabled=()=>viewerDesktop.matches&&state.filter==='all';
  const rich=m=>['image','video','sound'].includes(normType(m.type))||!!resolveEmoticonUrl(m);
  const current=()=>JSON.stringify([currentAccountScope(),currentReplyUserId(),String(state.room?.hostChatRoomId||state.room?.id||'')]);
@@ -372,8 +390,10 @@
    img.dataset.chatImageRetired='1';img.onload=img.onerror=null;cleanupImageBlobUrl(img);img.src='data:,';
   }
  }
+ function note(key,value){early.delete(key);early.set(key,value);while(early.size>1024)early.delete(early.keys().next().value);}
  function release(){for(const node of pool.values())retire(node);pool.clear();}
- function clear(){release();scope='';geometry.clear();records=new WeakMap();images=new WeakMap();ticket++;}
+ // The sizes stay known when the room is left: on coming back its pictures have their room at once.
+ function clear(){release();scope='';for(const [key,{width,height}] of geometry)if(width&&height)note(key,{width,height});geometry.clear();records=new WeakMap();images=new WeakMap();ticket++;}
  function own(){const next=current();if(scope!==next){clear();scope=next;}return next;}
  const fingerprint=m=>JSON.stringify([m,getQuotedMessage(m),state.chatQuery,currentReplyUserId()]);
  const imageKey=m=>JSON.stringify([messageStableKey(m),resolveMediaUrl(m),previewUrl(m)]);
@@ -420,10 +440,18 @@
    return node;
   },
   remember(node,m){if(enabled()&&rich(m)){const owner=own();records.set(node,{owner,fingerprint:fingerprint(m)});}},
+  // A picture of a room that is not open yet (js/web-unread.js keep): it is in the browser's store and its size is known by then.
+  warm(m){
+   const type=normType(m.type),url=viewerDesktop.matches&&(type==='image'?previewUrl(m):type==='video'?resolvePreviewUrl(m):''),key=url&&imageKey(m);
+   if(!url||early.has(key))return;
+   note(key,null);
+   const img=new Image();if(frommMediaCors())img.crossOrigin='anonymous';
+   img.onload=()=>{if(type==='image')note(key,{width:img.naturalWidth,height:img.naturalHeight});};img.src=url;
+  },
   source(m){if(!enabled())return '';own();return geometry.get(imageKey(m))?.url||'';},
   prepareImage(img,m){
    if(!enabled())return;
-   const owner=own(),key=imageKey(m),cached=geometry.get(key);
+   const owner=own(),key=imageKey(m),cached=geometry.get(key)||early.get(key);
    images.set(img,{owner,key});
    if(cached){geometry.delete(key);geometry.set(key,cached);size(img,cached);if(cached.url)img.src=cached.url;}
    else size(img,{width:m.width??m.imageWidth,height:m.height??m.imageHeight});

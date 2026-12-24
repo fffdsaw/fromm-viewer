@@ -245,12 +245,11 @@
       }
       .live-comment-shell .live-emoji-toggle:disabled { opacity: .4; }
       .live-comment-shell .live-emoji-toggle:focus-visible { outline: 2px solid var(--theme-accent, #167b65); outline-offset: -2px; }
-      /* The send button keeps its clear glass (user choice 2026-12-21); only its text changes. What shows
-         through it is the dark band under the comments (about 70% black at its height), whatever the video
-         or theme, so light text with the comments' shadow reads best; the light themes' dark text did not. */
+      /* The send button keeps its clear glass (user choice 2026-12-21); only its text changes: light, with the
+         comments' shadow, in every theme. The video shows through (no dark band since 2026-12-24), bright or dark. */
       #liveChatProbeStatus .live-comment-send,
       :root[data-fromm-theme].glowme.glowme-phase3 #liveChatProbeStatus .live-comment-send {
-        color: #fff !important; text-shadow: 0 1px 3px #000;
+        color: #fff !important; text-shadow: var(--live-text-shadow, 0 1px 3px #000);
       }
       .live-comment-send-status {
         position: absolute;

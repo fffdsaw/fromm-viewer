@@ -52,6 +52,12 @@ async function shot(p,name){if(out){fs.mkdirSync(out,{recursive:true});await p.s
     assert.ok(d.controls.left-d.comments.right>=8,'full desktop composer area leaves playback controls clear');
    }else assert.ok(d.controls.bottom<d.input.top,'touch controls leave composer clear');
   };
+  // PC: no dark box behind the comments and the buttons, whose side showed as a line over a bright picture (user choice
+  // 2026-12-24); the letters and icons carry a shadow. Phones and narrow windows keep the shade.
+  const look=await p.evaluate(()=>{const css=q=>getComputedStyle(document.querySelector(q));return {shades:['.live-comments-overlay','.live-player-controls .mvc-panel'].map(q=>css(q).backgroundImage),
+   text:css('.live-comment-row span').textShadow.split('rgb').length-1,send:css('.live-comment-send').textShadow.split('rgb').length-1,icon:css('.live-player-controls [data-live-control="full"] svg').filter};});
+  if(desktop){assert.deepEqual(look.shades,['none','none']);assert.deepEqual([look.text,look.send],[4,4],'comments and the send button have the stronger shadow');assert.match(look.icon,/drop-shadow/);}
+  else{assert.ok(look.shades.every(shade=>shade.includes('gradient')));assert.deepEqual([look.text,look.icon],[1,'none']);}
   await bottom();const label=opt.width+(opt.installed?'-pwa':'');await shot(p,label+'-normal');
   {
    // Idle LIVE hides the cursor with the controls over the comments too, as the replay player does; moving brings it

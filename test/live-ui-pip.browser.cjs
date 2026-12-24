@@ -254,6 +254,25 @@ async function sendFrame(page, sequence) {
       assert.equal(await page.evaluate(()=>liveElapsedTimer),0,'leaving LIVE stops the running-time timer');
       assert.deepEqual(errors,[]);await context.close();reports.push({label:'live-running-time',synthetic:true});
     }
+    if(!baseline){
+      // The running time follows the server's clock (user choice 2026-12-24): a PC clock that is 25 seconds fast showed
+      // 25 seconds too much. Setting the PC clock right while LIVE is open keeps it right; without an answer it is the PC clock.
+      const {context,page,errors}=await openFixture(browser,{width:1280,height:800});
+      let answers=true,asked=0;
+      await page.route(url=>url.searchParams.has('clock'),route=>{asked++;assert.equal(route.request().method(),'HEAD');
+        return answers ? route.fulfill({status:200,headers:{date:new Date().toUTCString()}}) : route.abort();});
+      const start=fast=>page.evaluate(fast=>{window.realNow??=Date.now.bind(Date);window.fast=fast;Date.now=()=>realNow()+window.fast;
+        Object.assign(liveClock,{offset:0,gap:null,askedAt:-Infinity});state.live.room={id:'fixture-room',title:'합성',startedAt:new Date(realNow()-600000).toISOString()};window.begun=realNow()-600000;renderLiveEntrances();},fast);
+      // How far the shown time is from the true one, in seconds.
+      const off=()=>page.evaluate(()=>{const [h,m,s]=document.querySelector('.live-elapsed').textContent.split(':').map(Number);return h*3600+m*60+s-(realNow()-begun)/1000;});
+      const settles=async(low,high,what)=>{const until=Date.now()+4000;let value;do{value=await off();if(value>=low&&value<=high)return;await page.waitForTimeout(100);}while(Date.now()<until);assert.fail(`${what}: ${value.toFixed(1)} s off`);};
+      for(const fast of [25000,-40000]){await start(fast);await settles(-2.2,1.2,`a PC clock ${fast/1000} s off`);}
+      const before=asked;await page.waitForTimeout(1500);assert.equal(asked,before,'the clock is not asked again and again');
+      await page.waitForTimeout(3700);await page.evaluate(()=>{window.fast=0;});await settles(-2.2,1.2,'the PC clock set right while LIVE is open');await page.waitForTimeout(1200);await settles(-2.2,1.2,'and it stays right');
+      await start(300);await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>liveClock.offset),0,'a clock that is right within a second is left alone');
+      answers=false;await start(25000);await page.waitForTimeout(400);await settles(23.5,26.2,'no answer: the PC clock, as before');
+      assert.deepEqual(errors,[]);await context.close();reports.push({label:'live-running-time-clock',synthetic:true});
+    }
     if (!baseline) {
       const {context, page, errors} = await openFixture(browser, {width: 1440, height: 900}, true);
       await page.evaluate(async () => {

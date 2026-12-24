@@ -4,11 +4,13 @@
  'use strict';
  const PREFIX='fromm.viewer.unread.v1:',PREF='fromm.viewer.alerts.v1:';
  let scope='',seen={},prefs={sound:false,desktop:false},unread=new Map(),latest=new Map();
- let roomIds=[],session=0,started=false,closePush=null,app=null,db=null,library=null,failed=false,pollBusy=false,pollAfter=0;
+ let roomIds=[],session=0,started=false,closePush=null,app=null,db=null,library=null,failed=false,pollBusy=false,pollAfter=0,polledAt=0;
  let previewAudio=null,lastSound=0,heldSound=0;
  const lastAlerts=new Map(),news=new Map();
  // Rooms the realtime reader is up to date with. With an alert on (PC) the others are read from the message list every
  // 10 seconds, also while the tab is behind another one: connecting takes a while, and a lost connection says nothing.
+ // With the alerts off they are read every 30 seconds, only while this tab is in view (user choice 2026-12-24: the server
+ // refused the realtime connection with 401, and the other rooms were up to three minutes late).
  const live=new Set(),LOOK=10000,pc=matchMedia('(hover:hover) and (pointer:fine)').matches;
  const stats={from:0,firstLive:0,looks:0,sounds:0,heldSounds:0,notices:0,lastError:''};
  const $=s=>document.querySelector(s);
@@ -228,7 +230,7 @@
   const hosts=roomIds.filter(host=>all||!live.has(host));
   if(pollBusy||!scope||!authenticated()||!hosts.length||Date.now()<pollAfter)return;
   if(document.hidden&&!alerting())return;
-  pollBusy=true;const version=session;stats.looks++;
+  pollBusy=true;polledAt=Date.now();const version=session;stats.looks++;
   try{
    for(const host of hosts){
     if(version!==session||!authenticated())break;
@@ -331,7 +333,7 @@
  });
  setInterval(sync,4000);
  setInterval(()=>{if(!document.hidden)void poll(true);if(failed&&!live.size){stop();void startPush(session);}},180000);
- if(pc)everyLook(()=>{if(alerting())void poll();});
+ if(pc)everyLook(()=>{if(alerting()||!document.hidden&&Math.abs(Date.now()-polledAt)>=3*LOOK-1000)void poll();});
  // A bfcache-restored page receives pageshow again; preserve the monitor timers.
  window.addEventListener('pagehide',stop);
  sync();

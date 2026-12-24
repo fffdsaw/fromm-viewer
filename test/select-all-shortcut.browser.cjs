@@ -39,7 +39,8 @@ const {seedCollection}=require('./helpers/collection-fixture.cjs');
   await page.locator('[data-pc-view="channel"]').click();await page.waitForFunction(()=>state.filter==='live');
   await seedCollection(page,'channel',2,'all');await page.evaluate(()=>scrollTo(0,600));await page.waitForTimeout(200);
   await page.evaluate(async f=>{await setFilter(f);},filter);await page.waitForTimeout(1200);
-  const after=await where();
+  // (Without a graphics card the first picture of the list alone can take two seconds.)
+  let after=await where();for(let i=0;i<30&&after.first!==before.first;i++){await page.waitForTimeout(250);after=await where();}
   assert.equal(after.first,before.first,filter+' returns to the item the reader left '+JSON.stringify({before,after}));
   assert.ok(Math.abs(after.y-before.y)<40,filter+' returns to the same place '+JSON.stringify({before,after}));
  }

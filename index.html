@@ -15,7 +15,7 @@
 <link rel="preload" as="script" href="js/web-canvas-observe.js?v=webgl9-20261222">
 <link rel="preload" as="script" href="js/web-startup.js?v=startup-20261203">
 <link rel="preload" as="style" href="css/glowme.css?v=vote-photo-20261223">
-<link rel="preload" as="style" href="css/conversation.css?v=long-lists2-20261222">
+<link rel="preload" as="style" href="css/conversation.css?v=stable-20261224">
 <link rel="preload" as="style" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="preload" as="style" href="css/themes.css?v=vote-scrollbar-20261222">
 <link rel="preload" as="style" href="css/settings-panel.css?v=webgl9-20261222">
@@ -32,11 +32,11 @@
 <link rel="preload" as="script" href="js/web-themes.js?v=controls-live-20261116">
 <link rel="preload" as="script" href="js/web-conversation-core.js?v=conflict-fields-20261210">
 <link rel="preload" as="script" href="js/web-fan-nickname.js?v=fan-nick-20261222">
-<link rel="preload" as="script" href="js/web-conversation.js?v=fan-nick-20261222">
+<link rel="preload" as="script" href="js/web-conversation.js?v=stable-20261224">
 <link rel="preload" as="script" href="js/web-small-player.js?v=seek-length-20261206">
 <link rel="preload" as="script" href="js/web-chat-audio.js?v=lightbox-browse-20261209">
 <link rel="preload" as="script" href="js/web-ui-a11y.js?v=list-polish-20261107">
-<link rel="preload" as="script" href="js/web-view-state.js?v=text-anchor-20261223">
+<link rel="preload" as="script" href="js/web-view-state.js?v=stable-20261224">
 <link rel="preload" as="script" href="js/web-glowme.js?v=vote-bar-20261223">
 <link rel="preload" as="script" href="js/web-unread.js?v=fan-nick-20261222">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
@@ -63,7 +63,7 @@
 <link rel="modulepreload" href="js/web-webgl-glass-gate.js?v=webgl9-20261222" fetchpriority="low">
 <link rel="modulepreload" href="js/web-webgl-glass.js?v=webgl9-20261222" fetchpriority="low">
 <link rel="modulepreload" href="js/web-canvas-stage.js?v=stage-rows-20261223" fetchpriority="low">
-<link rel="modulepreload" href="js/web-long-lists.js?v=lists2-20261222" fetchpriority="low">
+<link rel="modulepreload" href="js/web-long-lists.js?v=stable-20261224" fetchpriority="low">
 <script src="js/web-canvas-observe.js?v=webgl9-20261222"></script>
 <script src="js/web-startup.js?v=startup-20261203"></script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -1316,7 +1316,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <script src="js/web-save-folder.js?v=folder-open-20261210"></script>
 <script src="js/web-folder-open.js?v=folder-open-20261210"></script>
 <script src="js/web-artists.js?v=artist-order-20261203"></script>
-<link rel="stylesheet" href="css/conversation.css?v=long-lists2-20261222">
+<link rel="stylesheet" href="css/conversation.css?v=stable-20261224">
 <link rel="stylesheet" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="stylesheet" href="css/themes.css?v=vote-scrollbar-20261222">
 <link rel="stylesheet" href="css/settings-panel.css?v=webgl9-20261222">
@@ -1328,7 +1328,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <script src="js/web-themes.js?v=controls-live-20261116"></script>
 <script src="js/web-conversation-core.js?v=conflict-fields-20261210"></script>
 <script src="js/web-fan-nickname.js?v=fan-nick-20261222"></script>
-<script src="js/web-conversation.js?v=fan-nick-20261222"></script>
+<script src="js/web-conversation.js?v=stable-20261224"></script>
 <script src="js/web-small-player.js?v=seek-length-20261206"></script>
 <script src="js/web-chat-audio.js?v=lightbox-browse-20261209"></script>
 </head>
@@ -2709,6 +2709,8 @@ const state = {
   historyTimer: null,
   historyError: null,
   historyBlockedUntil: 0,
+  historyRetryTimer: null,
+  historyRetries: 0,
   historyLastRequestAt: 0,
   historyObservedPageLimit: 0,
   mediaSequenceStamp: null,
@@ -3743,6 +3745,18 @@ async function frommApiRequest(path,{method="GET",query=null,body=null,base=FROM
     throw error;
   }
   return data;
+}
+
+// PC: a server that never answers must not hold the LIVE check or the start of the page for good.
+async function answerInTime(ask,message){
+  if(!viewerDesktop.matches) return ask(null);
+  const owner=new AbortController();
+  let timer;
+  try{
+    return await Promise.race([ask(owner.signal),new Promise((_,reject)=>{
+      timer=setTimeout(()=>{reject(new Error(message));owner.abort();},15000);
+    })]);
+  }finally{clearTimeout(timer);}
 }
 
 // Read-only votes. No request in this feature uses a write method.
@@ -6793,7 +6807,8 @@ function extractLiveEnterMeta(response){
 async function fetchLiveEntrances(){
   const response=MOCK_LIVE_MODE
     ? mockLiveEntranceResponse()
-    : await frommApiRequest(FROMM_COMPAT.endpoints.liveEntrances,{base:FROMM_CHANNEL_API_BASE});
+    : await answerInTime(signal=>frommApiRequest(FROMM_COMPAT.endpoints.liveEntrances,{base:FROMM_CHANNEL_API_BASE,signal}),
+      "방송 목록 확인 시간이 초과되었습니다.");
   const rooms=extractLiveRooms(response);
   recordLiveDiagnostic("discovery-succeeded",{roomCount:rooms.length,mock:MOCK_LIVE_MODE});
   if(rooms.some(room=>!room || typeof room.channelId!=="string" || !room.channelId || typeof room.liveRoomId!=="string" || !room.liveRoomId)){
@@ -8048,7 +8063,8 @@ async function ensureFullChatHistory(){
 
 async function loadRooms(){
   window.FrommStartup?.mark("rooms-request");
-  const data = await frommApiJson(FROMM_COMPAT.endpoints.rooms);
+  // Without the signal: with one the early request (js/web-startup.js) would not be used.
+  const data = await answerInTime(()=>frommApiJson(FROMM_COMPAT.endpoints.rooms),"채팅방 목록 요청 시간이 초과되었습니다.");
   window.FrommStartup?.mark("rooms-response");
   state.rooms = adoptFreshRooms(extractRooms(data));
   saveRoomSnapshot(state.rooms);
@@ -8378,6 +8394,9 @@ function constrainedMediaConnection(){
 function stopHistoryWork(){
   clearTimeout(state.historyTimer);
   state.historyTimer=null;
+  clearTimeout(state.historyRetryTimer);
+  state.historyRetryTimer=null;
+  state.historyRetries=0;
   state.historyOwner?.abort();
   state.historyOwner=null;
   state.historyJob=null;
@@ -8412,6 +8431,23 @@ function scheduleHistoryBackground(){
     }
     await loadMoreHistory({background:true});
   },constrainedMediaConnection() ? 2400 : 800);
+}
+
+// PC: after a failed request the history goes on by itself from where it stopped, after 5, 15 and 30 seconds (later
+// when the server asks for more time). An expired login or a refused request is not asked again.
+function scheduleHistoryRetry(error){
+  const status=apiErrorStatus(error),wait=[5000,15000,30000][state.historyRetries||0];
+  if(!viewerDesktop.matches || !wait || isAuthenticationFailure(error) || (status && status!==429 && status<500)) return;
+  const generation=state.scanGeneration;
+  clearTimeout(state.historyRetryTimer);
+  state.historyRetryTimer=setTimeout(()=>{
+    state.historyRetryTimer=null;
+    if(generation!==state.scanGeneration || !state.historyError) return;
+    state.historyRetries=(state.historyRetries||0)+1;
+    state.historyError=null;
+    updateHistoryStatus();
+    scheduleHistoryBackground();
+  },Math.max(wait,state.historyBlockedUntil-Date.now()));
 }
 
 async function publishCompleteHistory(current=()=>true){
@@ -8465,12 +8501,12 @@ async function loadMoreHistory({initial=false,forceAll=false,background=false}={
   if(!state.hasMoreMessages) return 0;
   if(Date.now()<state.historyBlockedUntil) return 0;
   clearTimeout(state.historyTimer);state.historyTimer=null;
-  const generation=state.scanGeneration, roomId=String(state.room.hostChatRoomId);
+  const generation=state.scanGeneration, roomId=String(state.room.hostChatRoomId), nothingYet=!state.messages.length;
   const owner=new AbortController();
   state.historyOwner=owner;state.historyError=null;state.loadingMessages=true;
   updateHistoryStatus(initial ? "처음 500개 불러오는 중" : "기록 준비 중");
   const job=(async()=>{
-    let addedTotal=0,requests=0;
+    let addedTotal=0,requests=0,failed=null;
     try{
       while(state.hasMoreMessages && addedTotal<state.pageTarget){
         if(owner.signal.aborted || generation!==state.scanGeneration) throw historyAbortError();
@@ -8487,6 +8523,7 @@ async function loadMoreHistory({initial=false,forceAll=false,background=false}={
             state.pageRequestLimit=100;
             continue;
           }
+          failed=e;
           throw e;
         }
         if(owner.signal.aborted || generation!==state.scanGeneration) throw historyAbortError();
@@ -8513,6 +8550,7 @@ async function loadMoreHistory({initial=false,forceAll=false,background=false}={
           throw new Error("기록 커서가 진행되지 않아 파일명 보호를 위해 중단했습니다.");
         }
         state.cursorEnd=next;
+        state.historyRetries=0;
         state.chatHistoryProgress=state.messages.length;
         // Background yields after each API response, including a server's 100-item cap.
         if(background) break;
@@ -8523,6 +8561,7 @@ async function loadMoreHistory({initial=false,forceAll=false,background=false}={
       if(apiErrorStatus(e)===429){
         state.historyBlockedUntil=Date.now()+Math.max(1000,e.retryAfterMs || 30000);
       }
+      if(failed===e) scheduleHistoryRetry(e);
       console.warn("Fromm history paused",cleanFailureReason(e?.message));
     }finally{
       if(generation===state.scanGeneration && state.historyOwner===owner){
@@ -8541,6 +8580,8 @@ async function loadMoreHistory({initial=false,forceAll=false,background=false}={
           }
           armInfiniteObserver(state.infiniteVersion);
         }
+        // The very first request had failed and was asked again (scheduleHistoryRetry): the chat still says so.
+        if(background && nothingYet && state.messages.length && state.filter==="all") render();
         scheduleHistoryBackground();
         globalThis.FrommConversation?.historyChanged();
       }
@@ -12920,7 +12961,7 @@ autoConnectSaved();
 
 
 <script src="js/web-ui-a11y.js?v=list-polish-20261107"></script>
-<script src="js/web-view-state.js?v=text-anchor-20261223"></script>
+<script src="js/web-view-state.js?v=stable-20261224"></script>
 <script src="js/web-glowme.js?v=vote-bar-20261223" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=fan-nick-20261222"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
@@ -12948,6 +12989,6 @@ autoConnectSaved();
 <script src="js/web-pwa.js"></script>
 <script type="module" src="js/web-glass.js?v=webgl9-20261222"></script>
 <script type="module" src="js/web-canvas-stage.js?v=stage-rows-20261223"></script>
-<script type="module" src="js/web-long-lists.js?v=lists2-20261222"></script>
+<script type="module" src="js/web-long-lists.js?v=stable-20261224"></script>
 </body>
 </html>

@@ -31,6 +31,19 @@ const height = (row) => {
   const h = row.getBoundingClientRect().height, photo = row.classList.contains('media-card') && row.querySelector(':scope>.thumb');
   return photo && h ? h - photo.getBoundingClientRect().height - 2 : h;
 };
+// The loading gloss of a photo and the spinner at the end of the list never end by themselves, and one of them out of
+// the window kept the browser at work for as long as the tab was open (css/conversation.css .list-unseen).
+const SHINE = '.thumb,.infinite-sentinel';
+const shining = typeof IntersectionObserver !== 'function' ? null : new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    const still = target.classList.contains('media-ready'); // the photo is there: nothing moves any more
+    target.classList.toggle('list-unseen', PC.matches && !still && !isIntersecting);
+    if (still) shining.unobserve(target);
+  }
+});
+const shines = (nodes, each) => { for (const n of nodes) if (n.nodeType === 1) { if (n.matches(SHINE)) each(n); for (const el of n.querySelectorAll(SHINE)) each(el); } };
+const shone = (records) => { for (const r of records) { shines(r.addedNodes, (el) => shining.observe(el)); shines(r.removedNodes, (el) => { if (!el.isConnected) shining.unobserve(el); }); } };
+
 // The first row (they lie in order down the page) of which `test` is true.
 const first = (test) => { let a = 0, b = rows.length; while (a < b) { const m = (a + b) >> 1; if (test(rows[m].getBoundingClientRect())) b = m; else a = m + 1; } return a; };
 
@@ -202,6 +215,10 @@ if (timeline) {
     if (!(Math.abs(scrollY - at) < innerHeight / 2)) plan();
   }, { passive: true });
   new MutationObserver(() => { changed = true; plan(); }).observe(timeline, { childList: true });
+  if (shining) {
+    shines([timeline], (el) => shining.observe(el));
+    new MutationObserver(shone).observe(timeline, { childList: true, subtree: true });
+  }
   new ResizeObserver(() => { const w = timeline.clientWidth; if (w !== width) { width = w; remeasure(); } }).observe(timeline);
   PC.addEventListener('change', () => { if (!PC.matches) for (const row of timeline.querySelectorAll(':scope>.list-far')) whole(row); remeasure(); });
   timeline.addEventListener('load', loaded, true);

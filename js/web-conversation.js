@@ -23,7 +23,7 @@
  // may have an old disk or copied-tab checkpoint, but must open the latest chat.
  const restoreStartupReader=['reload','back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type);
  const readerKey=c=>'fromm.conversation.view:'+JSON.stringify([c.storageAccount,c.host]);
- function savedReader(c){try{const v=JSON.parse(sessionStorage.getItem(readerKey(c)));return v&&typeof v.id==='string'&&v.id.length<512&&Number.isFinite(v.offset)&&Math.abs(v.offset)<20000&&typeof v.latest==='boolean'?v:null;}catch{return null;}}
+ function savedReader(c){try{const v=JSON.parse(sessionStorage.getItem(readerKey(c)));return v&&typeof v.id==='string'&&v.id.length<512&&Number.isFinite(v.offset)&&Math.abs(v.offset)<20000&&typeof v.latest==='boolean'&&(v.height===undefined||Number.isFinite(v.height)&&v.height>0&&v.height<20000)?v:null;}catch{return null;}}
  function checkpoint(c){
   if(!roomCurrent(c)||!c.storageAccount||!c.enabled||c.restoring||state.chatAutoTopPending||window.FrommViewState?.pending)return;
   const view=viewPosition(c);if(view)try{sessionStorage.setItem(readerKey(c),JSON.stringify(view));}catch{}
@@ -45,7 +45,8 @@
  const viewing=c=>receiving(c)&&state.filter==='all';
  function viewPosition(c){
   if(state.filter==='all'&&!c.restoring&&!state.chatAutoTopPending&&!window.FrommViewState?.pending){const row=[...document.querySelectorAll('#timeline .msg')].find(el=>el.getBoundingClientRect().bottom>chatHeaderInset()+8);
-   if(row)c.lastView={id:row.dataset.messageId,offset:row.getBoundingClientRect().top,latest:atLatest()};
+   // A photo or a video has another height until it is there again: js/web-view-state.js keepHeight.
+   if(row)c.lastView={id:row.dataset.messageId,offset:row.getBoundingClientRect().top,latest:atLatest(),...window.FrommViewState?.tall?.(row)};
   }return c.lastView||null;
  }
  const copyMeta=c=>({count:state.messages.length,complete:!!state.chatHistoryComplete,cursorEnd:state.cursorEnd?.toISOString?.()||null,pageRequestLimit:state.pageRequestLimit,observedPageLimit:state.historyObservedPageLimit||0,
@@ -79,7 +80,7 @@
  }
  function updateLatestButton(){
   if(!newButton)return;
-  const c=context,list=state.infiniteList||[],away=roomCurrent(c)&&state.filter==='all'&&list.length>0&&(state.infiniteRendered<list.length||document.documentElement.scrollHeight-scrollY-innerHeight>100);
+  const c=context,list=state.infiniteList||[],away=roomCurrent(c)&&state.filter==='all'&&list.length>0&&!window.FrommViewState?.gliding&&(state.infiniteRendered<list.length||document.documentElement.scrollHeight-scrollY-innerHeight>100);
   if(!away&&roomCurrent(c)&&state.filter==='all'&&!state.chatAutoTopPending)pendingCount=0;
   const show=(away||newButton.classList.contains('is-returning-latest'))&&!(emotePanel&&!emotePanel.hidden);
   if(show){
@@ -410,7 +411,7 @@
   // Keep the tolerance to one dock height plus a small layout margin. A 220px
   // floor can label a reader in the middle of a short cached conversation as
   // "latest" and make a data-only cache flush pull the viewport downward.
-  return !readingSelection&&state.infiniteRendered>=state.infiniteList.length&&document.documentElement.scrollHeight-(scrollY+innerHeight)<Math.max(80,(dock?.offsetHeight||0)+16);
+  return !readingSelection&&state.infiniteRendered>=state.infiniteList.length&&(!!window.FrommViewState?.gliding||document.documentElement.scrollHeight-(scrollY+innerHeight)<Math.max(80,(dock?.offsetHeight||0)+16));
  }
  function updateView(oldList,changes,follow){
   if(state.filter!=='all'||!context)return;
@@ -426,7 +427,9 @@
   if(first&&last&&start>=0&&end>=start){
    state.infiniteList=next;state.chatWindowStart=start;state.infiniteRendered=end+1;
    if(follow&&oldEnd===oldList.length-1){
-    let begin=Math.max(0,next.length-600);
+    // PC: no older rows are put in above now. They moved the page, and other messages were seen for a moment.
+    const pc=viewerDesktop.matches&&!!window.FrommViewState?.arrive,fresh=[];
+    let begin=Math.max(pc?start:0,next.length-600);
     if([...timeline.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended))begin=Math.min(begin,start);
     const dates=new Map([...timeline.querySelectorAll('.date-sep')].map(el=>[el.dataset.date,el]));
     const wanted=new Set();let position=timeline.firstChild;
@@ -437,13 +440,16 @@
       let separator=dates.get(day);if(!separator){separator=document.createElement('div');separator.className='date-sep';separator.dataset.date=day;separator.id='chat-date-'+day;separator.textContent=day;}
       separator.toggleAttribute('data-window-date',i===begin&&i>0&&day===dateKey(next[i-1]));place(separator);
      }
-     place(nodes.get(messageStableKey(message))||renderMessage(message));
+     let node=nodes.get(messageStableKey(message));
+     if(!node){node=renderMessage(message);if(i>end)fresh.push(node);}
+     place(node);
     }
     for(const node of [...timeline.childNodes])if(!wanted.has(node))node.remove();
     state.chatWindowStart=begin;state.infiniteRendered=next.length;
     // A new row can change height after its first content-visibility paint.
     // Reuse the bounded, user-cancellable latest alignment instead of one scroll.
-    if(window.FrommViewState?.settleLatest)FrommViewState.settleLatest(()=>viewing(c));
+    if(pc)FrommViewState.arrive(fresh,()=>viewing(c));
+    else if(window.FrommViewState?.settleLatest)FrommViewState.settleLatest(()=>viewing(c));
     else requestAnimationFrame(()=>{if(viewing(c))window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});});
    }else pendingCount+=changes.filter(m=>!oldKeys.has(messageStableKey(m))).length;
    for(const message of changes){const node=nodes.get(messageStableKey(message));

@@ -682,7 +682,8 @@ const dropTrip = async (page, canvas) => {
     const off = await open(context, server.url);
     await off.page.waitForTimeout(500);
     assert.equal(await off.page.locator('.canvas-stage-view').count(), 0);
-    assert.equal(await shimmerBelow(off.page), 'running', 'without the canvas the shimmer runs on');
+    // (js/web-long-lists.js; until 2026-12-24 it ran on without the canvas and kept the browser at work)
+    assert.equal(await shimmerBelow(off.page), 'paused', 'without the canvas the shimmer rests out of the window too');
     assert.deepEqual(await boxesAt(off.page, 1500), mediaOn, 'media boxes as without the canvas');
     const dropOff = await dropGlass(off.page);
     // Not darker than without the canvas (it was the dark placeholder, about a third as light). It need not match:

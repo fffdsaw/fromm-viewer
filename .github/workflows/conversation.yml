@@ -78,6 +78,11 @@ jobs:
         env:
           PLAYWRIGHT_CHANNEL: ${{ matrix.channel }}
         run: node test/conversation-refresh-cache.browser.cjs
+      - name: A new message rolls in, and the place after a refresh
+        timeout-minutes: 4
+        env:
+          PLAYWRIGHT_CHANNEL: ${{ matrix.channel }}
+        run: node test/conversation-new-message.browser.cjs
       - name: Search, date, and reply navigation regressions
         timeout-minutes: 3
         env:

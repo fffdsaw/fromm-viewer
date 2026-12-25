@@ -36,7 +36,7 @@
 <link rel="preload" as="script" href="js/web-small-player.js?v=seek-length-20261206">
 <link rel="preload" as="script" href="js/web-chat-audio.js?v=lightbox-browse-20261209">
 <link rel="preload" as="script" href="js/web-ui-a11y.js?v=list-polish-20261107">
-<link rel="preload" as="script" href="js/web-view-state.js?v=unread-20261224">
+<link rel="preload" as="script" href="js/web-view-state.js?v=reader-20261225">
 <link rel="preload" as="script" href="js/web-glowme.js?v=vote-bar-20261223">
 <link rel="preload" as="script" href="js/web-unread.js?v=reader-20261225">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
@@ -8818,8 +8818,11 @@ async function ensureReplyIdentity({retry=false}={}){
 }
 async function setOnlyMyReplies(enabled){
   const generation=state.scanGeneration,request=state.replyFilterSequence=(state.replyFilterSequence||0)+1;
+  const place=window.FrommViewState?.search;
+  if(enabled)place?.keep();
   state.onlyMyReplies=!!enabled;state.chatMatchKey="";
   state.chatAutoTopPending=false;
+  if(!enabled)place?.back();
   syncMyReplyTools();render();
   if(enabled){
     await ensureReplyIdentity();
@@ -9101,6 +9104,7 @@ async function navigateChatMatch(direction,{first=false,valid=null}={}){
   // Past either end the arrows wrap around (N / N -> 1 / N, 1 / N -> N / N).
   const count=matches.length, index=first ? 0 : previous<0 ? (direction<0 ? count-1 : 0) : (previous+direction+count)%count;
   const key=messageStableKey(matches[index]);state.chatMatchKey=key;state.chatAutoTopPending=false;
+  window.FrommViewState?.search?.away(true);
   let target=[...document.querySelectorAll("#timeline .msg")].find(el=>el.dataset.messageId===key);
   if(!target){
     const list=filteredMessages(), targetIndex=list.findIndex(m=>messageStableKey(m)===key);
@@ -11055,7 +11059,7 @@ async function jumpToDate(targetDate){
       state.chatQuery="";$("#chatSearchInput").value="";
       updateChatSearchCount();renderCountsOnly();
       state.chatMatchKey=messageStableKey(firstMessage);
-      await navigateChatMatch(0);closeChatToolsPanel();return;
+      await navigateChatMatch(0);window.FrommViewState?.search?.away(false);closeChatToolsPanel();return;
     }
 
     // Date search is a navigation jump, not a filter.
@@ -11143,7 +11147,7 @@ async function scrollToOriginalMessage(messageId,replyMessageId="",{keepSearch=f
     return;
   }
 
-  window.FrommViewState?.cancel();
+  window.FrommViewState?.cancel();window.FrommViewState?.search?.away(false);
   state.chatAutoTopPending=false;
   // Jump directly to the source window. Appending every older row first can
   // create tens of thousands of DOM nodes and freeze the browser.
@@ -12767,8 +12771,11 @@ $("#chatSearchInput").addEventListener("input",(e)=>{
       await ensureFullChatHistory();
     }
 
+    const searching=chatContextEnabled();
+    if(q)window.FrommViewState?.search?.keep();
     state.chatQuery = value;state.chatMatchKey="";
     state.chatAutoTopPending = false;
+    if(!q&&searching)window.FrommViewState?.search?.back();
     updateChatSearchCount();
     render();
     if(chatContextEnabled()) await navigateChatMatch(1);
@@ -12776,8 +12783,10 @@ $("#chatSearchInput").addEventListener("input",(e)=>{
 });
 
 $("#chatSearchClear").onclick=()=>{
+  const searching=chatContextEnabled();
   $("#chatSearchInput").value = "";
   state.chatQuery = "";state.chatMatchKey="";
+  if(searching)window.FrommViewState?.search?.back();
   updateChatSearchCount();
   render();
   if(chatContextEnabled()) navigateChatMatch(1);
@@ -12998,7 +13007,7 @@ autoConnectSaved();
 
 
 <script src="js/web-ui-a11y.js?v=list-polish-20261107"></script>
-<script src="js/web-view-state.js?v=unread-20261224"></script>
+<script src="js/web-view-state.js?v=reader-20261225"></script>
 <script src="js/web-glowme.js?v=vote-bar-20261223" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=reader-20261225"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>

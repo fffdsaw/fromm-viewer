@@ -156,7 +156,7 @@
  function travel(latest=false,valid=()=>true){
   // On the way to the newest message the reader already belongs there: the message box growing by a line of status, or a
   // message coming in, does not stop the trip halfway.
-  cancel();state.chatAutoTopPending=false;latestFollowing=latest;
+  cancel();search.away(false);state.chatAutoTopPending=false;latestFollowing=latest;
   const view=key(),chat=state.filter==='all',list=chat&&(latest||state.chatHistoryComplete)?filteredMessages():null;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){
    if(list?.length)renderChatWindow(list,latest?list.length-1:0);
@@ -372,7 +372,24 @@
  },{passive:true});
  document.addEventListener('keydown',e=>{if(['PageDown','PageUp','Home','End','ArrowDown','ArrowUp'].includes(e.key)&&!e.target.matches('input,select,textarea'))cancel({keepMedia:true});});
  function resume(position){cancel();active=key();positions.set(active,position);pending={key:active,position,serial};}
- window.FrommViewState=Object.freeze({capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,openAt,reopen,get opening(){return!!(opening&&(anchorCleanup||motionCleanup));},tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding&&latestFollowing;}});
+ // PC: the replies view and a word search take the reader to their matches. What was being read is kept as the first of them
+ // is turned on and given back as the last is turned off, unless the reader has gone somewhere else since: the quoted
+ // message, a date, the first or the newest message. Then the page stays there.
+ let mark=null;
+ const search=Object.freeze({
+  keep(){
+   if(chatContextEnabled())return;mark=null;
+   if(!viewerDesktop.matches||state.filter!=='all')return;
+   const position=capture()?positions.get(key()):pending?.key===key()?pending.position:null;
+   if(position)mark={key:key(),scan:state.scanGeneration,position:{...position},away:false};
+  },
+  away(yes){if(mark)mark.away=yes;},
+  back(){
+   if(chatContextEnabled())return;const kept=mark;mark=null;
+   if(kept?.away&&kept.key===key()&&kept.scan===state.scanGeneration)resume(kept.position);
+  }
+ });
+ window.FrommViewState=Object.freeze({search,capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,openAt,reopen,get opening(){return!!(opening&&(anchorCleanup||motionCleanup));},tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding&&latestFollowing;}});
 })();
 
 /* PC chat media: reuse overlapping rows within one synchronous render and

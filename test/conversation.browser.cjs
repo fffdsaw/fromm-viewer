@@ -21,7 +21,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
     if(u.pathname==='/v2/user/fan/profile')return answer({success:true,data:{profile:{id:'fan-self'}}});
     if(u.pathname.startsWith('/v2/chat/fanChatRooms/')){ruleRequests++;return answer({success:true,data:{chatRoom:{sendChatRules:{chatMaxLength:450,maxSendChatCount:10,chatCountInterval:86400,forbiddenWords:['금지어']}}}});}
     if(u.pathname==='/v2/auth/signin/firebase/secure/reader'){
-     readerRequests++;const payload=Buffer.from(JSON.stringify({accessHostChatRoomIds:['host-a','host-b']})).toString('base64url');return answer({success:true,data:{accessToken:'fixture.'+payload+'.signature'}});
+     readerRequests++;const payload=Buffer.from(JSON.stringify({claims:{accessHostChatRoomIds:['host-a','host-b']}})).toString('base64url');return answer({success:true,data:{accessToken:'fixture.'+payload+'.signature'}});
     }
     const match=u.pathname.match(/^\/v2\/chat\/message\/([^/]+)\/(messages|replies)$/);
     if(match){

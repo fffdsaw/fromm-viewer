@@ -629,7 +629,8 @@
    if(!valid())return;
    const custom=result?.data?.accessToken;if(typeof custom!=='string')throw new Error('Reader token missing');
    const payload=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(custom.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))));
-   if(!Array.isArray(payload.accessHostChatRoomIds)||!payload.accessHostChatRoomIds.includes(c.host))throw new Error('Room is outside reader claims');
+   // A Firebase custom token keeps what the server added to it under "claims".
+   const rooms=payload.claims?.accessHostChatRoomIds;if(!Array.isArray(rooms)||!rooms.map(String).includes(String(c.host)))throw new Error('Room is outside reader claims');
    app=library.initializeApp({apiKey:'AIzaSyDtg4wP4wu7L39eWpdVWV7QQNmfR-Gbcgc',projectId:'fromm-fan-361704',appId:'1:693404733592:android:f2add53f3fd5257d71c0ed'},'fromm-viewer-'+crypto.randomUUID());
    c.pushClose=close;
    const auth=library.initializeAuth(app,{persistence:library.inMemoryPersistence});

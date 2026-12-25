@@ -183,7 +183,8 @@
    if(version!==session||!authenticated())return;
    const token=payload?.data?.accessToken;if(typeof token!=='string')throw Error('No reader token');
    const claims=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-   const permitted=(Array.isArray(claims.accessHostChatRoomIds)?claims.accessHostChatRoomIds:[]).map(String);
+   // A Firebase custom token keeps what the server added to it under "claims".
+   const listed=claims.claims?.accessHostChatRoomIds,permitted=(Array.isArray(listed)?listed:[]).map(String);
    // Reuse the same per-room Firestore query as the existing live conversation.
    // A combined IN/IN query may require a different composite index.
    const readable=roomIds.filter(id=>permitted.includes(id)).slice(0,30);

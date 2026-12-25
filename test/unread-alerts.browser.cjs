@@ -22,7 +22,7 @@ async function enter(browser,server,{reader=true,rest=true,restDelay=0,away=0,ho
  await page.route('**/*',async route=>{
   let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
   const answer=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)}).catch(()=>{});
-  if(u.pathname==='/v2/auth/signin/firebase/secure/reader')return reader?answer({success:true,data:{accessToken:'fixture.'+Buffer.from(JSON.stringify({accessHostChatRoomIds:['host-a','host-b']})).toString('base64url')+'.x'}}):answer({success:false},500);
+  if(u.pathname==='/v2/auth/signin/firebase/secure/reader')return reader?answer({success:true,data:{accessToken:'fixture.'+Buffer.from(JSON.stringify({claims:{accessHostChatRoomIds:['host-a','host-b']}})).toString('base64url')+'.x'}}):answer({success:false},500);
   const host=u.pathname.match(/^\/v2\/chat\/message\/([^/]+)\/messages$/)?.[1];if(!host)return route.fallback();
   calls.push({host,at:Date.now()});if(restDelay)await pause(restDelay);if(!rest)return answer({success:false},500);
   const from=Date.parse(u.searchParams.get('findStartAt')),to=Date.parse(u.searchParams.get('findEndAt'));

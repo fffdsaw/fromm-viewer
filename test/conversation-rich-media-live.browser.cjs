@@ -99,7 +99,7 @@ async function live(browser,url){
   if(!u.hostname.endsWith('frommyarti.com'))return route.fallback();
   const answer=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify({success:status===200,data})}).catch(()=>{});
   if(u.pathname==='/v2/user/fan/profile')return answer({profile:{id:'rich-synthetic-user'}});
-  if(u.pathname==='/v2/auth/signin/firebase/secure/reader')return answer({accessToken:'fixture.'+Buffer.from(JSON.stringify({accessHostChatRoomIds:['rich-host']})).toString('base64url')+'.signature'});
+  if(u.pathname==='/v2/auth/signin/firebase/secure/reader')return answer({accessToken:'fixture.'+Buffer.from(JSON.stringify({claims:{accessHostChatRoomIds:['rich-host']}})).toString('base64url')+'.signature'});
   if(u.pathname.startsWith('/v2/chat/fanChatRooms/'))return answer({chatRoom:{sendChatRules:{chatMaxLength:450,forbiddenWords:[]}}});
   if(u.pathname==='/v2/chat/message/rich-host/messages'){
    reads++;const from=Date.parse(u.searchParams.get('findStartAt')),to=Date.parse(u.searchParams.get('findEndAt')),limit=Number(u.searchParams.get('limit'));if(from<946684800001)historyReads++;

@@ -36,8 +36,8 @@
 | 대화 목록 | GET `/v2/chat/message/{hostRoomId}/messages` |
 | 실시간 알림 | GET `/v2/auth/signin/firebase/secure/reader` → Firebase SDK 10.12.2(`vendor/firebase/`) |
 
-- 실시간 알림은 "새 글 있음" 신호로만 쓰고, 실제 대화는 위 목록 API로 받습니다. 알림 연결이 안 되면 3초마다, 연결 중에는 60초마다 확인합니다.
-- 새 메시지 알림(`js/web-unread.js`): 실시간 연결이 최신인 방은 바로, 아닌 방(연결 중·끊김)은 알림을 켠 PC에서 10초마다 목록 API로 확인합니다. 알림을 끈 PC에서도 화면을 보고 있는 동안은 그런 방을 30초마다 확인합니다. 콘솔 `FrommUnread.report()`가 연결된 방 수, 첫 연결까지 걸린 시간, 울린 수를 보여 줍니다(이름·내용 없음).
+- 실시간 알림은 "새 글 있음" 신호로만 쓰고, 실제 대화는 위 목록 API로 받습니다. 3초마다 확인하고, 실시간 연결이 새 글을 **한 번이라도 실제로 가져온 뒤에만** 60초마다로 줄입니다(연결만 되고 아무것도 안 오는 경우가 있어서). 허용된 방은 응답 토큰의 `claims.accessHostChatRoomIds`에 있습니다. 서버가 401로 거절하면 10분 뒤에 다시 연결해 봅니다.
+- 새 메시지 알림(`js/web-unread.js`): 실시간 연결이 최신이고 새 글을 가져온 적이 있으면 그 방은 바로, 아닌 방(연결 중·끊김)은 알림을 켠 PC에서 10초마다 목록 API로 확인합니다. 알림을 끈 PC에서도 화면을 보고 있는 동안은 그런 방을 30초마다 확인합니다. 콘솔 `FrommUnread.report()`가 연결된 방 수, 첫 연결까지 걸린 시간, 울린 수를 보여 줍니다(이름·내용 없음).
 - 같은 밀리초에 메시지가 몰려 서버 위치 표시가 앞으로 가지 않으면 "다 받았다"로 처리하지 않습니다.
 - 테스트: `node --test test/conversation.test.cjs`, `node test/conversation.browser.cjs`, `node test/conversation-state.browser.cjs`, `node test/conversation-emoticons.browser.cjs`, `node test/unread-alerts.browser.cjs` (합성 데이터).
 - 실제 계정에서의 수신·전송은 자동 검사로 확인하지 않았습니다.

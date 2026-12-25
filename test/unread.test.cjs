@@ -55,7 +55,7 @@ test('unread badges are scoped per account, deduplicate across push/REST and kee
   query:(collection,host)=>({host:host.v}),onSnapshot:(q,opt,cb)=>{listeners.set(q.host,cb);return()=>listeners.delete(q.host);},
   terminate:async()=>{},deleteApp:async()=>{}
  };
- const jwt='x.'+Buffer.from(JSON.stringify({accessHostChatRoomIds:['room-a','room-b']})).toString('base64url')+'.x';
+ const jwt='x.'+Buffer.from(JSON.stringify({claims:{accessHostChatRoomIds:['room-a','room-b']}})).toString('base64url')+'.x';
  const context={
   state:{rooms,room:null,filter:'image'},
   document:doc,

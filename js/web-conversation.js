@@ -72,7 +72,7 @@
  function showLatest(c,{animate=false}={}){
   if(!viewing(c))return;
   c.entry=null;
-  pendingCount=0;window.FrommViewState?.cancel();state.chatAutoTopPending=false;
+  pendingCount=0;window.FrommViewState?.cancel();window.FrommViewState?.search?.away(false);state.chatAutoTopPending=false;
   if(animate&&viewerDesktop.matches&&window.FrommViewState?.toLatest){FrommViewState.toLatest(()=>viewing(c));return;}
   const list=filteredMessages();
   if(list.length&&state.infiniteRendered<list.length)renderChatWindow(list,list.length-1);
@@ -629,7 +629,8 @@
    if(!valid())return;
    const custom=result?.data?.accessToken;if(typeof custom!=='string')throw new Error('Reader token missing');
    const payload=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(custom.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))));
-   if(!Array.isArray(payload.accessHostChatRoomIds)||!payload.accessHostChatRoomIds.includes(c.host))throw new Error('Room is outside reader claims');
+   // A Firebase custom token keeps what the server added to it under "claims".
+   const rooms=payload.claims?.accessHostChatRoomIds;if(!Array.isArray(rooms)||!rooms.map(String).includes(String(c.host)))throw new Error('Room is outside reader claims');
    app=library.initializeApp({apiKey:'AIzaSyDtg4wP4wu7L39eWpdVWV7QQNmfR-Gbcgc',projectId:'fromm-fan-361704',appId:'1:693404733592:android:f2add53f3fd5257d71c0ed'},'fromm-viewer-'+crypto.randomUUID());
    c.pushClose=close;
    const auth=library.initializeAuth(app,{persistence:library.inMemoryPersistence});
@@ -638,11 +639,12 @@
    const query=library.query(library.collection(db,'messages'),library.where('hostChatRoomId','==',c.host),library.where('userType','in',['star','bot']));
    off=library.onSnapshot(query,{includeMetadataChanges:true},snapshot=>{
     if(!valid())return;c.pushOnline=!snapshot.metadata.fromCache;
-    if(c.pushOnline&&snapshot.docChanges().length){c.pushHintUntil=Date.now()+15000;c.feed?.poke();}paint();
+    if(c.pushOnline&&snapshot.docChanges().length){c.pushProved=true;c.pushHintUntil=Date.now()+15000;c.feed?.poke();}paint();
    },()=>{if(valid()){c.pushOnline=false;close();c.pushClose=null;if(gallery())c.feed?.poke();paint();c.pushRetry=setTimeout(()=>{c.pushRetry=0;connectPush(c);},60000);}});
    c.pushClose=close;
-  }catch{
-   close();if(valid()){c.pushClose=null;c.pushOnline=false;paint();c.pushRetry=setTimeout(()=>{c.pushRetry=0;connectPush(c);},60000);}
+  }catch(error){
+   // A sign-in the server refuses here stays refused for a good while: not asked every minute.
+   close();if(valid()){c.pushClose=null;c.pushOnline=false;paint();c.pushRetry=setTimeout(()=>{c.pushRetry=0;connectPush(c);},error?.status===401?600000:60000);}
   }finally{if(c.pushBusy===version)c.pushBusy=0;if(receiving(c)&&!c.denied&&!c.pushBusy&&!c.pushClose&&!c.pushRetry)c.pushRetry=setTimeout(()=>{c.pushRetry=0;connectPush(c);},500);}
  }
  async function requestFeedPage(c,{start,end,limit,signal}){
@@ -657,7 +659,7 @@
   const codes=new Set(state.messages.map(message=>message.code).filter(Boolean));
   if(c.outbox&&codes.has(c.outbox.code))c.outbox=null;c.accepted=c.accepted.filter(message=>!codes.has(message.code));
   c.feedFilter=state.filter;
-  c.feed=core.createFeed({current:()=>receiving(c)&&(state.messages.length>0||state.chatHistoryComplete&&Number.isFinite(c.syncedUntil)&&c.syncedUntil>0),latest:()=>c.syncedUntil||newest(state.messages),interval:()=>c.outbox||c.accepted.length||c.pushHintUntil>Date.now()?3000:c.pushOnline?60000:3000,limit:c.feedLimit||100,
+  c.feed=core.createFeed({current:()=>receiving(c)&&(state.messages.length>0||state.chatHistoryComplete&&Number.isFinite(c.syncedUntil)&&c.syncedUntil>0),latest:()=>c.syncedUntil||newest(state.messages),interval:()=>c.outbox||c.accepted.length||c.pushHintUntil>Date.now()?3000:c.pushOnline&&c.pushProved?60000:3000,limit:c.feedLimit||100,
    requestPage:options=>requestFeedPage(c,options),
    onMessages:rows=>{
     // Coming to a room, the newest hundred come first and the ones before them after that: shown together.

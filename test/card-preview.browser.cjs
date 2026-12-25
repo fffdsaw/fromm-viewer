@@ -188,8 +188,9 @@ const snapshot=(page,id)=>page.evaluate(id=>{
    assert.equal(await page.evaluate(()=>FrommCardPreview.active),null);
    // Coming back to the list under a still pointer starts nothing; a real move does.
    await page.mouse.move(first.x+first.width/2,first.y+first.height/3);
-   const beforeReturn=media.length;
    await page.evaluate(()=>returnToReplayList());
+   // From here on: the player that has just been closed can have asked for a piece of its video a moment before.
+   const beforeReturn=media.length;
    await card(page,'replay-1').waitFor();
    assert.equal(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('[data-replay-post="replay-1"]'),[first.x+first.width/2,first.y+first.height/3]),true,'the list came back with a card under the pointer');
    await page.waitForTimeout(900);

@@ -22,7 +22,7 @@ async function enter(browser,server,{reader=true,rest=true,restDelay=0,away=0,ho
  await page.route('**/*',async route=>{
   let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
   const answer=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)}).catch(()=>{});
-  if(u.pathname==='/v2/auth/signin/firebase/secure/reader')return reader?answer({success:true,data:{accessToken:'fixture.'+Buffer.from(JSON.stringify({accessHostChatRoomIds:['host-a','host-b']})).toString('base64url')+'.x'}}):answer({success:false},500);
+  if(u.pathname==='/v2/auth/signin/firebase/secure/reader')return reader?answer({success:true,data:{accessToken:'fixture.'+Buffer.from(JSON.stringify({claims:{accessHostChatRoomIds:['host-a','host-b']}})).toString('base64url')+'.x'}}):answer({success:false},500);
   const host=u.pathname.match(/^\/v2\/chat\/message\/([^/]+)\/messages$/)?.[1];if(!host)return route.fallback();
   calls.push({host,at:Date.now()});if(restDelay)await pause(restDelay);if(!rest)return answer({success:false},500);
   const from=Date.parse(u.searchParams.get('findStartAt')),to=Date.parse(u.searchParams.get('findEndAt'));
@@ -35,7 +35,7 @@ async function enter(browser,server,{reader=true,rest=true,restDelay=0,away=0,ho
   const scope=currentAccountScope(),old=Date.now()-away;
   localStorage.setItem('fromm.viewer.alerts.v1:'+scope,JSON.stringify({sound:true,desktop:true}));
   if(away)localStorage.setItem('fromm.viewer.unread.v1:'+scope,JSON.stringify({seen:{'host-a':old,'host-b':old}}));
-  // The realtime reader: a room's first answer brings its whole history, as the real one does.
+  // The realtime reader: a room's first answer can bring messages of long ago (or none, as seen on the real server 2026-12-25).
   window.__push={};window.__fail={};window.__hold=hold;
   FrommConversation.loadFirebase=async()=>({inMemoryPersistence:'memory',initializeApp:()=>({}),initializeAuth:()=>({}),signInWithCustomToken:async()=>{},initializeFirestore:()=>({}),collection:()=>({}),
    where:(key,op,value)=>({key,value}),query:(_c,host)=>host.value,terminate:async()=>{},deleteApp:async()=>{},
@@ -98,6 +98,11 @@ const cases={
   // Alerts off, connected: nothing more is asked.
   await t.page.evaluate(()=>FrommUnread.setPrefs({sound:false,desktop:false}));await pause(12500);const extra=ahead();assert.ok(extra.length===1||extra.length===2&&extra[1].at-extra[0].at>=29500,'no extra requests with the alerts off');// (30 s in the page; noted here some ms later)
   await t.done();return ms;
+ },
+ async 'connected, but nothing comes that way'(b,s){
+  // The rooms are "up to date" and never bring anything: the message list is still asked every 10 seconds.
+  const t=await enter(b,s);await pause(1500);t.rows['host-b'].push(t.star('unsent'));const ms=await t.wait('a message the realtime connection does not bring');
+  assert.deepEqual(await t.page.evaluate(()=>{const r=FrommUnread.report();return [r.live,r.arrived];}),[2,0]);await t.done();return ms;
  },
  async 'connection refused, alerts off'(b,s){
   // The clock is moved on by half a minute instead of waiting for it.

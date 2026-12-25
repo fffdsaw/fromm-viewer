@@ -12,7 +12,7 @@
  // With the alerts off they are read every 30 seconds, only while this tab is in view (user choice 2026-12-24: the server
  // refused the realtime connection with 401, and the other rooms were up to three minutes late).
  const live=new Set(),LOOK=10000,pc=matchMedia('(hover:hover) and (pointer:fine)').matches;
- const stats={from:0,firstLive:0,looks:0,sounds:0,heldSounds:0,notices:0,lastError:''};
+ const stats={from:0,firstLive:0,arrived:0,refusedAt:0,looks:0,sounds:0,heldSounds:0,notices:0,lastError:''};
  const $=s=>document.querySelector(s);
  const current=()=>{try{return currentAuth();}catch{return null;}};
  const authenticated=()=>!!current()?.token&&!!current()?.uuid&&$('#loginGate')?.classList.contains('hidden');
@@ -165,7 +165,7 @@
  }
  function reset(next){
   stop();scope=next;unread.clear();latest.clear();lastAlerts.clear();news.clear();ahead.clear();looked.clear();for(const timer of soon.values())clearTimeout(timer);soon.clear();seen={};roomIds=[];heldSound=0;pollAfter=0;
-  Object.assign(stats,{from:Date.now(),firstLive:0,looks:0,sounds:0,heldSounds:0,notices:0,lastError:''});
+  Object.assign(stats,{from:Date.now(),firstLive:0,arrived:0,refusedAt:0,looks:0,sounds:0,heldSounds:0,notices:0,lastError:''});
   if(next){
    const stored=load(PREFIX+next,{});seen=stored&&typeof stored.seen==='object'&&stored.seen?stored.seen:{};
    const saved=load(PREF+next,{});prefs={sound:saved.sound===true,desktop:saved.desktop===true};
@@ -183,7 +183,8 @@
    if(version!==session||!authenticated())return;
    const token=payload?.data?.accessToken;if(typeof token!=='string')throw Error('No reader token');
    const claims=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-   const permitted=(Array.isArray(claims.accessHostChatRoomIds)?claims.accessHostChatRoomIds:[]).map(String);
+   // A Firebase custom token keeps what the server added to it under "claims".
+   const listed=claims.claims?.accessHostChatRoomIds,permitted=(Array.isArray(listed)?listed:[]).map(String);
    // Reuse the same per-room Firestore query as the existing live conversation.
    // A combined IN/IN query may require a different composite index.
    const readable=roomIds.filter(id=>permitted.includes(id)).slice(0,30);
@@ -209,6 +210,7 @@
       if(msg.createdAt&&typeof msg.createdAt.toMillis==='function')msg.createdAt=msg.createdAt.toMillis();
       messages.push(msg);
      }
+     if(!snapshot.metadata.fromCache)stats.arrived+=messages.length;
      if(take(host,messages))lookSoon(host);
     },error=>{if(version===session){live.delete(host);failed=true;stats.lastError=String(error?.code||error?.name||'error');void poll();}});
     removers.push(off);
@@ -216,7 +218,7 @@
    if(version!==session)return;
    closePush=()=>{for(const off of removers.splice(0))off();};
    library=lib;app=base;db=model;
-  }catch(error){if(version===session){failed=true;stats.lastError=String(error?.code||error?.status||error?.name||'error');}}
+  }catch(error){if(version===session){failed=true;if(error?.status===401)stats.refusedAt=Date.now();stats.lastError=String(error?.code||error?.status||error?.name||'error');}}
   finally{
    if(version!==session||!closePush){
     for(const off of removers.splice(0))off();
@@ -225,9 +227,10 @@
    }
   }
  }
- // The message list: every room, or only those the realtime reader is not up to date with.
+ // The message list: every room, or only those the realtime reader is not up to date with. Being connected is not enough
+ // to rely on it (on the real server a room had nothing to give, 2026-12-25): it must have brought something.
  async function poll(all=false){
-  const hosts=roomIds.filter(host=>all||!live.has(host));
+  const hosts=roomIds.filter(host=>all||!stats.arrived||!live.has(host));
   if(pollBusy||!scope||!authenticated()||!hosts.length||Date.now()<pollAfter)return;
   if(document.hidden&&!alerting())return;
   pollBusy=true;polledAt=Date.now();const version=session;stats.looks++;
@@ -307,7 +310,7 @@
   takeAhead(host,until){const kept=ahead.get(host);if(!kept?.rows||kept.from>until)return null;ahead.delete(host);return kept;},
   get connected(){return live.size>0;},
   // For checking a report of late or missing alerts: numbers only, no rooms, names or messages.
-  report:()=>({sound:prefs.sound,desktop:prefs.desktop,permission:'Notification' in window?Notification.permission:'unsupported',rooms:roomIds.length,live:live.size,
+  report:()=>({sound:prefs.sound,desktop:prefs.desktop,permission:'Notification' in window?Notification.permission:'unsupported',rooms:roomIds.length,live:live.size,arrived:stats.arrived,
    firstLiveSec:stats.firstLive?Math.round((stats.firstLive-stats.from)/100)/10:null,looks:stats.looks,sounds:stats.sounds,heldSounds:stats.heldSounds,notices:stats.notices,lastError:stats.lastError})
  });
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();void poll(true);}});
@@ -332,7 +335,7 @@
   }
  });
  setInterval(sync,4000);
- setInterval(()=>{if(!document.hidden)void poll(true);if(failed&&!live.size){stop();void startPush(session);}},180000);
+ setInterval(()=>{if(!document.hidden)void poll(true);if(failed&&!live.size&&Date.now()-stats.refusedAt>=600000){stop();void startPush(session);}},180000);
  if(pc)everyLook(()=>{if(alerting()||!document.hidden&&Math.abs(Date.now()-polledAt)>=3*LOOK-1000)void poll();});
  // A bfcache-restored page receives pageshow again; preserve the monitor timers.
  window.addEventListener('pagehide',stop);

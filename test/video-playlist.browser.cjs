@@ -154,7 +154,8 @@ async function checkPlainTransport(controls){
    assert.equal(await page.locator('#imageLightbox .video-playlist-toggle').count(),0);
    await video.evaluate(el=>el.pause());
    await checkPlainTransport(controls);
-   await video.evaluate(async el=>{el.muted=true;el.currentTime=0;await el.play();});
+   // Slowly: the video of eight seconds ended while a slow computer was still looking, and an ended video shows its controls.
+   await video.evaluate(async el=>{el.muted=true;el.currentTime=0;el.playbackRate=.25;await el.play();});
    await video.hover({position:{x:25,y:25}});
    await controls.waitFor({state:'hidden'});
    assert.equal(await video.evaluate(el=>getComputedStyle(el).cursor),'none','enlarged player hides idle cursor');
@@ -166,6 +167,7 @@ async function checkPlainTransport(controls){
     assert.equal(await settings.evaluate(el=>el.parentElement.open),false);
     assert.equal(await video.evaluate(el=>el.paused),paused,'settings dismissal preserves playback');
    }
+   await video.evaluate(el=>{el.playbackRate=1;});
   }else{
    await page.locator('#imageLightbox .video-playlist-toggle').click();await page.locator('#imageLightbox [data-queue="next"]').click();
    await page.waitForFunction(()=>document.querySelector('#lightboxVideo').getAttribute('src').includes('queue-big0.mp4'));assert.equal(await page.locator('#imageLightbox .video-playlist-toggle').getAttribute('aria-expanded'),'false','enlarged media also dismisses after choosing');

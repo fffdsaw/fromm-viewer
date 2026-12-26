@@ -15,7 +15,7 @@
 <link rel="preload" as="script" href="js/web-canvas-observe.js?v=webgl10-20261224">
 <link rel="preload" as="script" href="js/web-startup.js?v=startup-20261203">
 <link rel="preload" as="style" href="css/glowme.css?v=vote-photo-20261223">
-<link rel="preload" as="style" href="css/conversation.css?v=unread-20261224">
+<link rel="preload" as="style" href="css/conversation.css?v=drag-20261226">
 <link rel="preload" as="style" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="preload" as="style" href="css/themes.css?v=vote-scrollbar-20261222">
 <link rel="preload" as="style" href="css/settings-panel.css?v=webgl10-20261224">
@@ -36,7 +36,7 @@
 <link rel="preload" as="script" href="js/web-small-player.js?v=seek-length-20261206">
 <link rel="preload" as="script" href="js/web-chat-audio.js?v=lightbox-browse-20261209">
 <link rel="preload" as="script" href="js/web-ui-a11y.js?v=list-polish-20261107">
-<link rel="preload" as="script" href="js/web-view-state.js?v=reader-20261225">
+<link rel="preload" as="script" href="js/web-view-state.js?v=drag-20261226">
 <link rel="preload" as="script" href="js/web-glowme.js?v=vote-bar-20261223">
 <link rel="preload" as="script" href="js/web-unread.js?v=reader-20261225">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
@@ -62,8 +62,8 @@
 <link rel="modulepreload" href="js/web-card-glass.js?v=webgl10-20261224" fetchpriority="low">
 <link rel="modulepreload" href="js/web-webgl-glass-gate.js?v=webgl10-20261224" fetchpriority="low">
 <link rel="modulepreload" href="js/web-webgl-glass.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-canvas-stage.js?v=stage-menu-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-long-lists.js?v=stable-20261224" fetchpriority="low">
+<link rel="modulepreload" href="js/web-canvas-stage.js?v=drag-20261226" fetchpriority="low">
+<link rel="modulepreload" href="js/web-long-lists.js?v=drag-20261226" fetchpriority="low">
 <script src="js/web-canvas-observe.js?v=webgl10-20261224"></script>
 <script src="js/web-startup.js?v=startup-20261203"></script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -1324,7 +1324,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <script src="js/web-save-folder.js?v=folder-open-20261210"></script>
 <script src="js/web-folder-open.js?v=folder-open-20261210"></script>
 <script src="js/web-artists.js?v=artist-order-20261203"></script>
-<link rel="stylesheet" href="css/conversation.css?v=unread-20261224">
+<link rel="stylesheet" href="css/conversation.css?v=drag-20261226">
 <link rel="stylesheet" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="stylesheet" href="css/themes.css?v=vote-scrollbar-20261222">
 <link rel="stylesheet" href="css/settings-panel.css?v=webgl10-20261224">
@@ -9193,10 +9193,12 @@ function pcChatDownloadsOnly(){
 }
 
 function syncDownloadSelection(){
+  const downloadsOnly=pcChatDownloadsOnly();
   for(const el of document.querySelectorAll("[data-download-selection-key]")){
     const checked=downloadSelectionSet(el.dataset.downloadSelectionKind).has(el.dataset.downloadSelectionKey);
-    el.classList.toggle("selected",checked && !pcChatDownloadsOnly());
-    el.querySelector(".selection-toggle")?.setAttribute("aria-pressed",String(checked));
+    el.classList.toggle("selected",checked && !downloadsOnly);
+    const toggle=el.querySelector(".selection-toggle");
+    if(toggle && toggle.getAttribute("aria-pressed")!==String(checked)) toggle.setAttribute("aria-pressed",String(checked));
   }
   updateSelectedCount();
 }
@@ -9331,19 +9333,24 @@ function initDownloadMarqueeSelection(){
   const update=()=>{
     if(!valid()){finish();return;}
     if(!drag.moved) return;
-    const d=drag, x=d.x+scrollX, y=d.y+scrollY;
+    const d=drag, sx=scrollX, sy=scrollY, x=d.x+sx, y=d.y+sy;
+    // Nothing moved since the last look (the pointer, the page, the list): the same cards.
+    const seen=[d.x,d.y,sx,sy,innerHeight,d.surface.offsetHeight].join();
+    if(seen===d.seen) return;
+    d.seen=seen;
     const left=Math.min(d.startX,x),right=Math.max(d.startX,x),top=Math.min(d.startY,y),bottom=Math.max(d.startY,y);
     const visibleTop=Math.max(0,document.querySelector('.viewer-header')?.getBoundingClientRect().bottom || 0,d.surface.getBoundingClientRect().top);
-    const drawTop=Math.max(top-scrollY,visibleTop),drawBottom=Math.min(bottom-scrollY,innerHeight);
-    Object.assign(d.box.style,{left:`${left-scrollX}px`,top:`${drawTop}px`,width:`${right-left}px`,height:`${Math.max(0,drawBottom-drawTop)}px`});
+    const drawTop=Math.max(top-sy,visibleTop),drawBottom=Math.min(bottom-sy,innerHeight);
     const cards=[...d.surface.querySelectorAll('[data-download-selection-key]')];
     const next=new Set(d.before);
     for(const card of cards){
       const r=card.getBoundingClientRect();
-      if(r.right+scrollX>left && r.left+scrollX<right && r.bottom+scrollY>top && r.top+scrollY<bottom){
+      if(r.right+sx>left && r.left+sx<right && r.bottom+sy>top && r.top+sy<bottom){
         if(d.remove) next.delete(card.dataset.downloadSelectionKey);else next.add(card.dataset.downloadSelectionKey);
       }
     }
+    // Written after every box was read: the browser lays the page out once, not again for each step.
+    Object.assign(d.box.style,{left:`${left-sx}px`,top:`${drawTop}px`,width:`${right-left}px`,height:`${Math.max(0,drawBottom-drawTop)}px`});
     const selected=downloadSelectionSet(d.kind);
     if(selected.size!==next.size || [...next].some(key=>!selected.has(key))){
       selected.clear();for(const key of next) selected.add(key);
@@ -9387,8 +9394,9 @@ function initDownloadMarqueeSelection(){
       drag.moved=true;
       drag.box=document.createElement('div');drag.box.className='download-selection-box';document.body.appendChild(drag.box);
       document.body.classList.add('download-marquee-active');
+      update();
     }
-    update();
+    // Later moves are looked at by frame(), once for each frame.
   });
   window.addEventListener("pointerup",e=>{if(drag && e.pointerId===drag.pointerId){const moved=drag.moved;update();finish();if(moved) state.selectionAnchor=null;}});
   window.addEventListener("pointercancel",()=>finish(true));
@@ -9536,14 +9544,28 @@ async function saveSelectedPosts(){
   }
 }
 
+// Whether nothing is left to select. Stops at the first item that is not selected: a drag over the photos asks at every row, and
+// sorting a long conversation and checking each address for it took longer than a frame.
+function allDownloadsSelected(){
+  if(state.filter==="live"){
+    const scope=downloadSelectionScope(),selected=downloadSelectionSet(scope.kind);
+    return scope.items.length>0 && scope.items.every(item=>selected.has(downloadSelectionKey(scope.kind,item)));
+  }
+  let any=false;
+  for(const m of state.filter==="all" ? state.chatMessages : state.messages){
+    if(["image","video","sound"].includes(state.filter) && normType(m.type)!==state.filter) continue;
+    if(!isArtist(m) || !hasUsableMedia(m)) continue;
+    if(!state.selected.has(String(m.messageId))) return false;
+    any=true;
+  }
+  return any;
+}
+
 function updateSelectAllButton(){
   const btn = $("#selectAllBtn");
   if(!btn) return;
 
-  const downloadScope=downloadSelectionScope();
-  const scope = downloadScope.kind==="media" ? currentSelectableMedia() : downloadScope.items;
-  const allSelected = scope.length > 0 &&
-    scope.every(m=>downloadSelectionSet(downloadScope.kind).has(downloadSelectionKey(downloadScope.kind,m)));
+  const allSelected=allDownloadsSelected();
 
   btn.setAttribute("aria-pressed",String(allSelected));
   btn.textContent = allSelected ? "전체해제" : "전체선택";
@@ -9553,8 +9575,8 @@ function updateSelectedCount(){
   const el = $("#selectedCount");
   if(!el) return;
 
-  const scope=downloadSelectionScope();
-  const n = scope.kind==="media" ? state.selected.size : scope.items.filter(p=>state.postSelected.has(downloadSelectionKey(scope.kind,p))).length;
+  const scope=state.filter==="live" ? downloadSelectionScope() : null; // (elsewhere the list need not be put together to count)
+  const n = !scope ? state.selected.size : scope.items.filter(p=>state.postSelected.has(downloadSelectionKey(scope.kind,p))).length;
   el.textContent = `선택 ${n.toLocaleString()}개`;
   el.classList.toggle("has-selection", n > 0);
   window.FrommGlowME?.syncSelection(n);
@@ -13007,7 +13029,7 @@ autoConnectSaved();
 
 
 <script src="js/web-ui-a11y.js?v=list-polish-20261107"></script>
-<script src="js/web-view-state.js?v=reader-20261225"></script>
+<script src="js/web-view-state.js?v=drag-20261226"></script>
 <script src="js/web-glowme.js?v=vote-bar-20261223" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=reader-20261225"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
@@ -13034,7 +13056,7 @@ autoConnectSaved();
 </script>
 <script src="js/web-pwa.js"></script>
 <script type="module" src="js/web-glass.js?v=webgl10-20261224"></script>
-<script type="module" src="js/web-canvas-stage.js?v=stage-menu-20261224"></script>
-<script type="module" src="js/web-long-lists.js?v=stable-20261224"></script>
+<script type="module" src="js/web-canvas-stage.js?v=drag-20261226"></script>
+<script type="module" src="js/web-long-lists.js?v=drag-20261226"></script>
 </body>
 </html>

@@ -14,7 +14,11 @@ const timeline = document.querySelector('#timeline');
  * before they, or the list's canvas (up to 1.5 windows ahead), come near: no row shows up empty, and nothing on the
  * page moves. */
 const KEEP = 2.5; // windows above and below the one in view
-let rows = [], open = new Set(), changed = true, waiting = false, at = NaN, width = 0, frame = 0, rest = 0;
+/* Rows of words count as 80px until they come within 1.5 windows (index.html .msg), and going up a conversation one of them took its
+ * own height at nearly every step: the page moved by the difference each time, and the top bar's glass, which shows the list
+ * under it, came a frame late (user report 2026-12-26). They take it here instead, for half a window of them at a time
+ * (.list-near), and keep it afterwards (css/conversation.css). */
+let rows = [], words = [], tall = new Set(), open = new Set(), changed = true, waiting = false, at = NaN, width = 0, frame = 0, rest = 0;
 
 const whole = (row) => { row.classList.remove('list-far'); row.style.removeProperty('--list-far-h'); };
 // A chat row's height is known once its pictures are there; a card's never depends on them. What plays is left alone.
@@ -45,7 +49,7 @@ const shines = (nodes, each) => { for (const n of nodes) if (n.nodeType === 1) {
 const shone = (records) => { for (const r of records) { shines(r.addedNodes, (el) => shining.observe(el)); shines(r.removedNodes, (el) => { if (!el.isConnected) shining.unobserve(el); }); } };
 
 // The first row (they lie in order down the page) of which `test` is true.
-const first = (test) => { let a = 0, b = rows.length; while (a < b) { const m = (a + b) >> 1; if (test(rows[m].getBoundingClientRect())) b = m; else a = m + 1; } return a; };
+const first = (rows, test) => { let a = 0, b = rows.length; while (a < b) { const m = (a + b) >> 1; if (test(rows[m].getBoundingClientRect())) b = m; else a = m + 1; } return a; };
 
 function sort() {
   frame = 0;
@@ -54,12 +58,14 @@ function sort() {
     changed = false;
     rows = [...timeline.children].filter((el) => el.matches('.media-card,.chat-rich-message'));
     open = new Set(rows.filter((row) => !row.classList.contains('list-far')));
+    words = [...timeline.children].filter((el) => el.matches('.msg:not(.chat-rich-message,.arriving)'));
   }
   at = scrollY;
-  if (!rows.length) return;
+  const reach = innerHeight * KEEP, within = (list) => list.slice(first(list, (r) => r.bottom > -reach), first(list, (r) => r.top >= innerHeight + reach));
+  const said = new Set(within(words));
+  if (!rows.length) { heights(said); return; }
   const ahead = !!window.FrommCanvasStage?.on;
-  const reach = innerHeight * KEEP, low = first((r) => r.bottom > -reach), high = first((r) => r.top >= innerHeight + reach);
-  const near = new Set(rows.slice(low, high)), leave = [];
+  const near = new Set(within(rows)), leave = [];
   waiting = false;
   for (const row of open) if (!near.has(row)) {
     if (settled(row)) leave.push([row, height(row)]);
@@ -76,6 +82,13 @@ function sort() {
     row.classList.add('list-far');
     open.delete(row);
   }
+  heights(said);
+}
+// The rows of words near the window: laid out, at their own height.
+function heights(near) {
+  for (const row of tall) if (!near.has(row)) row.classList.remove('list-near');
+  for (const row of near) row.classList.add('list-near');
+  tall = near;
 }
 const plan = () => { if (!frame && !rest) frame = requestAnimationFrame(sort); };
 // Another width gives a chat row another height: these are whole while it changes.

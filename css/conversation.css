@@ -230,6 +230,9 @@ body.conversation-open #timeline .msg.me,body.conversation-open .conversation-pe
    a photo, sticker, video or audio card is outside the viewport. */
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  #timeline.timeline>.chat-rich-message{content-visibility:visible;contain-intrinsic-size:none}
+ /* js/web-long-lists.js: rows of words near the window are laid out, and one that has been keeps its height. */
+ #timeline.timeline>.msg:not(.chat-rich-message){contain-intrinsic-size:auto 80px}
+ #timeline.timeline>.msg.list-near:not(.chat-rich-message){content-visibility:visible}
  /* js/web-long-lists.js: a row far from the window keeps the height it had, and the browser skips what is in it. */
  #timeline>.list-far.list-far{content-visibility:auto;box-sizing:border-box;height:var(--list-far-h)}
  /* A card: its photo (1.45:1, index.html .media-card .thumb) and what is under it, at any width. The room is given back by the

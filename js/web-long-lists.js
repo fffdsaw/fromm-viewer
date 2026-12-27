@@ -174,6 +174,9 @@ function keep(src, copy, k, img) {
 }
 // The moving gloss of an empty card redraws the list's canvas on every frame: it rests while a copy is being made.
 const shimmer = (img, on) => { const { style } = img.parentElement; if (on) style.removeProperty('animation-play-state'); else style.setProperty('animation-play-state', 'paused', 'important'); };
+// A large original shown for want of its copy is drawn only once it is in the window: the canvas is drawn ahead, and unpacking those out
+// of view with it held a slow computer up for 0.7s instead of 0.3s (css/conversation.css .media-card>.thumb).
+const inViewOnly = (img, on) => { img.parentElement.style.contentVisibility = on ? 'auto' : ''; };
 async function loaded(e) {
   const img = e.target;
   if (waiting) plan();
@@ -182,7 +185,8 @@ async function loaded(e) {
   if (img.dataset.smallOf) { // the copy is there
     img.style.removeProperty('visibility');
     shimmer(img, true);
-    if (!card) e.stopImmediatePropagation(); // the chat has the original's size already
+    if (card) inViewOnly(img, false);
+    else e.stopImmediatePropagation(); // the chat has the original's size already
     return;
   }
   if (img.dataset.photoWhole !== undefined) { img.style.removeProperty('background'); return; }
@@ -200,6 +204,7 @@ async function loaded(e) {
   const show = () => { // the original, as before
     img.style.removeProperty('visibility');
     shimmer(img, true);
+    if (card) inViewOnly(img, true);
     if (card && !now && img.src === src) img.onload?.();
     now = true;
   };

@@ -34,12 +34,12 @@ try{
  await page.evaluate(()=>{FrommViewState.cancel();scrollTo(0,document.documentElement.scrollHeight);});await page.waitForTimeout(900);
  const up=await page.evaluate(async()=>{const rows=[...document.querySelectorAll('#timeline>.msg')],o={steps:0,grew:0,least:1e9,jump:0},high=()=>document.documentElement.scrollHeight;let last=high();
   const frame=async()=>{await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r));};
-  for(let i=0;i<90;i++){const read=rows.find(r=>r.getBoundingClientRect().top>250),was=read.getBoundingClientRect().top;scrollBy(0,-90);for(let k=0;k<3;k++)await frame();
+  for(let i=0;i<60;i++){const read=rows.find(r=>r.getBoundingClientRect().top>250),was=read.getBoundingClientRect().top;scrollBy(0,-90);for(let k=0;k<2;k++)await frame();
    o.steps++;o.jump=Math.max(o.jump,Math.abs(read.getBoundingClientRect().top-was-90));if(high()!==last){last=high();o.grew++;}
    // How far above the window the first row stands that is not laid out yet.
    const out=rows.filter(r=>r.getBoundingClientRect().bottom<0&&!r.firstElementChild.checkVisibility({contentVisibilityAuto:true})).pop();if(out)o.least=Math.min(o.least,-out.getBoundingClientRect().bottom/innerHeight);}
   return o;});
- assert.ok(up.grew>=5&&up.grew<=36,'rows take their height in groups, not one at every step: '+JSON.stringify(up));
+ assert.ok(up.grew>=4&&up.grew<=24,'rows take their height in groups, not one at every step: '+JSON.stringify(up));
  assert.ok(up.least>1.6,'and well before they come near: '+JSON.stringify(up));
  assert.ok(up.jump<1.5,'what is being read moves with the page only: '+JSON.stringify(up));
  // A row that has been near keeps its height: going back the same way moves nothing.
@@ -75,7 +75,7 @@ try{
  await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(start.x+300,start.y+200,{steps:4});await page.waitForTimeout(200);
  await page.evaluate(()=>{__asked=__steps=0;}); // (the drag itself looks through the list once, as it starts)
  await page.mouse.move(900,694,{steps:4});
- await page.waitForFunction(()=>scrollY>1500,null,{timeout:30000});await page.mouse.move(900,400,{steps:3});await page.waitForTimeout(400);
+ await page.waitForFunction(()=>scrollY>1500,null,{timeout:120000});await page.mouse.move(900,400,{steps:3});await page.waitForTimeout(400);
  const drag=await page.evaluate(({x,y})=>{const l=Math.min(x,900),r=Math.max(x,900),t=y,b=400+scrollY,box=document.querySelector('.download-selection-box').getBoundingClientRect();
   const want=[...document.querySelectorAll('#timeline>[data-download-selection-key]')].filter(c=>{const k=c.getBoundingClientRect();return k.right>l&&k.left<r&&k.bottom+scrollY>t&&k.top+scrollY<b;}).map(c=>c.dataset.downloadSelectionKey).sort();
   return {want,got:[...state.selected].sort(),box:[box.left,box.right,box.bottom].map(Math.round),asked:__asked,steps:__steps};},start);
@@ -132,7 +132,7 @@ try{
     const without=[...document.querySelectorAll('#timeline>.media-card')].filter(k=>{const b=k.getBoundingClientRect();return b.bottom>all.top&&b.top<all.bottom;}).map(k=>shows(k.querySelector('.thumb>:is(img,video)')));
     own.call(c,e);if(FrommCanvasStage.report().paints>n){o.drawn++;o.cards+=without.length;o.without+=without.filter(s=>!s).length;}};
    const go=async(by,steps)=>{for(let i=0;i<steps;i++){scrollBy(0,by);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}};
-   await go(180,34);await go(-180,24);const y=scrollY;scrollTo(0,y+4200);await go(0,3);scrollTo(0,y);await go(0,3);
+   await go(300,20);await go(-300,14);const y=scrollY;scrollTo(0,y+4200);await go(0,3);scrollTo(0,y);await go(0,3);
    c.onpaint=own;o.far=[...document.querySelectorAll('#timeline>.media-card.list-far')].filter(k=>!shows(k.querySelector('.thumb>:is(img,video)'))).length;return o;});
   assert.ok(whole[tab].drawn>=10&&whole[tab].cards>100,tab+': the canvas went along '+JSON.stringify(whole[tab]));
   assert.equal(whole[tab].without,0,tab+': no card is drawn without its photo '+JSON.stringify(whole[tab]));

@@ -652,9 +652,18 @@ const dropTrip = async (page, canvas) => {
       const above = (lo, hi) => rows.find(e => {const b = e.getBoundingClientRect().bottom; return b < -lo && b > -hi;});
       return [above(300, 900), above(2400, 4000)].map(e => e ? Math.round(e.getBoundingClientRect().height * 10) / 10 : null);
     };
-    await page.waitForFunction(`(${lazyRows})()[0] < 75`, null, {timeout:5000}).catch(() => {});
-    const lazy = await page.evaluate(lazyRows);
-    // Where the page and the rows it looks after (js/web-long-lists.js) are, for the message only: a runner had 80px here once (2026-12-27).
+    // Once the page has come to rest. The list drawn anew ends sooner, and the page follows in a second step (up to 1.4 windows, its photo
+    // comes after): a runner once saw the heights before that step and read them right after it, where they are 80px for a moment, with
+    // this code and before (2026-12-27).
+    let lazy = [null, null];
+    for (let i = 0, still = 0, was = NaN; i < 150 && still < 6; i++) {
+      const [y, read] = await page.evaluate(`[scrollY, (${lazyRows})()]`);
+      lazy = read;
+      still = read[0] !== null && read[0] < 75 && read[1] === 80 && y === was ? still + 1 : 0;
+      was = y;
+      await page.waitForTimeout(100);
+    }
+    // Where the page and the rows it looks after (js/web-long-lists.js) are, for the message only.
     const lazyState = () => page.evaluate(() => {
       const near = [...document.querySelectorAll('#timeline>.list-near')], top = e => e ? Math.round(e.getBoundingClientRect().top) : null, list = document.querySelector('#timeline');
       return {y:Math.round(scrollY), doc:document.documentElement.scrollHeight, rows:list.children.length, listEnd:Math.round(list.getBoundingClientRect().bottom), near:near.length, from:top(near[0]), to:top(near.at(-1)),

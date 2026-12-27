@@ -654,7 +654,13 @@ const dropTrip = async (page, canvas) => {
     };
     await page.waitForFunction(`(${lazyRows})()[0] < 75`, null, {timeout:5000}).catch(() => {});
     const lazy = await page.evaluate(lazyRows);
-    assert.ok(lazy[0] !== null && lazy[0] < 75 && lazy[1] === 80, `rows near the view drawn, far ones lazy, through the canvas: ${JSON.stringify(lazy)}`);
+    // Where the page and the rows it looks after (js/web-long-lists.js) are, for the message only: a runner had 80px here once (2026-12-27).
+    const lazyState = () => page.evaluate(() => {
+      const near = [...document.querySelectorAll('#timeline>.list-near')], top = e => e ? Math.round(e.getBoundingClientRect().top) : null, list = document.querySelector('#timeline');
+      return {y:Math.round(scrollY), doc:document.documentElement.scrollHeight, rows:list.children.length, listEnd:Math.round(list.getBoundingClientRect().bottom), near:near.length, from:top(near[0]), to:top(near.at(-1)),
+        photo:Math.round(document.querySelector('.msg[data-message-id="c383"]')?.getBoundingClientRect().height), canvas:!!FrommCanvasStage.on, hidden:document.hidden};
+    });
+    assert.ok(lazy[0] !== null && lazy[0] < 75 && lazy[1] === 80, `rows near the view drawn, far ones lazy, through the canvas: ${JSON.stringify([lazy, await lazyState()])}`);
     // Settings > 유리 효과: a slider redraws the header glass; the switch puts the page back and brings the canvas again.
     const pictures = await page.evaluate(() => FrommCanvasStage.report().headerPictures);
     await page.evaluate(() => FrommGlassSettings.set({refraction:80, opacity:60}, {immediate:true}));

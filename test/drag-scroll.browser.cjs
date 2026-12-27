@@ -58,6 +58,22 @@ try{
   return o;});
  assert.ok(step.every(s=>s.before===0&&s.near>10&&Math.abs(s.off)<=1&&Math.abs(s.later)<=1),'heights and place change together: '+JSON.stringify(step));
 
+ // The list has changed and, before its rows are looked at, what is above them grows: the page catches up with that in the same step the
+ // rows take their height in. The rows at the place it comes to are looked at too (they stayed as they were until the next scroll).
+ const caught=await page.evaluate(async()=>{const list=filteredMessages(),o=[],line=document.querySelector('#timeline');
+  for(const grow of [2600,1500]){FrommViewState.cancel();renderChatWindow([],0);renderChatWindow(list,150);
+   const push=document.createElement('div');line.prepend(push);
+   scrollBy(0,document.querySelector(`#timeline>.msg[data-message-id="${list[150].messageId}"]`).getBoundingClientRect().top-300);
+   for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r,300));
+   line.append(document.createElement('i'));await Promise.resolve();await null; // (a change of the list: looked at in the next frame)
+   const read=[...line.children].find(r=>r.matches('.msg')&&r.getBoundingClientRect().bottom>chatHeaderInset()+8),top=()=>read.getBoundingClientRect().top,was=top(),y=scrollY;
+   push.style.height=grow+'px';
+   for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r,300));
+   const near=[...line.querySelectorAll(':scope>.msg:not(.chat-rich-message)')].filter(r=>{const b=r.getBoundingClientRect();return b.bottom>-innerHeight*1.9&&b.top<innerHeight*2.9;});
+   o.push({grow,moved:Math.round(scrollY-y),off:+(top()-was).toFixed(1),rows:near.length,missed:near.filter(r=>!r.classList.contains('list-near')).length});}
+  return o;});
+ assert.ok(caught.every(c=>c.moved>1000&&Math.abs(c.off)<=1&&c.rows>10&&c.missed===0),'rows near the place the page has caught up with are looked at: '+JSON.stringify(caught));
+
  // 2. The message at the top of the window, asked for at every step of a scroll: found without looking at each row above it.
  const top=await page.evaluate(async()=>{const own=Element.prototype.getBoundingClientRect,o=[],scrolls=[document.documentElement.scrollHeight-2500,4000,900];
   for(const y of scrolls){FrommViewState.cancel();scrollTo(0,y);await new Promise(r=>setTimeout(r,500));
@@ -139,5 +155,5 @@ try{
   assert.ok(whole[tab].far>20,tab+': cards far away are still skipped '+JSON.stringify(whole[tab]));
  }
  assert.deepEqual(errors,[]);await context.close();
- console.log(`drag-scroll ok in ${browser.version()}: ${JSON.stringify({up,back,step,top,drag:{selected:drag.got.length,steps:drag.steps,asked:drag.asked},drawn,whole})}`);
+ console.log(`drag-scroll ok in ${browser.version()}: ${JSON.stringify({up,back,step,caught,top,drag:{selected:drag.got.length,steps:drag.steps,asked:drag.asked},drawn,whole})}`);
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -368,12 +368,13 @@
  // (Followed only with the frame's layout, code running in between took the place 149px off for the one to keep.)
  function steady(change){
   alignMediaLayout(); // what moved before this
-  const el=mediaReady()&&!motionCleanup?row():null,top=el?.getBoundingClientRect().top;
+  const el=mediaReady()&&!motionCleanup?row():null,top=el?.getBoundingClientRect().top,y=scrollY;
   change();
-  if(!el)return;
-  const delta=el.getBoundingClientRect().top-top;
-  if(Math.abs(delta)>.5)scrollBy({top:delta,behavior:'instant'});
+  if(!el)return 0;
+  const now=el.getBoundingClientRect().top,moved=now+scrollY-top-y;
+  if(Math.abs(now-top)>.5)scrollBy({top:now-top,behavior:'instant'});
   rebaseMediaAnchor();
+  return moved; // how far down the page `change` put it
  }
  new ResizeObserver(alignMediaLayout).observe(timeline);
  new MutationObserver(rebaseMediaAnchor).observe(timeline,{childList:true});

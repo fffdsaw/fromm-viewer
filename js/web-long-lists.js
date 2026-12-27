@@ -90,8 +90,9 @@ function heights(near) {
   const more = [...near].filter((row) => !row.classList.contains('list-near')), lay = () => { for (const row of more) row.classList.add('list-near'); };
   tall = near;
   if (!more.length) return;
-  if (window.FrommViewState?.steady) FrommViewState.steady(lay); else lay();
-  at = scrollY;
+  // Only what these heights moved is part of the place looked at: a move from before that the page catches up with here (the list was
+  // drawn anew and ends sooner) is looked at with its scroll event, or the rows at the new place would stay as they are.
+  if (window.FrommViewState?.steady) at += FrommViewState.steady(lay); else lay();
 }
 const plan = () => { if (!frame && !rest) frame = requestAnimationFrame(sort); };
 // The page has just moved itself (a date chosen, a tab opened again): the list's canvas can be drawn before the scroll event comes, and

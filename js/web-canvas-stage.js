@@ -298,7 +298,7 @@ const yOf = Object.getOwnPropertyDescriptor(window, 'scrollY');
 const pageY = () => yOf.get.call(window);
 const fresh = () => { if (stage) stage.fit(); };
 // After an instant move the list is where the page is at once (code right after reads its boxes).
-const after = () => { if (stage) stage.follow(); };
+const after = () => { if (stage) { stage.follow(); window.FrommLongLists?.jumped(); } };
 let moving = false;
 function followMoves() {
   if (moving) return;
@@ -324,7 +324,7 @@ function followMoves() {
       s.fit();
       const out = into.apply(this, args);
       s.carry();
-      s.follow();
+      after();
       return out;
     };
   }

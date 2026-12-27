@@ -87,10 +87,20 @@ function sort() {
 // The rows of words near the window: laid out, at their own height.
 function heights(near) {
   for (const row of tall) if (!near.has(row)) row.classList.remove('list-near');
-  for (const row of near) row.classList.add('list-near');
+  const more = [...near].filter((row) => !row.classList.contains('list-near')), lay = () => { for (const row of more) row.classList.add('list-near'); };
   tall = near;
+  if (!more.length) return;
+  if (window.FrommViewState?.steady) FrommViewState.steady(lay); else lay();
+  at = scrollY;
 }
 const plan = () => { if (!frame && !rest) frame = requestAnimationFrame(sort); };
+// The page has just moved itself (a date chosen, a tab opened again): the list's canvas can be drawn before the scroll event comes, and
+// the cards there would be drawn as they are far away, without their photos. (Cards keep their height, so nothing moves.)
+const jumped = () => {
+  if (!PC.matches || changed || rest || !rows[0]?.classList.contains('media-card') || Math.abs(scrollY - at) < innerHeight / 2) return;
+  cancelAnimationFrame(frame);
+  sort();
+};
 // Another width gives a chat row another height: these are whole while it changes.
 const remeasure = () => {
   for (const row of timeline.querySelectorAll(':scope>.chat-rich-message.list-far')) whole(row);
@@ -237,4 +247,4 @@ if (timeline) {
   timeline.addEventListener('load', loaded, true);
   for (const type of ['pointerdown', 'contextmenu']) timeline.addEventListener(type, original, true);
 }
-window.FrommLongLists = { report: () => ({ rows: rows.length, whole: open.size, copies: copies.size, ...stats }) };
+window.FrommLongLists = { jumped, report: () => ({ rows: rows.length, whole: open.size, copies: copies.size, ...stats }) };

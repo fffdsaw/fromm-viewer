@@ -364,6 +364,17 @@
    rebaseMediaAnchor();
   }finally{mediaAligning=false;}
  }
+ // Rows out of the window change their height in `change`: the page follows in the same step, and what is in view stays where it is.
+ // (Followed only with the frame's layout, code running in between took the place 149px off for the one to keep.)
+ function steady(change){
+  alignMediaLayout(); // what moved before this
+  const el=mediaReady()&&!motionCleanup?row():null,top=el?.getBoundingClientRect().top;
+  change();
+  if(!el)return;
+  const delta=el.getBoundingClientRect().top-top;
+  if(Math.abs(delta)>.5)scrollBy({top:delta,behavior:'instant'});
+  rebaseMediaAnchor();
+ }
  new ResizeObserver(alignMediaLayout).observe(timeline);
  new MutationObserver(rebaseMediaAnchor).observe(timeline,{childList:true});
  window.addEventListener('scroll',alignMediaLayout,{passive:true});
@@ -396,7 +407,7 @@
    if(kept?.away&&kept.key===key()&&kept.scan===state.scanGeneration)resume(kept.position);
   }
  });
- window.FrommViewState=Object.freeze({search,capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,openAt,reopen,get opening(){return!!(opening&&(anchorCleanup||motionCleanup));},tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding&&latestFollowing;}});
+ window.FrommViewState=Object.freeze({search,steady,capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,openAt,reopen,get opening(){return!!(opening&&(anchorCleanup||motionCleanup));},tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding&&latestFollowing;}});
 })();
 
 /* PC chat media: reuse overlapping rows within one synchronous render and

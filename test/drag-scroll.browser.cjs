@@ -1,6 +1,7 @@
 'use strict';
 // PC, long lists while the pointer drags over them and while a conversation is read upwards (user report 2026-12-26: a drag
-// selection down the page stuttered, and text boxes lagged as they went under the top bar). Synthetic messages and photos only.
+// selection down the page stuttered, and text boxes lagged as they went under the top bar), and photos that came up late on the
+// way back up a photo, video or media tab (2026-12-27). Synthetic messages and photos only.
 //   node test/drag-scroll.browser.cjs        SITE=<folder> checks another copy of the site
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const {serve,seed}=require('./helpers/phase3-fixture.cjs');
@@ -44,6 +45,18 @@ try{
  // A row that has been near keeps its height: going back the same way moves nothing.
  const back=await page.evaluate(async()=>{const high=()=>document.documentElement.scrollHeight,was=high();let changes=0;for(let i=0;i<30;i++){scrollBy(0,240);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(high()!==was)changes++;}return {changes,near:document.querySelectorAll('.list-near').length};});
  assert.ok(back.changes===0&&back.near>0&&back.near<290,'rows left behind keep their height: '+JSON.stringify(back));
+
+ // The rows take their height and the page follows in one step: code that runs right after it, before the browser lays the frame out,
+ // finds the message being read in its place (it was 149px off, and a restored place could stay so).
+ const step=await page.evaluate(async()=>{const list=filteredMessages(),o=[];
+  for(const [index,by] of [[150,-300],[90,400],[200,0]]){FrommViewState.cancel();renderChatWindow([],0);renderChatWindow(list,index);
+   scrollBy(0,document.querySelector(`#timeline>.msg[data-message-id="${list[index].messageId}"]`).getBoundingClientRect().top-300+by);
+   await Promise.resolve();await null;const read=[...document.querySelectorAll('#timeline>.msg')].find(r=>r.getBoundingClientRect().bottom>chatHeaderInset()+8),top=()=>read.getBoundingClientRect().top;
+   let near=()=>document.querySelectorAll('.list-near').length;const was=[near(),top()];
+   for(let i=0;i<5&&!near();i++)await new Promise(requestAnimationFrame);
+   o.push({before:was[0],near:near(),off:+(top()-was[1]).toFixed(1)});await new Promise(r=>setTimeout(r,300));o.at(-1).later=+(top()-was[1]).toFixed(1);}
+  return o;});
+ assert.ok(step.every(s=>s.before===0&&s.near>10&&Math.abs(s.off)<=1&&Math.abs(s.later)<=1),'heights and place change together: '+JSON.stringify(step));
 
  // 2. The message at the top of the window, asked for at every step of a scroll: found without looking at each row above it.
  const top=await page.evaluate(async()=>{const own=Element.prototype.getBoundingClientRect,o=[],scrolls=[document.documentElement.scrollHeight-2500,4000,900];
@@ -107,6 +120,24 @@ try{
   assert.ok(drawn.farSeen>30,'a card that comes into view is up to date: '+JSON.stringify(drawn));
   assert.ok(drawn.rest[0]-drawn.rest[1]>=1,'the whole list once the page rests: '+JSON.stringify(drawn));
  }
+ // 5. Every card the canvas is drawn with has its photo in it, down the page and back up, in small steps and after a jump: nothing comes
+ // into view empty and fills in at the next drawing. Cards far away are still skipped by the browser.
+ const VIDEOS=PHOTOS(400).replace("type:'image'","type:i%2?'video':'image'").replace('p.svg?i=','clip.mp4?i=');
+ const whole={};
+ if(on)for(const [tab,list] of [['image',PHOTOS(400)],['media',VIDEOS],['video',VIDEOS]]){
+  await show(page,tab,list);await page.waitForFunction(()=>document.querySelectorAll('#timeline>.media-card').length>=120);
+  await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(700);
+  whole[tab]=await page.evaluate(async()=>{const c=document.querySelector('.canvas-stage-view'),own=c.onpaint,o={drawn:0,cards:0,without:0,far:0},shows=e=>e.checkVisibility({contentVisibilityAuto:true});
+   c.onpaint=e=>{const n=FrommCanvasStage.report().paints,all=c.getBoundingClientRect();
+    const without=[...document.querySelectorAll('#timeline>.media-card')].filter(k=>{const b=k.getBoundingClientRect();return b.bottom>all.top&&b.top<all.bottom;}).map(k=>shows(k.querySelector('.thumb>:is(img,video)')));
+    own.call(c,e);if(FrommCanvasStage.report().paints>n){o.drawn++;o.cards+=without.length;o.without+=without.filter(s=>!s).length;}};
+   const go=async(by,steps)=>{for(let i=0;i<steps;i++){scrollBy(0,by);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}};
+   await go(180,34);await go(-180,24);const y=scrollY;scrollTo(0,y+4200);await go(0,3);scrollTo(0,y);await go(0,3);
+   c.onpaint=own;o.far=[...document.querySelectorAll('#timeline>.media-card.list-far')].filter(k=>!shows(k.querySelector('.thumb>:is(img,video)'))).length;return o;});
+  assert.ok(whole[tab].drawn>=10&&whole[tab].cards>100,tab+': the canvas went along '+JSON.stringify(whole[tab]));
+  assert.equal(whole[tab].without,0,tab+': no card is drawn without its photo '+JSON.stringify(whole[tab]));
+  assert.ok(whole[tab].far>20,tab+': cards far away are still skipped '+JSON.stringify(whole[tab]));
+ }
  assert.deepEqual(errors,[]);await context.close();
- console.log(`drag-scroll ok in ${browser.version()}: ${JSON.stringify({up,back,top,drag:{selected:drag.got.length,steps:drag.steps,asked:drag.asked},drawn})}`);
+ console.log(`drag-scroll ok in ${browser.version()}: ${JSON.stringify({up,back,step,top,drag:{selected:drag.got.length,steps:drag.steps,asked:drag.asked},drawn,whole})}`);
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

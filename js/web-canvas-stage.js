@@ -81,7 +81,7 @@ function look() {
   };
 }
 
-const stats = { active: false, paints: 0, drawMs: 0, pictures: 0, gaps: [], work: [], parts: { code: [], layout: [], paint: [] }, slow: [], scrolling: false, plain: 0, reads: [], long: [],
+const stats = { active: false, paints: 0, partPaints: 0, drawMs: 0, pictures: 0, gaps: [], work: [], parts: { code: [], layout: [], paint: [] }, slow: [], scrolling: false, plain: 0, reads: [], long: [],
   tone: { reads: 0, results: 0, skipped: 0, waited: 0, issueMs: [], postMs: [], fetchMs: [], lagMs: [], lagFrames: [] } };
 // Running counts for the stutter log (report().slow): what happened between one frame and the next.
 const count = { paints: 0, drawMs: 0, header: 0, copies: 0, reads: 0, readMs: 0, hits: 0, hitMs: 0, loads: 0, tones: 0, toneMs: 0 };
@@ -278,6 +278,9 @@ function mountHeaderGlass(host, source) {
 // How tall the canvas is and when it moves on, in windows: room behind (where the page came from) and ahead of the
 // window, and how little may be left ahead. A wheel turned fast goes about 60px a frame.
 const REACH = 1.5, BEHIND = 0.35, NEAR = 0.62, HOLD = 200;
+// Drawn beside the window when something in the list changed, in windows: ahead (more than the page goes on one stretch) and
+// behind; the whole canvas SETTLE ms after the last such drawing.
+const AHEAD = 0.45, BACK = 0.1, SETTLE = 400;
 // At most this many pixels (a 4K window twice over); at least half a window of room.
 const PIXELS = 24e6;
 
@@ -295,7 +298,7 @@ const yOf = Object.getOwnPropertyDescriptor(window, 'scrollY');
 const pageY = () => yOf.get.call(window);
 const fresh = () => { if (stage) stage.fit(); };
 // After an instant move the list is where the page is at once (code right after reads its boxes).
-const after = () => { if (stage) stage.follow(); };
+const after = () => { if (stage) { stage.follow(); window.FrommLongLists?.jumped(); } };
 let moving = false;
 function followMoves() {
   if (moving) return;
@@ -321,7 +324,7 @@ function followMoves() {
       s.fit();
       const out = into.apply(this, args);
       s.carry();
-      s.follow();
+      after();
       return out;
     };
   }
@@ -547,9 +550,11 @@ function activate() {
   place.setAttribute('aria-hidden', 'true');
   const ctx = canvas.getContext('2d');
   // The stretch of the page the canvas lies on: from `base`, `span` tall; `origin`: the page place its top is
-  // measured from; `end`: how far it may reach (the page's end); `painted`: the base its picture was drawn for.
+  // measured from; `end`: how far it may reach (the page's end); `painted`: the base its picture was drawn for; `fresh`: the part of
+  // it drawn last, where that was not all of it (from, to: CSS pixels from its top).
   const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: -1e9, paintedAt: -1e9, expect: 0, observers: [],
-    base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, empty: true, y: 0, down: true, pin: false };
+    base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, empty: true, y: 0, down: true, pin: false,
+    fresh: null, rest: false };
   const root = document.documentElement;
   // Keeps the window on the canvas: moves it to the next stretch when little is left the way the page goes. The canvas
   // and what it shows move together, so the rows stay where they are on the page.
@@ -658,6 +663,9 @@ function activate() {
   const boxes = new ResizeObserver(refit);
   for (const el of [tl, inner, header, main, document.body]) boxes.observe(el);
   addEventListener('resize', refit);
+  // The last drawing was of a part and the window has left that: what comes into view may have changed since (a row's text is laid
+  // out, a photo came up). Drawn at once.
+  const outside = () => !!s.fresh && (s.y - s.base < s.fresh[0] - 1 || Math.min(s.y - s.base + innerHeight, s.span) > s.fresh[1] + 1);
   // Before every other scroll listener (the capture phase): they read the rows' boxes against scrollY, and with the
   // list a step behind the page's own reading anchor (web-view-state.js) would scroll the same distance once more.
   const onScroll = (e) => {
@@ -665,6 +673,7 @@ function activate() {
     follow();
     // The canvas is not redrawn for a scroll: the header's glass takes the part of it that is under it now.
     s.card?.redraw();
+    if (outside()) canvas.requestPaint?.();
     s.scrolledAt = performance.now(); frames();
   };
   addEventListener('scroll', onScroll, { passive: true, capture: true });
@@ -759,20 +768,40 @@ function activate() {
   const hold = (now) => {
     if (s.pin || s.empty || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD) return false;
     for (const v of videos) if (!v.paused) return false;
-    if (shifted()) return false;
+    if (outside() || shifted()) return false;
     if (!held) held = setTimeout(() => { held = 0; canvas.requestPaint?.(); }, Math.max(0, s.paintedAt + HOLD - now));
     return true;
   };
-  s.observers.push(() => clearTimeout(held));
+  // The rest of a picture drawn in part, once the page rests.
+  let resting = 0;
+  const rest = () => { if (performance.now() - s.scrolledAt < SETTLE) resting = setTimeout(rest, HOLD); else { s.rest = true; canvas.requestPaint?.(); } };
+  s.observers.push(() => { clearTimeout(held); clearTimeout(resting); });
   canvas.onpaint = () => {
     const t0 = performance.now();
     if (hold(t0)) return;
     s.paintedAt = t0;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // A change on the same stretch (cards selected, text marked, a photo that came up): only the part in the window and a little
+    // around it. The rest is out of sight, and drawing two and a half windows held up the frame each time (user report 2026-12-26:
+    // a drag over the list down the page stuttered; such a page moves with its own frames, so it stands still for each long one).
+    // The rest follows once nothing changes and nothing moves, or with the next stretch.
+    const top = canvas.getBoundingClientRect().top, k = canvas.height / (s.span || 1);
+    const part = !s.pin && !s.empty && s.painted === s.base && !s.rest;
+    const from = part ? clamp(Math.floor((-top - innerHeight * (s.down ? BACK : AHEAD)) * k), 0, canvas.height) : 0;
+    const to = part ? clamp(Math.ceil((innerHeight * (1 + (s.down ? AHEAD : BACK)) - top) * k), from, canvas.height) : canvas.height;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, from, canvas.width, to - from); ctx.clip();
+    ctx.clearRect(0, from, canvas.width, to - from);
     ctx.drawElementImage(scroller, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    clearTimeout(resting);
+    s.rest = false;
+    s.fresh = part && (from > 0 || to < canvas.height) ? [from / k, to / k] : null;
+    if (s.fresh) { stats.partPaints++; resting = setTimeout(rest, SETTLE); }
     s.painted = s.base; s.empty = false; canvas.pictureOff = 0;
-    const top = canvas.getBoundingClientRect().top;
-    drawnRows = s.pin ? [] : inView(top, top + s.span).map(([row, y]) => [row, y - top]);
+    // (Rows outside the part drawn keep the place they have in the picture.)
+    const rows = new Map(s.fresh ? drawnRows : []);
+    if (!s.pin) for (const [row, y] of inView(top + from / k, top + to / k)) rows.set(row, y - top);
+    drawnRows = [...rows];
     const ms = performance.now() - t0;
     stats.paints++; stats.drawMs += ms; count.paints++; count.drawMs += ms;
     s.card?.redraw();
@@ -842,7 +871,7 @@ window.FrommCanvasStage = {
     const g = stats.gaps, r = stats.reads, t = stats.tone;
     return {
       supported, active: !!stage, tab: typeof state === 'undefined' ? '' : state.filter, plainPictures: stats.plain,
-      paints: stats.paints, drawMsAvg: stats.paints ? +(stats.drawMs / stats.paints).toFixed(2) : 0,
+      paints: stats.paints, partPaints: stats.partPaints, drawMsAvg: stats.paints ? +(stats.drawMs / stats.paints).toFixed(2) : 0,
       headerPictures: stats.pictures, headerPictureMsAvg: stats.pictures ? +((stats.pictureMs || 0) / stats.pictures).toFixed(2) : 0,
       frames: g.length, frameP50: pct(g, 0.5), frameP95: pct(g, 0.95), frameMax: pct(g, 1), over20ms: g.filter((x) => x > 20).length, over50ms: g.filter((x) => x > 50).length,
       drawingP50: pct(stats.work, 0.5), drawingP95: pct(stats.work, 0.95),
@@ -859,6 +888,6 @@ window.FrommCanvasStage = {
       toneLagMsP50: pct(t.lagMs, 0.5), toneLagMsP95: pct(t.lagMs, 0.95), toneLagFramesP50: pct(t.lagFrames, 0.5), toneLagFramesMax: pct(t.lagFrames, 1),
     };
   },
-  reset() { stats.paints = stats.drawMs = stats.pictures = stats.pictureMs = 0; stats.gaps.length = 0; stats.work.length = 0; for (const k in stats.parts) stats.parts[k].length = 0; stats.slow.length = 0; stats.reads.length = 0; stats.long.length = 0;
+  reset() { stats.paints = stats.partPaints = stats.drawMs = stats.pictures = stats.pictureMs = 0; stats.gaps.length = 0; stats.work.length = 0; for (const k in stats.parts) stats.parts[k].length = 0; stats.slow.length = 0; stats.reads.length = 0; stats.long.length = 0;
     const t = stats.tone; t.reads = t.results = t.skipped = t.waited = 0; for (const k of ['issueMs', 'postMs', 'fetchMs', 'lagMs', 'lagFrames']) t[k].length = 0; },
 };

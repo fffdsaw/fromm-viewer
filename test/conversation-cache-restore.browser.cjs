@@ -78,6 +78,8 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
    selectRoom(state.rooms.length-1,button,{restoreHistoryPosition:true});
   });
   await page.waitForFunction(()=>state.room?.hostChatRoomId==='dual-cache-host'&&state.chatHistoryComplete,null,{timeout:3000});
+  // The room counts as complete from memory; what the disk has against it is known a moment later.
+  await page.waitForFunction(()=>document.querySelector('#conversationStatus')?.textContent.includes('메시지 내용 충돌 1건'),null,{timeout:3000}).catch(()=>{});
   const dualDebug=await page.evaluate(()=>({count:state.messages.length,complete:state.chatHistoryComplete,notice:document.querySelector('#conversationStatus')?.textContent,cache:state.chatCache.get(`${currentAccountScope()}::dual-cache-host`)?.length,roomCache:state.roomCache.get(`${currentAccountScope()}::dual-cache-host`)?.messages?.length}));
   assert.ok(dualDebug.count>=24);assert.ok(dualDebug.notice.includes('메시지 내용 충돌 1건'));
   await page.waitForFunction(()=>FrommConversation.status.phase==='connected'&&document.querySelector('[data-message-id="dual-23"]'),null,{timeout:3000});

@@ -6,7 +6,14 @@
  if('scrollRestoration' in history)history.scrollRestoration='manual';
  const key=(filter=state.filter)=>[state.room?.hostChatRoomId||state.room?.id||'',filter].join(':');
  const chatWaiting=()=>state.filter==='all'&&(((state.chatHistoryLoading||!state.chatHistoryComplete)&&!state.chatMessages.length&&!window.FrommConversation?.canShowCached())||state.chatAutoTopPending);
- const row=()=>[...document.querySelectorAll('#timeline [data-message-id],#timeline [data-vote-id]')].find(el=>el.getBoundingClientRect().bottom>(state.filter==='all'?chatHeaderInset()+8:8));
+ // The conversation's rows lie one under another: halved until found. It is asked for at every step of a scroll, and reading the
+ // box of each row above (and the header's style with it) took longer the further down one read (user report 2026-12-26).
+ const row=()=>{
+  if(state.filter!=='all')return [...document.querySelectorAll('#timeline [data-message-id],#timeline [data-vote-id]')].find(el=>el.getBoundingClientRect().bottom>8);
+  const rows=document.querySelectorAll('#timeline>[data-message-id]:not(.arriving)'),from=chatHeaderInset()+8;
+  let low=0,high=rows.length;while(low<high){const middle=low+high>>1;if(rows[middle].getBoundingClientRect().bottom>from)high=middle;else low=middle+1;}
+  return rows[low];
+ };
  function capture(){
   if(state.filter==='live'||pending||restoring||chatWaiting())return false;
   const el=row();
@@ -357,6 +364,18 @@
    rebaseMediaAnchor();
   }finally{mediaAligning=false;}
  }
+ // Rows out of the window change their height in `change`: the page follows in the same step, and what is in view stays where it is.
+ // (Followed only with the frame's layout, code running in between took the place 149px off for the one to keep.)
+ function steady(change){
+  alignMediaLayout(); // what moved before this
+  const el=mediaReady()&&!motionCleanup?row():null,top=el?.getBoundingClientRect().top,y=scrollY;
+  change();
+  if(!el)return 0;
+  const now=el.getBoundingClientRect().top,moved=now+scrollY-top-y;
+  if(Math.abs(now-top)>.5)scrollBy({top:now-top,behavior:'instant'});
+  rebaseMediaAnchor();
+  return moved; // how far down the page `change` put it
+ }
  new ResizeObserver(alignMediaLayout).observe(timeline);
  new MutationObserver(rebaseMediaAnchor).observe(timeline,{childList:true});
  window.addEventListener('scroll',alignMediaLayout,{passive:true});
@@ -389,7 +408,7 @@
    if(kept?.away&&kept.key===key()&&kept.scan===state.scanGeneration)resume(kept.position);
   }
  });
- window.FrommViewState=Object.freeze({search,capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,openAt,reopen,get opening(){return!!(opening&&(anchorCleanup||motionCleanup));},tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding&&latestFollowing;}});
+ window.FrommViewState=Object.freeze({search,steady,capture,enter,navigate,beforeRender,cancel,resume,restore,settleAnchor,settleLatest,arrive,openAt,reopen,get opening(){return!!(opening&&(anchorCleanup||motionCleanup));},tall,beforePrepend,rebaseMediaAnchor,resetMediaAnchor(){mediaAnchor=null;},toStart,toLatest,clear(){cancel();positions.clear();active='';window.FrommChatLayout?.clear();},get position(){return pending?.key===key()?pending.position:null;},get pending(){return !!pending;},get followingLatest(){return latestFollowing;},get returning(){return !!motionCleanup;},get gliding(){return gliding&&latestFollowing;}});
 })();
 
 /* PC chat media: reuse overlapping rows within one synchronous render and

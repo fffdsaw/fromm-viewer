@@ -230,6 +230,9 @@ body.conversation-open #timeline .msg.me,body.conversation-open .conversation-pe
    a photo, sticker, video or audio card is outside the viewport. */
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  #timeline.timeline>.chat-rich-message{content-visibility:visible;contain-intrinsic-size:none}
+ /* js/web-long-lists.js: rows of words near the window are laid out, and one that has been keeps its height. */
+ #timeline.timeline>.msg:not(.chat-rich-message){contain-intrinsic-size:auto 80px}
+ #timeline.timeline>.msg.list-near:not(.chat-rich-message){content-visibility:visible}
  /* js/web-long-lists.js: a row far from the window keeps the height it had, and the browser skips what is in it. */
  #timeline>.list-far.list-far{content-visibility:auto;box-sizing:border-box;height:var(--list-far-h)}
  /* A card: its photo (1.45:1, index.html .media-card .thumb) and what is under it, at any width. The room is given back by the
@@ -238,6 +241,10 @@ body.conversation-open #timeline .msg.me,body.conversation-open .conversation-pe
  #timeline>.media-card.list-far>.thumb{margin-top:calc(-1*(100%/1.45 + var(--list-far-h)))}
  /* Drawn by a canvas (js/web-canvas-stage.js), a photo arriving under its placeholder would redraw the whole list for nothing. */
  .canvas-stage #timeline .thumb:not(.media-ready)>.gallery-image{visibility:hidden}
+ /* The browser left out the photo of every card not in the window (index.html .media-card .thumb), so the canvas, drawn up to 1.5
+    windows ahead, had cards without one: they came into view empty and got it at the next drawing (user report 2026-12-27: photos
+    come up late on the way back up). Near the window they are always there; a .list-far card is still skipped as a whole. */
+ .canvas-stage #timeline>.media-card:not(.list-far)>.thumb{content-visibility:visible;contain:layout style paint}
  /* A new message waiting for its picture (js/web-view-state.js arrive): laid out, so that the picture is loaded, but out of sight. */
  #timeline>.msg.arriving{position:fixed;top:0;left:0;width:var(--conversation-column-width,100%);visibility:hidden;pointer-events:none}
  /* Above the first new message of a room (js/web-conversation.js unreadLine). */

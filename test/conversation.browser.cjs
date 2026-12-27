@@ -87,7 +87,9 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
    assert.equal(await page.locator('#conversationInput').inputValue(),'실패 후 유지할 글');
    // A reader away from the newest message gets a badge instead of a jump.
    await page.evaluate(()=>{FrommViewState.cancel();const list=filteredMessages();renderChatWindow(list,500);scrollTo(0,600);});
-   await page.waitForTimeout(200);const anchor=page.locator('#timeline .msg').nth(3);const anchorId=await anchor.getAttribute('data-message-id'),beforeTop=await anchor.evaluate(el=>el.getBoundingClientRect().top);
+   await page.waitForTimeout(200);
+   // The row being read: the first one under the top bar. (Rows far above it may still take their own height, and the page moves with them.)
+   const {anchorId,beforeTop}=await page.evaluate(()=>{const el=[...document.querySelectorAll('#timeline .msg')].find(el=>el.getBoundingClientRect().bottom>chatHeaderInset()+8);return{anchorId:el.dataset.messageId,beforeTop:el.getBoundingClientRect().top};});
    rows.push({messageId:'reader-new',userType:'star',type:'text',content:'읽던 자리 유지',createdAt:Date.now()-10});
    await page.evaluate(()=>fakePush({metadata:{fromCache:false},docChanges:()=>[{type:'added'}]}));await page.waitForFunction(()=>state.messages.some(m=>m.messageId==='reader-new'));
    const afterTop=await page.locator(`[data-message-id="${anchorId}"]`).evaluate(el=>el.getBoundingClientRect().top);assert.ok(Math.abs(afterTop-beforeTop)<3,JSON.stringify({beforeTop,afterTop,anchorId,view:await page.evaluate(()=>({y:scrollY,start:state.chatWindowStart,end:state.infiniteRendered,count:state.infiniteList.length,gap:document.documentElement.scrollHeight-innerHeight-scrollY}))}));assert.equal(await page.locator('#conversationNew').isVisible(),true);

@@ -6884,6 +6884,7 @@ async function fetchLiveEntrances(){
 }
 
 function renderLiveEntrances(){
+  syncHeaderLiveIndicator();
   const el=$("#liveEntrances");
   if(!el) return;
   const live=state.live;
@@ -6980,7 +6981,6 @@ async function refreshLiveStatus({force=false,autoplay=true,silent=false}={}){
   state.live.entrances=rooms;
   state.live.discoveryLoaded=true;
   state.live.discoveryError="";
-  syncHeaderLiveIndicator();
   try{
     const previous=state.live.entry;
     // Keep the exact previously chosen broadcast. If there is only one current

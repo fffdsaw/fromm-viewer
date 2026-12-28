@@ -84,7 +84,8 @@ const cases={
  // User request 2026-12-28: it opens as the Channel menu does, out of its button, and goes back into it.
  async 'it grows out of the button'(){
   const {page,button,pop,closed,done}=await visit();
-  // The one that moves the window itself, held where it is.
+  // The one that moves the window itself, held where it is from its start (a busy computer would miss it).
+  await page.evaluate(()=>{const run=Element.prototype.animate;window.hold=true;Element.prototype.animate=function(...how){const a=run.apply(this,how);if(window.hold&&this.id==='photoDatePop')a.pause();return a;};});
   const move=at=>page.evaluate(at=>{const p=document.querySelector('#photoDatePop'),b=document.querySelector('#photoDateBtn').getBoundingClientRect(),box=p.getBoundingClientRect(),a=p.getAnimations()[0];if(!a)return null;a.pause();a.currentTime=at;
    const frames=a.effect.getKeyframes().map(f=>f.clipPath.match(/[\d.]+/g).map(Number)),now=getComputedStyle(p);
    return {time:a.effect.getTiming().duration,radius:frames.map(f=>f[0]),from:Math.abs(box.left+frames[0][1]-b.left-b.width/2)<2&&frames[0][2]===0,size:[box.width,box.height],opacity:Number(now.opacity),reach:Number(now.clipPath.match(/[\d.]+/)[0]),inert:p.inert};},at);
@@ -97,7 +98,7 @@ const cases={
   // Closing: not to be pressed any more, and smaller.
   await page.keyboard.press('Escape');const back=await move(180);assert.equal(back.time,240);assert.equal(back.radius[1],0);assert.equal(back.inert,true);assert.ok(back.opacity<1&&back.reach<back.radius[0]);
   // Pressed again half-way: it opens and stays.
-  await button.click();await page.waitForTimeout(700);assert.equal(await pop.isVisible(),true);assert.equal(await pop.evaluate(p=>p.inert),false);assert.equal(await button.getAttribute('aria-expanded'),'true');
+  await page.evaluate(()=>{window.hold=false;});await button.click();await page.waitForTimeout(700);assert.equal(await pop.isVisible(),true);assert.equal(await pop.evaluate(p=>p.inert),false);assert.equal(await button.getAttribute('aria-expanded'),'true');
   await pop.locator('[data-go="2026-11"]').click();assert.equal(await pop.getAttribute('data-mode'),'day');
   await button.click();await closed();await done();
   // Less motion wanted: there and gone at once.
@@ -140,6 +141,8 @@ const cases={
   assert.ok(boxes[0][1]<=boxes[1][0]&&boxes[1][1]<=boxes[2][0]+1,'the save tools do not cover it: '+JSON.stringify(boxes));
   if(out)await page.screenshot({path:out+'/photo-narrow.png'});
   await button.focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>document.activeElement.dataset.go),'2026-12');
+  // The colors are measured on the open window, not on one that is still coming up.
+  await page.waitForFunction(()=>!document.querySelector('#photoDatePop').getAnimations({subtree:true}).length);
   for(const theme of ['glow','classic'])for(const mode of ['month','day','year']){
    await page.evaluate(([theme,mode])=>{FrommThemes.set(theme);const now=document.querySelector('#photoDatePop').dataset.mode;if(now!==mode)document.querySelector(mode==='day'?`#photoDatePop [data-mode="${now}"]`:`#photoDatePop [data-mode="${mode}"]`).click();},[theme,mode]);
    assert.equal(await pop.getAttribute('data-mode'),mode);

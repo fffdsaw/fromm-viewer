@@ -16,10 +16,10 @@
  * CSS body was tried in PR #211 and taken back: its white tint hazed the glass over dark media.)
  * Play/download buttons on cards keep their fixed glass: there can be dozens of them.
  * The settings sliders tune all of it (see `look`); 색수차 only where a fringe is drawn. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl10-20261224';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl10-20261224';
-import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl10-20261224';
-import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl10-20261224';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl11-20261228';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl11-20261228';
+import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl11-20261228';
+import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl11-20261228';
 
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const DROP='#scrollTopBtn,#conversationNew,.glass-preview-lens';
@@ -65,7 +65,8 @@ function look(kind){
 
 function kindOf(el){
  if(el.classList.contains('rail-lens-surface'))return 'rail';
- if(el.matches(MENU))return 'menu';
+ // Over the PC album (a dialog) this glass would show the bright page under the album's dark veil: the CSS glass there.
+ if(el.matches(MENU))return el.closest('.channel-photo-dialog')?null:'menu';
  if(el.matches(PANEL))return 'panel';
  const host=el.parentElement;
  if(!host||!el.matches('.control-glass-surface,.fixed-glass-surface')||host.matches(CARD_BUTTONS))return null;

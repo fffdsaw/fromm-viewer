@@ -78,6 +78,25 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
 
 (async()=>{const server=await serve(),browser=await chromium.launch({headless:true,...launchChannel});try{
  {
+  // A click that clears the save result does only that: the enlarged photo, voice or video stays, and the next click
+  // beside it closes as before (user report 2026-12-28). The view's buttons still work with that same click.
+  const {page,context,errors}=await setup(browser,server.url);
+  const shown=()=>page.evaluate(()=>[document.querySelector('#imageLightbox').classList.contains('open'),document.querySelector('#saveResultModal').classList.contains('open')]);
+  for(const [id,x,y] of [['p0',120,300],['p0',720,430],['s1',120,300],['v1',720,430]]){
+   await page.evaluate(id=>{FrommLightboxBrowse.open(state.messages.find(m=>m.messageId===id));},id);
+   await page.locator('#imageLightbox.lightbox-browse.open').waitFor();await page.evaluate(()=>showSaveNotice('저장 완료 · 1개'));
+   await page.locator('#saveResultModal.open').waitFor();
+   await page.mouse.click(x,y);assert.deepEqual(await shown(),[true,false],`${id} at ${x},${y}: only the save result goes`);
+   if(id!=='v1'){await page.mouse.click(120,300);assert.deepEqual(await shown(),[false,false],`${id}: the next click closes`);}
+   else await closeLightbox(page);
+  }
+  await openPhoto(page,'p0');await page.evaluate(()=>showSaveNotice('저장 완료 · 1개'));await page.locator('#saveResultModal.open').waitFor();
+  await page.locator('[data-lbx="next"]').click();await settle(page);
+  assert.equal((await debug(page)).index,1);assert.deepEqual(await shown(),[true,false]);
+  assert.deepEqual(errors,[]);await context.close();
+  console.log('1440: a click that clears the save result keeps the enlarged view PASS');
+ }
+ {
   const {page,context,errors}=await setup(browser,server.url);
   const scope=await page.evaluate(()=>'fromm.lightboxKinds.v1:'+currentAccountScope());
   await page.evaluate(()=>{state.selected=new Set(['synthetic-selected']);});

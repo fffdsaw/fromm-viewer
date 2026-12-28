@@ -12,15 +12,15 @@
      so without these hints each file below waits for the previous one (slow right after
      a deploy, when no file is cached). Each href must equal its tag or import below:
      test/startup-preload.test.cjs checks this. -->
-<link rel="preload" as="script" href="js/web-canvas-observe.js?v=webgl10-20261224">
+<link rel="preload" as="script" href="js/web-canvas-observe.js?v=webgl11-20261228">
 <link rel="preload" as="script" href="js/web-startup.js?v=startup-20261203">
 <link rel="preload" as="style" href="css/glowme.css?v=vote-photo-20261223">
 <link rel="preload" as="style" href="css/conversation.css?v=drag-20261226">
 <link rel="preload" as="style" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="preload" as="style" href="css/themes.css?v=vote-scrollbar-20261222">
-<link rel="preload" as="style" href="css/settings-panel.css?v=webgl10-20261224">
+<link rel="preload" as="style" href="css/settings-panel.css?v=webgl11-20261228">
 <link rel="preload" as="style" href="css/folder-open.css?v=folder-open-20261210">
-<link rel="preload" as="style" href="css/channel-photos.css?v=text-post-20261220">
+<link rel="preload" as="style" href="css/channel-photos.css?v=album-save-20261228">
 <link rel="preload" as="style" href="css/glowme-controls.css?v=rail-lens-20261210">
 <link rel="preload" as="style" href="css/card-preview.css?v=time-left-20261207">
 <link rel="preload" as="style" href="css/lightbox-browse.css?v=lightbox-filter-20261209">
@@ -47,24 +47,24 @@
 <link rel="preload" as="script" href="js/web-video-playlist.js?v=replay-back-20261207">
 <link rel="preload" as="script" href="js/web-compact-player.js?v=card-preview-20261207">
 <link rel="preload" as="script" href="js/web-card-preview.js?v=text-post-20261220">
-<link rel="preload" as="script" href="js/web-channel-photos.js?v=text-post-20261220">
+<link rel="preload" as="script" href="js/web-channel-photos.js?v=album-save-20261228">
 <link rel="preload" as="script" href="js/web-lightbox-browse.js?v=lightbox-warm-20261210">
 <link rel="preload" as="script" href="js/web-pwa.js">
-<link rel="modulepreload" href="js/web-glass.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-morph-menu.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-settings.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-artist-folder-switch.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-material.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-rail-lens.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-clear-controls.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-controls.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-light.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-card-glass.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-webgl-glass-gate.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-webgl-glass.js?v=webgl10-20261224" fetchpriority="low">
-<link rel="modulepreload" href="js/web-canvas-stage.js?v=drag-20261226" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-morph-menu.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-settings.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-artist-folder-switch.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-material.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-rail-lens.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-clear-controls.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-controls.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-light.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-card-glass.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-webgl-glass-gate.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-webgl-glass.js?v=webgl11-20261228" fetchpriority="low">
+<link rel="modulepreload" href="js/web-canvas-stage.js?v=webgl11-20261228" fetchpriority="low">
 <link rel="modulepreload" href="js/web-long-lists.js?v=drag-20261226" fetchpriority="low">
-<script src="js/web-canvas-observe.js?v=webgl10-20261224"></script>
+<script src="js/web-canvas-observe.js?v=webgl11-20261228"></script>
 <script src="js/web-startup.js?v=startup-20261203"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d5f5f0">
@@ -1327,9 +1327,9 @@ body.download-marquee-active{user-select:none;cursor:default}
 <link rel="stylesheet" href="css/conversation.css?v=drag-20261226">
 <link rel="stylesheet" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="stylesheet" href="css/themes.css?v=vote-scrollbar-20261222">
-<link rel="stylesheet" href="css/settings-panel.css?v=webgl10-20261224">
+<link rel="stylesheet" href="css/settings-panel.css?v=webgl11-20261228">
 <link rel="stylesheet" href="css/folder-open.css?v=folder-open-20261210">
-<link rel="stylesheet" href="css/channel-photos.css?v=text-post-20261220">
+<link rel="stylesheet" href="css/channel-photos.css?v=album-save-20261228">
 <link rel="stylesheet" href="css/glowme-controls.css?v=rail-lens-20261210">
 <link rel="stylesheet" href="css/card-preview.css?v=time-left-20261207">
 <link rel="stylesheet" href="css/lightbox-browse.css?v=lightbox-filter-20261209">
@@ -7650,7 +7650,7 @@ function preloadViewerGlass(){
   const engine=document.createElement("link");
   engine.id="viewerGlassPreload";
   engine.rel="modulepreload";
-  engine.href="vendor/meapri/liquid-glass.js?v=webgl10-20261224";
+  engine.href="vendor/meapri/liquid-glass.js?v=webgl11-20261228";
   engine.fetchPriority="low";
   document.head.append(engine);
 }
@@ -11631,12 +11631,12 @@ function mediaCardForMessage(m){
 function playerBackIcon(){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
 }
-function downloadFeedbackIcon(){
+function downloadFeedbackIcon(arrow="M18 10v15m-5-5 5 5 5-5"){
   return `<svg class="download-feedback-icon" viewBox="0 0 36 36" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle
     class="download-feedback-track" cx="18" cy="18" r="16"/><circle
     class="download-feedback-ring" cx="18" cy="18" r="16" pathLength="100"/><path
-    class="download-feedback-arrow" d="M18 10v15m-5-5 5 5 5-5"/><path
+    class="download-feedback-arrow" d="${arrow}"/><path
     class="download-feedback-check" d="m11 18 5 5 9-10"/><path
     class="download-feedback-error" d="M18 10v10m0 5v.1"/></svg>`;
 }
@@ -12726,6 +12726,8 @@ if(lightboxCloseBtn){
 }
 if(imageLightboxEl){
   imageLightboxEl.onclick=(e)=>{
+    // A click that clears the save result does only that (user report 2026-12-28).
+    if(saveNoticePress && e.detail) return;
     if(e.target === imageLightboxEl || e.target === $("#lightboxImage")){
       closeImageLightbox();
     }
@@ -13041,7 +13043,7 @@ autoConnectSaved();
 <script src="js/web-video-playlist.js?v=replay-back-20261207"></script>
 <script src="js/web-compact-player.js?v=card-preview-20261207"></script>
 <script src="js/web-card-preview.js?v=text-post-20261220"></script>
-<script src="js/web-channel-photos.js?v=text-post-20261220"></script>
+<script src="js/web-channel-photos.js?v=album-save-20261228"></script>
 <script src="js/web-lightbox-browse.js?v=lightbox-warm-20261210"></script>
 <script>
 (function () {
@@ -13055,8 +13057,8 @@ autoConnectSaved();
 })();
 </script>
 <script src="js/web-pwa.js"></script>
-<script type="module" src="js/web-glass.js?v=webgl10-20261224"></script>
-<script type="module" src="js/web-canvas-stage.js?v=drag-20261226"></script>
+<script type="module" src="js/web-glass.js?v=webgl11-20261228"></script>
+<script type="module" src="js/web-canvas-stage.js?v=webgl11-20261228"></script>
 <script type="module" src="js/web-long-lists.js?v=drag-20261226"></script>
 </body>
 </html>

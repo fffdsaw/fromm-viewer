@@ -501,7 +501,7 @@
   // that moment took it for a reader who had gone up, and the page stayed there (on coming to a room, 2026-12-24).
   return !readingSelection&&state.infiniteRendered>=state.infiniteList.length&&(!!window.FrommViewState?.gliding||viewerDesktop.matches&&!!window.FrommViewState?.followingLatest||document.documentElement.scrollHeight-(scrollY+innerHeight)<Math.max(80,(dock?.offsetHeight||0)+16));
  }
- function updateView(oldList,changes,follow){
+ function updateView(oldList,changes,follow,sent=new Set()){
   if(state.filter!=='all'||!context)return;
   // First, because the end of a trip to the first or the newest message puts the rows in order that are looked at below.
   window.FrommViewState?.cancel();
@@ -515,7 +515,7 @@
   const end=last?next.findIndex(m=>messageStableKey(m)===last.dataset.messageId):-1;
   if(first&&last&&start>=0&&end>=start){
    state.infiniteList=next;state.chatWindowStart=start;state.infiniteRendered=end+1;
-   const pc=viewerDesktop.matches&&!!window.FrommViewState?.arrive,fresh=[],entered=pc&&!!c.entry&&unreadLine(next)>=0;
+   const pc=viewerDesktop.matches&&!!window.FrommViewState?.arrive,fresh=[],placed=new Set(),entered=pc&&!!c.entry&&unreadLine(next)>=0;
    const fill=(begin,stop)=>{
     const dates=new Map([...timeline.querySelectorAll('.date-sep')].map(el=>[el.dataset.date,el]));
     const wanted=new Set();let position=timeline.firstChild;
@@ -528,7 +528,7 @@
      }
      const line=lineBefore(message);if(line)place(line);
      let node=nodes.get(messageStableKey(message));
-     if(!node){node=renderMessage(message);if(i>end)fresh.push(node);}
+     if(!node){node=renderMessage(message);if(i>end)fresh.push(node);if(sent.has(message))placed.add(node);}
      place(node);
     }
     for(const node of [...timeline.childNodes])if(!wanted.has(node))node.remove();
@@ -541,8 +541,8 @@
     fill(begin,next.length);
     // A new row can change height after its first content-visibility paint.
     // Reuse the bounded, user-cancellable latest alignment instead of one scroll.
-    if(entered&&c.line.node.isConnected){c.entry.opened=true;c.quiet=performance.now()+700;FrommViewState.arrive(fresh,()=>viewing(c),c.line.node);}
-    else if(pc)FrommViewState.arrive(fresh,()=>viewing(c));
+    if(entered&&c.line.node.isConnected){c.entry.opened=true;c.quiet=performance.now()+700;FrommViewState.arrive(fresh,()=>viewing(c),c.line.node,placed);}
+    else if(pc)FrommViewState.arrive(fresh,()=>viewing(c),null,placed);
     else if(window.FrommViewState?.settleLatest)FrommViewState.settleLatest(()=>viewing(c));
     else requestAnimationFrame(()=>{if(viewing(c))window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});});
    }else{
@@ -564,13 +564,14 @@
  }
  async function merge(c,rows,{source='unverified'}={}){
   if(!roomCurrent(c))return;
-  const oldList=state.infiniteList,follow=atLatest(),byId=new Map(state.messages.map(m=>[core.messageKey(m),m])),changes=[];let reconciled=false,conflicted=false,updated=false;
+  const oldList=state.infiniteList,follow=atLatest(),byId=new Map(state.messages.map(m=>[core.messageKey(m),m])),changes=[],sent=new Set();let reconciled=false,conflicted=false,updated=false;
   for(let row of rows){
    const key=core.messageKey(row);if(!key||!core.messageTime(row)||(row.hostChatRoomId&&String(row.hostChatRoomId)!==c.host))continue;
    const previous=byId.get(key),emoticonId=String(row.emoticonItemId??'');
    const known=c.emoteItems.get(emoticonId)||[c.outbox,...c.accepted].map(value=>value?.emoticon).find(item=>item?.id===emoticonId);
    const image=known?.imageUrl||(String(previous?.emoticonItemId||'')===emoticonId?previous?.emoticonItem?.imageUrl:'');
    if(emoticonId&&image&&!resolveEmoticonUrl(row))row={...row,emoticonItem:{imageUrl:image}};
+   if([c.outbox,...c.accepted].some(message=>message&&message.code===row.code))sent.add(row);
    if(c.outbox&&row.code===c.outbox.code){clearSentEmoticon(c,c.outbox.emoticon);if(input.value.trim()===c.outbox.content){input.value='';c.draft='';}c.outbox=null;reconciled=true;}
    const accepted=c.accepted.filter(message=>message.code!==row.code);if(accepted.length!==c.accepted.length){c.accepted=accepted;reconciled=true;}
    const relation=previous?core.relateMessages(previous,row):'';
@@ -608,7 +609,7 @@
   // Opened at the line, and it belongs further up now; or so many are new that updateView would not draw it: opened there.
   const place=c.entry?.opened&&c.line?.key,list=c.entry&&viewing(c)?filteredMessages():null,at=list?unreadLine(list):-1;
   if(at>=0&&(place?c.line.key!==place:follow&&list.length-at>600)&&openUnread(list))paint();
-  else if(viewing(c)){updateView(oldList,changes,follow||reconciled);if(place&&c.entry&&c.line?.node.isConnected&&!follow&&!reconciled)FrommViewState.openAt(c.line.node,()=>viewing(c));}
+  else if(viewing(c)){updateView(oldList,changes,follow||reconciled,sent);if(place&&c.entry&&c.line?.node.isConnected&&!follow&&!reconciled)FrommViewState.openAt(c.line.node,()=>viewing(c));}
   else if(gallery()&&receiving(c)&&typeof refreshInfiniteListAfterFetch==='function')await refreshInfiniteListAfterFetch(state.infiniteVersion,{live:true});
   // A pending sticker and its composer preview can change height before the
   // first follow frame. A confirmed own send must still enter the latest window.

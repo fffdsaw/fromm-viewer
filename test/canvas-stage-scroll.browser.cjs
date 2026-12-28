@@ -65,8 +65,10 @@ try{
  assert.ok(draws.length>=2&&draws.some(d=>d.scrolling)&&draws.every(d=>d.gap===null||!d.scrolling||d.moved||d.gap>=198),'small changes wait for each other while the page scrolls: '+JSON.stringify(draws.map(d=>[d.gap,d.moved,d.scrolling])));
  await rested(page);
  const held=await page.evaluate(async()=>{const c=document.querySelector('.canvas-stage-view'),paints=()=>FrommCanvasStage.report().paints,burst=()=>{const n=paints();for(let i=0;i<5;i++)c.onpaint();return paints()-n;};
-  const scroll=()=>new Promise(r=>{document.addEventListener('scroll',r,{once:true});scrollBy(0,2);}),wait=ms=>new Promise(r=>setTimeout(r,ms)),out={rest:burst()};
-  await wait(700);await scroll();out.scrolling=burst();const n=paints();await wait(900);out.after=paints()-n;
+  const scroll=()=>new Promise(r=>{document.addEventListener('scroll',r,{once:true});scrollBy(0,2);}),wait=ms=>new Promise(r=>setTimeout(r,ms)),drawn=async n=>{for(let i=0;i<200&&paints()===n;i++)await wait(50);return paints()-n;},out={rest:burst()};
+  // The rest of the picture follows by itself once the page is quiet (0.4 seconds, then the next frame, which takes up to
+  // a second on a slow machine): drawn just before the scroll, it held all five below back (PR #231).
+  await drawn(paints());await wait(300);await scroll();out.scrolling=burst();out.after=await drawn(paints());
   // A video playing in the list keeps its frames.
   const v=document.createElement('video');Object.defineProperty(v,'paused',{value:false});document.querySelector('#timeline').append(v);await wait(300);await scroll();out.playing=burst();v.remove();return out;});
  assert.deepEqual({...held,after:held.after>=1},{rest:5,scrolling:1,after:true,playing:5},'held only while the page scrolls: '+JSON.stringify(held));

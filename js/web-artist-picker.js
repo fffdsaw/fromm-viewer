@@ -54,6 +54,12 @@
  function counts(){timeline()?.querySelectorAll('.artist-pick').forEach(paintCount);}
  function refresh(){if(!state.room&&kinds.includes(state.filter)&&(available()||timeline()?.querySelector('.artist-picker')))window.render();}
 
+ // The account check began or ended (js/web-conversation.js sync, which every page render calls): only this list changes.
+ // A whole page render here would ask for the check again, without end when it fails.
+ function settle(){const target=timeline();if(target&&available()&&!target.querySelector(window.FrommConversation?.resuming?'.stable-loading-slot':'.artist-picker'))render(target);}
+
  pc.addEventListener('change',refresh);
- window.FrommArtistPicker=Object.freeze({render,sync,counts,refresh});
+ window.FrommArtistPicker=Object.freeze({render,sync,counts,refresh,settle});
+ // The saved artist list may have been drawn before this file was here.
+ refresh();
 })();

@@ -47,8 +47,8 @@ try{
   await page.waitForFunction(()=>state.room?.hostChatRoomId==='room-4'&&!document.querySelector('.artist-picker'));
   await page.waitForFunction(n=>document.querySelector('#artistTitle').textContent===n,name);
   assert.equal(await page.locator('#rooms .room.active').getAttribute('aria-label'),name);
-  assert.equal(await page.locator('.artist-meta-line').isVisible(),true,'the counts are back');
-  assert.equal(await page.locator('#chatSearchDock').isVisible(),true,'search is back');
+  // The counts and the search are back (drawn after the name).
+  await page.locator('.artist-meta-line').waitFor({state:'visible'});await page.locator('#chatSearchDock').waitFor({state:'visible'});
   // Keyboard: Enter on a card.
   await leave(page);await page.locator('.artist-pick').nth(1).focus();
   const second=await page.locator('.artist-pick').nth(1).getAttribute('data-host');await page.keyboard.press('Enter');
@@ -67,6 +67,31 @@ try{
   await leave(page);
   assert.equal(await page.locator('.artist-picker').count(),0,'phones keep their own screen');
   assert.equal(await page.locator('#timeline .artist-select-prompt').textContent(),'아티스트를 선택해주세요.');
+  assert.deepEqual(errors,[]);await context.close();
+ }
+ // The account check that finds the last artist again: slow, then refused. The page must go on (it once drew itself again without end).
+ for(const saved of [false,true]){
+  const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'}),page=await context.newPage(),errors=[];let asked=0,answer;const held=new Promise(resolve=>answer=resolve);
+  page.on('pageerror',e=>errors.push(e.message));
+  await context.addInitScript(saved=>{
+   localStorage.setItem('fromm_local_access_token_v1','synthetic');localStorage.setItem('fromm_local_device_id_v1','00000000-0000-4000-8000-000000000001');localStorage.setItem('fromm_token_expiry',String(Date.now()+864e5));
+   if(saved)localStorage.setItem('fromm.conversation.lastRoom:user:synthetic-fan',JSON.stringify({roomId:'room-1',host:'room-1'}));
+  },saved);
+  await page.route('**/*',async route=>{
+   let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
+   if(u.origin===new URL(server.url).origin)return route.continue();if(!u.hostname.endsWith('frommyarti.com'))return route.abort();
+   if(u.pathname.endsWith('/fan/profile')){asked++;await held;return route.fulfill({status:500,contentType:'application/json',body:'{"success":false}'});}
+   const chatRooms=[0,1,2].map(i=>({id:'room-'+i,hostChatRoomId:'room-'+i,host:{nick:'아티스트 '+(i+1)}}));
+   return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:u.pathname.endsWith('/fanFriendAndChatRooms')?{chatRooms}:{messages:[],posts:[],votes:[],isLast:true,nextCursor:null,channels:[],liveRooms:[]}})});
+  });
+  await page.goto(server.url);await page.waitForFunction(()=>document.querySelectorAll('#rooms .room').length===3);
+  for(const end=Date.now()+5000;!asked&&Date.now()<end;)await page.waitForTimeout(20);assert.ok(asked,'the account is asked for');
+  if(saved){await page.waitForFunction(()=>/불러오는 중/.test(document.querySelector('#timeline').textContent));assert.equal(await page.locator('.artist-pick').count(),0,'the last artist may open');}
+  else await page.waitForFunction(()=>document.querySelectorAll('.artist-pick').length===3);
+  answer();await page.waitForFunction(()=>document.querySelectorAll('.artist-pick').length===3,null,{timeout:8000});
+  // Drawing the page again keeps the list, without asking again and again.
+  await page.evaluate(()=>{render();render();});await page.waitForTimeout(600);assert.equal(await page.locator('.artist-pick').count(),3);assert.ok(asked<=2,`asked ${asked} times`);
+  await page.locator('.artist-pick').nth(2).click();await page.waitForFunction(()=>state.room?.id==='room-2'&&!document.querySelector('.artist-picker'));
   assert.deepEqual(errors,[]);await context.close();
  }
  console.log('PASS artist picker');

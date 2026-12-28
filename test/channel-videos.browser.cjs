@@ -98,7 +98,9 @@ const upload = (id, title, timestamp = 1791534600000) => ({id, type: 'video', ti
       await require('./helpers/shell-assets.cjs')(page); await page.goto('http://viewer.test/outside.html');
       await require('./helpers/shell-assets.cjs')(page); await page.goto('http://viewer.test/index.html');
       await page.evaluate(() => {setActiveAuth('synthetic-session', 'synthetic-device', 'synthetic-account'); hideLoginGate(); state.filter = 'live'; renderLiveView();});
-      assert.deepEqual(await page.locator('[data-live-center-mode]').allTextContents(), ['LIVE', 'Replay', 'Channel']);
+      // PC, nobody broadcasting: the page offers replays (2026-12-28) and the header has LIVE and Channel; phones keep the three tabs.
+      if (mobile) assert.deepEqual(await page.locator('[data-live-center-mode]').allTextContents(), ['LIVE', 'Replay', 'Channel']);
+      else {await page.locator('.live-empty').waitFor(); assert.deepEqual(await page.locator('#pcViewSwitch [data-pc-view]').allInnerTexts(), ['LIVE', 'Channel']);}
       await require('./helpers/center-navigation.cjs')(page,'channel');
       await page.locator('[data-channel-video-play="v1"]').waitFor();
       assert.equal(await page.locator('.channel-video-card').count(), 2);
@@ -203,7 +205,8 @@ const upload = (id, title, timestamp = 1791534600000) => ({id, type: 'video', ti
       assert.equal(await page.evaluate(() => state.live.centerMode), 'replay', 'Channel history must not hijack Replay Back');
       await page.locator('[data-replay-post="replay-cursor"]').waitFor();
       await require('./helpers/center-navigation.cjs')(page,'live');
-      assert.equal(await page.locator('[data-live-center-mode="live"].active').count(), 1);
+      if (mobile) assert.equal(await page.locator('[data-live-center-mode="live"].active').count(), 1);
+      else {await page.locator('.live-empty').waitFor(); assert.equal(await page.locator('#pcViewSwitch [data-pc-view="live"]:not([aria-current="false"])').count(), 1);}
       await require('./helpers/center-navigation.cjs')(page,'channel');
       await page.locator('[data-channel-video-play="v1"]').waitFor();
       await page.evaluate(() => forgetSavedAuth());

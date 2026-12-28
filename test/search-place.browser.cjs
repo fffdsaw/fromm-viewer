@@ -32,7 +32,7 @@ const apart=(now,before,what)=>assert.notEqual(now.id,before.id,what+' '+JSON.st
 (async()=>{const server=await serve(),browser=await chromium.launch({...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});try{
  const cases={
   async 'replies view, words, both'(){
-   const {page,errors,still,read,replies,word,clear,next}=await room(browser,server.url,{width:1440,height:900});
+   const {page,errors,still,read,tools,replies,word,clear,next}=await room(browser,server.url,{width:1440,height:900});
    let before=await read(455);
    await replies(true);await next('m70');apart(await still(),before,'the arrows go to the replies');await replies(false);near(await still(),before,'replies off');
    // Off while the page is still on its way to a reply.
@@ -44,7 +44,9 @@ const apart=(now,before,what)=>assert.notEqual(now.id,before.id,what+' '+JSON.st
    // Nothing found: the page never left, and scrolling on by hand is not undone.
    await word('없는말');const found=await page.evaluate(()=>chatMatches().length);assert.equal(found,0);await page.evaluate(()=>scrollBy(0,-900));const scrolled=await still();await clear();near(await still(),scrolled,'nothing was found');
    // The clear button of an empty search does nothing.
-   before=await read(300);await clear();near(await still(),before,'an empty search is cleared');
+   before=await read(300);await tools();
+   // PC shows no clear button for an empty field (2026-12-28), so its handler is called directly there.
+   if(await page.locator('#chatSearchClear').isVisible())await clear();else await page.evaluate(()=>document.querySelector('#chatSearchClear').click());near(await still(),before,'an empty search is cleared');
    assert.deepEqual(errors,[]);await page.close();
   },
   async 'at the newest message'(){

@@ -102,7 +102,9 @@ const room=(n,name)=>({id:'room-'+n,hostChatRoomId:'host-'+n,chatRoomName:'방 '
  await page.waitForFunction(()=>state.room?.hostChatRoomId==='host-3');
  releaseThird();
  await page.waitForFunction(()=>state.rooms.length===1&&!state.room);
- assert.equal(await page.locator('#artistTitle').textContent(),'아티스트를 선택하세요');
+ // PC lists the remaining artists in the page (2026-12-28), so the header no longer asks to choose one.
+ assert.equal(await page.locator('#artistTitle').textContent(),'Fromm Viewer');
+ assert.deepEqual(await page.locator('.artist-pick b').allTextContents(),['아티스트 하나']);
  assert.deepEqual(await names(),['아티스트 하나']);
 
  // A failing network keeps the saved list; a rejected login removes it and shows the form.

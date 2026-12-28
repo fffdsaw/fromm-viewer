@@ -1,0 +1,232 @@
+/* PC screens that fill the middle of the page: choosing an artist. */
+:root.picking-artist .artist-meta-line{display:none}
+.artist-picker{box-sizing:border-box;width:min(1040px,calc(100% - 48px));margin:0 auto;padding:44px 0 48px;color:var(--theme-text)}
+.artist-picker h1{margin:0;font-size:28px;font-weight:800;line-height:1.25;letter-spacing:-.02em}
+.artist-picker .artist-select-prompt{margin:9px 0 24px;padding:0;font-size:15px;line-height:1.5}
+.artist-pick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:16px}
+.artist-pick{min-width:0;min-height:200px;margin:0;padding:20px 12px;border:1px solid var(--theme-line);border-radius:18px;background:var(--theme-card);color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;box-shadow:0 1px 2px #527d7f0c;cursor:pointer;transition:background-color .14s,border-color .14s}
+.artist-pick:hover{background:var(--theme-selected);border-color:var(--theme-accent)}
+.artist-pick:focus-visible{outline:3px solid var(--theme-accent);outline-offset:3px}
+.artist-pick b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:700;line-height:1.3}
+.artist-pick-count{font-size:13px;line-height:1.3;color:var(--theme-muted)}
+.artist-pick.has-new .artist-pick-count{font-weight:700;color:var(--theme-accent)}
+.artist-pick-photo{position:relative;width:86px;height:86px;flex:none;border-radius:50%;overflow:hidden;background:var(--theme-soft);color:var(--theme-muted);display:grid;place-items:center;font-size:30px;font-weight:700}
+.artist-pick-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* Search and date panel: one clear button inside the field, the count and arrows on the
+   row below, and one panel height whatever is found or shown in the calendar. */
+.search-option-row{display:contents}
+.date-calendar-parts{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .glowme-phase3 #chatSearchLabel{position:absolute;width:1px;height:1px;padding:0;margin:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ .glowme-phase3 #chatToolsPanel .chat-tools-row:has(#chatSearchInput){position:relative;display:block}
+ .glowme-phase3 #chatToolsPanel #chatSearchInput{box-sizing:border-box;width:100%;height:46px;padding-right:44px}
+ .glowme-phase3 #chatToolsPanel #chatSearchInput::-webkit-search-cancel-button{display:none}
+ .glowme-phase3 #chatToolsPanel .chat-tools-row:has(#chatSearchCount:not(:empty)) #chatSearchInput{padding-right:126px}
+ .glowme-phase3 #chatToolsPanel #chatSearchClear{position:absolute;top:7px;right:6px;width:32px;height:32px;min-width:0;min-height:0;padding:0}
+ .glowme-phase3 #chatToolsPanel #chatSearchInput:placeholder-shown~:is(#chatSearchClear,#chatSearchCount){display:none}
+ .glowme-phase3 #chatToolsPanel #chatSearchCount{position:absolute;top:13px;right:43px;padding-right:11px;border-right:1px solid var(--theme-line);font-size:13px;line-height:20px;color:var(--theme-muted);pointer-events:none}
+ .glowme-phase3 #chatToolsPanel #chatSearchCount:empty{display:none}
+ .search-option-row{display:flex;align-items:center;justify-content:space-between;gap:12px;height:40px;margin:4px 0}
+ .glowme-phase3 .search-option-row .search-panel-option{margin:0}
+ .glowme-phase3 #chatToolsPanel #chatMatchNav{flex:none;display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0;background:none;box-shadow:none}
+ .glowme-phase3 #chatToolsPanel #chatMatchNav:is([hidden],.no-match){display:none}
+ .glowme-phase3 #chatToolsPanel #chatMatchPosition{order:-1;margin-right:6px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--theme-text)}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel #chatMatchNav :is(#chatMatchPrev,#chatMatchNext){width:32px;height:32px;min-width:0;min-height:0}
+ .glowme-phase3 #chatToolsPanel #chatMatchNav svg{width:16px;height:16px}
+
+ .glowme-phase3 #dateCalendarTitle{display:none}
+ .date-calendar-parts{display:flex;justify-content:center;gap:4px}
+ /* Other themes tint every button in this panel; here only the open part and the current choice are tinted. */
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel .date-calendar-parts button{height:38px;margin:0;padding:0 11px;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--theme-text);font:inherit;font-size:16px;font-weight:800;line-height:1;cursor:pointer}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option):not(.selected){background:transparent;border-color:transparent;color:var(--theme-text)}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel .date-calendar-parts button:hover,
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option):not(.selected):hover{background:color-mix(in srgb,var(--theme-selected) 45%,transparent)}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel .date-calendar-parts button[aria-expanded=true]{background:var(--theme-selected)}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel .date-calendar-parts button:focus-visible{outline:2px solid var(--theme-accent);outline-offset:1px}
+ /* Classic's selected color is close to black on its dark panel, so its pink is stronger here. */
+ :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel .date-calendar-parts button[aria-expanded=true],
+ :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option).selected{background:color-mix(in srgb,var(--theme-accent) 38%,var(--theme-card))!important;color:#fff!important}
+ :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option).selected.has-chat::after{background:#fff}
+ /* Five weeks high in every view: six weeks (or four) share the same height, and so do the year and month lists. */
+ .glowme-phase3 #dateCalendar{--calendar-row:36px;--calendar-days:calc(5*var(--calendar-row) + 12px)}
+ .glowme-phase3 #dateCalendar .date-weekdays{box-sizing:border-box;height:23px;overflow:hidden}
+ .glowme-phase3 #dateCalendar .date-calendar-grid{height:var(--calendar-days);grid-auto-rows:minmax(0,1fr)}
+ .glowme-phase3 #dateCalendar:is(.year-mode,.month-mode) .date-calendar-grid{height:calc(var(--calendar-days) + 26px)}
+ .glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-day,.date-year-option,.date-month-option){height:auto;min-height:0}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (max-height:760px){.glowme-phase3 #dateCalendar{--calendar-row:32px}}
+@media(min-width:701px) and (forced-colors:active){.glowme-phase3 #chatToolsPanel .date-calendar-parts button[aria-expanded=true]{outline:2px solid Highlight}}
+
+/* Login. The form's parts are in PC order; phones show the advanced options above the status line, as before. */
+.login-panel{display:flex;flex-direction:column}
+.login-foot{display:contents}
+.login-panel>:is(#loginStatus,.login-actions,.login-privacy-note){order:1}
+.login-panel .auth-advanced-toggle{align-self:flex-start}
+.login-extension-box[hidden]{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .login-panel>:is(#loginStatus,.login-actions,.login-privacy-note){order:0}
+ .login-phone-text,#checkEmailBtn{display:none}
+ .login-pc-text{display:inline}
+ .login-panel>label:first-of-type{margin-top:0}
+ .login-panel>input{height:42px}
+ .login-panel .login-actions{display:block;margin-top:22px}
+ .login-panel #loginStatus:not(:empty)+.login-actions{margin-top:12px}
+ .login-panel #loginStatus{margin-top:14px;font-size:13px}
+ .login-panel #loginStatus.error{color:var(--vote-danger,#b0283c)}
+ .login-panel #loginBtn{width:100%;height:50px;border-radius:12px;background:var(--theme-accent);color:var(--theme-on-accent);font-size:16px;font-weight:700}
+ .login-panel #loginBtn:hover:not(:disabled){filter:brightness(1.06)}
+ .login-panel .login-privacy-note{font-size:13px;line-height:1.6;color:var(--theme-muted)}
+ .login-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:24px;margin-top:22px;padding-top:20px;border-top:1px solid var(--theme-line)}
+ .login-extension-state{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:var(--theme-accent)}
+ .login-extension-state:not(:empty)::before{content:"";width:5px;height:9px;margin:-3px 3px 0 4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+ :root[data-fromm-theme][data-fromm-theme] .login-panel #authAdvancedToggle{align-self:auto;margin:0 0 0 auto;padding:4px 0;font-size:13px;color:var(--theme-muted)!important;text-decoration:underline;text-underline-offset:3px}
+ :root[data-fromm-theme][data-fromm-theme] .login-panel #authAdvancedToggle:hover{color:var(--theme-text)!important}
+ .login-panel .auth-advanced{margin-top:12px}
+ /* No extension: only what to do first. */
+ .login-extension-box:not([hidden]){display:grid;grid-template-columns:auto 1fr;gap:16px;margin-bottom:20px;padding:18px 20px;border-radius:14px;background:#fff1d3;color:#4a350a}
+ .login-extension-box b{display:block;font-size:16px}
+ .login-extension-box p{margin:6px 0 14px;font-size:14px;line-height:1.55;word-break:keep-all}
+ .login-extension-actions{display:flex;flex-wrap:wrap;gap:8px}
+ .login-extension-actions a{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:1px solid #b98f3c;border-radius:10px;color:#4a350a;font-size:14px;font-weight:650;text-decoration:none}
+ .login-extension-actions a:hover{background:#f7e2b4}
+ .login-extension-actions .login-extension-get{border-color:#4a350a;background:#4a350a;color:#fff}
+ .login-extension-actions .login-extension-get:hover{background:#65490f}
+ .login-extension-actions a:focus-visible{outline:2px solid #4a350a;outline-offset:3px}
+ .needs-extension>:is(#loginStatus,.login-actions,.login-foot,.auth-advanced){display:none!important}
+ .needs-extension>:is(label,input){opacity:.5}
+}
+
+/* LIVE while nobody is broadcasting. */
+.live-empty{box-sizing:border-box;width:min(1360px,calc(100% - 56px));margin:0 auto;padding:36px 0 56px;color:var(--theme-text)}
+.live-empty h1{margin:0;font-size:27px;font-weight:800;line-height:1.25;letter-spacing:-.02em}
+.live-empty .live-empty-lead{margin:9px 0 0;font-size:15px;line-height:1.5;color:var(--theme-muted)}
+.live-empty-head{display:flex;align-items:center;justify-content:space-between;min-height:32px;margin:32px 0 12px}
+.live-empty-head h2{margin:0;font-size:18px;font-weight:750;line-height:1.4}
+.live-empty-all{display:inline-flex;align-items:center;gap:5px;min-height:32px;margin:0;padding:0 6px;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--theme-accent);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
+.live-empty-all:hover{background:var(--theme-soft)}
+.live-empty-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.live-empty-card{position:relative;box-sizing:border-box;min-width:0;height:278px;margin:0;padding:0;border:1px solid var(--theme-line);border-radius:18px;overflow:hidden;background:var(--theme-card);color:inherit;font:inherit;text-align:left;display:grid;grid-template:minmax(0,1fr) 66px/50px minmax(0,1fr);align-items:center;cursor:pointer;transition:border-color .14s}
+.live-empty-card:hover{border-color:var(--theme-accent)}
+:is(.live-empty-card,.live-empty-all):focus-visible{outline:3px solid var(--theme-accent);outline-offset:3px}
+.live-empty-thumb{grid-column:1/-1;align-self:stretch;overflow:hidden;background:var(--theme-soft)}
+.live-empty-thumb img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .2s}
+.live-empty-card:hover .live-empty-thumb img{transform:scale(1.02)}
+.live-empty-face{width:36px;height:36px;margin-left:14px;border-radius:50%;overflow:hidden;background:var(--theme-soft)}
+.live-empty-face img{display:block;width:100%;height:100%;object-fit:cover}
+.live-empty-words{min-width:0;padding:0 14px 0 12px;display:grid;gap:3px}
+.live-empty-words :is(b,span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-empty-words b{font-size:15px;font-weight:700;line-height:1.35}
+.live-empty-words span{font-size:13px;line-height:1.35;color:var(--theme-muted)}
+.live-empty-wait{cursor:default;background:var(--theme-soft);border-color:transparent}
+@media(max-width:980px){.live-empty-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.live-empty-thumb img{transition:none}.live-empty-card:hover .live-empty-thumb img{transform:none}}
+
+/* Settings, theme page: light and dark themes apart, and following the computer. Phones keep the plain list. */
+.theme-kind,.theme-pc-name,.theme-follow{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ #settings-panel-theme>:is(h3,p:not(.theme-storage-note)),#settings-panel-theme:not(.theme-not-saved)>.theme-storage-note,.theme-phone-name{display:none}
+ #glassSettingsDialog .theme-kind{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:4px 0 0;font-size:14.5px;font-weight:700;color:var(--theme-text)}
+ #glassSettingsDialog .theme-kind[data-kind=dark]{margin-top:14px}
+ .theme-pc-name{display:grid;gap:3px;text-align:left}
+ .theme-pc-name small{font-size:12px;color:var(--theme-muted)}
+ #glassSettingsDialog .theme-follow{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:22px 0 4px;padding:14px 16px;border-radius:14px;background:var(--theme-soft);color:var(--theme-text);cursor:pointer}
+ .theme-follow>span:first-child{display:grid;gap:5px}
+ #glassSettingsDialog .theme-follow b{font-size:14.5px;font-weight:700;color:var(--theme-text)}
+ .theme-follow small{font-size:13px;line-height:1.5;color:var(--theme-muted)}
+ .theme-follow .glass-preference-switch{position:relative;display:grid;place-items:center;flex:none;width:44px;height:26px}
+ .theme-follow .glass-preference-switch input{position:absolute;inset:0;width:100%;height:100%;min-width:0;max-width:none;margin:0;opacity:0;cursor:pointer}
+ /* Without the glass face: the same plain switch as the others. */
+ .theme-follow .glass-preference-switch:not([data-glass-ready])::before,
+ .theme-follow .glass-preference-switch:not([data-glass-ready])::after{content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;border-radius:999px;pointer-events:none}
+ .theme-follow .glass-preference-switch:not([data-glass-ready])::before{width:42px;height:24px;background:var(--fromm-switch-track-off)}
+ .theme-follow .glass-preference-switch:not([data-glass-ready]):has(input:checked)::before{background:var(--fromm-switch-track-on)}
+ .theme-follow .glass-preference-switch:not([data-glass-ready])::after{left:calc(50% - 9px);width:18px;height:18px;background:var(--fromm-switch-thumb)}
+ .theme-follow .glass-preference-switch:not([data-glass-ready]):has(input:checked)::after{left:calc(50% + 9px)}
+}
+@media(min-width:701px) and (forced-colors:active){.theme-follow .glass-preference-switch input{position:static;width:20px;height:20px;opacity:1}.theme-follow .glass-preference-switch::before,.theme-follow .glass-preference-switch::after{display:none!important}}
+
+/* Who is broadcasting, beside LIVE in the header; and the switch for its notification in the chat settings. */
+#pcViewSwitch .pc-view-who,#conversationStorageDialog .live-alert-choice{display:none}
+@media(min-width:901px) and (hover:hover) and (pointer:fine){
+ #pcViewSwitch .pc-view-who:not([hidden]){display:block;max-width:130px;overflow:hidden;text-overflow:ellipsis;line-height:1.4;font-weight:600}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ #conversationStorageDialog .live-alert-choice{display:flex}
+ .live-alert-choice>span:last-child{display:grid}
+ .live-alert-choice small{font-size:12px;color:var(--theme-muted)}
+}
+
+/* 사진: month headings in the grid, the button beside the number of photos and its month / day window. */
+.photo-month,#photoDateBtn,#photoDatePop{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .photo-month{grid-column:1/-1;display:flex;align-items:baseline;gap:9px;margin:8px 4px -2px;font-size:19px;font-weight:800;line-height:1.35;color:var(--theme-text)}
+ .photo-month:first-child{margin-top:2px}
+ .photo-month span{font-size:13px;font-weight:500;color:var(--theme-muted)}
+ .glowme-phase3.pc-layout #photoDateBtn:not([hidden]){display:inline-flex;align-items:center;gap:7px;flex:none;box-sizing:border-box;width:auto;min-width:0;height:36px;min-height:0;margin:0 0 0 2px;padding:0 13px;color:var(--theme-text);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+ #photoDateBtn[aria-expanded=true] svg:last-child{rotate:180deg}
+ #photoDateBtn[aria-busy=true]{cursor:progress}
+ #photoDatePop:not([hidden]){position:fixed;z-index:480;box-sizing:border-box;display:flex;flex-direction:column;width:372px;height:330px;padding:14px;border:1px solid var(--theme-line);border-radius:20px;background:var(--theme-card);color:var(--theme-text);box-shadow:0 18px 44px #14322842;outline:0}
+ .photo-date-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+ .photo-date-head>div{display:flex;gap:4px}
+ #photoDatePop button{margin:0;border:0;background:transparent;color:var(--theme-text);font:inherit;cursor:pointer}
+ #photoDatePop button:disabled{color:var(--theme-muted);opacity:.5;cursor:default}
+ #photoDatePop button:focus-visible{outline:2px solid var(--theme-accent);outline-offset:1px}
+ #photoDatePop .photo-date-head>button{display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:12px}
+ #photoDatePop .photo-date-head>div button{height:36px;padding:0 11px;border-radius:12px;font-size:16px;font-weight:800}
+ #photoDatePop button:not(:disabled):hover{background:color-mix(in srgb,var(--theme-selected) 45%,transparent)}
+ #photoDatePop .photo-date-head [aria-expanded=true]{background:var(--theme-selected)}
+ .photo-date-cells{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:calc((100% - 16px)/3);gap:8px}
+ #photoDatePop .photo-date-cells button{display:grid;align-content:center;gap:3px;border-radius:13px;background:var(--theme-soft);font-size:14px;font-weight:700}
+ .photo-date-cells small{font-size:12px;font-weight:500;color:var(--theme-muted)}
+ #photoDatePop .photo-date-cells button:not(:disabled):hover{background:var(--theme-selected)}
+ #photoDatePop .photo-date-cells [aria-current]{background:var(--theme-selected);box-shadow:inset 0 0 0 2px var(--theme-accent)}
+ .photo-date-days{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:24px;grid-auto-rows:minmax(0,38px);text-align:center}
+ .photo-date-days i{font-style:normal;font-size:12px;color:var(--theme-muted)}
+ #photoDatePop .photo-date-days button{position:relative;padding:0;border-radius:11px;font-size:14px;font-weight:700}
+ #photoDatePop .photo-date-days button:disabled{font-weight:400}
+ #photoDatePop .photo-date-days button:not(:disabled):hover{background:var(--theme-selected)}
+ .photo-date-days button:not(:disabled)::after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--theme-accent)}
+ .media-card.photo-found{outline:3px solid var(--theme-accent);outline-offset:2px}
+ /* Classic's selected color is close to black on its dark panel, so its pink is stronger here (as in the chat calendar). */
+ :root[data-fromm-theme=classic] #photoDatePop :is([aria-expanded=true],[aria-current],.photo-date-days button:not(:disabled):hover,.photo-date-cells button:not(:disabled):hover){background:color-mix(in srgb,var(--theme-accent) 38%,var(--theme-card));color:#fff}
+ :root[data-fromm-theme=classic] #photoDatePop :is([aria-current],.photo-date-cells button:not(:disabled):hover) small{color:#fff}
+}
+@media(min-width:701px) and (max-width:780px) and (hover:hover) and (pointer:fine){
+ .glowme-phase3.pc-layout #photoDateBtn:not([hidden]){width:36px;padding:0;justify-content:center}
+ #photoDateBtn>:not(svg:first-child){display:none}
+}
+@media(min-width:701px) and (forced-colors:active){#photoDatePop [aria-current],#photoDatePop [aria-expanded=true]{outline:2px solid Highlight}}
+
+/* The birthday card: in the conversation, and opened. Its pinks are the official app's. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ :root[data-fromm-theme].glowme #timeline .msg .bubble.birthday-bubble{width:360px;max-width:100%;padding:0;border:0;background:none;box-shadow:none}
+ .birthday-card{overflow:hidden;border:1px solid var(--theme-line);border-radius:16px;background:var(--theme-card);color:var(--theme-text)}
+ .birthday-top{box-sizing:border-box;height:148px;padding-top:28px;background:#fe4974;overflow:hidden}
+ .birthday-picture{display:block;height:121px;margin:0 auto;overflow:visible}
+ .birthday-words{padding:17px 18px 18px}
+ .birthday-words b{display:flex;align-items:center;gap:8px;font-size:17px;line-height:1.3}
+ .birthday-words svg{flex:none}
+ .birthday-words span{display:block;margin-top:7px;font-size:14px;line-height:1.45;color:var(--theme-muted);overflow-wrap:anywhere}
+ .birthday-open{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;margin:0;padding:0 14px 0 18px;border:0;border-top:1px solid var(--theme-line);background:var(--theme-soft);color:var(--theme-text);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+ .birthday-open:hover{background:var(--theme-selected)}
+ .birthday-open:focus-visible,.birthday-close:focus-visible{outline:2px solid var(--theme-accent);outline-offset:-3px}
+ .birthday-bubble>:is(.text,.media-wrap){margin-top:8px}
+}
+#birthdayCardDialog{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:26px;background:var(--theme-card);color:var(--theme-text);box-shadow:0 26px 70px #00000052;overflow-y:auto;overscroll-behavior:contain}
+#birthdayCardDialog::backdrop{background:#0a191473}
+.birthday-sheet{padding:0 22px 26px}
+.birthday-sheet p{margin:0}
+.birthday-sheet header{display:flex;align-items:center;height:62px}
+.birthday-sheet h2{flex:1;margin:0;padding-left:32px;font-size:18px;font-weight:800;text-align:center}
+.birthday-close{display:grid;place-items:center;width:40px;height:40px;margin-right:-8px;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
+.birthday-close:hover{background:var(--theme-soft)}
+.birthday-sheet .birthday-from{display:flex;align-items:center;gap:12px;min-height:60px;box-sizing:border-box;padding:10px 14px;border-radius:16px;background:var(--theme-soft);font-size:15px;font-weight:650;overflow-wrap:anywhere}
+.birthday-from img{flex:none;width:36px;height:36px;border-radius:50%;object-fit:cover}
+.birthday-sheet .birthday-day{display:flex;align-items:center;gap:8px;margin:16px 4px 12px;font-size:14px;color:var(--theme-muted)}
+.birthday-paper{padding:30px 26px 24px;border-radius:22px;background:#fe4974;color:#fff;box-shadow:0 14px 30px #ac103547;font-size:17px;line-height:1.65;overflow-wrap:anywhere}
+.birthday-paper .birthday-picture{height:130px;margin-bottom:16px}
+.birthday-paper .birthday-to{margin-bottom:12px;font-weight:800}
+.birthday-text{white-space:pre-wrap}
+.birthday-paper .birthday-sign{margin-top:22px;font-weight:800;text-align:right}
+@media(prefers-reduced-motion:no-preference){#birthdayCardDialog[open]{animation:birthday-open .22s cubic-bezier(.2,.8,.2,1)}@keyframes birthday-open{from{opacity:0;transform:translateY(14px) scale(.97)}}}

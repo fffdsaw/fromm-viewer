@@ -726,7 +726,7 @@
  function sync(){
   if(!mounted)return;
   if(!context&&!state.room&&!['live','vote'].includes(state.filter)&&state.rooms.length&&document.querySelector('#loginGate')?.classList.contains('hidden')){
-   if(!cacheNamespace()){if(!resumeIdentityPending){resumeIdentityPending=true;void ensureReplyIdentity().then(ready=>{resumeIdentityPending=false;if(ready)sync();});}return;}
+   if(!cacheNamespace()){if(!resumeIdentityPending){resumeIdentityPending=true;window.FrommArtistPicker?.settle();void ensureReplyIdentity().then(ready=>{resumeIdentityPending=false;if(ready)sync();window.FrommArtistPicker?.settle();});}return;}
    try{const saved=JSON.parse(localStorage.getItem(lastRoomKey(cacheNamespace()))||'null');
     const index=saved?state.rooms.findIndex(room=>String(room.id)===saved.roomId&&String(room.hostChatRoomId)===saved.host):-1;
     const button=document.querySelectorAll('#rooms .room')[index];if(index>=0&&button){selectRoom(index,button,{restoreHistoryPosition:restoreStartupReader});return;}
@@ -868,6 +868,8 @@
   unreadLine,openUnread,lineBefore,get atUnread(){return !!context?.entry?.opened;},enterRoom(){const c=context;if(!roomCurrent(c))return;joinAhead(c,Math.max(c.knownUntil||0,newest(state.messages)));countUnread(c);},
   unreadKnown(){const c=context;if(!roomCurrent(c))return;if(gradual(c)){FrommUnread.readTo(c.host,c.readTo);countUnread(c);return;}startReading(c);if(!gradual(c)||c.restoring)return;joinAhead(c);countUnread(c);if(c.unread.length&&viewing(c)&&state.infiniteList.length)render();},
   get gradual(){return roomCurrent(context)&&gradual(context);},get upToDate(){return roomCurrent(context)&&!context.entry&&!context.unread.length&&atLatest();},
+  // This account's last artist may open as soon as the account is known.
+  get resuming(){try{return resumeIdentityPending&&replyIdentity.status!=='error'&&Object.keys(localStorage).some(key=>key.startsWith(lastRoomKey('')));}catch{return false;}},
   get restoring(){return!!context?.restoring;},get ready(){return restoreJob||Promise.resolve();},loadFirebase:sdk,
   get status(){return{phase:context?.phase||'idle',persisted:!!context?.saved,storageError:!!context?.storageError,push:!!context?.pushOnline};},flush:()=>persist({force:true})};
  window.FrommConversation=api;

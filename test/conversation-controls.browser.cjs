@@ -66,7 +66,7 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
   const alignment=await page.evaluate(()=>{const checkbox=document.querySelector('#conversationStoreEnabled'),label=checkbox.closest('label'),range=document.createRange();range.selectNode(label.lastChild);const text=range.getBoundingClientRect(),box=checkbox.getBoundingClientRect();return{width:box.width,height:box.height,right:box.right,textX:text.x,delta:Math.abs(box.y+box.height/2-text.y-text.height/2)}});
   if(cfg.width>=701){
    assert.equal(await page.locator('#conversationStorageDialog .glass-preference-switch[data-glass-ready]').count(),0);
-   assert.deepEqual(await page.locator('#conversationStorageDialog .glass-preference-switch').evaluateAll(tracks=>tracks.map(t=>[getComputedStyle(t,'::before').width,getComputedStyle(t,'::after').width])),[['42px','18px'],['42px','18px'],['42px','18px']],'glass off shows the plain switch');
+   assert.deepEqual(await page.locator('#conversationStorageDialog .glass-preference-switch').evaluateAll(tracks=>tracks.map(t=>[getComputedStyle(t,'::before').width,getComputedStyle(t,'::after').width])),[['42px','18px'],['42px','18px'],['42px','18px'],['42px','18px']],'glass off shows the plain switch');
    assert.equal(alignment.width,44);assert.equal(alignment.height,26);
   }else assert.ok(alignment.width>=16&&alignment.width<=20&&alignment.height>=16&&alignment.height<=20);
  assert.ok(alignment.right+5<=alignment.textX&&alignment.delta<3,JSON.stringify(alignment));

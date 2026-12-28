@@ -23,19 +23,26 @@ const fill=(page,filter,count,pic)=>page.evaluate(async([filter,count,pic])=>{
  state.messages=Array.from({length:count},(_,i)=>({messageId:filter+i,type:photo(i)?'image':'text',userType:'star',content:photo(i)?`https://fixture.test/${pic}?i=${i}`:'합성 대화 '+i,createdAt:t0+i*60000}));
  state.chatMessages=state.messages;state.chatHistoryComplete=true;state.hasMoreMessages=false;state.chatAutoTopPending=false;await setFilter(filter);render();FrommViewState.cancel();
 },[filter,count,pic]);
+// The channel, its artist list (posts of words among the photos) or the Replay list.
+const posts=(page,mode,count)=>page.evaluate(([mode,count])=>{
+ const kinds={channel:['image','video'],artist:['image','text','video'],replay:['live_record']}[mode],replay=mode==='replay';
+ const post=i=>({id:mode+i,title:'합성 게시물 '+i,_artistText:'합성 글 '+i+'\n둘째 줄',type:kinds[i%kinds.length],_channelId:'a',_channelName:'합성 채널',thumbnail:{url:'https://fixture.test/photo.svg?p='+i},num:2,displayStartAt:1791534600000-i*60000}),list=Array.from({length:count},(_,i)=>post(i));
+ state.filter='live';state.live.channels=[{id:'a',channelName:'합성 채널',isSubscribed:true}];state.live.channelsLoaded=true;state.live.centerMode=replay?'replay':'channel';state.live.replayFilter='a';state.live.replaySelected=null;state.live.replayPosts=replay?list:[];state.live.replayPaging=new Map([['a',{loaded:true,isLast:true}]]);
+ channelVideoState.selected=null;channelVideoState.channelId='a';channelVideoState.mediaType=mode==='artist'?'artist':'all';channelVideoState.pages=new Map([[channelVideoPageKey(),{loaded:true,isLast:true,posts:replay?[]:list}]]);renderLiveView();syncLoadingUI();FrommViewState.cancel();
+},[mode,count]);
 // Looked at as it is painted: a slow machine takes up to a second for one frame, and before that frame nothing has changed yet.
 const painted=page=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
 const goTo=async(page,y)=>{await page.evaluate(y=>{FrommViewState.cancel();scrollTo(0,y);},y);await page.waitForTimeout(500);await painted(page);};
 // Every row's place on the page; whole=true: with nothing skipped.
-const places=(page,whole)=>page.evaluate(whole=>{const rows=[...document.querySelectorAll('#timeline>:is(.media-card,.chat-rich-message)')],far=rows.filter(r=>r.classList.contains('list-far'));
+const places=(page,whole)=>page.evaluate(whole=>{const rows=[...document.querySelectorAll('#timeline>:is(.media-card,.chat-rich-message),#timeline .replay-grid>.replay-card')],far=rows.filter(r=>r.classList.contains('list-far'));
  if(whole)for(const r of far)r.classList.remove('list-far');
  const list=rows.map(r=>{const b=r.getBoundingClientRect();return [b.left,b.top+scrollY,b.width,b.height];});
  if(whole)for(const r of far)r.classList.add('list-far');
  return {list,far:far.length,rows:rows.length,page:document.documentElement.scrollHeight};},whole);
 const same=(a,b,what)=>{assert.equal(a.rows,b.rows);a.list.forEach((p,i)=>p.forEach((v,k)=>assert.ok(Math.abs(v-b.list[i][k])<0.6,`${what}: row ${i} keeps its place (${v} / ${b.list[i][k]})`)));};
 // Rows that would show up empty: near the window and still skipped.
-const empty=page=>page.evaluate(()=>[...document.querySelectorAll('#timeline>.list-far')].filter(r=>{const b=r.getBoundingClientRect();return b.bottom>-innerHeight&&b.top<innerHeight*2;}).length);
-const skipped=page=>page.evaluate(()=>[...document.querySelectorAll('#timeline>.list-far')].filter(r=>!r.querySelector('.card-title,.media-wrap').checkVisibility({contentVisibilityAuto:true})).length);
+const empty=page=>page.evaluate(()=>[...document.querySelectorAll('#timeline .list-far')].filter(r=>{const b=r.getBoundingClientRect();return b.bottom>-innerHeight&&b.top<innerHeight*2;}).length);
+const skipped=page=>page.evaluate(()=>[...document.querySelectorAll('#timeline .list-far')].filter(r=>!r.querySelector('.card-title,.media-wrap,.replay-title,.channel-text-preview').checkVisibility({contentVisibilityAuto:true})).length);
 
 (async()=>{const server=await serve(process.env.SITE?path.resolve(process.env.SITE):undefined),browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
@@ -112,7 +119,28 @@ try{
  }
  assert.deepEqual(errors,[]);await context.close();
 
- // 4. The canvas off: rows are set aside too, photos are the originals. Phones: nothing changes.
+ // 4. The channel and Replay lists too (user report 2026-12-28: scrolling stutters in the channel tab alone).
+ {const {page,context,errors}=await open(browser,server);if(on)await page.waitForFunction(()=>FrommCanvasStage.on);
+  for(const mode of ['channel','artist','replay']){
+   await posts(page,mode,180);const card=page.locator('.replay-card').nth(4);await goTo(page,0);
+   await page.waitForFunction(()=>document.querySelectorAll('.replay-card.list-far').length>100);
+   if(mode==='channel'){await card.click({position:{x:20,y:20}});await page.waitForFunction(()=>document.querySelectorAll('.replay-card')[4].classList.contains('selected'));}
+   for(const y of [1500,4500,9000,3000]){await goTo(page,y);assert.equal(await empty(page),0,`no ${mode} card near the window is left out at ${y}`);}
+   const far=await places(page,false);assert.ok(far.far>100&&await skipped(page)>100,`${mode} cards far away are set aside (${far.far} of ${far.rows})`);same(far,await places(page,true),mode);
+   const widths=await page.evaluate(()=>{const grid=document.querySelector('.replay-grid'),out=[];for(const card of [...grid.querySelectorAll('.list-far')].slice(0,3))for(const w of [1100,913]){grid.style.width=w+'px';const h=()=>card.getBoundingClientRect().height,far=h();card.style.contentVisibility='visible';const seen=h();card.style.contentVisibility='';card.classList.remove('list-far');out.push([far,seen,h()]);card.classList.add('list-far');}grid.style.width='';return out;});
+   for(const [far,seen,own] of widths)assert.ok(Math.abs(far-own)<.05&&Math.abs(seen-own)<.05,`a ${mode} card far away has its own height at any width (${far} / ${seen} / ${own})`);
+   // More posts come in at the end, and the same list drawn again keeps its cards: neither moves anything.
+   const first=await page.evaluate(()=>{const grid=document.querySelector('.replay-grid'),at=grid.children[30].getBoundingClientRect().top;window.kept=grid.children[30];const add=l=>{for(let i=0;i<60;i++)l.push({...l[i],id:l[i].id+'-more',displayStartAt:l[i].displayStartAt-86400000});};add(state.live.centerMode==='replay'?state.live.replayPosts:channelVideoPage().posts);renderLiveView();return at;});
+   await page.waitForFunction(()=>document.querySelectorAll('.replay-card').length===240&&document.querySelectorAll('.replay-card.list-far').length>160);
+   assert.ok(await page.evaluate(at=>kept.isConnected&&Math.abs(kept.getBoundingClientRect().top-at)<1,first),'the cards stay in their places');
+   const more=await places(page,false);same(more,await places(page,true),mode+' with more');
+   await goTo(page,0);assert.equal(await empty(page),0,'back at the top the cards are whole');
+   assert.equal(await card.evaluate(e=>e.querySelector('.replay-body').checkVisibility({contentVisibilityAuto:true})),true);
+   if(mode==='channel')assert.equal(await card.evaluate(e=>e.classList.contains('selected')),true,'the chosen card is still chosen');
+  }
+  assert.deepEqual(errors,[]);await context.close();}
+
+ // 5. The canvas off: rows are set aside too, photos are the originals. Phones: nothing changes.
  {const {page,context,errors}=await open(browser,server,{canvas:false});await fill(page,'image',400,'large.jpg');await page.waitForFunction(()=>state.infiniteRendered>=240);
   await goTo(page,2500);await page.waitForFunction(()=>document.querySelectorAll('#timeline>.list-far').length>100);same(await places(page,false),await places(page,true),'canvas off');
   assert.equal(await page.evaluate(()=>document.querySelectorAll('.gallery-image[src^="blob:"]').length),0,'no copies without the canvas');assert.deepEqual(errors,[]);await context.close();}

@@ -34,9 +34,13 @@
  #imageLightbox.lightbox-browse .lbx-button{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:650;white-space:nowrap;cursor:pointer}
  #imageLightbox.lightbox-browse .lbx-button svg{flex:none;width:18px;height:18px}
  #imageLightbox.lightbox-browse .lbx-button:disabled{cursor:default}
- /* 저장 (나): a round button with the chat ↓ feedback, arrow → accent ring → ✓; a saved item keeps its ✓. */
+ /* 저장 (나): a round button with the chat ↓ feedback, arrow → accent ring → ✓; a saved item keeps its ✓. The ring is
+    the button's own rim while it saves (user choice 2026-12-28): 18.75px out, 2.5px wide (36 units on 26px). */
  #imageLightbox.lightbox-browse .lbx-round{--download-ring-color:var(--theme-accent);position:relative;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%;cursor:pointer}
- #imageLightbox.lightbox-browse .lbx-round .download-feedback-icon{width:26px;height:26px}
+ #imageLightbox.lightbox-browse .lbx-round .download-feedback-icon{width:26px;height:26px;overflow:visible}
+ #imageLightbox.lightbox-browse .lbx-round :is(.download-feedback-track,.download-feedback-ring){r:25.96px;stroke-width:3.46px}
+ #imageLightbox.lightbox-browse .lbx-round[data-download-phase="active"]{--lbx-rim:transparent;--lbx-drop:0 4px 16px #0005}
+ #imageLightbox.lightbox-browse .lbx-round[data-download-phase="active"]>.glass-edge-light{visibility:hidden}
  #imageLightbox.lightbox-browse .lbx-round:disabled{cursor:progress}
  #imageLightbox.lightbox-browse .lbx-round[data-lbx-state="saved"]:not([data-download-phase]) .download-feedback-arrow{display:none}
  #imageLightbox.lightbox-browse .lbx-round:is([data-lbx-state="saved"]:not([data-download-phase]),[data-download-phase="done"]) .download-feedback-check{display:inline;stroke:var(--theme-accent);stroke-width:2.4}

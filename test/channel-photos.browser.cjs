@@ -5,6 +5,7 @@ const output=process.env.CHANNEL_PHOTO_DIR||'/tmp/fromm-channel-photos';
 const {chromium}=require('playwright'),fixture=require('./helpers/phase3-fixture.cjs');
 const {contentFilter}=require('./helpers/collection-fixture.cjs');
 const {autoAnswerSaveFolder}=require('./helpers/save-folder-ask.cjs');
+const {rim,checkRim}=require('./helpers/save-rim.cjs');
 const photo=(id)=>({id,type:'image',title:'앨범 '+id,thumbnail:'https://fixture.test/photo.svg',displayStartAt:Date.parse('2026-09-07T15:00:00Z'),num:1});
 
 // PC: the round save button beside × opens a menu (user choice, 2026-12-28).
@@ -370,6 +371,7 @@ async function checkAlbumSizes(browser,url,glass){
     assert.deepEqual(await page.locator('.channel-photo-dialog footer button').evaluateAll(es=>es.filter(e=>e.checkVisibility()).map(e=>e.innerText)),['이 사진 저장','앨범 전체 저장']);
   }
   const pcAlbum=width===1440,download=page.locator('[data-photo-action="download"]');
+  if(pcAlbum)checkRim(await rim(download),48);
   if(pcAlbum)await download.evaluate(button=>{window.savePhases=[];new MutationObserver(()=>savePhases.push([button.dataset.downloadPhase||'',button.hasAttribute('data-download-unknown')?'?':button.style.getPropertyValue('--download-remaining')].join(':'))).observe(button,{attributes:true,attributeFilter:['data-download-phase','data-download-unknown','style']});});
   if(pcAlbum)await saveFromMenu(page,'이 사진만 저장');else await page.locator('[data-photo-action="save"]').click();
   await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);

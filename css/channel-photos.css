@@ -67,9 +67,12 @@
  .channel-photo-dialog .channel-photo-status{margin:4px auto 0;color:#ffffffd9;text-align:center}
  .channel-photo-dialog .channel-photo-status:empty{display:none}
  /* Saving (user choice 2026-12-28): a round button left of × with a menu (web-channel-photos.js), so the bottom
-    keeps only the dots. The ring around its arrow fills as the photos are written, then a ✓ shows for a moment. */
+    keeps only the dots. The button's own rim fills as the photos are written (user choice), then a ✓ shows for a
+    moment. The ring's middle is 22.75px out and 2.5px wide (the icon draws 36 units on 32px), so it ends at the edge. */
  .channel-photo-dialog .channel-photo-actions{display:flex;flex:none;gap:10px}
- .channel-photo-dialog .channel-photo-download .download-feedback-icon{width:32px;height:32px}
+ .channel-photo-dialog .channel-photo-download .download-feedback-icon{width:32px;height:32px;overflow:visible}
+ .channel-photo-dialog .channel-photo-download :is(.download-feedback-track,.download-feedback-ring){r:25.6px;stroke-width:2.8px}
+ .channel-photo-dialog .channel-photo-download[data-download-phase="active"]{border-color:transparent!important;box-shadow:0 4px 16px #0005}
  .channel-photo-dialog .channel-photo-download[aria-expanded="true"]{background:#ffffff33!important}
  .channel-photo-dialog .channel-photo-download[data-download-phase]:disabled{opacity:1;cursor:progress}
  .channel-photo-dialog .channel-photo-download[data-download-phase="handed-off"] .download-feedback-arrow{display:none}

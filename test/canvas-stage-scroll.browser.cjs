@@ -113,7 +113,31 @@ try{
  for(const enabled of [false,true]){await page.evaluate(enabled=>FrommGlassSettings.set({enabled},{immediate:true}),enabled);await page.waitForFunction(on=>FrommCanvasStage.on===on,enabled);await page.waitForTimeout(1000);}
  assert.deepEqual(await marks(),before,'glass off and on');
  assert.deepEqual(errors,[]);await context.close();
- // 6. A display at 125% (a real scale: Playwright's deviceScaleFactor leaves the canvas's own pixels alone). Going through
+ // 6. The channel and Replay lists move with the page too: pinned to the window, they were drawn again at every step (user
+ // report 2026-12-28: scrolling stutters in the channel tab alone). A card lifted under the pointer is no reason to draw at once.
+ {const {page,context,errors}=await open(browser,server);await page.waitForFunction(()=>FrommCanvasStage.on);
+  for(const mode of ['channel','replay']){
+   await page.evaluate(mode=>{const list=Array.from({length:60},(_,i)=>({id:mode+i,title:'합성 게시물 '+i,type:mode==='replay'?'live_record':i%2?'video':'image',_channelId:'a',_channelName:'합성 채널',thumbnail:{url:'https://fixture.test/p.jpg?i='+i},num:2,displayStartAt:1791534600000-i*60000}));
+    state.filter='live';state.live.channels=[{id:'a',channelName:'합성 채널',isSubscribed:true}];state.live.channelsLoaded=true;state.live.centerMode=mode;state.live.replayFilter='a';state.live.replaySelected=null;state.live.replayPosts=list;state.live.replayPaging=new Map([['a',{loaded:true,isLast:true}]]);
+    channelVideoState.selected=null;channelVideoState.channelId='a';channelVideoState.mediaType='all';channelVideoState.pages=new Map([['a',{loaded:true,isLast:true,posts:list}]]);renderLiveView();syncLoadingUI();FrommViewState.cancel();scrollTo(0,300);},mode);
+   await page.waitForTimeout(900);
+   // Nothing of these lists sticks to the window inside the canvas: their toolbar is in the header.
+   assert.deepEqual(await page.evaluate(()=>[!!document.querySelector('.viewer-header .replay-toolbar'),[...document.querySelectorAll('#timeline *')].filter(e=>['sticky','fixed'].includes(getComputedStyle(e).position)).length]),[true,0]);
+   const steps=await page.evaluate(async at=>{const look=eval(at),c=document.querySelector('.canvas-stage-view'),out={steps:0,moves:0,off:0,open:0};let last=c.style.top;
+    for(const by of [80,-80])for(let i=0;i<25;i++){scrollBy(0,by);await new Promise(requestAnimationFrame);const now=look();out.steps++;if(c.style.top!==last){out.moves++;last=c.style.top;}out.off=Math.max(out.off,now.off);if(!now.covers)out.open++;}
+    return out;},`(${at})`);
+   assert.ok(steps.moves>=2&&steps.moves<=14&&steps.off<1&&steps.open===0,`the ${mode} list moves on in stretches: `+JSON.stringify(steps));
+   const lift=await page.evaluate(async()=>{const c=document.querySelector('.canvas-stage-view'),frame=async()=>{await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r));},paints=()=>FrommCanvasStage.report().paints;
+    await new Promise(r=>setTimeout(r,900));const card=[...document.querySelectorAll('.replay-card')].find(e=>e.getBoundingClientRect().top>200);c.onpaint();scrollBy(0,2);await frame();c.onpaint();
+    // The clock stands still: a held picture stays held, however slow this machine is.
+    const now=performance.now();performance.now=()=>now;scrollBy(0,2);await frame();c.onpaint();const from=paints(),out={};
+    card.style.transition='none';card.style.transform='translateY(-2px)';await frame();c.onpaint();out.lifted=paints()-from;
+    card.style.transform='translateY(-9px)';await frame();c.onpaint();out.moved=paints()-from>0;
+    delete performance.now;card.style.transform=card.style.transition='';await new Promise(r=>setTimeout(r,600));return out;});
+   assert.deepEqual(lift,{lifted:0,moved:true},mode+': a card lifted under the pointer waits, one that moves is drawn at once');
+  }
+  assert.deepEqual(errors,[]);await context.close();}
+ // 7. A display at 125% (a real scale: Playwright's deviceScaleFactor leaves the canvas's own pixels alone). Going through
  // the conversation, the canvas moves from stretch to stretch and keeps its size: a size of one pixel more or less
  // emptied it, and the list stayed blank until the next drawing 0.2 seconds later (user report 2026-12-22).
  const scaled=await chromium.launch({...options,args:[...options.args,'--force-device-scale-factor=1.25','--window-size=1280,700']});

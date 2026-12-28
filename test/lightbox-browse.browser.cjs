@@ -7,7 +7,7 @@
 // slides in with the old one, and one still loading fades in where it rests instead of popping in mid-slide.
 // Synthetic messages, photos, a synthetic WAV and the repository's synthetic clip only.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {serve,open}=require('./helpers/phase3-fixture.cjs');
+const {serve,open}=require('./helpers/phase3-fixture.cjs'),{rim,checkRim}=require('./helpers/save-rim.cjs');
 const out=process.env.LIGHTBOX_BROWSE_DIR;
 const clip=fs.readFileSync(path.join(__dirname,'fixtures/rich-card.mp4'));
 // 4 s of a tone whose loudness rises and falls, so the real waveform has a shape.
@@ -274,6 +274,7 @@ async function closeLightbox(page){await page.keyboard.press('Escape');await pag
   await page.evaluate(()=>{window.showOpenFilePicker=async options=>{window.__startIn=options.startIn;throw new DOMException('closed','AbortError');};});
   const look=()=>save.evaluate(b=>{const r=b.getBoundingClientRect(),shown=s=>getComputedStyle(b.querySelector(s)).display!=='none';return {size:[Math.round(r.width),Math.round(r.height)],arrow:shown('.download-feedback-arrow'),check:shown('.download-feedback-check'),label:b.getAttribute('aria-label')};});
   assert.deepEqual(await look(),{size:[40,40],arrow:true,check:false,label:'저장'});
+  checkRim(await rim(save),40);
   // The ring shows while the file is written.
   await page.evaluate(()=>{window.__phases=[];new MutationObserver(()=>window.__phases.push(document.querySelector('[data-lbx="save"]').dataset.downloadPhase||'')).observe(document.querySelector('[data-lbx="save"]'),{attributes:true,attributeFilter:['data-download-phase']});});
   let text=await saved();

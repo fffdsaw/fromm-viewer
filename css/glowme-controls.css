@@ -8,7 +8,7 @@
  transform:none!important;transition:background-color 120ms,border-color 120ms,color 120ms;
 }
 :root[data-fromm-theme].glowme.glowme-phase3 :is(.viewer-header button,#mediaActionDock button,[data-channel-content-menu],.card-download,.replay-download,.replay-play,.replay-page-back,.replay-page-download,.small-player-button)::before{
- content:'';position:absolute;inset:1px;border-radius:inherit;z-index:-1;pointer-events:none;background:radial-gradient(60px 30px at var(--clear-pointer-x,50%) var(--clear-pointer-y,0px),#ffffff38,transparent 80%),linear-gradient(180deg,#ffffff24,transparent 58%);
+ content:'';position:absolute;inset:1px;border-radius:inherit;z-index:-1;pointer-events:none;background:radial-gradient(60px 30px at var(--clear-pointer-x,50%) var(--clear-pointer-y,0px),var(--pointer-light-top,#ffffff38),transparent 80%),linear-gradient(180deg,#ffffff24,transparent 58%);
 }
 :root[data-fromm-theme].glowme.glowme-phase3 :is(.card-download,.replay-download,.replay-play,.small-player-button){--droplet-tint:#ffffff12!important;--droplet-rim:#ffffff99!important}
 :root[data-fromm-theme].glowme.glowme-phase3 :is(.viewer-header button,#mediaActionDock button,[data-channel-content-menu],.card-download,.replay-download,.replay-play,.replay-page-back,.replay-page-download,.small-player-button):hover:not(:disabled){background-color:color-mix(in srgb,var(--theme-card) 46%,transparent)!important}

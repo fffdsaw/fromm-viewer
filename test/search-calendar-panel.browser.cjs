@@ -28,6 +28,13 @@ const {serve,open}=require('./helpers/phase3-fixture.cjs');
     for(const target of ['calendar','restDay','close','clear'])assert.equal(palette.actual[target],'rgba(0, 0, 0, 0)',theme+' '+target+' has no colored region');assert.equal(palette.actual.footer,palette.expected.card,theme+' calendar footer');/* PC: the arrows stand on the option row without a box (2026-12-28). */assert.equal(palette.actual.nav,viewport.width===1440?'rgba(0, 0, 0, 0)':palette.expected.soft,theme+' search navigation');assert.equal(palette.actual.check,palette.expected.accent,theme+' checked control');assert.equal(palette.actual.radius,'50%','reply checkbox remains circular');assert.equal(palette.actual.tick,'1');assert.equal(palette.actual.dot,palette.expected.accent,theme+' calendar marker');assert.ok(palette.actual.ring.includes(palette.expected.accent),theme+' today ring');assert.equal(palette.actual.selection,palette.expected.selected,theme+' text selection');
     if(shots&&viewport.width===1440&&['sky','classic'].includes(theme)){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:shots+'/palette-'+theme+'.png'});}
    }
+   // The dark theme on a PC: the day under the pointer and the chosen one are in the theme's pink (its other colors are as
+   // dark as the panel; user report 2026-12-28). The number stays readable on it.
+   if(viewport.width===1440){
+    const day=page.locator('#dateCalendar .date-day[data-date="2026-10-14"]'),color=()=>day.evaluate(e=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=getComputedStyle(e).backgroundColor;c.fillRect(0,0,1,1);return [...c.getImageData(0,0,1,1).data].slice(0,3);});
+    await day.hover();await page.waitForTimeout(250);const under=await color();await day.evaluate(e=>e.classList.add('selected'));await page.waitForTimeout(250);const chosen=await color(),text=await day.evaluate(e=>getComputedStyle(e).color);await day.evaluate(e=>e.classList.remove('selected'));
+    assert.deepEqual([under,chosen,text],[[69,39,49],[111,51,64],'rgb(255, 255, 255)'],'dark theme day highlight');
+   }
    await page.evaluate(()=>FrommThemes.set('glow'));
   }
   const calendar=await page.locator('#dateCalendar').boundingBox(),move=await page.locator('#dateJumpBtn').boundingBox();const fields=await page.locator('.search-panel-scroll').boundingBox();assert.ok(move.y>=fields.y+fields.height-1,'move footer is below scrollable calendar area');

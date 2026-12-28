@@ -24,6 +24,7 @@
 <link rel="preload" as="style" href="css/glowme-controls.css?v=rail-lens-20261210">
 <link rel="preload" as="style" href="css/card-preview.css?v=time-left-20261207">
 <link rel="preload" as="style" href="css/lightbox-browse.css?v=save-ring-20261228">
+<link rel="preload" as="style" href="css/pc-screens.css?v=pc-screens-20261228">
 <link rel="preload" as="style" href="css/video-playlist.css?v=full-queue-20261117">
 <link rel="preload" as="script" href="js/web-video-download.js?v=pool-20261109">
 <link rel="preload" as="script" href="js/web-save-folder.js?v=folder-open-20261210">
@@ -39,6 +40,7 @@
 <link rel="preload" as="script" href="js/web-view-state.js?v=drag-20261226">
 <link rel="preload" as="script" href="js/web-glowme.js?v=vote-bar-20261223">
 <link rel="preload" as="script" href="js/web-unread.js?v=reader-20261225">
+<link rel="preload" as="script" href="js/web-artist-picker.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=live-record-20261223">
 <link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-clear-20261224">
@@ -1333,6 +1335,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 <link rel="stylesheet" href="css/glowme-controls.css?v=rail-lens-20261210">
 <link rel="stylesheet" href="css/card-preview.css?v=time-left-20261207">
 <link rel="stylesheet" href="css/lightbox-browse.css?v=save-ring-20261228">
+<link rel="stylesheet" href="css/pc-screens.css?v=pc-screens-20261228">
 <script src="js/web-themes.js?v=controls-live-20261116"></script>
 <script src="js/web-conversation-core.js?v=conflict-fields-20261210"></script>
 <script src="js/web-fan-nickname.js?v=fan-nick-20261222"></script>
@@ -8193,6 +8196,7 @@ function renderRoomButtons(){
     b.onclick = ()=>selectRoom(i,b);
     el.appendChild(b);
   });
+  if(!state.room) window.FrommArtistPicker?.refresh();
 }
 window.addEventListener("fromm-artist-order-change",()=>{if(state.rooms.length)renderRoomButtons();});
 
@@ -9822,7 +9826,7 @@ function renderFullConversation(version){
   if(!viewerDesktop.matches||!window.FrommChatLayout)tl.innerHTML = "";
 
   if(!state.room){
-    tl.innerHTML = `<div class="empty artist-select-prompt">아티스트를 선택해주세요.</div>`;
+    if(!window.FrommArtistPicker?.render(tl)) tl.innerHTML = `<div class="empty artist-select-prompt">아티스트를 선택해주세요.</div>`;
     document.querySelector(".toolbar")?.classList.remove("is-loading");
     syncLoadingUI();
     return;
@@ -9885,6 +9889,7 @@ function renderFullConversation(version){
 
 function render(){
   globalThis.FrommConversation?.sync();
+  window.FrommArtistPicker?.sync();
   chatMatchCache=null; // Refresh author/quote amendments even when the array length is unchanged.
   window.FrommViewState?.beforeRender();
   syncMyReplyTools();
@@ -9915,6 +9920,7 @@ function render(){
     return;
   }
 
+  if(!state.room && window.FrommArtistPicker?.render(tl)) return;
   tl.innerHTML = "";
   tl.className = "gallery";
 
@@ -13034,6 +13040,7 @@ autoConnectSaved();
 <script src="js/web-view-state.js?v=drag-20261226"></script>
 <script src="js/web-glowme.js?v=vote-bar-20261223" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=reader-20261225"></script>
+<script src="js/web-artist-picker.js?v=pc-screens-20261228"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=live-record-20261223"></script>
 <script src="js/web-live-chat-probe.js?v=live-clear-20261224"></script>

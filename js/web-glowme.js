@@ -585,7 +585,7 @@
     setText(context,key==='all'?'현재 보고 있는 대화':`현재 보고 있는 ${labels[key]||'대화'}`);
     loadStatus.dataset.loading=String(!!state.room&&state.loadingMessages&&!state.historyError);
     setText(loadStatus,state.room&&state.historyError?'기록 준비 일시 중지 · 새로고침으로 재시도':state.room&&state.loadingMessages?(mediaPC.matches?'불러오는 중…':'기록 불러오는 중…'):'');
-    setText($('#artistTitle'),name||(['live','replay','channel'].includes(key)?labels[key]:'아티스트를 선택하세요'));
+    setText($('#artistTitle'),name||(['live','replay','channel'].includes(key)?labels[key]:document.documentElement.classList.contains('picking-artist')?'Fromm Viewer':'아티스트를 선택하세요'));
     const profile=String(state.room?.hostChatRoomId||state.room?.id||'')+'|'+(host.profileUrlThumbnail||host.profileUrl||host.defaultProfileUrl||'');
     if(profile!==profileKey){profileKey=profile;syncArtistHeaderProfile();}$('#artistProfileWrap').style.display=name?'':'none';
     const signature=[profile,state.messages.length,state.hasMoreMessages,state.loadingMessages,state.historyError,state.scanGeneration].join('|');
@@ -634,7 +634,8 @@
     matchSlot.classList.toggle('expanded',expanded);matchSlot.inert=!expanded;
     document.documentElement.classList.toggle('chat-reply-navigation',expanded);
     matchSlot.setAttribute('aria-hidden',String(!expanded));
-    searchDock.hidden=search.hidden;
+    // Nothing to search until an artist is open.
+    searchDock.hidden=search.hidden||document.documentElement.classList.contains('picking-artist');
   }
   $('.chat-tools-title').textContent='대화 검색 / 날짜 찾기';
   const searchRow=$('#chatSearchInput').closest('.chat-tools-row'),searchLabel=searchRow.previousElementSibling;

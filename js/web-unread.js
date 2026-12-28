@@ -77,6 +77,7 @@
    const label=room?.host?.nick||room?.chatRoomName||'아티스트';
    btn.setAttribute('aria-label',n?label+' · 새 메시지 '+(n>=100?'99개 이상':n+'개'):label);
   });
+  window.FrommArtistPicker?.counts();
  }
  function newKey(message){
   const id=String(message?.messageId||message?.id||message?.code||message?._id||'');

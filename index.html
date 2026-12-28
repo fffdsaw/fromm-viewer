@@ -45,6 +45,7 @@
 <link rel="preload" as="script" href="js/web-live-empty.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-live-alert.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-photo-dates.js?v=pc-screens-20261228">
+<link rel="preload" as="script" href="js/web-birthday-card.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=live-record-20261223">
 <link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-clear-20261224">
@@ -9115,7 +9116,7 @@ function chatContextEnabled(){
   return state.onlyMyReplies || !!state.chatQuery.trim();
 }
 function chatMessageVisible(message){
-  return normType(message.type)!=="text" || specialTextState(message)?.kind!=="hidden-empty";
+  return normType(message.type)!=="text" || specialTextState(message)?.kind!=="hidden-empty" || !!window.FrommBirthdayCard?.of(message);
 }
 function chatMatches(){
   const messages=state.chatMessages, query=state.chatQuery.trim(), own=!!state.onlyMyReplies, identity=currentReplyUserId();
@@ -10570,8 +10571,10 @@ function renderMessage(m){
   if(reused)return reused;
   const t=normType(m.type);
   const artist=isArtist(m);
+  const birthday=window.FrommBirthdayCard?.of(m);
   const wrap=document.createElement("div");
-  wrap.className=`msg ${artist?"star":"me"}`;
+  // (The service itself may send the card in the artist's name.)
+  wrap.className=`msg ${artist || birthday && String(m.userType).toLowerCase()==="bot" ? "star" : "me"}`;
   if(["image","video","sound"].includes(t)||resolveEmoticonUrl(m))wrap.classList.add("chat-rich-message");
   wrap.dataset.messageId = messageStableKey(m);
   if(state.chatMatchKey && messageStableKey(m)===state.chatMatchKey) wrap.classList.add("chat-match-active");
@@ -10595,7 +10598,13 @@ function renderMessage(m){
     </div>`;
   }
 
-  if(t==="vote"){
+  if(birthday){
+    bubble.classList.add("birthday-bubble");
+    html+=FrommBirthdayCard.markup(birthday);
+  }
+  if(birthday && !isMedia(m)){
+    // The card has its words.
+  }else if(t==="vote"){
     bubble.classList.add("vote-bubble");
     html+=voteMessageMarkup(m);
   }else if(t==="text"){
@@ -13136,6 +13145,7 @@ autoConnectSaved();
 <script src="js/web-live-empty.js?v=pc-screens-20261228"></script>
 <script src="js/web-live-alert.js?v=pc-screens-20261228"></script>
 <script src="js/web-photo-dates.js?v=pc-screens-20261228"></script>
+<script src="js/web-birthday-card.js?v=pc-screens-20261228"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=live-record-20261223"></script>
 <script src="js/web-live-chat-probe.js?v=live-clear-20261224"></script>

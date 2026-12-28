@@ -1498,6 +1498,10 @@ body.download-marquee-active{user-select:none;cursor:default}
               <button id="datePrevMonth" class="date-nav-btn" type="button" aria-label="이전 달"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button>
               <button id="dateCalendarTitle" class="date-calendar-title"
                       type="button" title="연도/월 선택"></button>
+              <div class="date-calendar-parts" role="group" aria-label="연도와 달 고르기">
+                <button id="dateYearBtn" type="button" aria-expanded="false" aria-controls="dateCalendarGrid"></button>
+                <button id="dateMonthBtn" type="button" aria-expanded="false" aria-controls="dateCalendarGrid"></button>
+              </div>
               <button id="dateNextMonth" class="date-nav-btn" type="button" aria-label="다음 달"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button>
             </div>
 
@@ -9061,6 +9065,11 @@ function updateChatSearchCount(){
     count.textContent=replyIdentity.status === "error" ? "확인 불가" : "확인 중…";return;
   }
   const n = chatMatches().length;
+  // PC: the count is beside the arrows, so the field only says when there is nothing to step through.
+  if(viewerDesktop.matches){
+    count.textContent = state.chatHistoryComplete ? (n ? "" : "결과 없음") : state.chatHistoryLoading ? "찾는 중…" : "일부만 찾음";
+    return;
+  }
   count.textContent = `${n.toLocaleString()}개${state.chatHistoryComplete?"":" · 일부 기록"}`;
 }
 
@@ -9088,6 +9097,8 @@ function syncChatMatchControls(){
   const items=chatMatches(), index=items.findIndex(m=>messageStableKey(m)===state.chatMatchKey);
   if(index<0) state.chatMatchKey="";
   $("#chatMatchPosition").textContent=`${index+1} / ${items.length}`;
+  // PC search panel: no arrows while there is nothing to step through (the field says so).
+  nav.classList.toggle("no-match",!state.chatHistoryComplete || !items.length);
   const unavailable=!state.chatHistoryComplete || (state.onlyMyReplies && !currentReplyUserId());
   // The arrows wrap around, so they stay available whenever there is a match.
   $("#chatMatchPrev").disabled=unavailable || !items.length;
@@ -10823,6 +10834,16 @@ function renderDateCalendar(){
   grid.innerHTML = "";
   setCalendarMode(state.calendarMode || "day");
 
+  // PC: the year and the month are separate buttons; each opens only its own list,
+  // which marks the year or month being viewed and returns to the days once chosen.
+  const parts = viewerDesktop.matches;
+  for(const [id,mode,text,hint] of [["#dateYearBtn","year",`${year}년`,"연도 고르기"],["#dateMonthBtn","month",`${month+1}월`,"달 고르기"]]){
+    const part = $(id), open = state.calendarMode === mode;
+    part.textContent = text;
+    part.setAttribute("aria-label",`${text}, ${hint}`);
+    part.setAttribute("aria-expanded",String(open));
+  }
+
   // ---------------- YEAR PICKER ----------------
   if(state.calendarMode === "year"){
     if(!Number.isFinite(state.calendarYearPageStart)){
@@ -10840,7 +10861,7 @@ function renderDateCalendar(){
       btn.className = "date-year-option";
       btn.textContent = `${y}`;
 
-      if(selected && selected.getFullYear() === y){
+      if(parts ? y === year : selected && selected.getFullYear() === y){
         btn.classList.add("selected");
       }
       if(activity.years.has(y)) btn.classList.add("has-chat");
@@ -10851,9 +10872,10 @@ function renderDateCalendar(){
           state.calendarMonth?.getMonth() ?? 0,
           1
         );
-        state.calendarMode = "month";
+        state.calendarMode = parts ? "day" : "month";
         state.calendarYearPageStart = null;
         renderDateCalendar();
+        if(parts) $("#dateYearBtn").focus({preventScroll:true});
       };
 
       grid.appendChild(btn);
@@ -10872,7 +10894,7 @@ function renderDateCalendar(){
       btn.className = "date-month-option";
       btn.textContent = `${m+1}월`;
 
-      if(
+      if(parts ? m === month :
         selected &&
         selected.getFullYear() === year &&
         selected.getMonth() === m
@@ -10887,6 +10909,7 @@ function renderDateCalendar(){
         state.calendarMonth = new Date(year,m,1);
         state.calendarMode = "day";
         renderDateCalendar();
+        if(parts) $("#dateMonthBtn").focus({preventScroll:true});
       };
 
       grid.appendChild(btn);
@@ -12797,7 +12820,7 @@ $("#chatSearchInput").addEventListener("input",(e)=>{
     const q = value.trim();
 
     if(q && !state.chatHistoryComplete){
-      $("#chatSearchCount").textContent = "전체 기록 검색 준비 중...";
+      $("#chatSearchCount").textContent = viewerDesktop.matches ? "찾는 중…" : "전체 기록 검색 준비 중...";
       await ensureFullChatHistory();
     }
 
@@ -12852,6 +12875,15 @@ $("#dateCalendarTitle").onclick=()=>{
 
   renderDateCalendar();
 };
+
+// PC: pressing the open part again goes back to the days.
+for(const [id,mode] of [["#dateYearBtn","year"],["#dateMonthBtn","month"]]){
+  $(id).onclick=()=>{
+    state.calendarMode = state.calendarMode === mode ? "day" : mode;
+    state.calendarYearPageStart = null;
+    renderDateCalendar();
+  };
+}
 
 $("#datePrevMonth").onclick=()=>{
   if(!state.calendarMonth) return;

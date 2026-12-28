@@ -609,7 +609,7 @@
   const matchSlot=document.createElement('div');matchSlot.className='chat-match-slot';
   searchDock.append(search,matchSlot);document.body.append(searchDock);
   search.setAttribute('aria-controls','chatToolsPanel');search.classList.add('glowme-search-toggle');
-  const matchNav=$('#chatMatchNav');
+  const matchNav=$('#chatMatchNav'),optionRow=document.createElement('div');optionRow.className='search-option-row';
   let matchFoldTimer=0;
   function syncMatchNav(){
     const inside=!panel.hidden&&panel.classList.contains('open')&&(isSearchPinned()||!state.onlyMyReplies);
@@ -624,10 +624,10 @@
       return;
     }
     if(matchFoldTimer){if(inside||search.hidden)return;clearTimeout(matchFoldTimer);matchFoldTimer=0;}
-    const target=inside?fields:matchSlot;
+    const target=inside?optionRow:matchSlot;
     const focused=matchNav.contains(document.activeElement)?document.activeElement:null;
     if(matchNav.parentElement!==target){
-      if(inside)fields.insertBefore(matchNav,$('#myReplyStatus'));else target.append(matchNav);
+      target.append(matchNav);
       focused?.focus({preventScroll:true});
     }
     const expanded=!inside&&state.filter==='all'&&state.onlyMyReplies&&!matchNav.hidden;
@@ -639,8 +639,9 @@
   }
   $('.chat-tools-title').textContent='대화 검색 / 날짜 찾기';
   const searchRow=$('#chatSearchInput').closest('.chat-tools-row'),searchLabel=searchRow.previousElementSibling;
-  const searchLabelId='chatSearchLabel';searchLabel.id=searchLabelId;$('#chatSearchInput').setAttribute('aria-labelledby',searchLabelId);$('#chatSearchInput').placeholder='키워드를 입력하세요';
-  searchRow.after($('#myRepliesBtn').closest('label'),$('#myReplyStatus'),$('#myReplyRetry'));
+  const searchLabelId='chatSearchLabel';searchLabel.id=searchLabelId;$('#chatSearchInput').setAttribute('aria-labelledby',searchLabelId);$('#chatSearchInput').placeholder=mediaPC.matches?'찾을 말을 입력하세요':'키워드를 입력하세요';
+  // PC: the match count and arrows share the row of '내 글에 온 답장', so the field itself stays clear.
+  optionRow.append($('#myRepliesBtn').closest('label'));searchRow.after(optionRow,$('#myReplyStatus'),$('#myReplyRetry'));
   const dateLabel=$('.date-picker-row').previousElementSibling;dateLabel.id='calendarSectionLabel';$('#dateCalendar').setAttribute('aria-labelledby',dateLabel.id);
   const dateAction=document.createElement('div');dateAction.className='search-panel-footer';dateAction.append($('#dateJumpBtn'));panel.append(dateAction);$('.date-picker-row').hidden=true;
   const status=$('#myReplyStatus');new MutationObserver(()=>{status.hidden=!['loading','error'].includes(replyIdentity.status);}).observe(status,{childList:true});
@@ -681,7 +682,8 @@
     const listTools=document.documentElement.classList.contains('video-list-actions')?document.querySelector('.replay-toolbar'):null;
     mediaDock.style.top=`${listTools?listTools.getBoundingClientRect().top:Math.max(12,header.bottom+12)}px`;
     mediaDock.style.right=listTools?`${Math.max(12,innerWidth-listTools.getBoundingClientRect().right)}px`:'12px';
-    const dockBottom=searchDock.hidden?0:searchDock.getBoundingClientRect().bottom;const top=Math.max(dockBottom+12,12,Math.min(header.bottom+12,innerHeight-200));
+    // PC: measured from the button, because the folded arrows beside it made the panel open 6px lower at times.
+    const dockBox=searchDock.getBoundingClientRect(),dockBottom=searchDock.hidden?0:mediaPC.matches&&search.offsetHeight?dockBox.top+search.offsetHeight:dockBox.bottom;const top=Math.max(dockBottom+12,12,Math.min(header.bottom+12,innerHeight-200));
     panel.style.setProperty('--glow-tools-top',`${top}px`);search.style.removeProperty('visibility');
   }
   function syncSelection(n){

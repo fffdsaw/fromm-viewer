@@ -12,3 +12,48 @@
 .artist-pick.has-new .artist-pick-count{font-weight:700;color:var(--theme-accent)}
 .artist-pick-photo{position:relative;width:86px;height:86px;flex:none;border-radius:50%;overflow:hidden;background:var(--theme-soft);color:var(--theme-muted);display:grid;place-items:center;font-size:30px;font-weight:700}
 .artist-pick-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* Search and date panel: one clear button inside the field, the count and arrows on the
+   row below, and one panel height whatever is found or shown in the calendar. */
+.search-option-row{display:contents}
+.date-calendar-parts{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .glowme-phase3 #chatSearchLabel{position:absolute;width:1px;height:1px;padding:0;margin:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ .glowme-phase3 #chatToolsPanel .chat-tools-row:has(#chatSearchInput){position:relative;display:block}
+ .glowme-phase3 #chatToolsPanel #chatSearchInput{box-sizing:border-box;width:100%;height:46px;padding-right:44px}
+ .glowme-phase3 #chatToolsPanel #chatSearchInput::-webkit-search-cancel-button{display:none}
+ .glowme-phase3 #chatToolsPanel .chat-tools-row:has(#chatSearchCount:not(:empty)) #chatSearchInput{padding-right:126px}
+ .glowme-phase3 #chatToolsPanel #chatSearchClear{position:absolute;top:7px;right:6px;width:32px;height:32px;min-width:0;min-height:0;padding:0}
+ .glowme-phase3 #chatToolsPanel #chatSearchInput:placeholder-shown~:is(#chatSearchClear,#chatSearchCount){display:none}
+ .glowme-phase3 #chatToolsPanel #chatSearchCount{position:absolute;top:13px;right:43px;padding-right:11px;border-right:1px solid var(--theme-line);font-size:13px;line-height:20px;color:var(--theme-muted);pointer-events:none}
+ .glowme-phase3 #chatToolsPanel #chatSearchCount:empty{display:none}
+ .search-option-row{display:flex;align-items:center;justify-content:space-between;gap:12px;height:40px;margin:4px 0}
+ .glowme-phase3 .search-option-row .search-panel-option{margin:0}
+ .glowme-phase3 #chatToolsPanel #chatMatchNav{flex:none;display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0;background:none;box-shadow:none}
+ .glowme-phase3 #chatToolsPanel #chatMatchNav:is([hidden],.no-match){display:none}
+ .glowme-phase3 #chatToolsPanel #chatMatchPosition{order:-1;margin-right:6px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--theme-text)}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel #chatMatchNav :is(#chatMatchPrev,#chatMatchNext){width:32px;height:32px;min-width:0;min-height:0}
+ .glowme-phase3 #chatToolsPanel #chatMatchNav svg{width:16px;height:16px}
+
+ .glowme-phase3 #dateCalendarTitle{display:none}
+ .date-calendar-parts{display:flex;justify-content:center;gap:4px}
+ /* Other themes tint every button in this panel; here only the open part and the current choice are tinted. */
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel .date-calendar-parts button{height:38px;margin:0;padding:0 11px;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--theme-text);font:inherit;font-size:16px;font-weight:800;line-height:1;cursor:pointer}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option):not(.selected){background:transparent;border-color:transparent;color:var(--theme-text)}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel .date-calendar-parts button:hover,
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option):not(.selected):hover{background:color-mix(in srgb,var(--theme-selected) 45%,transparent)}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel .date-calendar-parts button[aria-expanded=true]{background:var(--theme-selected)}
+ :root[data-fromm-theme].glowme-phase3 #chatToolsPanel .date-calendar-parts button:focus-visible{outline:2px solid var(--theme-accent);outline-offset:1px}
+ /* Classic's selected color is close to black on its dark panel, so its pink is stronger here. */
+ :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel .date-calendar-parts button[aria-expanded=true],
+ :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option).selected{background:color-mix(in srgb,var(--theme-accent) 38%,var(--theme-card))!important;color:#fff!important}
+ :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option).selected.has-chat::after{background:#fff}
+ /* Five weeks high in every view: six weeks (or four) share the same height, and so do the year and month lists. */
+ .glowme-phase3 #dateCalendar{--calendar-row:36px;--calendar-days:calc(5*var(--calendar-row) + 12px)}
+ .glowme-phase3 #dateCalendar .date-weekdays{box-sizing:border-box;height:23px;overflow:hidden}
+ .glowme-phase3 #dateCalendar .date-calendar-grid{height:var(--calendar-days);grid-auto-rows:minmax(0,1fr)}
+ .glowme-phase3 #dateCalendar:is(.year-mode,.month-mode) .date-calendar-grid{height:calc(var(--calendar-days) + 26px)}
+ .glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-day,.date-year-option,.date-month-option){height:auto;min-height:0}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (max-height:760px){.glowme-phase3 #dateCalendar{--calendar-row:32px}}
+@media(min-width:701px) and (forced-colors:active){.glowme-phase3 #chatToolsPanel .date-calendar-parts button[aria-expanded=true]{outline:2px solid Highlight}}

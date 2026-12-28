@@ -75,7 +75,9 @@ const vote=(id,patch={})=>({id,topic:'합성 투표 '+id,status:'ended',endAt:'2
    assert.equal(await page.locator('.msg').count(),3,'vote search retains the surrounding conversation');
    assert.deepEqual(await page.evaluate(()=>chatMatches().map(messageStableKey)),['vote-message'],'vote question/options participate in chat search');
    assert.equal(await page.locator('.chat-match-active').getAttribute('data-message-id'),'vote-message','search navigation reaches the matching vote');
-   assert.equal(await page.locator('#chatSearchCount').textContent(),'1개');
+   // PC shows the count beside the arrows (2026-12-28); phones keep it in the field.
+   if(width===1440){assert.equal(await page.locator('#chatSearchCount').textContent(),'');assert.equal(await page.locator('#chatMatchPosition').textContent(),'1 / 1');}
+   else assert.equal(await page.locator('#chatSearchCount').textContent(),'1개');
    await page.evaluate(()=>{state.chatQuery='';render();});
    await page.evaluate(()=>FrommThemes.set('classic'));
    const opener=page.locator('.vote-open');await opener.click();

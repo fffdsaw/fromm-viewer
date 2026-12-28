@@ -81,9 +81,17 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
    assert.equal(await dotColor(day('23')),'rgb(22, 123, 101)');assert.equal(await dotColor(day('22')),'rgb(22, 123, 101)');
    assert.equal(await day('23').getAttribute('aria-label'),'2026-10-23, 대화 있음');
    await page.evaluate(()=>setSelectedDate('2026-10-23'));assert.equal(await dotColor(day('23')),'rgb(22, 123, 101)');
+   // PC has separate year and month buttons (2026-12-28); phones keep the one title that goes year, then month.
+   if(width===1440){
+    await page.locator('#dateYearBtn').click();assert.equal(await page.locator('.has-my-reply').count(),0);
+    await page.locator('.date-year-option',{hasText:'2026'}).click();
+    await page.locator('#dateMonthBtn').click();assert.equal(await page.locator('.has-my-reply').count(),0);
+    await page.locator('.date-month-option',{hasText:/^10월$/}).click();
+   }else{
    await page.locator('#dateCalendarTitle').click();assert.equal(await page.locator('.has-my-reply').count(),0);
    await page.getByRole('button',{name:'2026',exact:true}).click();assert.equal(await page.locator('.has-my-reply').count(),0);
    await page.getByRole('button',{name:'10월',exact:true}).click();
+   }
    // Narrower/shorter viewports keep the larger search/calendar panel scrollable.
    await page.setViewportSize({width:width===1440?800:360,height:640});
    await page.waitForTimeout(100);
@@ -150,7 +158,8 @@ const messages=[base('original','20',{userType:'fan',content:'내가 쓴 합성 
    assert.equal(await page.locator('.reply-mine').count(),2);
    await page.locator('#chatSearchInput').fill('하나');
    await page.waitForFunction(()=>state.chatQuery==='하나' && state.chatMatchKey==='my-reply');assert.equal(await page.locator('.msg').count(),messages.length);assert.equal(await page.evaluate(()=>chatMatches().length),1);
-   assert.equal(await page.locator('#chatSearchCount').innerText(),'1개');
+   if(width===1440){assert.equal(await page.locator('#chatSearchCount').textContent(),'');assert.equal(await page.locator('#chatMatchPosition').innerText(),'1 / 1','PC shows the count beside the arrows');}
+   else assert.equal(await page.locator('#chatSearchCount').innerText(),'1개');
    await page.locator('#chatSearchClear').click();assert.equal(await page.locator('.msg').count(),messages.length);
    await page.locator('#chatSearchInput').fill('원문');await page.waitForFunction(()=>state.chatQuery==='원문');
    const quoteMarkColor=await page.locator('.reply-content mark').first().evaluate(el=>getComputedStyle(el).backgroundColor);

@@ -329,6 +329,7 @@
     syncArtistMemberFilter(pc&&channelList);
     if(active){
       if(!list){const text=`${labels[state.filter]} ${state.infiniteList.length.toLocaleString()}`;if(pcListInfo.textContent!==text)pcListInfo.textContent=text;}
+      window.FrommPhotoDates?.sync();
       if(mediaDock.parentElement!==pcMediaRow)pcMediaRow.append(mediaDock);
       if(selectionSlot.parentElement!==mediaDock)mediaDock.prepend(selectionSlot);
     }else if(mediaDock.parentElement!==document.body)document.body.append(mediaDock);

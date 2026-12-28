@@ -44,6 +44,7 @@
 <link rel="preload" as="script" href="js/web-login.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-live-empty.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-live-alert.js?v=pc-screens-20261228">
+<link rel="preload" as="script" href="js/web-photo-dates.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=live-record-20261223">
 <link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-clear-20261224">
@@ -9993,7 +9994,7 @@ function render(){
 }
 
 let galleryBatchJob = null;
-function appendInfiniteBatch(chunkCount=1, version=state.infiniteVersion){
+function appendInfiniteBatch(chunkCount=1, version=state.infiniteVersion, step=24){
   if(version !== state.infiniteVersion || state.filter === "all") return Promise.resolve();
   if(galleryBatchJob?.version === version) return galleryBatchJob.promise;
   const list=state.infiniteList, tl=$("#timeline");
@@ -10004,10 +10005,15 @@ function appendInfiniteBatch(chunkCount=1, version=state.infiniteVersion){
   job.promise=(async()=>{
     while(state.infiniteRendered<end){
       if(version!==state.infiniteVersion || state.filter==="all") return;
-      const next=Math.min(state.infiniteRendered+24,end), frag=document.createDocumentFragment();
-      for(let i=state.infiniteRendered;i<next;i++) frag.appendChild(renderMediaCard(list[i]));
+      const next=Math.min(state.infiniteRendered+step,end), frag=document.createDocumentFragment();
+      for(let i=state.infiniteRendered;i<next;i++){
+        const month=window.FrommPhotoDates?.head(list,i);
+        if(month) frag.appendChild(month);
+        frag.appendChild(renderMediaCard(list[i]));
+      }
       tl.appendChild(frag);
       state.infiniteRendered=next;
+      window.FrommPhotoDates?.sync();
       if(next<end) await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     }
     prefetchMediaRange(state.infiniteRendered);
@@ -10028,11 +10034,12 @@ function refreshLiveGallery(nextList){
   const filter=state.filter,account=currentAccountScope(),generation=state.scanGeneration;
   window.FrommViewState?.cancel();disconnectInfiniteObserver();const currentVersion=state.infiniteVersion;
   state.infiniteList=nextList;state.infiniteRendered=end;tl.className="gallery";
-  const nodes=nextList.slice(0,end).map(m=>byId.get(messageStableKey(m))||renderMediaCard(m)),wanted=new Set(nodes);
+  const nodes=nextList.slice(0,end).flatMap((m,i)=>[window.FrommPhotoDates?.head(nextList,i),byId.get(messageStableKey(m))||renderMediaCard(m)].filter(Boolean)),wanted=new Set(nodes);
   for(const node of [...tl.childNodes])if(!wanted.has(node))node.remove();
   let position=tl.firstChild;
   for(const node of nodes){if(node!==position)tl.insertBefore(node,position);position=node.nextSibling;}
   for(const card of nodes){const title=card.querySelector('.card-title'),sequence=state.mediaSequence.get(card.dataset.messageId),name=sequence&&frommSaveStem(sequence);if(title&&name)title.textContent=name;}
+  window.FrommPhotoDates?.sync();
   if(atTop)scrollTo({top:0,behavior:"instant"});
   else if(anchor?.isConnected&&Number.isFinite(offset)){
     scrollBy({top:anchor.getBoundingClientRect().top-offset,behavior:"instant"});
@@ -13128,6 +13135,7 @@ autoConnectSaved();
 <script src="js/web-login.js?v=pc-screens-20261228"></script>
 <script src="js/web-live-empty.js?v=pc-screens-20261228"></script>
 <script src="js/web-live-alert.js?v=pc-screens-20261228"></script>
+<script src="js/web-photo-dates.js?v=pc-screens-20261228"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=live-record-20261223"></script>
 <script src="js/web-live-chat-probe.js?v=live-clear-20261224"></script>

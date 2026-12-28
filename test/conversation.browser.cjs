@@ -88,6 +88,8 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
    // A reader away from the newest message gets a badge instead of a jump.
    await page.evaluate(()=>{FrommViewState.cancel();const list=filteredMessages();renderChatWindow(list,500);scrollTo(0,600);});
    await page.waitForTimeout(200);
+   // The list was just built: its rows take their heights and the page moves with them, later on a busy computer.
+   await page.evaluate(()=>new Promise(done=>{let y=scrollY,h=document.documentElement.scrollHeight,at=performance.now();const look=()=>{const y1=scrollY,h1=document.documentElement.scrollHeight,now=performance.now();if(y1!==y||h1!==h){y=y1;h=h1;at=now;}if(now-at>=400)done();else requestAnimationFrame(look);};look();}));
    // The row being read: the first one under the top bar. (Rows far above it may still take their own height, and the page moves with them.)
    const {anchorId,beforeTop}=await page.evaluate(()=>{const el=[...document.querySelectorAll('#timeline .msg')].find(el=>el.getBoundingClientRect().bottom>chatHeaderInset()+8);return{anchorId:el.dataset.messageId,beforeTop:el.getBoundingClientRect().top};});
    rows.push({messageId:'reader-new',userType:'star',type:'text',content:'읽던 자리 유지',createdAt:Date.now()-10});

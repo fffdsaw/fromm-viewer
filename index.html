@@ -42,6 +42,7 @@
 <link rel="preload" as="script" href="js/web-unread.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-artist-picker.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-login.js?v=pc-screens-20261228">
+<link rel="preload" as="script" href="js/web-live-empty.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=live-record-20261223">
 <link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-clear-20261224">
@@ -4669,6 +4670,8 @@ function renderLiveView(){
     renderLiveEntrances();
     return;
   }
+  // PC, nobody broadcasting: js/web-live-empty.js offers replays instead of a black player.
+  if(window.FrommLiveEmpty?.render(tl)) return;
   const {title,sub}=liveHeadingText();
 
   let stageHtml;
@@ -12819,7 +12822,7 @@ $("#scanBtn").onclick=async ()=>{
   if(state.filter === "live"){
     if(state.live.centerMode==="replay") await loadReplayCenter({refresh:true});
     else if(state.live.centerMode==="channel"){ stopChannelVideoPlayback({keepPip:true}); await loadChannelVideos({refresh:true}); }
-    else await refreshLiveStatus({force:true,autoplay:true});
+    else{ window.FrommLiveEmpty?.refresh(); await refreshLiveStatus({force:true,autoplay:true}); }
     return;
   }
 
@@ -13120,6 +13123,7 @@ autoConnectSaved();
 <script src="js/web-unread.js?v=pc-screens-20261228"></script>
 <script src="js/web-artist-picker.js?v=pc-screens-20261228"></script>
 <script src="js/web-login.js?v=pc-screens-20261228"></script>
+<script src="js/web-live-empty.js?v=pc-screens-20261228"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=live-record-20261223"></script>
 <script src="js/web-live-chat-probe.js?v=live-clear-20261224"></script>

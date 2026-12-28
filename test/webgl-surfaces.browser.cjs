@@ -20,11 +20,11 @@ try{
  {const {page,context,errors}=await open(forced('off'),server.url,{width:1440,height:900});await page.waitForTimeout(2500);
   assert.deepEqual(await faces(page),[],'no WebGL surface without the WebGL glass');
   // The picture module loads with the glass off too; it makes no photo copies until a glass draws.
-  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl11-20261228',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
+  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl12-20261228',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
   assert.deepEqual(errors,[]);await context.close();}
  const {page,context,errors}=await open(forced('on'),server.url,{width:1440,height:900});
  await page.waitForFunction(()=>document.querySelector('.viewer-header')?.hasAttribute('data-glass-ready'),null,{timeout:20000});
- assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl11-20261228',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
+ assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl12-20261228',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
  // The header card: no CSS border beside its WebGL rim, in a theme that draws one (Aqua) as in Glow ME.
  await page.evaluate(()=>FrommThemes.set('aqua'));await page.waitForTimeout(200);
  assert.equal((await rimless(page,'.viewer-header')).border,'rgba(0, 0, 0, 0)','the header keeps no CSS border under its WebGL card');
@@ -92,7 +92,7 @@ try{
   await page.evaluate(()=>{FrommViewState.cancel();scrollTo(0,0);});
   await page.waitForFunction(()=>{const all=[...document.querySelectorAll('.gallery-image')].slice(0,2);return all.length===2&&all.every(i=>i.complete&&i.naturalWidth>0);},null,{timeout:15000});
   const small=await page.evaluate(async()=>{
-   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl11-20261228',location.href).href);
+   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl12-20261228',location.href).href);
    const imgs=[...document.querySelectorAll('.gallery-image')].slice(0,2);
    for(let k=0;k<100&&!imgs.every(i=>smallCopies.copyOf(i.currentSrc)?.bitmap);k++)await new Promise(r=>setTimeout(r,50));
    const pic=(img,off)=>{const r=img.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.ceil(r.width);c.height=Math.ceil(r.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
@@ -156,6 +156,19 @@ try{
  await drawn(page,'#chatToolsPanel');
  assert.deepEqual(await rimless(page,'#chatToolsPanel'),NO_RIM,'the search panel keeps no CSS rim');
  assert.equal(await page.locator('#chatToolsPanel').evaluate(e=>getComputedStyle(e,'::before').display),'none','nor its inner ring');
+ // A pressed day or button answers by itself: the glass around it stays as it was (user report 2026-12-28: on the
+ // dark theme each press whitened the panel around the pointer). The same for the header's glass.
+ {await page.evaluate(()=>FrommThemes.set('classic'));await drawn(page,'#chatToolsPanel');await page.waitForFunction(()=>document.querySelector('.viewer-header>canvas[data-glass-canvas]')&&document.querySelector('.viewer-header').hasAttribute('data-glass-ready'));await page.waitForTimeout(600);
+  const day=page.locator('#dateCalendar .date-day:not(.other-month)').nth(9),at=await day.evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};}),bar=await page.locator('.viewer-header').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width*.6,y:r.top+4};});
+  // The brightness of the glass itself, 24px around the pointer.
+  const light=(host,{x,y})=>page.evaluate(([host,x,y])=>{const c=document.querySelector(host+'>canvas[data-glass-canvas]'),r=c.getBoundingClientRect(),k=c.width/r.width,d=c.getContext('2d').getImageData(Math.round((x-r.left-24)*k),Math.round((y-r.top)*k),Math.round(48*k),Math.round(24*k)).data;let sum=0;for(let i=0;i<d.length;i+=4)sum+=d[i]+d[i+1]+d[i+2];return sum/(d.length/4*3);},[host,x,y]);
+  for(const [host,p] of [['#chatToolsPanel',at],['.viewer-header',bar]]){
+   await page.mouse.move(p.x,p.y);await page.waitForTimeout(200);const rest=await light(host,p);await page.mouse.down();await page.waitForTimeout(450);const held=await light(host,p);
+   await page.mouse.move(p.x,p.y+(host==='#chatToolsPanel'?-3:0));if(host==='#chatToolsPanel')await shot(page,'panel-held');await page.mouse.up();
+   assert.ok(rest>0&&Math.abs(held-rest)<2,`${host} keeps its colour while it is held: ${rest.toFixed(1)} -> ${held.toFixed(1)}`);
+  }
+  // (The press on the header closed the panel.)
+  await page.evaluate(()=>FrommThemes.set(window.__theme));}
  await page.keyboard.press('Escape');
  await page.waitForFunction(()=>!document.querySelector('#chatToolsPanel[data-webgl-glass]'),null,{timeout:10000});
  // Channel menu (user report 2026-12-20): one pane of glass (the CSS rim steps aside for the WebGL one), and

@@ -181,6 +181,11 @@
 }
 :root[data-fromm-theme] .mobile-save-glass{background:transparent!important;background-image:none!important}
 
+/* PC, the dark theme: the light that follows the pointer over a button of the bars whitened the part under it (two white
+   lights on a nearly black button, user report 2026-12-28). Buttons on photos keep theirs. */
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ :root[data-fromm-theme="classic"] :is(.viewer-header button,#mediaActionDock button,[data-channel-content-menu],#conversationNew,#chatMatchPrev,#chatMatchNext):hover{--pointer-light:#ffffff17;--pointer-light-top:#ffffff12}
+}
 /* Clear native actions stay independent of the glass engine and its sliders. */
 :root[data-fromm-theme].glowme.glowme-phase3 :is([data-channel-media-type],#scrollTopBtn,.card-download,.replay-download,.replay-play,.chat-media-download,.chat-sound-download,.chat-audio-play,.small-player-button,.replay-page-download,.replay-page-back,.mvc-button,.video-playlist-toggle,.vote-image-save,.dl,#tokenLifeWrap,#scanBtn,#logoutMiniBtn,#channelRefresh,#sortBtn,#selectAllBtn,#saveSelectedBtn,#clearSelectionBtn,.viewer-header button,.live-mini-btn){
  background:transparent!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
@@ -192,7 +197,7 @@
 :root[data-fromm-theme].glowme.glowme-phase3 .capsule-save-control>.capsule-optics{display:none!important}
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  :root[data-fromm-theme].glowme.glowme-phase3 :is([data-channel-media-type],#scrollTopBtn,.card-download,.replay-download,.replay-play,.chat-media-download,.chat-sound-download,.chat-audio-play,.small-player-button,.replay-page-download,.replay-page-back,.mvc-button,.video-playlist-toggle,.vote-image-save,.dl,#tokenLifeWrap,#scanBtn,#logoutMiniBtn,#channelRefresh,#sortBtn,#selectAllBtn,#saveSelectedBtn,#clearSelectionBtn,.viewer-header button,.live-mini-btn):hover:not(:disabled):not(.small-player-button){
-  background-image:radial-gradient(48px circle at var(--clear-pointer-x,50%) var(--clear-pointer-y,50%),#ffffff42,transparent 75%)!important;
+  background-image:radial-gradient(48px circle at var(--clear-pointer-x,50%) var(--clear-pointer-y,50%),var(--pointer-light,#ffffff42),transparent 75%)!important;
  }
 }
 @media(forced-colors:active){
@@ -213,7 +218,7 @@
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  :root[data-fromm-theme].glowme.glowme-phase3 :is(#conversationNew,#chatMatchPrev,#chatMatchNext):hover:not(:disabled){
-  background-image:radial-gradient(48px circle at var(--clear-pointer-x,50%) var(--clear-pointer-y,50%),#ffffff42,transparent 75%)!important;
+  background-image:radial-gradient(48px circle at var(--clear-pointer-x,50%) var(--clear-pointer-y,50%),var(--pointer-light,#ffffff42),transparent 75%)!important;
  }
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (forced-colors:active){
@@ -232,7 +237,7 @@
 @media(prefers-reduced-motion:reduce){.fixed-glass-surface{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.fixed-glass-surface{display:none!important}}
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- :root[data-fromm-theme].glowme.glowme-phase3 .capsule-save-control #saveSelectedBtn:hover:not(:disabled){background-image:radial-gradient(48px circle at var(--clear-pointer-x,50%) var(--clear-pointer-y,50%),#ffffff42,transparent 75%)!important}
+ :root[data-fromm-theme].glowme.glowme-phase3 .capsule-save-control #saveSelectedBtn:hover:not(:disabled){background-image:radial-gradient(48px circle at var(--clear-pointer-x,50%) var(--clear-pointer-y,50%),var(--pointer-light,#ffffff42),transparent 75%)!important}
 }
 /* PC Liquid Glass light (web-glass-light.js). Rims rest under a top-left light
    and turn toward a nearby pointer; content dissolves as it passes under the

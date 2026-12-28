@@ -36,11 +36,11 @@
  * layout and paint, pixel reads back from the graphics card, the drops' reads (tone*), what the slow frames spent
  * their time on, and a log of each frame over 20ms: report().slow). Counted only once the canvas has been on.
  */
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl11-20261228';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl12-20261228';
 // WebGL glass only on a graphics card (software WebGL takes 100ms+ a frame), or when `fromm.webglGlass.v1` says
 // 'on' (tests) / 'off'.
-import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl11-20261228';
-import { sheenOf } from './web-webgl-glass.js?v=webgl11-20261228';
+import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl12-20261228';
+import { sheenOf } from './web-webgl-glass.js?v=webgl12-20261228';
 
 const probe = document.createElement('canvas');
 probe.setAttribute('content', 'drawable');
@@ -226,7 +226,7 @@ function mountHeaderGlass(host, source) {
         tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge, sheen: L.sheen },
         color, border: border || undefined, borderAlpha, borderWidth: o.borderWidth,
         outline: outline ? { ...outline, width: Math.max(0, o.outlineWidth ?? 1) } : undefined,
-        surface, edgeClear: 0.2, cursorLight: false, pointerLight: true,
+        surface, edgeClear: 0.2, cursorLight: false, pointerLight: false, // as card-glass.js: no light where it is pressed
         refraction: {
           paint: (back) => {
             const t0 = performance.now();

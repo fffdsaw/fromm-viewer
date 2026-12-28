@@ -27,9 +27,10 @@
 .channel-photo-dialog footer[hidden],.channel-photo-dialog footer button[hidden]{display:none}
 @media(max-width:700px){.channel-photo-dialog{border-radius:16px}.channel-photo-stage{grid-template-columns:36px minmax(0,1fr) 36px;gap:2px;padding:0 4px}.channel-photo-stage .btn{min-width:36px;padding:4px}.channel-photo-dialog header,.channel-photo-dialog footer{padding:10px}.channel-photo-dialog footer{gap:6px}}
 /* PC album, full screen (user choice "나", 2026-12-07): the page dims and blurs behind the photo, which
-   takes all the room; title, close, arrows and the save bar float on it as the header's glass droplets.
-   The new dots, icons and photo count exist only here; phones keep the card above. */
-.channel-photo-dots,.channel-photo-save-icon,.channel-photo-all-count,.channel-photo-nav-icon{display:none}
+   takes all the room; title, save, close, arrows and the dots float on it as the header's glass droplets.
+   The dots, icons and the round save button exist only here; phones keep the card above. */
+.channel-photo-dots,.channel-photo-nav-icon,.channel-photo-dialog .channel-photo-download{display:none}
+.channel-photo-actions{display:contents}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .channel-photo-dialog{
   --photo-glass:#ffffff14;--photo-rim:#ffffff99;--edge-gain:.55;
@@ -47,7 +48,7 @@
   background:var(--photo-glass)!important;border:1px solid var(--photo-rim)!important;box-shadow:var(--photo-drop);color:#fff!important;
   backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);
  }
- /* Title, close and both arrows: 48px each, 28px in from the window edges, so title and ‹ share a left line
+ /* Title, save, close and both arrows: 48px each, 28px in from the window edges, so title and ‹ share a left line
     and × and › share a right line (user choice, 2026-12-07). */
  .channel-photo-dialog header{padding:18px 28px 8px}
  .channel-photo-dialog header>div{flex-wrap:nowrap;gap:10px;max-width:min(70vw,760px);min-height:48px;padding:0 20px;border-radius:999px;box-sizing:border-box}
@@ -65,22 +66,27 @@
  .channel-photo-dialog .channel-photo-image img{border-radius:14px;box-shadow:0 24px 70px #000c}
  .channel-photo-dialog .channel-photo-status{margin:4px auto 0;color:#ffffffd9;text-align:center}
  .channel-photo-dialog .channel-photo-status:empty{display:none}
- .channel-photo-dialog footer{justify-self:center;flex-wrap:nowrap;gap:8px;margin:10px 0 20px;padding:6px;border-radius:999px}
- .channel-photo-dialog footer .btn{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 16px;font-size:14px;font-weight:650;white-space:nowrap;background:#ffffff12!important;border-color:#ffffff59!important}
+ /* Saving (user choice 2026-12-28): a round button left of × with a menu (web-channel-photos.js), so the bottom
+    keeps only the dots. The button's own rim fills as the photos are written (user choice), then a ✓ shows for a
+    moment. The ring's middle is 22.75px out and 2.5px wide (the icon draws 36 units on 32px), so it ends at the edge. */
+ .channel-photo-dialog .channel-photo-actions{display:flex;flex:none;gap:10px}
+ .channel-photo-dialog .channel-photo-download .download-feedback-icon{width:32px;height:32px;overflow:visible}
+ .channel-photo-dialog .channel-photo-download :is(.download-feedback-track,.download-feedback-ring){r:25.6px;stroke-width:2.8px}
+ .channel-photo-dialog .channel-photo-download[data-download-phase="active"]{border-color:transparent!important;box-shadow:0 4px 16px #0005}
+ .channel-photo-dialog .channel-photo-download[aria-expanded="true"]{background:#ffffff33!important}
+ .channel-photo-dialog .channel-photo-download[data-download-phase]:disabled{opacity:1;cursor:progress}
+ .channel-photo-dialog .channel-photo-download[data-download-phase="handed-off"] .download-feedback-arrow{display:none}
+ .channel-photo-dialog .channel-photo-download[data-download-phase="handed-off"] .download-feedback-check{display:inline}
+ .channel-photo-dialog .morph-note{color:#ffffffb8;font-size:13px;font-variant-numeric:tabular-nums}
+ .channel-photo-dialog footer{justify-self:center;flex-wrap:nowrap;gap:10px;box-sizing:border-box;min-height:27px;margin:14px 0 22px;padding:9px 12px;border-radius:999px}
+ .channel-photo-dialog footer .btn:is([data-photo-action="save"],[data-photo-action="all"]){display:none}
+ /* Nothing to show (one photo, more than 12, or still loading): the bar keeps its room, so the photo and the save
+    result stay in place. */
+ .channel-photo-dialog footer:not(:has(.channel-photo-dots i+i,[data-photo-action="retry"]:not([hidden]))){visibility:hidden}
+ .channel-photo-dialog footer .btn{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;font-size:14px;font-weight:650;white-space:nowrap;background:#ffffff12!important;border-color:#ffffff59!important}
  .channel-photo-dialog footer .btn:not(:disabled):hover{background:#ffffff24!important}
- .channel-photo-dialog footer [data-photo-action="all"]{background:var(--theme-accent)!important;border-color:var(--theme-accent)!important;color:var(--theme-on-accent)!important}
- .channel-photo-dialog footer [data-photo-action="all"]:not(:disabled):hover{background:var(--theme-accent)!important;filter:brightness(1.08)}
- /* Saving keeps the button's width: the inside fills, the count uses even-width digits, the other button dims. */
- .channel-photo-dialog footer .btn{position:relative;overflow:hidden;justify-content:center;font-variant-numeric:tabular-nums}
- .channel-photo-dialog footer .btn>:not(.channel-photo-save-fill){position:relative}
- .channel-photo-dialog .channel-photo-save-fill{position:absolute;inset:0 auto 0 0;width:var(--save-progress,0%);background:#ffffff3d;border-radius:inherit;pointer-events:none;transition:width 220ms ease}
- .channel-photo-dialog .channel-photo-save-label{overflow:hidden;text-overflow:ellipsis}
- .channel-photo-dialog footer .btn:is(.channel-photo-saving,.channel-photo-saved):disabled{opacity:1}
- .channel-photo-dialog footer .btn.channel-photo-save-dim{opacity:.45}
- .channel-photo-dialog .channel-photo-save-icon{display:block;flex:none;width:17px;height:17px}
- .channel-photo-dialog .channel-photo-all-count{display:inline}
- .channel-photo-dialog .channel-photo-dots{display:flex;align-items:center;gap:6px;padding:0 6px 0 10px}
- .channel-photo-dialog .channel-photo-dots:empty{display:none}
+ .channel-photo-dialog .channel-photo-dots{display:flex;align-items:center;gap:6px}
+ .channel-photo-dialog .channel-photo-dots:not(:has(i+i)){display:none}
  .channel-photo-dialog .channel-photo-dots i{width:7px;height:7px;border-radius:99px;background:#ffffff59;transition:width 160ms ease,background-color 160ms ease}
  .channel-photo-dialog .channel-photo-dots i.current{width:20px;background:var(--theme-accent)}
  .channel-photo-dialog .btn:focus-visible{outline-color:#fff}
@@ -88,7 +94,7 @@
  .channel-photo-dialog .channel-photo-stage{position:relative}
  .channel-photo-dialog .channel-photo-stage .btn{position:relative;z-index:2}
  .channel-photo-dialog .channel-photo-ghost{position:absolute;z-index:1;margin:0;object-fit:contain;border-radius:14px;box-shadow:0 24px 70px #000c;pointer-events:none}
- /* Close and arrows press like the other glass controls: a slight swell on hover, squashed while held. */
+ /* Save, close and arrows press like the other glass controls: a slight swell on hover, squashed while held. */
  .channel-photo-dialog :is(header,.channel-photo-stage) .btn{transition:transform 160ms ease,box-shadow 160ms ease}
  .channel-photo-dialog :is(header,.channel-photo-stage) .btn:not(:disabled):hover{transform:scale(1.04)}
  .channel-photo-dialog :is(header,.channel-photo-stage) .btn:not(:disabled):is(:active,.channel-photo-pressed){transform:scale(1.04,.88);transition-duration:90ms;box-shadow:inset 0 2px 4px #0006,inset 0 -1px 0 #ffffff80,0 2px 8px #0004}
@@ -97,7 +103,7 @@
  .channel-photo-dialog::backdrop{background:#07080bf2;backdrop-filter:none;-webkit-backdrop-filter:none}
  .channel-photo-dialog :is(header>div,header .btn,.channel-photo-stage .btn,footer){background:#1d1f25!important;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
-@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){.channel-photo-dialog :is(.channel-photo-dots i,.channel-photo-save-fill,header .btn,.channel-photo-stage .btn){transition:none}}
+@media(min-width:701px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){.channel-photo-dialog :is(.channel-photo-dots i,header .btn,.channel-photo-stage .btn){transition:none}}
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (forced-colors:active){
  .channel-photo-dialog :is(header>div,header .btn,.channel-photo-stage .btn,footer,footer .btn){background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;box-shadow:none}
  .channel-photo-dialog .channel-photo-dots i{background:CanvasText}.channel-photo-dialog .channel-photo-dots i.current{background:Highlight}

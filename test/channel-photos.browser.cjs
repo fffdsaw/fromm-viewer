@@ -5,8 +5,14 @@ const output=process.env.CHANNEL_PHOTO_DIR||'/tmp/fromm-channel-photos';
 const {chromium}=require('playwright'),fixture=require('./helpers/phase3-fixture.cjs');
 const {contentFilter}=require('./helpers/collection-fixture.cjs');
 const {autoAnswerSaveFolder}=require('./helpers/save-folder-ask.cjs');
+const {rim,checkRim}=require('./helpers/save-rim.cjs');
 const photo=(id)=>({id,type:'image',title:'앨범 '+id,thumbnail:'https://fixture.test/photo.svg',displayStartAt:Date.parse('2026-09-07T15:00:00Z'),num:1});
 
+// PC: the round save button beside × opens a menu (user choice, 2026-12-28).
+async function saveFromMenu(page,label){
+  await page.locator('[data-photo-action="download"]').click();
+  await page.locator('.channel-photo-dialog .morph-menu-content.is-open').getByRole('menuitem',{name:label}).click();
+}
 async function checkArtistMedia(page) {
   const thumbnailUrl='https://fixture.test/photo.svg';
   const album={id:'p1',isVisible:true,createdAt:'2026-09-08T12:00:00+09:00',author:{name:'합성 아티스트'},content:'Artist 앨범\n두 번째 줄',mediaType:'image',media:[1,2].map(i=>({mediaType:'image',url:thumbnailUrl+'?artist='+i,thumbnailUrl}))};
@@ -100,12 +106,12 @@ async function checkArtistMedia(page) {
   allowAlbum=true;
   await page.getByRole('button',{name:'다시 불러오기',exact:true}).click();
   await page.getByText('1 / 2',{exact:true}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'이 사진 저장',exact:true}).isEnabled(),true);
+  assert.equal(await page.getByRole('dialog',{name:'채널 사진 앨범'}).getByRole('button',{name:'저장',exact:true}).isEnabled(),true);
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(()=>document.querySelector('.channel-photo-image img')?.currentSrc.endsWith('?artist=2'));
   assert.equal(await page.locator('.channel-photo-count').textContent(),'2 / 2');
   const photoDownload=page.waitForEvent('download');
-  await page.getByRole('button',{name:'이 사진 저장',exact:true}).click();
+  await saveFromMenu(page,'이 사진만 저장');
   const savedPhoto=await photoDownload;
   assert.equal(savedPhoto.suggestedFilename(),'260908_Artist 앨범_02.svg');
   assert.ok(fs.readFileSync(await savedPhoto.path(),'utf8').includes('<svg'));
@@ -186,6 +192,67 @@ async function checkArtistMedia(page) {
   assert.ok(requests.every(r=>r.method==='GET'));
 }
 
+// Bottom: only the dots. Top right: the round button and its menu, inside the album (the page behind is inert).
+async function checkSaveMenu(page,dialog){
+  const save=dialog.locator('[data-photo-action="download"]'),menu=dialog.locator('.morph-menu-content'),count=()=>dialog.locator('.channel-photo-count').textContent();
+  const folded=()=>page.waitForFunction(()=>!document.querySelector('.morph-menu-skin,.morph-menu-content'));
+  assert.deepEqual(await dialog.locator('footer').evaluate(el=>[...el.children].filter(e=>e.checkVisibility()).map(e=>e.className)),['channel-photo-dots']);
+  const opened=async()=>{await save.click();await page.waitForFunction(()=>document.querySelector('.channel-photo-dialog .morph-menu-content')?.classList.contains('is-open')&&![...document.querySelectorAll('.morph-menu-skin,.morph-menu-content button')].some(e=>e.getAnimations().some(a=>a.playState==='running')));};
+  await opened();
+  assert.deepEqual(await menu.getByRole('menuitem').evaluateAll(es=>es.map(e=>[e.innerText.replace(/\s+/g,' ').trim(),e.getAttribute('aria-checked')])),[['앨범 전체 저장 2장',null],['이 사진만 저장',null]]);
+  assert.deepEqual(await save.evaluate(el=>[el.getAttribute('aria-haspopup'),el.getAttribute('aria-expanded')]),['menu','true']);
+  assert.deepEqual(await dialog.evaluate(el=>{
+    const box=s=>el.querySelector(s).getBoundingClientRect(),m=box('.morph-menu-content'),s=box('.morph-menu-skin'),b=el.querySelector('[data-photo-action="download"]').parentElement.getBoundingClientRect();
+    return {right:Math.abs(m.right-(b.right-58))<=2,below:m.top>=b.bottom&&m.top-b.bottom<=10,glass:Math.abs(m.left-s.left)<1&&Math.abs(m.width-s.width)<1,outside:document.querySelectorAll('body>.morph-menu-skin,body>.morph-menu-content').length};
+  }),{right:true,below:true,glass:true,outside:0},'the menu hangs under the button, inside the album');
+  await page.screenshot({path:`${output}/album-save-menu.png`});
+  // Its keys stay its own: ↓ → move between the rows, not the photos; Esc folds it only.
+  const before=await count();await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(()=>document.activeElement.innerText),'이 사진만 저장');assert.equal(await count(),before,'the photo stays');
+  await page.keyboard.press('Escape');await folded();
+  assert.equal(await dialog.count(),1,'Esc folds the menu only');
+  // The button folds it again, and a click beside the photo folds it without closing the album.
+  await opened();await save.click();await folded();
+  await opened();await page.mouse.click(300,450);await folded();
+  assert.equal(await dialog.count(),1,'a click outside the menu folds the menu only');
+}
+// A post with one photo: no menu and no dots, the button saves at once. An album of 14 has no dots either.
+async function checkAlbumSizes(browser,url,glass){
+  const {page,context,errors}=await fixture.open({newContext:async options=>{const c=await browser.newContext(options);if(glass)await c.addInitScript(()=>{localStorage.setItem('fromm.webglGlass.v1','on');localStorage.setItem('fromm.canvasStage.v1','off');});return c;}},url,{});
+  autoAnswerSaveFolder(page);const saved=[];page.on('download',d=>saved.push(d.suggestedFilename()));
+  await page.route('**/*',route=>{
+    let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
+    const json=data=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({success:true,data})});
+    if(!u.hostname.endsWith('frommyarti.com')||!u.pathname.startsWith('/media/posts'))return route.fallback();
+    const id=u.pathname.split('/')[3];
+    return id?json({post:{...photo(id),urls:Array.from({length:+id.slice(1)},(_,i)=>'https://fixture.test/photo.svg?'+i)}}):json({posts:[photo('n1'),photo('n14')],isLast:true});
+  });
+  await page.evaluate(async()=>{window.showDirectoryPicker=undefined;state.filter='live';await setLiveCenterMode('channel');});
+  const dialog=page.locator('.channel-photo-dialog'),bar=()=>dialog.locator('footer').evaluate(el=>getComputedStyle(el).visibility);
+  if(glass){
+    // With the graphics card's glass on, the menu keeps the dark CSS glass: the other would show the bright page
+    // behind the album, white under white words.
+    await page.waitForFunction(()=>window.FrommWebglGlass?.ready);
+    await page.locator('[data-channel-photo-open="n14"]').click();await page.getByText('1 / 14',{exact:true}).waitFor();
+    await dialog.locator('[data-photo-action="download"]').click();
+    const skin=dialog.locator('.morph-menu-skin[data-glass-material="convex"]');await skin.waitFor();
+    assert.deepEqual(await skin.evaluate(el=>[el.hasAttribute('data-webgl-glass'),el.querySelectorAll('canvas').length,getComputedStyle(el).backgroundColor]),[false,0,'rgba(24, 26, 31, 0.5)']);
+  }else{
+    await page.locator('[data-channel-photo-open="n14"]').click();await page.getByText('1 / 14',{exact:true}).waitFor();
+    assert.equal(await bar(),'hidden','no dots, so no empty bar');
+    assert.equal(await dialog.locator('[data-photo-action="download"]').getAttribute('aria-haspopup'),'menu');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-channel-photo-open="n1"]').click();await page.getByText('1 / 1',{exact:true}).waitFor();
+    assert.equal(await bar(),'hidden');
+    const save=dialog.locator('[data-photo-action="download"]');
+    assert.equal(await save.getAttribute('aria-haspopup'),null);
+    await save.click();await page.waitForFunction(()=>!state.postBulkSaving&&document.querySelector('.channel-photo-dialog #saveResultModal.open'));
+    assert.equal(await page.locator('.morph-menu-content').count(),0,'one photo: nothing to choose');
+    await page.waitForTimeout(100);assert.deepEqual(saved,['260908_앨범 n1_01.svg']);
+  }
+  assert.deepEqual(errors,[]);await context.close();console.log('Channel photo album sizes passed',glass?'(graphics card glass)':'');
+}
+
 (async()=>{
  const server=await fixture.serve(),browser=await chromium.launch({headless:true});
  try{for(const width of [1440,390]){
@@ -264,9 +331,8 @@ async function checkArtistMedia(page) {
       const button=document.activeElement;
       return el.contains(button)&&button.matches('button:focus-visible')&&getComputedStyle(button).outlineStyle!=='none';
     }),'Tab keeps a visible keyboard focus indicator on the active button');
-    // Full screen on PC (user choice "나", 2026-12-07): the album fills the window, dots mark the photo, the
-    // whole-album button shows the count in the theme accent; a click on the photo or a drag keeps it open,
-    // a click beside the photo closes it.
+    // Full screen on PC (user choice "나", 2026-12-07): the album fills the window, dots mark the photo; a click on
+    // the photo or a drag keeps it open, a click beside the photo closes it.
     assert.deepEqual(await dialog.evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];}),[0,0,1440,900],'the album covers the whole window, scrollbar gutter included');
     assert.deepEqual(await dialog.locator('.channel-photo-dots i').evaluateAll(es=>es.map(e=>e.classList.contains('current'))),[true,false]);
     // Title, close and arrows are 48px, 28px in from both edges, with icons centred in any font (2026-12-07).
@@ -274,16 +340,15 @@ async function checkArtistMedia(page) {
     await page.mouse.move(720,450);
     await page.waitForFunction(()=>![...document.querySelectorAll('.channel-photo-dialog .btn')].some(button=>button.getAnimations().length));
     const edges=await dialog.evaluate(el=>{
-      const box=e=>e.getBoundingClientRect(),[prev,next]=el.querySelectorAll('.channel-photo-stage .btn'),close=el.querySelector('[data-photo-action="close"]');
+      const box=e=>e.getBoundingClientRect(),[prev,next]=el.querySelectorAll('.channel-photo-stage .btn'),close=el.querySelector('[data-photo-action="close"]'),save=el.querySelector('[data-photo-action="download"]');
       const offset=b=>{const a=box(b),i=box(b.querySelector('svg'));return Math.round(Math.abs(i.x+i.width/2-a.x-a.width/2)+Math.abs(i.y+i.height/2-a.y-a.height/2));};
       return {title:[box(el.querySelector('header>div')).left,box(el.querySelector('header>div')).height],close:[innerWidth-box(close).right,box(close).width,box(close).height],
-        prev:[box(prev).left,box(prev).width],next:[innerWidth-box(next).right,box(next).width],offsets:[close,prev,next].map(offset),
+        prev:[box(prev).left,box(prev).width],next:[innerWidth-box(next).right,box(next).width],save:[box(close).left-box(save).right,box(save).top-box(close).top,box(save).width,box(save).height],offsets:[save,close,prev,next].map(offset),
         glyphs:[...el.querySelectorAll('.channel-photo-glyph')].some(g=>g.checkVisibility()),edge:el.contains(document.elementFromPoint(innerWidth-2,innerHeight/2))};
     });
-    assert.deepEqual(edges,{title:[28,48],close:[28,48,48],prev:[28,48],next:[28,48],offsets:[0,0,0],glyphs:false,edge:true},'aligned 48px controls, centred icons, no page gutter over the right edge');
+    assert.deepEqual(edges,{title:[28,48],close:[28,48,48],prev:[28,48],next:[28,48],save:[10,0,48,48],offsets:[0,0,0,0],glyphs:false,edge:true},'aligned 48px controls, centred icons, no page gutter over the right edge');
     assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden','the page behind neither shows a scrollbar nor scrolls');
-    assert.equal(await dialog.locator('.channel-photo-all-count').innerText(),'· 2장');
-    assert.ok(await dialog.locator('[data-photo-action="all"]').evaluate(el=>{const probe=document.createElement('i');probe.style.color='var(--theme-accent)';el.append(probe);const accent=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===accent;}),'whole-album save is the accent button');
+    await checkSaveMenu(page,dialog);
     await dialog.locator('.channel-photo-image img').click();
     assert.equal(await page.locator('.channel-photo-dialog').count(),1,'a click on the photo keeps the album');
     await page.mouse.move(300,450);await page.mouse.down();await page.mouse.move(180,452,{steps:4});await page.mouse.up();
@@ -300,26 +365,42 @@ async function checkArtistMedia(page) {
     await image.dispatchEvent('pointerup',{clientX:80,clientY:300});
     assert.equal(await page.locator('.channel-photo-count').textContent(),'2 / 2');
     await page.keyboard.press('ArrowLeft');
-    // Phones keep the card: no full-screen dots, icons or count.
+    // Phones keep the card and its two save buttons: no full-screen dots, icons or round save button.
     assert.equal(await page.locator('.channel-photo-dialog').evaluate(el=>el.getBoundingClientRect().width<390),true);
-    assert.equal(await page.locator('.channel-photo-dialog :is(.channel-photo-dots,.channel-photo-save-icon,.channel-photo-all-count)').evaluateAll(es=>es.some(e=>e.checkVisibility())),false);
+    assert.equal(await page.locator('.channel-photo-dialog :is(.channel-photo-dots,.channel-photo-nav-icon,.channel-photo-download)').evaluateAll(es=>es.some(e=>e.checkVisibility())),false);
+    assert.deepEqual(await page.locator('.channel-photo-dialog footer button').evaluateAll(es=>es.filter(e=>e.checkVisibility()).map(e=>e.innerText)),['이 사진 저장','앨범 전체 저장']);
   }
-  await page.locator('[data-photo-action="save"]').click();
+  const pcAlbum=width===1440,download=page.locator('[data-photo-action="download"]');
+  if(pcAlbum)checkRim(await rim(download),48);
+  if(pcAlbum)await download.evaluate(button=>{window.savePhases=[];new MutationObserver(()=>savePhases.push([button.dataset.downloadPhase||'',button.hasAttribute('data-download-unknown')?'?':button.style.getPropertyValue('--download-remaining')].join(':'))).observe(button,{attributes:true,attributeFilter:['data-download-phase','data-download-unknown','style']});});
+  if(pcAlbum)await saveFromMenu(page,'이 사진만 저장');else await page.locator('[data-photo-action="save"]').click();
   await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);
   assert.equal(downloads.length,1);assert.equal(downloads[0].name,'260908_앨범 p1_01.svg');assert.ok(downloads[0].bytes.includes(Buffer.from('<svg')));
   const viewerNotice=page.locator('.channel-photo-dialog #saveResultModal.open #saveResultSummary');
   await viewerNotice.waitFor();
   assert.match(await viewerNotice.textContent(),/다운로드 요청 완료.*1장/);
-  if(width===1440)await page.screenshot({path:`${output}/album-save-notice.png`});
-  const allButton=page.locator('[data-photo-action="all"]'),allWidth=await allButton.evaluate(el=>el.getBoundingClientRect().width);
-  await allButton.click();await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);
+  if(pcAlbum)await page.screenshot({path:`${output}/album-save-notice.png`});
+  if(pcAlbum){
+    // The result sits clear of the dots. A click beside the photo only clears it; the next one closes the album.
+    const clear=await page.evaluate(()=>document.querySelector('.channel-photo-dialog footer').getBoundingClientRect().top-document.querySelector('#saveResultModal .save-result-card').getBoundingClientRect().bottom);
+    assert.ok(clear>=8,`the save result covers the dots: ${clear}`);
+    await page.mouse.click(300,450);
+    assert.equal(await page.locator('.channel-photo-dialog').count(),1,'the click that clears the save result keeps the album (user report 2026-12-28)');
+    await page.waitForFunction(()=>document.querySelector('#saveResultModal').hidden);
+    await page.waitForFunction(()=>!document.querySelector('[data-photo-action="download"]').dataset.downloadPhase);
+    await page.evaluate(()=>savePhases.length=0);await saveFromMenu(page,'앨범 전체 저장');
+  }else await page.locator('[data-photo-action="all"]').click();
+  await page.waitForFunction(()=>!state.postBulkSaving);await page.waitForTimeout(100);
   assert.equal(downloads.length,3);assert.equal(downloads[2].name,'260908_앨범 p1_02.svg');
   assert.match(await viewerNotice.textContent(),/다운로드 요청 완료.*2장/);
-  if(width===1440){
-    // PC: the button keeps its width, shows the result for 1.5s, then its label returns.
-    assert.deepEqual(await allButton.evaluate(el=>[el.getBoundingClientRect().width,el.innerText.trim()]),[allWidth,'다운로드 요청 · 2장']);
-    await page.waitForFunction(()=>document.querySelector('[data-photo-action="all"]').innerText.includes('앨범 전체 저장'),null,{timeout:3000});
-    assert.equal(await allButton.evaluate(el=>el.getBoundingClientRect().width),allWidth);
+  if(pcAlbum){
+    // The ring spins until the first photo is there, fills with each one, then a ✓ shows and the arrow returns.
+    const phases=await page.evaluate(()=>savePhases);
+    for(const phase of ['active:?','active:50','active:0'])assert.ok(phases.includes(phase),phase+' in '+phases.join(' '));
+    assert.deepEqual(await download.evaluate(el=>[el.dataset.downloadPhase,...['check','arrow'].map(k=>el.querySelector('.download-feedback-'+k).checkVisibility())]),['handed-off',true,false]);
+    await page.waitForFunction(()=>{const el=document.querySelector('[data-photo-action="download"]');return !el.dataset.downloadPhase&&el.querySelector('.download-feedback-arrow').checkVisibility();},null,{timeout:3000});
+    assert.deepEqual(await download.evaluate(el=>[el.disabled,el.getAttribute('aria-label'),el.title]),[false,'저장','저장']);
+    await page.keyboard.press('ArrowRight');assert.equal(await page.locator('.channel-photo-count').textContent(),'2 / 2','the arrow keys work on after a save');
   }
   await page.keyboard.press('Escape');assert.equal(await page.locator('.channel-photo-dialog').count(),0);
   await page.evaluate(()=>{const post=channelVideoPage().posts[0];state.postSelected.add(downloadSelectionKey('channel-image',post));syncDownloadSelection();});
@@ -345,7 +426,7 @@ async function checkArtistMedia(page) {
   assert.equal(await page.evaluate(()=>downloadSelectionScope().items.filter(p=>state.postSelected.has(downloadSelectionKey('channel',p))).length),0);
   await page.locator('[data-channel-content-menu]').click();await page.locator('[data-morph-value="image"]').click();
   deny=true;await page.locator('[data-channel-photo-open="p1"]').click();
-  await page.locator('[data-photo-action="retry"]:not([hidden])').waitFor();assert.equal(await page.locator('[data-photo-action="save"]').isDisabled(),true);
+  await page.locator('[data-photo-action="retry"]:not([hidden])').waitFor();assert.equal(await page.locator(`[data-photo-action="${pcAlbum?'download':'save'}"]`).isDisabled(),true);
   deny=false;await page.locator('[data-photo-action="retry"]').click();await page.getByText('1 / 2',{exact:true}).waitFor();
   // Navigation invalidates a pending album and closes its modal.
   await page.evaluate(()=>setLiveCenterMode('replay'));await page.waitForFunction(()=>!document.querySelector('.channel-photo-dialog'));
@@ -358,5 +439,7 @@ async function checkArtistMedia(page) {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
   await context.close();console.log('Channel photo albums passed',width);
- }}finally{await browser.close();await server.close();}
+ }
+ for(const glass of [false,true])await checkAlbumSizes(browser,server.url,glass);
+ }finally{await browser.close();await server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

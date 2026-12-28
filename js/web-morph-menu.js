@@ -1,10 +1,10 @@
 /* Pinned Meapri LiquidMenu drives only the decorative skin. Real menu buttons
  * stay at their final, untransformed hit boxes; normal triggers are CSS only. */
 let engineModule;
-const loadEngine=()=>engineModule||(engineModule=import('../vendor/meapri/liquid-glass.js?v=webgl10-20261224'));
+const loadEngine=()=>engineModule||(engineModule=import('../vendor/meapri/liquid-glass.js?v=webgl11-20261228'));
 let LiquidGlass,pending=null;
-import {glassPreferences} from './web-glass-settings.js?v=webgl10-20261224';
-import {createGlass,materialOptions} from './web-glass-material.js?v=webgl10-20261224';
+import {glassPreferences} from './web-glass-settings.js?v=webgl11-20261228';
+import {createGlass,materialOptions} from './web-glass-material.js?v=webgl11-20261228';
 let owner=null,serial=0,builds=0,disposed=0;
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 function release(o){if(o.glass){o.glass.destroy();o.glass=null;o.menu.glass=null;disposed++;}}
@@ -56,7 +56,10 @@ function syncReveal(owner){
 const CHECK='<span class="morph-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg></span>';
 // multi: rows are checkboxes and the menu stays open while picking (PC lightbox 필터, 2026-12-09). onToggle
 // returns the new {value:on} map, or false to refuse (the row shakes). Outside click, Esc or the trigger close it.
-async function open(trigger,{items,onSelect,onToggle,multi=false,skinClass='',label='필터 선택'}={}){
+// action: rows do something instead of choosing a kind (PC album 저장, 2026-12-28), with an optional quiet `note` at the
+// end of the row. align 'end': under the trigger's right edge. In a dialog the menu lives inside it (the dialog covers
+// the page and holds the focus).
+async function open(trigger,{items,onSelect,onToggle,multi=false,action=false,align='start',width:wanted=0,skinClass='',label='필터 선택'}={}){
  if(owner?.trigger===trigger){owner.focus=true;owner.menu.toggle();sync(owner);return;}
  if(owner)close(false,true);
  const request={trigger};pending=request;trigger.setAttribute('aria-busy','true');
@@ -72,8 +75,9 @@ async function open(trigger,{items,onSelect,onToggle,multi=false,skinClass='',la
  if(multi)content.classList.add('morph-menu-multi');
  for(const el of [skin,content])if(skinClass)el.classList.add(skinClass);
  for(const item of items){
-  const button=document.createElement('button');button.type='button';button.setAttribute('role',multi?'menuitemcheckbox':'menuitemradio');button.setAttribute('aria-checked',String(!!item.selected));button.dataset.morphValue=item.value;
+  const button=document.createElement('button');button.type='button';button.setAttribute('role',action?'menuitem':multi?'menuitemcheckbox':'menuitemradio');if(!action)button.setAttribute('aria-checked',String(!!item.selected));button.dataset.morphValue=item.value;
   if(multi){const text=document.createElement('span');text.textContent=item.label;button.append(text);button.insertAdjacentHTML('beforeend',CHECK);}else button.textContent=item.label;
+  if(item.note){const note=document.createElement('span');note.className='morph-note';note.textContent=item.note;button.append(' ',note);}
   button.onclick=()=>{
    if(owner!==o)return;
    if(!multi){close(true);void onSelect(item.value);return;}
@@ -83,23 +87,24 @@ async function open(trigger,{items,onSelect,onToggle,multi=false,skinClass='',la
   };
   content.append(button);
  }
- document.body.append(skin,content);
- const width=Math.min(vertical?150:280,innerWidth-20);
+ const host=trigger.closest('dialog')||document.body;host.append(skin,content);
+ const width=Math.min(wanted||(vertical?150:280),innerWidth-20);
  const height=vertical?Math.min(16+items.length*38+Math.max(0,items.length-1)*4,Math.max(90,innerHeight-24)):56;
  skin.style.width=content.style.width=width+'px';
  skin.style.height=content.style.height=height+'px';
  const offset=vertical?6:-trigger.getBoundingClientRect().height;
  // The SDK positions/clips/scales only this inert surface, never native items.
- const menu=LiquidMenu?new LiquidMenu(trigger,skin,{placement:'bottom-start',offset,dismissOnOutside:false}):nativeMenu(trigger,skin,offset);
+ const menu=LiquidMenu?new LiquidMenu(trigger,skin,{placement:'bottom-'+align,offset,dismissOnOutside:false}):nativeMenu(trigger,skin,offset,align);
+ if(skin.parentElement!==host)content.before(skin); // LiquidMenu takes it to the body
  if(!LiquidMenu)content.dataset.optics='fallback';
  const o={serial:++serial,trigger,skin,content,menu,glass:null,timer:0,focus:true,sync:null,vertical,reveal:null,fallback:!LiquidMenu};owner=o;
  o.sync=()=>sync(o);trigger.addEventListener('click',o.sync);optics(o,true);menu.open();sync(o);
- queueMicrotask(()=>{if(owner===o)content.querySelector('[aria-checked="true"]')?.focus({preventScroll:true});});
+ queueMicrotask(()=>{if(owner===o)content.querySelector(action?'button':'[aria-checked="true"]')?.focus({preventScroll:true});});
 }
 // A plain accessible fallback, not an alternate optical engine or fake SVG.
-function nativeMenu(trigger,skin,offset){
+function nativeMenu(trigger,skin,offset,align){
  let isOpen=false;
- const api={get isOpen(){return isOpen;},open(){isOpen=true;const r=trigger.getBoundingClientRect();skin.style.left=Math.max(8,Math.min(r.left,innerWidth-parseFloat(skin.style.width)-8))+'px';skin.style.top=Math.max(8,r.bottom+offset)+'px';skin.style.visibility='visible';},close(){isOpen=false;skin.style.visibility='hidden';},toggle(){isOpen?api.close():api.open();},destroy(){api.close();}};
+ const api={get isOpen(){return isOpen;},open(){isOpen=true;const r=trigger.getBoundingClientRect();const w=parseFloat(skin.style.width);skin.style.left=Math.max(8,Math.min(align==='end'?r.right-w:r.left,innerWidth-w-8))+'px';skin.style.top=Math.max(8,r.bottom+offset)+'px';skin.style.visibility='visible';},close(){isOpen=false;skin.style.visibility='hidden';},toggle(){isOpen?api.close():api.open();},destroy(){api.close();}};
  return api;
 }
 function openChannel(trigger){

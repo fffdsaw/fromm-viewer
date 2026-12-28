@@ -4,14 +4,13 @@
  * messages are added while their marker is still 1800px above the screen; photos and players start early).
  * With HTML-in-Canvas on (web-canvas-stage.js) the list sits in a box that cuts off everything outside it, so a
  * margin that reaches past the box would never count. The box reaches some way above and below the window (a watcher
- * with no margin or a small one works as it is), or, pinned, is as tall as the window.
+ * with no margin or a small one works as it is).
  *
  * While an item is inside that box, a watcher whose margin reaches past it measures the item against the box instead,
- * with the same margin and thresholds. With the taller box it hears of an item up to a window earlier than without
- * the canvas (those margins load things ahead; none looks again at how near the item is); with the pinned one just as
- * without. Elsewhere, and with the canvas off, it is the browser's own. web-canvas-stage.js sends 'fromm-canvas-stage'
- * when the list moves in or out of the box, or the box is pinned or let go. Loaded before any other script, so every
- * watcher the page makes is one of these.
+ * with the same margin and thresholds. It hears of an item up to a window earlier than without the canvas (those
+ * margins load things ahead; none looks again at how near the item is). Elsewhere, and with the canvas off, it is the
+ * browser's own. web-canvas-stage.js sends 'fromm-canvas-stage' when the list moves in or out of the box. Loaded before
+ * any other script, so every watcher the page makes is one of these.
  *
  * Where the canvas cannot be on (phones and tablets, browsers without HTML-in-Canvas) or is switched off
  * (`fromm.canvasStage.v1` 'off'), nothing is replaced and web-canvas-stage.js stays off.
@@ -61,7 +60,7 @@
     /** The box this target is measured against now; null: the window. */
     #boxOf(target) {
       const box = target instanceof Element ? target.closest(BOX) : null;
-      return box && (this.#far > REACH || box.parentElement.classList.contains('pinned')) ? box : null;
+      return box && this.#far > REACH ? box : null;
     }
 
     #innerFor(box) {

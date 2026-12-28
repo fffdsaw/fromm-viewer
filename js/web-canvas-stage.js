@@ -7,9 +7,9 @@
  *
  * The canvas lies on the page, up to two and a half windows tall, and shows that stretch of it: the browser moves it
  * with the page by itself, as it moves any page, without waiting for a script. Only when the window comes near its
- * end does it go to the next stretch and is redrawn (user report 2026-12-22: pinned to the window and redrawn for
- * every step, scrolling felt stiff). The Replay and channel video lists stay pinned: their toolbar sticks to the
- * window inside the list, so there every step needs a redraw anyway.
+ * end does it go to the next stretch and is redrawn (user reports 2026-12-22 and, for the channel and Replay lists,
+ * 2026-12-28: pinned to the window and redrawn for every step, scrolling felt stiff). Nothing in a list sticks to the
+ * window: the channel and Replay toolbar sits in the header on PC (web-glowme.js syncPCLayout).
  *
  * The header's WebGL glass (vendor/liquid-glass-webgl, card glass values) takes its picture from that canvas instead
  * of redrawing the page in JavaScript, and follows Settings > 유리 효과 (the switch and the sliders);
@@ -36,11 +36,11 @@
  * layout and paint, pixel reads back from the graphics card, the drops' reads (tone*), what the slow frames spent
  * their time on, and a log of each frame over 20ms: report().slow). Counted only once the canvas has been on.
  */
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl10-20261224';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl11-20261228';
 // WebGL glass only on a graphics card (software WebGL takes 100ms+ a frame), or when `fromm.webglGlass.v1` says
 // 'on' (tests) / 'off'.
-import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl10-20261224';
-import { sheenOf } from './web-webgl-glass.js?v=webgl10-20261224';
+import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl11-20261228';
+import { sheenOf } from './web-webgl-glass.js?v=webgl11-20261228';
 
 const probe = document.createElement('canvas');
 probe.setAttribute('content', 'drawable');
@@ -142,12 +142,9 @@ const style = document.createElement('style');
 style.textContent = `
 /* The canvas moves with the page; the box inside it shows the stretch of the page the canvas lies on. */
 .canvas-stage-view{position:absolute;top:0;overflow-anchor:none;z-index:0;display:block;margin:0;padding:0;border:0}
-.canvas-stage-view.pinned{position:fixed}
 /* Clipped, not a scroller, and the list inside is moved by a margin: over a box that had been scrolled the browser
-   asks the page which box the wheel should move, and the page would stand still until its code answers. Pinned, the
-   box scrolls (a toolbar sticks inside it). */
+   asks the page which box the wheel should move, and the page would stand still until its code answers. */
 .canvas-stage-scroll{display:flow-root;box-sizing:border-box;overflow:clip;overflow-anchor:none}
-.canvas-stage-view.pinned .canvas-stage-scroll{overflow:hidden}
 .canvas-stage-inner{display:block;box-sizing:content-box;margin:0;border:0}
 .canvas-stage-place{display:block;overflow-anchor:none;pointer-events:none}
 /* Endless animations in the list hold still outside the view (data-stage-seen: in the view, set below). */
@@ -294,8 +291,6 @@ const topOf = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
 const docHeight = () => heightOf.get.call(document.documentElement);
 const pageBox = (el) => el === document.documentElement || el === document.body;
 const pageTo = window.scrollTo.bind(window);
-const yOf = Object.getOwnPropertyDescriptor(window, 'scrollY');
-const pageY = () => yOf.get.call(window);
 const fresh = () => { if (stage) stage.fit(); };
 // After an instant move the list is where the page is at once (code right after reads its boxes).
 const after = () => { if (stage) { stage.follow(); window.FrommLongLists?.jumped(); } };
@@ -304,13 +299,7 @@ function followMoves() {
   if (moving) return;
   moving = true;
   Object.defineProperty(Element.prototype, 'scrollHeight', { ...heightOf, get() { if (stage && pageBox(this)) fresh(); return heightOf.get.call(this); } });
-  // The browser moves the pinned box by itself for a focused field or find in page, and the page follows in the next
-  // frame: code that asks where the page is gets the new place at once.
-  for (const name of ['scrollY', 'pageYOffset']) {
-    const own = Object.getOwnPropertyDescriptor(window, name);
-    Object.defineProperty(window, name, { ...own, get() { if (stage) stage.carry(); return own.get.call(window); } });
-  }
-  Object.defineProperty(Element.prototype, 'scrollTop', { ...topOf, get() { if (stage && pageBox(this)) stage.carry(); return topOf.get.call(this); }, set(v) { if (stage && pageBox(this)) { fresh(); topOf.set.call(this, v); after(); } else topOf.set.call(this, v); } });
+  Object.defineProperty(Element.prototype, 'scrollTop', { ...topOf, set(v) { if (stage && pageBox(this)) { fresh(); topOf.set.call(this, v); after(); } else topOf.set.call(this, v); } });
   for (const name of ['scrollTo', 'scroll', 'scrollBy']) {
     const move = window[name];
     window[name] = function (...args) { fresh(); const out = move.apply(this, args); after(); return out; };
@@ -323,7 +312,6 @@ function followMoves() {
       if (!s || !s.scroller.contains(this)) return into.apply(this, args);
       s.fit();
       const out = into.apply(this, args);
-      s.carry();
       after();
       return out;
     };
@@ -524,12 +512,14 @@ function plain(e) {
   if (el instanceof HTMLImageElement) { const src = el.getAttribute('src'); if (src) el.src = src; } else reload(el);
 }
 
+// The channel and Replay lists keep their cards in a box of their own.
+const CARDS = ':scope > .replay-list-shell .replay-grid';
 // LIVE, a Replay player and a channel video player fill the window: drawn by the page itself (see the top).
 const player = (tl) => tl.classList.contains('live-timeline')
   && !!tl.querySelector(':scope > .live-shell:not(.replay-list-shell), :scope > .replay-player-page, :scope > .live-shell .channel-player');
 // Moves the list without taking it out of the document (playing media, focus and scrolled boxes keep their state).
 const put = (parent, node, before = null) => { if (parent.moveBefore) parent.moveBefore(node, before); else parent.insertBefore(node, before); };
-const back = (y) => { if (Math.abs(pageY() - y) >= 0.5) pageTo({ left: scrollX, top: y, behavior: 'instant' }); };
+const back = (y) => { if (Math.abs(scrollY - y) >= 0.5) pageTo({ left: scrollX, top: y, behavior: 'instant' }); };
 
 function activate() {
   const tl = document.querySelector('#timeline'), header = document.querySelector('.viewer-header'), main = tl?.parentElement;
@@ -552,31 +542,26 @@ function activate() {
   // The stretch of the page the canvas lies on: from `base`, `span` tall; `origin`: the page place its top is
   // measured from; `end`: how far it may reach (the page's end); `painted`: the base its picture was drawn for; `fresh`: the part of
   // it drawn last, where that was not all of it (from, to: CSS pixels from its top).
-  const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: -1e9, paintedAt: -1e9, expect: 0, observers: [],
-    base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, empty: true, y: 0, down: true, pin: false,
+  const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: -1e9, paintedAt: -1e9, observers: [],
+    base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, empty: true, y: 0, down: true,
     fresh: null, rest: false };
   const root = document.documentElement;
   // Keeps the window on the canvas: moves it to the next stretch when little is left the way the page goes. The canvas
   // and what it shows move together, so the rows stay where they are on the page.
   const follow = () => {
-    const y = pageY(), vh = root.clientHeight, last = Math.max(0, s.end - s.span);
+    const y = scrollY, vh = root.clientHeight, last = Math.max(0, s.end - s.span);
     if (Math.abs(y - s.y) >= 1) s.down = y > s.y;
     s.y = y;
     const left = s.down ? s.base + s.span - (y + vh) : y - s.base, room = s.span - vh;
     const over = y < s.base - 1 || y + vh > s.base + s.span + 3 || s.base > last + 1;
     const done = s.down ? s.base >= last - 1 : s.base <= 0;
     let base = s.base;
-    if (s.pin) base = y;
-    else if (over || !done && left < Math.min(NEAR * vh, room * 0.6)) base = clamp(y - room * (s.down ? BEHIND : 1 - BEHIND), 0, last);
+    if (over || !done && left < Math.min(NEAR * vh, room * 0.6)) base = clamp(y - room * (s.down ? BEHIND : 1 - BEHIND), 0, last);
     // Whole pixels of the screen: the list stays sharp.
     base = Math.round(base * devicePixelRatio) / devicePixelRatio;
-    if (s.pin) {
-      if (Math.abs(scroller.scrollTop - base) >= 0.5 / devicePixelRatio) scroller.scrollTop = base;
-      base = s.expect = scroller.scrollTop;
-    } else s.expect = 0;
     if (base === s.base) return;
     s.base = base;
-    if (!s.pin) { inner.style.marginTop = -base + 'px'; canvas.style.top = base - s.origin + 'px'; }
+    inner.style.marginTop = -base + 'px'; canvas.style.top = base - s.origin + 'px';
     canvas.pictureOff = s.painted - s.base;
   };
   // The list keeps the width it has in the main column, at the height its empty box has on the page.
@@ -599,11 +584,8 @@ function activate() {
     let whole = docHeight();
     if (s.base + s.span > vh && whole <= s.base + s.span + 1) { canvas.style.height = '0px'; whole = docHeight(); }
     s.end = Math.max(vh, whole - 2);
-    const pin = root.classList.contains('video-list-actions'), turned = pin !== s.pin;
-    s.pin = pin;
-    canvas.classList.toggle('pinned', pin);
-    inner.style.marginTop = s.pin ? '0px' : -s.base + 'px';
-    const room = s.pin ? 0 : clamp(PIXELS / (Math.max(1, width) * devicePixelRatio ** 2) - vh, vh * 0.5, vh * REACH);
+    inner.style.marginTop = -s.base + 'px';
+    const room = clamp(PIXELS / (Math.max(1, width) * devicePixelRatio ** 2) - vh, vh * 0.5, vh * REACH);
     // Whole pixels of the screen, like `base`: on a scaled display (125%, 150%, 225%) half a pixel more made the canvas
     // one pixel taller or shorter at every new stretch, and each new size empties it (see the size watcher below).
     s.span = Math.floor(Math.min(vh + room, s.end) * devicePixelRatio) / devicePixelRatio;
@@ -611,30 +593,19 @@ function activate() {
     // The box too, before the size watcher below: it can go to its stretch at once.
     canvas.style.height = scroller.style.height = s.span + 'px';
     const at = canvas.getBoundingClientRect(), set = (k) => parseFloat(canvas.style[k]) || 0;
-    s.origin = at.top + pageY() - set('top');
+    s.origin = at.top + scrollY - set('top');
     canvas.style.left = left - (at.left - set('left')) + 'px';
-    canvas.style.top = s.pin ? '0px' : s.base - s.origin + 'px';
-    const top = place.getBoundingClientRect().top + pageY();
+    canvas.style.top = s.base - s.origin + 'px';
+    const top = place.getBoundingClientRect().top + scrollY;
     Object.assign(inner.style, {
       paddingTop: Math.max(0, top - mt) + 'px',
       // The box ends where the page ends (a pixel over: the page's height is a rounded number), so a jump into view
       // by the browser stops there too.
       paddingBottom: Math.max(0, whole - (top + th + mb)) + 1 + 'px',
     });
-    // The page's watchers reach past the box in another way in a pinned one (web-canvas-observe.js).
-    if (turned) document.dispatchEvent(new Event('fromm-canvas-stage'));
   };
   s.fit = fit;
   s.follow = follow;
-  // The pinned box moved by a jump into view: the page goes as far instead, at once (code right after reads scrollY).
-  s.carry = () => {
-    const by = scroller.scrollTop - s.expect;
-    // (A box that is not shown reads 0: nothing moved.)
-    if (Math.abs(by) < 1 || !scroller.clientHeight) return;
-    s.expect = scroller.scrollTop;
-    pageTo(scrollX, pageY() + by);
-    follow();
-  };
   countCalls();
   followMoves();
   // The empty box has the list's height before the list leaves, so the page keeps its height and place.
@@ -677,8 +648,6 @@ function activate() {
     s.scrolledAt = performance.now(); frames();
   };
   addEventListener('scroll', onScroll, { passive: true, capture: true });
-  // Something scrolled the pinned box itself (a jump into view, focus, find in page): the page follows.
-  scroller.addEventListener('scroll', s.carry, { passive: true });
   // An endless animation runs only while in the window (the CSS above holds the rest still).
   const seen = new IntersectionObserver((entries) => {
     for (const e of entries) {
@@ -740,7 +709,7 @@ function activate() {
   // rim turns its light to the pointer it passes, a row far below is laid out. Each such change redrew the whole canvas,
   // up to 2.5 windows tall, on every frame (user report 2026-12-22: chat and photos still stiff). They are drawn together
   // now, HOLD ms after the last redraw. Not held: rows in view that moved in the list (below), a new stretch (its place on the page is empty until it is drawn), a
-  // canvas emptied by a new size, the pinned lists, and a video playing in the list.
+  // canvas emptied by a new size, and a video playing in the list.
   const videos = tl.getElementsByTagName('video');
   // The rows the picture has, and where in it. A row above the window took its own height
   // (80px until it comes near, index.html .msg; a photo without a size), and the page scrolled as far to keep the text
@@ -748,7 +717,7 @@ function activate() {
   // (user report 2026-12-23: the conversation twitches as the scrolling stops).
   let drawnRows = [];
   const inView = (from, to) => {
-    const list = tl.children;
+    const list = tl.querySelector(CARDS)?.children || tl.children;
     let a = 0, z = list.length;
     while (a < z) { const m = (a + z) >> 1; if (list[m].getBoundingClientRect().bottom > from) z = m; else a = m + 1; }
     const found = [];
@@ -760,13 +729,15 @@ function activate() {
     for (const [row, y] of drawnRows) {
       if (!row.isConnected) return true; // the list was made anew
       const box = row.getBoundingClientRect();
-      if (box.bottom > 0 && box.top < innerHeight && Math.abs(box.top - top - y) > 0.5) return true;
+      // (A channel or Replay card is lifted 2px under the pointer, index.html .replay-card:hover: it has not moved.)
+      const slack = row.matches('.replay-card') ? 2.5 : 0.5;
+      if (box.bottom > 0 && box.top < innerHeight && Math.abs(box.top - top - y) > slack) return true;
     }
     return false;
   };
   let held = 0;
   const hold = (now) => {
-    if (s.pin || s.empty || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD) return false;
+    if (s.empty || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD) return false;
     for (const v of videos) if (!v.paused) return false;
     if (outside() || shifted()) return false;
     if (!held) held = setTimeout(() => { held = 0; canvas.requestPaint?.(); }, Math.max(0, s.paintedAt + HOLD - now));
@@ -785,7 +756,7 @@ function activate() {
     // a drag over the list down the page stuttered; such a page moves with its own frames, so it stands still for each long one).
     // The rest follows once nothing changes and nothing moves, or with the next stretch.
     const top = canvas.getBoundingClientRect().top, k = canvas.height / (s.span || 1);
-    const part = !s.pin && !s.empty && s.painted === s.base && !s.rest;
+    const part = !s.empty && s.painted === s.base && !s.rest;
     const from = part ? clamp(Math.floor((-top - innerHeight * (s.down ? BACK : AHEAD)) * k), 0, canvas.height) : 0;
     const to = part ? clamp(Math.ceil((innerHeight * (1 + (s.down ? AHEAD : BACK)) - top) * k), from, canvas.height) : canvas.height;
     ctx.save();
@@ -800,7 +771,7 @@ function activate() {
     s.painted = s.base; s.empty = false; canvas.pictureOff = 0;
     // (Rows outside the part drawn keep the place they have in the picture.)
     const rows = new Map(s.fresh ? drawnRows : []);
-    if (!s.pin) for (const [row, y] of inView(top + from / k, top + to / k)) rows.set(row, y - top);
+    for (const [row, y] of inView(top + from / k, top + to / k)) rows.set(row, y - top);
     drawnRows = [...rows];
     const ms = performance.now() - t0;
     stats.paints++; stats.drawMs += ms; count.paints++; count.drawMs += ms;

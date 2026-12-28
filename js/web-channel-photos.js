@@ -192,44 +192,14 @@ async function saveChannelPhotoContents(post,{directory,current,index=null,onPro
   const complete=current()&&ok+skipped===indexes.length&&failed===0;
   return {ok,skipped,failed,complete,albumComplete:complete&&indexes.length===detail.urls.length};
 }
-// PC album footer (user choice, 2026-12-07): the pressed save button keeps its width and fills from
-// the inside with a steady count, the other button dims, and the result stays 1.5s. Phones keep text.
-const albumSaveMedia=typeof matchMedia==='function'?matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)'):{matches:false};
-const albumSaveLabels=new WeakMap(),albumSaveTimers=new WeakMap();
-const albumSaveCheck='<svg class="channel-photo-save-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-function restoreAlbumSaveButton(button){
-  clearTimeout(albumSaveTimers.get(button));albumSaveTimers.delete(button);
-  if(albumSaveLabels.has(button))button.innerHTML=albumSaveLabels.get(button);
-  button.classList.remove('channel-photo-saving','channel-photo-saved');button.style.removeProperty('width');button.style.removeProperty('--save-progress');
-}
-function albumSaveProgress(button){
-  const footer=button?.closest?.('.channel-photo-dialog footer');
-  if(!footer||!albumSaveMedia.matches)return null;
-  restoreAlbumSaveButton(button);
-  if(!albumSaveLabels.has(button))albumSaveLabels.set(button,button.innerHTML);
-  const single=button.dataset.photoAction==='save',others=[...footer.querySelectorAll('button')].filter(b=>b!==button&&!b.hidden&&!b.disabled);
-  button.style.width=button.getBoundingClientRect().width+'px';button.classList.add('channel-photo-saving');
-  for(const other of others){other.disabled=true;other.classList.add('channel-photo-save-dim');}
-  button.innerHTML='<span class="channel-photo-save-fill" aria-hidden="true"></span><span class="channel-photo-save-label"></span>';
-  const label=button.lastElementChild;
-  // The count names the photo in progress; the fill grows as each photo is written.
-  const paint=(done,total)=>{label.textContent=single||!total?'저장 중…':`저장 중 ${done}/${total}`;};
-  const fill=(done,total)=>button.style.setProperty('--save-progress',(total?Math.min(1,done/total):0)*100+'%');
-  paint(0,0);fill(0,0);
-  return {paint,fill,finish(phase,count,handedOff){
-    for(const other of others){other.disabled=false;other.classList.remove('channel-photo-save-dim');}
-    if(phase!=='done'&&phase!=='handed-off'||!button.isConnected){restoreAlbumSaveButton(button);return;}
-    button.classList.replace('channel-photo-saving','channel-photo-saved');button.style.setProperty('--save-progress','0%');
-    button.innerHTML=albumSaveCheck+`<span class="channel-photo-save-label">${handedOff?'다운로드 요청':'저장 완료'}${single?'':` · ${count}장`}</span>`;
-    albumSaveTimers.set(button,setTimeout(()=>restoreAlbumSaveButton(button),1500));
-  }};
-}
 async function saveChannelPhotoPosts(posts,{button,index=null}={}){
   if(!posts.length||state.postBulkSaving||postDownloadRunning||channelVideoState.downloading||state.live.replayDownloading)return;
   const current=channelPhotoContext();if(!current())return;
-  const album=albumSaveProgress(button),oldHTML=button?.innerHTML;
+  const oldHTML=button?.innerHTML;
   state.postBulkSaving=true;channelVideoState.downloading=true;if(button)button.disabled=true;
-  const iconOnly=button?.matches?.('[data-channel-photo-download]')&&window.pcMediaPresentation?.();
+  // The PC album's round save button: its ring fills as the photos are written.
+  const albumIcon=!!button?.matches?.('[data-photo-action="download"]');
+  const iconOnly=albumIcon||button?.matches?.('[data-channel-photo-download]')&&window.pcMediaPresentation?.();
   const batchButton=button?.id==='saveSelectedBtn'?button:null;
   if(batchButton)setBulkSaveButtonProgress(batchButton,0);
   // The PC save capsule counts photos, not posts: card counts give the first
@@ -251,13 +221,12 @@ async function saveChannelPhotoPosts(posts,{button,index=null}={}){
       if(batchButton)batchButton.textContent=`저장 ${i+1}/${posts.length}`;
       try{
         let counted=false;
-        const result=await saveChannelPhotoContents(post,{directory,current,index,onPhoto:()=>{photoDone++;paintPhotos();album?.fill(photoDone,photoTotal);},onProgress:(done,total)=>{
+        const result=await saveChannelPhotoContents(post,{directory,current,index,onPhoto:()=>{photoDone++;paintPhotos();if(albumIcon)setDownloadButtonFeedback(button,'active',photoDone/photoTotal);},onProgress:(done,total)=>{
           if(!counted){counted=true;const actual=index!==null?1:total;photoTotal+=actual-estimates[i];estimates[i]=actual;if(batchButton)paintPhotos();}
           if(iconOnly){
             button.title=`다운로드 중 · ${done}/${total}장`;
             button.setAttribute('aria-label',button.title);
           }else if(batchButton){/* painted per photo */}
-          else if(album)album.paint(done,total);
           else if(button)button.textContent=`저장 ${done}/${total}`;
         }});
         ok+=result.ok;skipped+=result.skipped;failed+=result.failed;
@@ -279,7 +248,7 @@ async function saveChannelPhotoPosts(posts,{button,index=null}={}){
       showSaveNotice(viewerDesktop.matches&&error.name==='NotAllowedError'?'저장 폴더 쓰기 권한을 허용하거나 설정에서 폴더를 다시 선택해주세요.':'사진을 저장하지 못했습니다. 다시 시도해주세요.');
     }
   }
-  finally{state.postBulkSaving=false;channelVideoState.downloading=false;if(button){button.disabled=false;if(album)album.finish(phase,ok+skipped,!directory);else if(!iconOnly)button.innerHTML=oldHTML;}
+  finally{state.postBulkSaving=false;channelVideoState.downloading=false;if(button){button.disabled=false;if(!iconOnly)button.innerHTML=oldHTML;}
     if(batchButton)setBulkSaveButtonProgress(batchButton,null);
     if(iconOnly&&phase==="idle")setDownloadButtonFeedback(button);
     syncDownloadSelection();void drainPostDownloads();}
@@ -298,6 +267,7 @@ window.FrommChannelPhotos=(()=>{
     if(!owner)return;
     const previous=owner;owner=null;endSlide();previous.controller.abort();previous.observer.disconnect();
     for(const entry of previous.images.values()){entry.preview.dispose();entry.original?.dispose();}previous.images.clear();
+    window.removeEventListener('pointerdown',press,true);
     if(dialog?.open)dialog.close();
     restoreSaveResultHost(dialog);
     dialog?.remove();dialog=null;
@@ -306,14 +276,25 @@ window.FrommChannelPhotos=(()=>{
   // PC shows the album full screen (channel-photos.css): a click on the dimmed area around the photo
   // and its controls closes it, unless the pointer moved (a drag between photos). Phones keep their card.
   const pc=typeof matchMedia==='function'?matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)'):{matches:false};
-  const icon='<svg class="channel-photo-save-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>';
   // PC draws close and arrows as icons, centred in any font; phones keep the text glyphs (CSS picks one).
   const svg=(size,width,path)=>`<svg class="channel-photo-nav-icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   const glyph={close:svg(20,2,'M6 6l12 12M18 6 6 18'),prev:svg(22,2.2,'M15 5l-7 7 7 7'),next:svg(22,2.2,'M9 5l7 7-7 7')};
+  // The press under way, and whether the save menu was open under it. Seen before the menu folds (web-morph-menu.js).
   let down=null;
+  const press=e=>{down=dialog&&{x:e.clientX,y:e.clientY,menu:!!dialog.querySelector('[data-photo-action="download"][aria-expanded="true"]')};};
+  // PC (user choice 2026-12-28): the round save button beside × opens a menu, whole album or this photo. A post
+  // with one photo has nothing to choose, so the button saves it.
+  function saveFrom(button){
+    const o=owner,total=o?.detail?.urls.length;if(!total)return;
+    const save=index=>{void saveChannelPhotoPosts([o.post],{button,index});dialog.focus({preventScroll:true});};
+    if(total===1||!window.FrommMorphMenus){save(null);return;}
+    window.FrommMorphMenus.press(button,()=>({label:'저장',action:true,align:'end',width:226,skinClass:'morph-menu-lbx',
+      items:[{value:'all',label:'앨범 전체 저장',note:`${total}장`},{value:'one',label:'이 사진만 저장'}],
+      onSelect:value=>{if(owner===o)save(value==='one'?o.index:null);}}));
+  }
   function ensure(){
     dialog=document.createElement('dialog');dialog.className='channel-photo-dialog';dialog.tabIndex=-1;dialog.setAttribute('aria-label','채널 사진 앨범');
-    dialog.innerHTML='<header><div><strong class="channel-photo-title"></strong><span class="channel-photo-count"></span></div><button type="button" class="btn" data-photo-action="close" aria-label="앨범 닫기"><span class="channel-photo-glyph">×</span>'+glyph.close+'</button></header><div class="channel-photo-stage"><button type="button" class="btn" data-photo-action="prev" aria-label="이전 사진"><span class="channel-photo-glyph">‹</span>'+glyph.prev+'</button><div class="channel-photo-image"><img alt="" draggable="false"></div><button type="button" class="btn" data-photo-action="next" aria-label="다음 사진"><span class="channel-photo-glyph">›</span>'+glyph.next+'</button></div><p class="channel-photo-status" role="status"></p><footer><span class="channel-photo-dots" aria-hidden="true"></span><button type="button" class="btn" data-photo-action="retry" hidden>다시 불러오기</button><button type="button" class="btn" data-photo-action="save">'+icon+'이 사진 저장</button><button type="button" class="btn" data-photo-action="all">'+icon+'앨범 전체 저장<span class="channel-photo-all-count"></span></button></footer>';
+    dialog.innerHTML='<header><div><strong class="channel-photo-title"></strong><span class="channel-photo-count"></span></div><span class="channel-photo-actions"><button type="button" class="btn channel-photo-download" data-photo-action="download" title="저장" aria-label="저장" disabled>'+downloadFeedbackIcon('M18 9.5v12m-5-5 5 5 5-5M10 21.5v3a2.5 2.5 0 0 0 2.5 2.5h11a2.5 2.5 0 0 0 2.5-2.5v-3')+'</button><button type="button" class="btn" data-photo-action="close" aria-label="앨범 닫기"><span class="channel-photo-glyph">×</span>'+glyph.close+'</button></span></header><div class="channel-photo-stage"><button type="button" class="btn" data-photo-action="prev" aria-label="이전 사진"><span class="channel-photo-glyph">‹</span>'+glyph.prev+'</button><div class="channel-photo-image"><img alt="" draggable="false"></div><button type="button" class="btn" data-photo-action="next" aria-label="다음 사진"><span class="channel-photo-glyph">›</span>'+glyph.next+'</button></div><p class="channel-photo-status" role="status"></p><footer><span class="channel-photo-dots" aria-hidden="true"></span><button type="button" class="btn" data-photo-action="retry" hidden>다시 불러오기</button><button type="button" class="btn" data-photo-action="save">이 사진 저장</button><button type="button" class="btn" data-photo-action="all">앨범 전체 저장</button></footer>';
     document.body.append(dialog);
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     dialog.addEventListener('close',event=>{if(event.target===dialog)close();});
@@ -321,13 +302,16 @@ window.FrommChannelPhotos=(()=>{
       const action=e.target.closest('[data-photo-action]')?.dataset.photoAction;
       if(action==='close'){close();return;}
       if(action==='prev'||action==='next'){move(action==='prev'?-1:1);return;}
+      if(action==='download'){saveFrom(e.target.closest('button'));return;}
       if(action==='retry'){void open(owner.post);return;}
       if(action==='save'||action==='all'){void saveChannelPhotoPosts([owner.post],{button:e.target.closest('button'),index:action==='save'?owner.index:null});return;}
-      if(pc.matches){if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6&&e.target.matches('dialog,header,.channel-photo-stage,.channel-photo-image'))close();return;}
+      // A click that folds the save menu or clears the save result (index.html) does only that.
+      if(pc.matches){if(down&&!down.menu&&!saveNoticePress&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6&&e.target.matches('dialog,header,.channel-photo-stage,.channel-photo-image'))close();return;}
       if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}
     });
-    dialog.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};},{capture:true});
+    window.addEventListener('pointerdown',press,true);
     dialog.addEventListener('keydown',e=>{
+      if(e.defaultPrevented)return; // the save menu's own keys
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return;}
       if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();const prev=e.key==='ArrowLeft';if(pc.matches&&!e.repeat)flash(dialog.querySelector(`[data-photo-action="${prev?'prev':'next'}"]`));move(prev?-1:1);}
     });
@@ -349,7 +333,6 @@ window.FrommChannelPhotos=(()=>{
     status.textContent='';
     const total=o.detail.urls.length;
     dialog.querySelector('.channel-photo-count').textContent=`${index+1} / ${total}`;
-    dialog.querySelector('.channel-photo-all-count').textContent=`· ${total}장`;
     // Dots for short albums; a long album keeps the count beside the title.
     const dots=dialog.querySelector('.channel-photo-dots');
     if(dots.childElementCount!==(total<=12?total:0))dots.replaceChildren(...Array.from({length:total<=12?total:0},()=>document.createElement('i')));
@@ -411,13 +394,14 @@ window.FrommChannelPhotos=(()=>{
     owner=o;ensure();o.observer.observe(document.querySelector('#timeline'),{childList:true,subtree:true});
     dialog.querySelector('.channel-photo-title').textContent=post.title||'채널 사진';
     dialog.querySelector('.channel-photo-status').textContent='앨범 불러오는 중…';
-    for(const button of dialog.querySelectorAll('footer button,[data-photo-action="prev"],[data-photo-action="next"]'))button.disabled=true;
+    for(const button of dialog.querySelectorAll('footer button,[data-photo-action="download"],[data-photo-action="prev"],[data-photo-action="next"]'))button.disabled=true;
     const timer=setTimeout(()=>controller.abort(),15000);
     try{
       const timeout=new Promise((_resolve,reject)=>controller.signal.addEventListener('abort',()=>reject(new Error('사진 요청이 중단되었습니다. 다시 불러와 주세요.')),{once:true}));
       o.detail=await Promise.race([fetchChannelPhotoDetail(post,{signal:controller.signal}),timeout]);
       if(owner!==o||!current())return;
-      for(const button of dialog.querySelectorAll('footer button'))button.disabled=false;
+      for(const button of dialog.querySelectorAll('footer button,[data-photo-action="download"]'))button.disabled=false;
+      if(o.detail.urls.length>1)for(const [name,value] of [['aria-haspopup','menu'],['aria-expanded','false']])dialog.querySelector('[data-photo-action="download"]').setAttribute(name,value);
       paint();
     }catch{
       if(owner===o&&current()){
@@ -453,7 +437,7 @@ window.FrommChannelPhotos=(()=>{
       const action=e.target.closest('[data-text-action]')?.dataset.textAction;
       if(action==='close')closeText();
       else if(action==='copy')void copyText(o,body.textContent);
-      else if(e.target===box&&downOutside&&outside(e))closeText();
+      else if(e.target===box&&downOutside&&outside(e)&&!saveNoticePress)closeText();
     });
     box.addEventListener('cancel',e=>{e.preventDefault();closeText();});
     box.addEventListener('close',e=>{if(e.target===box)closeText();});

@@ -1,4 +1,4 @@
-/* PC: a list stays light however far it has been scrolled (전체 대화, 사진, 영상, 음성, 미디어).
+/* PC: a list stays light however far it has been scrolled (전체 대화, 사진, 영상, 음성, 미디어, and the channel and Replay lists).
  *
  * User report 2026-12-22: photo tabs get stiffer as photos pile up. Two causes, both measured:
  * 1. Rows are only ever added while the page scrolls. The browser goes through all of them for every frame, also the
@@ -20,10 +20,12 @@ const KEEP = 2.5; // windows above and below the one in view
  * (.list-near), and keep it afterwards (css/conversation.css). */
 let rows = [], words = [], tall = new Set(), open = new Set(), changed = true, waiting = false, at = NaN, width = 0, frame = 0, rest = 0;
 
+// The channel and Replay lists keep their cards in a box of their own (user report 2026-12-28: that tab alone stutters).
+const CARD = '.media-card,.replay-card', GRID = ':scope>.replay-list-shell .replay-grid';
 const whole = (row) => { row.classList.remove('list-far'); row.style.removeProperty('--list-far-h'); };
 // A chat row's height is known once its pictures are there; a card's never depends on them. What plays is left alone.
 const settled = (row) => {
-  const chat = !row.classList.contains('media-card');
+  const chat = !row.matches(CARD);
   for (const el of row.querySelectorAll('img,video,audio')) {
     if (el.localName === 'img') { if (chat && !el.complete) return false; }
     else if (!el.paused || (chat && el.localName === 'video' && el.preload !== 'none' && !el.readyState && !el.error)) return false;
@@ -32,7 +34,7 @@ const settled = (row) => {
 };
 // Of a card only the part under its photo: the photo's part is a fixed share of the card's width.
 const height = (row) => {
-  const h = row.getBoundingClientRect().height, photo = row.classList.contains('media-card') && row.querySelector(':scope>.thumb');
+  const h = row.getBoundingClientRect().height, photo = row.matches(CARD) && row.querySelector(':scope>:is(.thumb,.replay-thumb)');
   return photo && h ? h - photo.getBoundingClientRect().height - 2 : h;
 };
 // The loading gloss of a photo and the spinner at the end of the list never end by themselves, and one of them out of
@@ -56,7 +58,7 @@ function sort() {
   if (!PC.matches) return;
   if (changed) {
     changed = false;
-    rows = [...timeline.children].filter((el) => el.matches('.media-card,.chat-rich-message'));
+    rows = [...(timeline.querySelector(GRID) || timeline).children].filter((el) => el.matches(CARD + ',.chat-rich-message'));
     open = new Set(rows.filter((row) => !row.classList.contains('list-far')));
     words = [...timeline.children].filter((el) => el.matches('.msg:not(.chat-rich-message,.arriving)'));
   }
@@ -98,7 +100,7 @@ const plan = () => { if (!frame && !rest) frame = requestAnimationFrame(sort); }
 // The page has just moved itself (a date chosen, a tab opened again): the list's canvas can be drawn before the scroll event comes, and
 // the cards there would be drawn as they are far away, without their photos. (Cards keep their height, so nothing moves.)
 const jumped = () => {
-  if (!PC.matches || changed || rest || !rows[0]?.classList.contains('media-card') || Math.abs(scrollY - at) < innerHeight / 2) return;
+  if (!PC.matches || changed || rest || !rows[0]?.matches(CARD) || Math.abs(scrollY - at) < innerHeight / 2) return;
   cancelAnimationFrame(frame);
   sort();
 };
@@ -243,13 +245,15 @@ if (timeline) {
     const now = performance.now(); if (now - step < 400) moved = now; step = now;
     if (!(Math.abs(scrollY - at) < innerHeight / 2)) plan();
   }, { passive: true });
-  new MutationObserver(() => { changed = true; plan(); }).observe(timeline, { childList: true });
+  // (The channel and Replay lists: more cards, or another order, inside the box.)
+  const list = (r) => r.target === timeline || r.target.matches('.video-list-content,.replay-grid');
+  new MutationObserver((records) => { if (records.some(list)) { changed = true; plan(); } }).observe(timeline, { childList: true, subtree: true });
   if (shining) {
     shines([timeline], (el) => shining.observe(el));
     new MutationObserver(shone).observe(timeline, { childList: true, subtree: true });
   }
   new ResizeObserver(() => { const w = timeline.clientWidth; if (w !== width) { width = w; remeasure(); } }).observe(timeline);
-  PC.addEventListener('change', () => { if (!PC.matches) for (const row of timeline.querySelectorAll(':scope>.list-far')) whole(row); remeasure(); });
+  PC.addEventListener('change', () => { if (!PC.matches) for (const row of timeline.querySelectorAll('.list-far')) whole(row); remeasure(); });
   timeline.addEventListener('load', loaded, true);
   for (const type of ['pointerdown', 'contextmenu']) timeline.addEventListener(type, original, true);
 }

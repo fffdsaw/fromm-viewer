@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {serve}=require('./helpers/phase3-fixture.cjs');
 const A='alpha@example.test',B='beta@example.test';
 (async()=>{const server=await serve(),browser=await chromium.launch();try{
- const context=await browser.newContext({viewport:{width:1440,height:900}}),p=await context.newPage(),errors=[],signins=[];
+ const context=await browser.newContext({viewport:{width:1440,height:900}}),p=await context.newPage(),errors=[],signins=[];let answer;const held=new Promise(resolve=>answer=resolve);
  p.on('pageerror',e=>errors.push(e.message));
  await context.addInitScript(([A])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
@@ -19,7 +19,7 @@ const A='alpha@example.test',B='beta@example.test';
   if(u.origin===new URL(server.url).origin)return route.continue();
   if(!u.hostname.endsWith('frommyarti.com'))return route.abort();
   if(u.pathname.endsWith('/auth/exist'))return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true})});
-  if(u.pathname.endsWith('/auth/signin')){signins.push(JSON.parse(route.request().postData()||'{}').username);
+  if(u.pathname.endsWith('/auth/signin')){signins.push(JSON.parse(route.request().postData()||'{}').username);await held;
    return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:{accessToken:'synthetic-token-b'}})});}
   return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:{chatRooms:[],rooms:[],channels:[],liveRooms:[]}})});
  });
@@ -28,11 +28,12 @@ const A='alpha@example.test',B='beta@example.test';
  assert.match(await p.locator('#loginStatus').textContent(),/유효/,'expired account A asks for login');
  // Simulate account A data still present in memory from before the expiry.
  await p.evaluate(()=>{state.room={hostChatRoomId:'synthetic-room-a',host:{nick:'Synthetic A'}};state.messages=[{messageId:'synthetic-a-1',type:'text',content:'synthetic'}];});
- await p.fill('#loginEmail',B);await p.click('#checkEmailBtn');
- await p.locator('#loginBtn:not([disabled])').waitFor();
+ // PC has one button that checks the email and logs in (2026-12-28); the sign-in answer is held to look in between.
+ await p.fill('#loginEmail',B);await p.fill('#loginPassword','synthetic-password');await p.click('#loginBtn');
+ while(!signins.length)await p.waitForTimeout(20);
  assert.equal(await p.evaluate(()=>localStorage.getItem('fromm_login_email_v1')),A,'email check keeps the saved token paired with its own account');
  assert.equal(await p.evaluate(()=>currentAccountScope()),A,'unverified email cannot take over the saved account scope');
- await p.fill('#loginPassword','synthetic-password');await p.click('#loginBtn');
+ answer();
  await p.locator('#loginGate').waitFor({state:'hidden'});
  assert.deepEqual(signins,[B]);
  const after=await p.evaluate(()=>({scope:currentAccountScope(),email:localStorage.getItem('fromm_login_email_v1'),token:localStorage.getItem('fromm_local_access_token_v1'),

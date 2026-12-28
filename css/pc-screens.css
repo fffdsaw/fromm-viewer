@@ -57,3 +57,42 @@
 }
 @media(min-width:701px) and (hover:hover) and (pointer:fine) and (max-height:760px){.glowme-phase3 #dateCalendar{--calendar-row:32px}}
 @media(min-width:701px) and (forced-colors:active){.glowme-phase3 #chatToolsPanel .date-calendar-parts button[aria-expanded=true]{outline:2px solid Highlight}}
+
+/* Login. The form's parts are in PC order; phones show the advanced options above the status line, as before. */
+.login-panel{display:flex;flex-direction:column}
+.login-foot{display:contents}
+.login-panel>:is(#loginStatus,.login-actions,.login-privacy-note){order:1}
+.login-panel .auth-advanced-toggle{align-self:flex-start}
+.login-extension-box[hidden]{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .login-panel>:is(#loginStatus,.login-actions,.login-privacy-note){order:0}
+ .login-phone-text,#checkEmailBtn{display:none}
+ .login-pc-text{display:inline}
+ .login-panel>label:first-of-type{margin-top:0}
+ .login-panel>input{height:42px}
+ .login-panel .login-actions{display:block;margin-top:22px}
+ .login-panel #loginStatus:not(:empty)+.login-actions{margin-top:12px}
+ .login-panel #loginStatus{margin-top:14px;font-size:13px}
+ .login-panel #loginStatus.error{color:var(--vote-danger,#b0283c)}
+ .login-panel #loginBtn{width:100%;height:50px;border-radius:12px;background:var(--theme-accent);color:var(--theme-on-accent);font-size:16px;font-weight:700}
+ .login-panel #loginBtn:hover:not(:disabled){filter:brightness(1.06)}
+ .login-panel .login-privacy-note{font-size:13px;line-height:1.6;color:var(--theme-muted)}
+ .login-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:24px;margin-top:22px;padding-top:20px;border-top:1px solid var(--theme-line)}
+ .login-extension-state{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:var(--theme-accent)}
+ .login-extension-state:not(:empty)::before{content:"";width:5px;height:9px;margin:-3px 3px 0 4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+ :root[data-fromm-theme][data-fromm-theme] .login-panel #authAdvancedToggle{align-self:auto;margin:0 0 0 auto;padding:4px 0;font-size:13px;color:var(--theme-muted)!important;text-decoration:underline;text-underline-offset:3px}
+ :root[data-fromm-theme][data-fromm-theme] .login-panel #authAdvancedToggle:hover{color:var(--theme-text)!important}
+ .login-panel .auth-advanced{margin-top:12px}
+ /* No extension: only what to do first. */
+ .login-extension-box:not([hidden]){display:grid;grid-template-columns:auto 1fr;gap:16px;margin-bottom:20px;padding:18px 20px;border-radius:14px;background:#fff1d3;color:#4a350a}
+ .login-extension-box b{display:block;font-size:16px}
+ .login-extension-box p{margin:6px 0 14px;font-size:14px;line-height:1.55;word-break:keep-all}
+ .login-extension-actions{display:flex;flex-wrap:wrap;gap:8px}
+ .login-extension-actions a{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:1px solid #b98f3c;border-radius:10px;color:#4a350a;font-size:14px;font-weight:650;text-decoration:none}
+ .login-extension-actions a:hover{background:#f7e2b4}
+ .login-extension-actions .login-extension-get{border-color:#4a350a;background:#4a350a;color:#fff}
+ .login-extension-actions .login-extension-get:hover{background:#65490f}
+ .login-extension-actions a:focus-visible{outline:2px solid #4a350a;outline-offset:3px}
+ .needs-extension>:is(#loginStatus,.login-actions,.login-foot,.auth-advanced){display:none!important}
+ .needs-extension>:is(label,input){opacity:.5}
+}

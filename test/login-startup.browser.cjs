@@ -61,8 +61,10 @@ const output=process.env.LOGIN_SCREENSHOT_DIR;
    if(output&&mode==='fresh'){fs.mkdirSync(output,{recursive:true});await p.screenshot({path:path.join(output,'login.png')});}
    if(mode==='fresh'){
     assert.equal(await p.evaluate(()=>document.documentElement.clientWidth),390,'no exposed root scrollbar strip');
-    await p.setViewportSize({width:844,height:390});await p.locator('#checkEmailBtn').focus();
-    const button=await p.locator('#checkEmailBtn').boundingBox();assert.ok(button.y>=0&&button.y+button.height<=390,'short login viewport can scroll to controls');
+    await p.setViewportSize({width:844,height:390});
+    // This width with a mouse is the PC screen, which has the login button only (2026-12-28).
+    await p.locator('#loginBtn:not([disabled])').focus();
+    const button=await p.locator('#loginBtn').boundingBox();assert.ok(button.y>=0&&button.y+button.height<=390,'short login viewport can scroll to controls');
    }
   }
   assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('auth-pending')),false);

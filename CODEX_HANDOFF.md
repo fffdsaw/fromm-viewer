@@ -27,7 +27,12 @@
 9. **생일카드** (`js/web-birthday-card.js`): 분홍 카드와 "카드 열기". **실제로 채워진 `birthdayCard`는 아직 본 적이 없음**(지금까지 모두 null): 흔한 이름(`content`, `message`, `text`, `letter`, `to…`, `from…` 등)으로 찾고, 못 읽으면 "카드 글을 여기서는 읽지 못했어요"라고 말함. 빈 값은 보통 대화 그대로. 저장된 대화는 바꾸지 않음. 사용자에게 글 내용 없이 항목 이름만 보는 콘솔 명령을 드렸고 답을 기다림 → 오면 `of()`의 이름만 맞추면 됨.
 
 **시험**: 새 화면 시험 `artist-picker`, `search-pc-panel`, `login-pc`, `live-empty`, `theme-follow`, `live-alert`, `photo-dates`, `birthday-card`(각각 휴대폰은 그대로인지도 봄). CI 목록과 배포 확인 목록에 새 파일 등록. 승인된 모양에 맞춰 기대값을 고친 시험: `account-switch-isolation`·`login-startup`(버튼 하나), `conversation-controls`(스위치 3 → 4), `live-fit-comments`(방송 없을 때 화면), `my-replies`·`search-calendar-panel`·`search-place`(결과 수 자리, 연도·달 버튼), `startup-timing`, `votes`.
-- 결과(커밋 3a89186, Node v22.24.0): 단위 368개 중 365 통과, 3 건너뜀, 실패 0. 화면 시험 전체는 돌리는 중이며 아직 결과 없음(끝나면 이 줄을 고침).
+- 결과(Node 22.24.0, Playwright 1.63.0, Chromium 159; CI는 1.62.1): 단위 368개 중 365 통과, 3 건너뜀, 실패 0(커밋 2658c89). 화면 시험 132개 중 `liquid-glass`(CI에 없는 옛 시험, 전부터 실패)만 빼고 131개를 커밋 3a89186으로 돌려 126개가 바로 통과. 나머지 5개:
+  - `stability`: **실제 문제를 찾음.** 아티스트를 고르기 전에 계정 확인(`/v2/user/fan/profile`)이 실패하면 화면이 멈췄음(그리기가 확인을 부르고, 확인의 끝이 다시 그리기를 부름). 끝나면 목록만 다시 그리게 고침(`FrommArtistPicker.settle`). `artist-picker` 시험에 같은 상황을 더함(고치기 전 코드에서는 실패).
+  - `channel-videos`: PC에서 방송이 없으면 탭 세 개 대신 새 화면이 나오므로 기대값을 고침(휴대폰은 그대로 확인).
+  - `votes`, `channel-photos`, `live-record`: 이 컨테이너에 한글 설정이 없어 저장 이름이 `download`가 됐던 것. `LC_ALL=C.UTF-8`로 모두 통과.
+  - 고친 뒤 커밋 2658c89로 시작·대화·로그인·LIVE·검색·설정 쪽 75개를 다시 돌려 모두 통과.
+- 다시 돌리기: `LC_ALL=C.UTF-8 NODE_PATH=<playwright와 axe-core가 있는 곳> node test/<이름>.browser.cjs`, 단위는 `node --test test/*.test.cjs native-live/test/*.test.cjs`.
 
 **남은 한계**: 합성 데이터로만 확인함(실제 다시보기 목록·실제 방송 시작·실제 생일카드는 사용자 PC에서 확인). 탭을 5분 넘게 가려 두면 브라우저가 확인을 1분에 한 번으로 늦출 수 있어 LIVE 알림이 그만큼 늦을 수 있음. 달·날짜 고르기는 사진 탭에만 있음. 분홍 카드 위 흰 글자는 공식 앱 색 그대로라 대비 기준(4.5)보다 낮음.
 

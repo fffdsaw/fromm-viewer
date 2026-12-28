@@ -121,3 +121,27 @@
 .live-empty-wait{cursor:default;background:var(--theme-soft);border-color:transparent}
 @media(max-width:980px){.live-empty-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.live-empty-thumb img{transition:none}.live-empty-card:hover .live-empty-thumb img{transform:none}}
+
+/* Settings, theme page: light and dark themes apart, and following the computer. Phones keep the plain list. */
+.theme-kind,.theme-pc-name,.theme-follow{display:none}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ #settings-panel-theme>:is(h3,p:not(.theme-storage-note)),#settings-panel-theme:not(.theme-not-saved)>.theme-storage-note,.theme-phone-name{display:none}
+ #glassSettingsDialog .theme-kind{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:4px 0 0;font-size:14.5px;font-weight:700;color:var(--theme-text)}
+ #glassSettingsDialog .theme-kind[data-kind=dark]{margin-top:14px}
+ .theme-pc-name{display:grid;gap:3px;text-align:left}
+ .theme-pc-name small{font-size:12px;color:var(--theme-muted)}
+ #glassSettingsDialog .theme-follow{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:22px 0 4px;padding:14px 16px;border-radius:14px;background:var(--theme-soft);color:var(--theme-text);cursor:pointer}
+ .theme-follow>span:first-child{display:grid;gap:5px}
+ #glassSettingsDialog .theme-follow b{font-size:14.5px;font-weight:700;color:var(--theme-text)}
+ .theme-follow small{font-size:13px;line-height:1.5;color:var(--theme-muted)}
+ .theme-follow .glass-preference-switch{position:relative;display:grid;place-items:center;flex:none;width:44px;height:26px}
+ .theme-follow .glass-preference-switch input{position:absolute;inset:0;width:100%;height:100%;min-width:0;max-width:none;margin:0;opacity:0;cursor:pointer}
+ /* Without the glass face: the same plain switch as the others. */
+ .theme-follow .glass-preference-switch:not([data-glass-ready])::before,
+ .theme-follow .glass-preference-switch:not([data-glass-ready])::after{content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;border-radius:999px;pointer-events:none}
+ .theme-follow .glass-preference-switch:not([data-glass-ready])::before{width:42px;height:24px;background:var(--fromm-switch-track-off)}
+ .theme-follow .glass-preference-switch:not([data-glass-ready]):has(input:checked)::before{background:var(--fromm-switch-track-on)}
+ .theme-follow .glass-preference-switch:not([data-glass-ready])::after{left:calc(50% - 9px);width:18px;height:18px;background:var(--fromm-switch-thumb)}
+ .theme-follow .glass-preference-switch:not([data-glass-ready]):has(input:checked)::after{left:calc(50% + 9px)}
+}
+@media(min-width:701px) and (forced-colors:active){.theme-follow .glass-preference-switch input{position:static;width:20px;height:20px;opacity:1}.theme-follow .glass-preference-switch::before,.theme-follow .glass-preference-switch::after{display:none!important}}

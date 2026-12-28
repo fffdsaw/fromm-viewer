@@ -48,6 +48,9 @@
  :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel .date-calendar-parts button[aria-expanded=true],
  :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option).selected{background:color-mix(in srgb,var(--theme-accent) 38%,var(--theme-card))!important;color:#fff!important}
  :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel #dateCalendar :is(.date-year-option,.date-month-option).selected.has-chat::after{background:#fff}
+ /* The same pink answers the pointer and marks the chosen day: its other colors are as dark as the panel there. */
+ :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel #dateCalendar .date-day:hover:not(.selected){background:color-mix(in srgb,var(--theme-accent) 20%,var(--theme-card))}
+ :root[data-fromm-theme=classic].glowme-phase3 #chatToolsPanel #dateCalendar .date-day.selected{background:color-mix(in srgb,var(--theme-accent) 38%,var(--theme-card))!important;color:#fff!important}
  /* Five weeks high in every view: six weeks (or four) share the same height, and so do the year and month lists. */
  .glowme-phase3 #dateCalendar{--calendar-row:36px;--calendar-days:calc(5*var(--calendar-row) + 12px)}
  .glowme-phase3 #dateCalendar .date-weekdays{box-sizing:border-box;height:23px;overflow:hidden}

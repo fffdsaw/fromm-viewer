@@ -145,3 +145,14 @@
  .theme-follow .glass-preference-switch:not([data-glass-ready]):has(input:checked)::after{left:calc(50% + 9px)}
 }
 @media(min-width:701px) and (forced-colors:active){.theme-follow .glass-preference-switch input{position:static;width:20px;height:20px;opacity:1}.theme-follow .glass-preference-switch::before,.theme-follow .glass-preference-switch::after{display:none!important}}
+
+/* Who is broadcasting, beside LIVE in the header; and the switch for its notification in the chat settings. */
+#pcViewSwitch .pc-view-who,#conversationStorageDialog .live-alert-choice{display:none}
+@media(min-width:901px) and (hover:hover) and (pointer:fine){
+ #pcViewSwitch .pc-view-who:not([hidden]){display:block;max-width:130px;overflow:hidden;text-overflow:ellipsis;line-height:1.4;font-weight:600}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ #conversationStorageDialog .live-alert-choice{display:flex}
+ .live-alert-choice>span:last-child{display:grid}
+ .live-alert-choice small{font-size:12px;color:var(--theme-muted)}
+}

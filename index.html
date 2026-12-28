@@ -43,6 +43,7 @@
 <link rel="preload" as="script" href="js/web-artist-picker.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-login.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-live-empty.js?v=pc-screens-20261228">
+<link rel="preload" as="script" href="js/web-live-alert.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-native-live.js?v=live-ext111-20261216">
 <link rel="preload" as="script" href="js/web-live-pip.js?v=live-record-20261223">
 <link rel="preload" as="script" href="js/web-live-chat-probe.js?v=live-clear-20261224">
@@ -4516,10 +4517,11 @@ function syncHeaderLiveIndicator(){
   const streaming=state.live.entrances.length>0 || !!state.live.config?.isStreaming;
   const recording=document.documentElement.classList.contains("fromm-live-recording");
   document.documentElement.classList.toggle("glowme-live-broadcasting",streaming);
+  const who=window.FrommLiveAlert?.sync();
   for(const liveNav of document.querySelectorAll('.glowme-nav [data-glow-nav="live"],#pcViewSwitch [data-pc-view="live"]')){
     liveNav.classList.toggle("is-streaming",streaming);
     liveNav.title=recording ? "LIVE 녹화 중" : streaming ? "진행 중인 LIVE 보기" : "LIVE";
-    liveNav.setAttribute("aria-label",recording ? "LIVE 녹화 중" : streaming ? "LIVE 방송 중" : "LIVE");
+    liveNav.setAttribute("aria-label",recording ? "LIVE 녹화 중" : streaming ? `LIVE ${who ? who+" " : ""}방송 중` : "LIVE");
   }
 }
 
@@ -6976,6 +6978,7 @@ async function refreshLiveStatus({force=false,autoplay=true,silent=false}={}){
   state.live.entrances=rooms;
   state.live.discoveryLoaded=true;
   state.live.discoveryError="";
+  syncHeaderLiveIndicator();
   try{
     const previous=state.live.entry;
     // Keep the exact previously chosen broadcast. If there is only one current
@@ -13124,6 +13127,7 @@ autoConnectSaved();
 <script src="js/web-artist-picker.js?v=pc-screens-20261228"></script>
 <script src="js/web-login.js?v=pc-screens-20261228"></script>
 <script src="js/web-live-empty.js?v=pc-screens-20261228"></script>
+<script src="js/web-live-alert.js?v=pc-screens-20261228"></script>
 <script src="js/web-native-live.js?v=live-ext111-20261216"></script>
 <script src="js/web-live-pip.js?v=live-record-20261223"></script>
 <script src="js/web-live-chat-probe.js?v=live-clear-20261224"></script>

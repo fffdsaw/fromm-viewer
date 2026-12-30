@@ -28,7 +28,10 @@ try{
  assert.ok(on.painted>200,'the card glass is painted: '+JSON.stringify(on));
  assert.equal(on.fill,'rgba(0, 0, 0, 0)','the CSS frost steps aside for the WebGL glass');
  assert.equal(on.filter,'none');
- assert.equal(on.shadow,SHADOW,"the library card's two soft shadows");
+ // The library card's two soft shadows are the dark theme's; a light bar has a short, faint one (user, 2026-12-30).
+ assert.equal(on.shadow,'rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.12) 0px 6px 18px -6px','a short, faint shadow under a light bar');
+ await page.evaluate(()=>FrommThemes.set('classic'));assert.equal((await look(page)).shadow,SHADOW,"the library card's two soft shadows in the dark theme");
+ await page.evaluate(()=>FrommThemes.set('glow'));await ready(page);
  // The glass follows scrolling without rebuilding itself.
  const pictures=await page.evaluate(()=>FrommCardGlass.card.stats.pictures);
  await page.mouse.move(700,500);for(let i=0;i<6;i++){await page.mouse.wheel(0,120);await page.waitForTimeout(60);}

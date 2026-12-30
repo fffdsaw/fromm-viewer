@@ -28,6 +28,16 @@ try{
  assert.deepEqual(await page.evaluate(WAY),GLASS,'the browser\'s glass over a page of its own');
  assert.equal(await page.evaluate(()=>IntersectionObserver===window.__io),true,'the page watches with the browser\'s own watchers');
 
+ // Round it is the page alone (user, 2026-12-30): beside the bar's lower corners, just outside their curve, a column of
+ // pixels runs from beside the bar to below it without a step (a straight-cut shadow made square corners there).
+ {await page.evaluate(()=>scrollTo(0,640));await page.waitForTimeout(400);
+  const bar=await page.evaluate(()=>{const r=document.querySelector('.viewer-header').getBoundingClientRect();return{left:r.left,right:r.right,bottom:r.bottom};});
+  for(const x of [bar.left-5,bar.right+4]){const png=await page.screenshot({clip:{x:Math.round(x),y:Math.round(bar.bottom)-30,width:1,height:80}});
+   const column=await page.evaluate(async b64=>{const img=new Image();img.src='data:image/png;base64,'+b64;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,1,img.height).data;return Array.from({length:img.height},(_,y)=>d[y*4]+d[y*4+1]+d[y*4+2]);},png.toString('base64'));
+   const step=Math.max(...column.slice(1).map((v,i)=>Math.abs(v-column[i])));assert.ok(step<=6,`no straight edge beside the bar's lower corner (a step of ${step} at x ${Math.round(x)})`);
+   assert.ok(Math.max(...column)-Math.min(...column)<=30,`no grey band beside the bar (${Math.min(...column)} to ${Math.max(...column)})`);}
+  await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(200);}
+
  // 2. The scroll-to-top button's glass is ready before the button first shows, and nothing is drawn or read back for any glass
  // while the page scrolls (it held the page up for 50-200ms each time).
  await seedCollection(page,'channel');

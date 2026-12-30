@@ -260,8 +260,9 @@
    inset calc(var(--edge-x,-.6)*1px) calc(var(--edge-y,-.8)*1px) 1px -.25px rgb(255 255 255/calc(var(--edge-a,.6)*.6*var(--edge-gain,1))),
    inset 0 -2px 3px #00000012,0 2px 4px #00000014!important;
  }
- /* Sticky just before the header: as tall as its negative bottom margin, so nothing below moves. */
- :root.glass-light.pc-layout .pc-scroll-edge:not([hidden]){
+ /* Sticky just before the header: as tall as its negative bottom margin, so nothing below moves.
+    Dark theme only: under a light bar it was a band as wide as the window (user, 2026-12-30). */
+ :root[data-fromm-theme="classic"].glass-light.pc-layout .pc-scroll-edge:not([hidden]){
   display:block;position:sticky;z-index:459;height:24px;margin:0 -12px -24px;pointer-events:none;
   background:linear-gradient(var(--edge-color),color-mix(in srgb,var(--edge-color) 70%,transparent) 25%,transparent 65%);
   backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
@@ -305,6 +306,13 @@
  :root[data-fromm-theme].glass-light.pc-layout :is(.viewer-header,.viewer-header>.topbar){background:transparent!important}
  :root[data-fromm-theme].glass-light.pc-layout .viewer-header{box-shadow:var(--bar-shadow)!important}
  :root[data-fromm-theme].glass-light.pc-layout .viewer-header::before{clip-path:polygon(0 100%,0 0,100% 0,100% 100%,calc(100% - 35px) 100%,calc(100% - 28.79px) calc(100% - 0.82px),calc(100% - 23px) calc(100% - 3.22px),calc(100% - 18.03px) calc(100% - 7.03px),calc(100% - 14.22px) calc(100% - 12px),calc(100% - 11.82px) calc(100% - 17.79px),calc(100% - 11px) calc(100% - 24px),calc(100% - 11px) 36px,calc(100% - 11.82px) 29.79px,calc(100% - 14.22px) 24px,calc(100% - 18.03px) 19.03px,calc(100% - 23px) 15.22px,calc(100% - 28.79px) 12.82px,calc(100% - 35px) 12px,35px 12px,28.79px 12.82px,23px 15.22px,18.03px 19.03px,14.22px 24px,11.82px 29.79px,11px 36px,11px calc(100% - 24px),11.82px calc(100% - 17.79px),14.22px calc(100% - 12px),18.03px calc(100% - 7.03px),23px calc(100% - 3.22px),28.79px calc(100% - 0.82px),35px 100%)}
+ /* Light themes: only the bar is there (user, 2026-12-30). The gutter went down to the bar's lower edge, cut the
+    shadow off straight and left two square corners; here it ends softly beside the upper half. It still hides what
+    passes above the bar. */
+ :root[data-fromm-theme]:not([data-fromm-theme="classic"]).glass-light.pc-layout .viewer-header::before{
+  bottom:50%;background:linear-gradient(var(--pc-surround) calc(100% - 14px),transparent)!important;
+  clip-path:polygon(0 100%,0 0,100% 0,100% 100%,calc(100% - 11px) 100%,calc(100% - 11px) 36px,calc(100% - 11.82px) 29.79px,calc(100% - 14.22px) 24px,calc(100% - 18.03px) 19.03px,calc(100% - 23px) 15.22px,calc(100% - 28.79px) 12.82px,calc(100% - 35px) 12px,35px 12px,28.79px 12.82px,23px 15.22px,18.03px 19.03px,14.22px 24px,11.82px 29.79px,11px 36px,11px 100%);
+ }
  :root[data-fromm-theme].glass-light.pc-layout .viewer-header::after,:root[data-fromm-theme].glass-light.pc-layout #sidebar::before{
   background:color-mix(in srgb,var(--bar-tint) var(--bar-fill),transparent)!important;border-color:var(--bar-rim)!important;
   -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);

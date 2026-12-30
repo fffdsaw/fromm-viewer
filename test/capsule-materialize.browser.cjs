@@ -39,16 +39,17 @@ async function rects(p){return p.evaluate(()=>['.media-card','.card-download','#
  await select(p);await p.evaluate(()=>setFilter('all'));await settled(p,'hidden');assert.equal(await p.evaluate(()=>FrommGlowME.capsule.live),0);
  await start(p);await select(p);await p.evaluate(()=>selectRoom(1,document.querySelectorAll('#rooms .room')[1]));await settled(p,'hidden');assert.equal(await p.evaluate(()=>state.filter),'image');assert.equal(await p.evaluate(()=>state.selected.size),0);assert.equal(await p.locator('#saveSelectedBtn').isDisabled(),true);await seed(p);
  await start(p);await p.emulateMedia({reducedMotion:'reduce'});await select(p);await settled(p,'shown');assert.equal(await p.evaluate(()=>FrommGlowME.capsule.live),0);await p.locator('#clearSelectionBtn').click();await p.emulateMedia({reducedMotion:'no-preference'});
-  // Opaque surround must cover the top pixel and the curved corners, not clip popups.
+  // Opaque surround must cover the top pixel and the curved top corners, not clip popups. Round the lower corners the
+  // page shows (user, 2026-12-30: only the bar, no square corners left there).
   await p.evaluate(()=>{scrollTo(0,600);const h=document.querySelector('.viewer-header').getBoundingClientRect(),probe=document.createElement('div');probe.id='header-occlusion-probe';probe.style.cssText=`position:fixed;left:${h.left-8}px;top:0;width:${h.width+16}px;height:${h.bottom}px;background:rgb(255,0,255);z-index:400;pointer-events:none`;document.body.append(probe);});await p.waitForTimeout(50);await snap(p,'header-occlusion');
   const header=await p.locator('.viewer-header').boundingBox();assert.equal(header.y,12);assert.equal(await p.locator('.viewer-header').evaluate(e=>getComputedStyle(e).overflow),'visible','menus/focus are not clipped');
   const png=(await p.screenshot()).toString('base64');
   const pixels=await p.evaluate(async ({png,h})=>{const image=new Image();image.src='data:image/png;base64,'+png;await image.decode();const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);return [[h.x+h.width/2,0],[h.x+1,h.y+1],[h.x+1,h.y+h.height-1]].map(([x,y])=>[...ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data].slice(0,3));},{png,h:header});
   // Browser rasterization can round solid RGB channels by a few units. Keep
-  // testing all three occlusion probes, rejecting any visible magenta bleed.
-  for(const pixel of pixels){
-   assert.ok(pixel.every((channel,i)=>Math.abs(channel-[240,248,243][i])<=4),
-    'opaque top/corner surround excludes vivid content behind header: '+JSON.stringify(pixels));
+  // testing both occlusion probes at the top, rejecting any visible magenta bleed.
+  for(const [n,pixel] of pixels.entries()){
+   assert.ok(pixel.every((channel,i)=>Math.abs(channel-(n<2?[240,248,243]:[255,0,255])[i])<=(n<2?4:20)),
+    (n<2?'opaque top/corner surround excludes vivid content behind header: ':'the page shows outside the round lower corner: ')+JSON.stringify(pixels));
   }
   if(output){fs.writeFileSync(path.join(output,'header-probe.json'),JSON.stringify({header,pixels}));}
   await p.locator('#header-occlusion-probe').evaluate(e=>e.remove());assert.deepEqual(errors,[]);await context.close();console.log('capsule: header-occlusion test complete');

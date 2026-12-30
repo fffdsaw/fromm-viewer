@@ -503,6 +503,12 @@ const dropTrip = async (page, canvas) => {
       };
       const end = performance.now() + 1500;
       await new Promise((resolve) => { const step = () => { if (performance.now() > end) return resolve(); scrollBy(0, 40); requestAnimationFrame(step); }; requestAnimationFrame(step); });
+      // Where that stops depends on the runner's speed, and between two rows no photo lies under the header (rightly
+      // 'page'): it comes to rest on the nearest row of photos.
+      const middle = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }, header = middle(document.querySelector('.viewer-header'));
+      const room = document.documentElement.scrollHeight - innerHeight - scrollY;
+      const ways = [...document.querySelectorAll('#timeline img')].map((img) => middle(img) - header).filter((way) => way <= room);
+      scrollBy(0, ways.reduce((best, way) => Math.abs(way) < Math.abs(best) ? way : best));
       // One whole grid (36 points, 2ms at a time) can take a busy runner more than a second.
       for (let i = 0; i < 60 && (i < 10 || calls.all < 36 || document.querySelector('.viewer-header').dataset.backdrop !== 'media'); i++) await new Promise((resolve) => setTimeout(resolve, 100));
       D.elementsFromPoint = hit;

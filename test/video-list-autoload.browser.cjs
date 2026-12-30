@@ -6,6 +6,8 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// Posts in a page: the next one is asked for 4000px before the list's end (2026-12-30), so a page reaches far below that.
+const N=120,ALL=2*N-1;
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
@@ -14,7 +16,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    const page=await context.newPage();
    const errors=[],requests=[];let active=0,maxActive=0,mode='normal',release,revision=0;
    const type=kind==='replay'?'live_record':'video';
-   const post=(channel,i)=>({id:`${channel}-${i}`,num:100-i,type,title:`${kind} ${channel} ${i} v${revision}`,isVisible:true,displayStartAt:1791534600000-i*1000,thumbnail:{url:`https://thumbnail.test/${channel}-${i}.png`}});
+   const post=(channel,i)=>({id:`${channel}-${i}`,num:1000-i,type,title:`${kind} ${channel} ${i} v${revision}`,isVisible:true,displayStartAt:1791534600000-i*1000,thumbnail:{url:`https://thumbnail.test/${channel}-${i}.png`}});
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
@@ -29,9 +31,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
      if(cursor&&mode==='hold'&&channel==='a')await new Promise(r=>{release=r;});
      else await wait(80);
      if(cursor&&mode==='empty')return await json({posts:[],isLast:false});
-     if(cursor&&mode==='stuck')return await json({posts:Array.from({length:24},(_,i)=>post(channel,i)),isLast:false});
+     if(cursor&&mode==='stuck')return await json({posts:Array.from({length:N},(_,i)=>post(channel,i)),isLast:false});
+     if(mode==='many')return await json({posts:Array.from({length:24},(_,i)=>post(channel,i+(cursor?+cursor.split('-')[1]+1:0))),isLast:false});
      // Next page repeats its boundary item; deduplication must preserve order.
-     return await json({posts:Array.from({length:24},(_,i)=>post(channel,i+(cursor?23:0))),isLast:!!cursor});
+     return await json({posts:Array.from({length:N},(_,i)=>post(channel,i+(cursor?N-1:0))),isLast:!!cursor});
     }finally{active--;}
    });
    await require('./helpers/shell-assets.cjs')(page); await page.goto('https://viewer.test/index.html');
@@ -43,7 +46,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    },{kind});
    const cards=kind==='replay'?'[data-replay-post]':'[data-channel-video-card]';
    const more=kind==='replay'?'#replayLoadMore':'#channelLoadMore';
-   const loaded=()=>page.waitForFunction(({kind,n})=>(kind==='replay'?visibleReplayPosts().length:channelVideoPage()?.posts.length)===n&&!(kind==='replay'?state.live.replayLoading:channelVideoState.loading),{kind,n:24});
+   const loaded=()=>page.waitForFunction(({kind,n})=>(kind==='replay'?visibleReplayPosts().length:channelVideoPage()?.posts.length)===n&&!(kind==='replay'?state.live.replayLoading:channelVideoState.loading),{kind,n:N});
    await loaded();
    await page.waitForFunction(()=>{const img=document.querySelector('.replay-thumb img');return img?.complete&&img.naturalWidth>0;});
    assert.equal(await page.locator(cards).first().locator('img').getAttribute('fetchpriority'),'high','visible thumbnail takes priority');
@@ -51,12 +54,25 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    assert.equal(await page.locator(more).isVisible(),false,'normal pagination has no visible button');
    assert.equal(await page.locator('.video-list-sentinel').count(),1,'one separate intersection target');
    // Plenty of rows: no eager DOM page commit before scrolling.
-   await page.waitForTimeout(450);assert.equal(await page.locator(cards).count(),24);
-   await page.locator(cards).last().scrollIntoViewIfNeeded();
-   const anchor=await page.locator(cards).last().evaluate(el=>{window.pagingAnchor=el;return el.getBoundingClientRect().top;});
+   await page.waitForTimeout(450);assert.equal(await page.locator(cards).count(),N);
+   // The page is asked for well before the list's end comes into view, and only added below: the list, its cards and the
+   // rows above stay the same elements, a few cards at a time (user report 2026-12-30: scrolling stops at each new page).
+   await page.evaluate(()=>{const grid=document.querySelector('.replay-grid');window.pagingGrid=grid;window.pagingSteps=[];
+    new MutationObserver(list=>window.pagingSteps.push({added:list.reduce((n,m)=>n+m.addedNodes.length,0),removed:list.reduce((n,m)=>n+m.removedNodes.length,0)})).observe(grid,{childList:true});
+    const end=document.querySelector('.video-list-sentinel').getBoundingClientRect().top;scrollBy(0,end-innerHeight-4300);});
+   await wait(400);const before=requests.length;
+   assert.ok(requests.filter(r=>r.cursor).length<=(kind==='replay'?1:0),'no next page further away than that');
+   await page.evaluate(()=>scrollBy(0,900));
+   await page.waitForFunction(kind=>(kind==='replay'?visibleReplayPosts().length:channelVideoPage()?.posts.length)>120,kind);
+   assert.ok(await page.evaluate(()=>document.querySelector('.replay-grid').children[119].getBoundingClientRect().top>innerHeight+2000),'the next page is there before its place comes into view');
+   assert.ok(requests.length-before<=1);
+   await page.locator(cards).nth(N-1).scrollIntoViewIfNeeded();
+   const anchor=await page.locator(cards).nth(N-1).evaluate(el=>{window.pagingAnchor=el;return el.getBoundingClientRect().top;});
    await page.waitForFunction(()=>{const img=window.pagingAnchor.querySelector('img');return img.complete&&img.naturalWidth>0;});
    await page.locator(cards).first().evaluate(el=>{window.firstCard=el;el.dataset.preserved='yes';setDownloadButtonFeedback(el.querySelector('.replay-download'),'active',.37);});
-   await page.waitForFunction(cards=>document.querySelectorAll(cards).length===47,cards);
+   await page.waitForFunction(([cards,ALL])=>document.querySelectorAll(cards).length===ALL,[cards,ALL]);
+   const steps=await page.evaluate(()=>({same:window.pagingGrid===document.querySelector('.replay-grid'),steps:window.pagingSteps}));
+   assert.ok(steps.same&&steps.steps.length>=10&&steps.steps.every(s=>s.removed===0&&s.added<=20),'cards added below, a few at a time: '+JSON.stringify(steps));
    assert.equal(await page.evaluate(()=>window.firstCard.isConnected&&window.firstCard.dataset.preserved==='yes'),true,'existing card DOM retained');
    const delta=await page.evaluate(top=>window.pagingAnchor.getBoundingClientRect().top-top,anchor);
    assert.ok(Math.abs(delta)<2,`append retains reading position: ${delta}`);
@@ -65,7 +81,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
      const button=window.firstCard.querySelector('.replay-download');
      return button.dataset.downloadPhase==='active'&&button.style.getPropertyValue('--download-remaining')==='63';
     }),true,'download ring progress survives page append');
-   assert.equal(new Set(ids).size,47);assert.deepEqual(ids,Array.from({length:47},(_,i)=>`a-${i}`));
+   assert.equal(new Set(ids).size,ALL);assert.deepEqual(ids,Array.from({length:ALL},(_,i)=>`a-${i}`));
    assert.equal(await page.locator(more).count(),0,'end-of-list removes retry button');
    assert.equal(await page.locator('.video-list-sentinel').count(),0,'end-of-list removes observer target');
    const total=requests.length;await page.waitForTimeout(650);assert.equal(requests.length,total,'terminal page stops requests');
@@ -76,7 +92,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    await page.locator(cards).last().scrollIntoViewIfNeeded();
    await page.waitForFunction(()=>{const img=document.querySelector('.replay-grid > :last-child img');return img?.complete&&img.naturalWidth>0;},null,{timeout:4000});
    assert.equal(await page.locator(cards).last().locator('img').getAttribute('data-video-thumb'),null,'new distant thumbnail loads after terminal-page cleanup');
-   for(const index of [28,0,46]){
+   for(const index of [N+4,0,ALL-1]){
     await page.locator(cards).nth(index).scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>{
      const visible=[...document.querySelectorAll('.replay-thumb img')].filter(img=>{const box=img.getBoundingClientRect();return box.bottom>0&&box.top<innerHeight;});
@@ -102,7 +118,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    const empty=requests.length;await page.waitForTimeout(850);assert.equal(requests.length,empty,'empty nonterminal response cannot loop');
    mode='normal';await page.locator(more).click();
    assert.equal(await page.locator(more).isVisible(),false,'retry hides again when automatic loading resumes');
-   await page.waitForFunction(cards=>document.querySelectorAll(cards).length===47,cards);
+   await page.waitForFunction(([cards,ALL])=>document.querySelectorAll(cards).length===ALL,[cards,ALL]);
    // Opening the player while the next page is pending must keep that player mounted.
    // The detail fixture deliberately has no stream; real decode is covered by replay/channel-player tests.
    mode='hold';
@@ -132,10 +148,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    assert.ok(release,"pending next-page request started");
    const filter=kind==='replay'?'[data-replay-filter="b"]':'[data-channel-video-filter="b"]';
    await page.locator(filter).click();
-   await page.waitForFunction(({kind})=>kind==='replay'?state.live.replayFilter==='b'&&visibleReplayPosts().length===24&&!state.live.replayLoading:channelVideoState.channelId==='b'&&channelVideoPage()?.posts.length===24&&!channelVideoState.loading,{kind});
+   await page.waitForFunction(({kind,N})=>kind==='replay'?state.live.replayFilter==='b'&&visibleReplayPosts().length===N&&!state.live.replayLoading:channelVideoState.channelId==='b'&&channelVideoPage()?.posts.length===N&&!channelVideoState.loading,{kind,N});
    mode='normal';release();release=null;
    await page.waitForTimeout(350);
    assert.ok((await page.locator(cards).evaluateAll(els=>els.map(e=>e.dataset.replayPost||e.dataset.channelVideoCard))).every(id=>id.startsWith('b-')),'stale artist response discarded');
+   // A short first page: as many pages as the way ahead needs and not one more. (The end is looked for once all cards of a
+   // page are in their place: looked for while they were still being added, it asked for a page too many each time.)
+   mode='many';await page.evaluate(kind=>{scrollTo(0,0);if(kind==='replay')void loadReplayCenter({refresh:true});else void loadChannelVideos({refresh:true});},kind);
+   await page.waitForFunction(kind=>!(kind==='replay'?state.live.replayLoading:channelVideoState.loading)&&!videoListGrowth.rest.length&&!videoListAuto.running&&videoListAuto.observer,kind);await page.waitForTimeout(700);
+   const reach=await page.evaluate(()=>{const cards=[...document.querySelectorAll('.replay-card')],end=i=>cards[i].getBoundingClientRect().bottom;return {cards:cards.length,before:cards.length>24?end(cards.length-25):0,end:end(cards.length-1),far:innerHeight+4000};});
+   assert.ok(reach.cards%24===0&&reach.end>reach.far-200&&reach.before<reach.far,'pages asked for without scrolling: '+JSON.stringify(reach));
+   mode='normal';
    // Logout while observed: scrolling may not send another request.
    await page.evaluate(()=>{setActiveAuth();state.filter='all';document.querySelector('#timeline').replaceChildren();});
    const loggedOut=requests.length;await page.mouse.wheel(0,2000);await page.waitForTimeout(450);assert.equal(requests.length,loggedOut);

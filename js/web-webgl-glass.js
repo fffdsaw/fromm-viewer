@@ -11,15 +11,19 @@
  *  - round controls on the header (and the sidebar's settings button): a lens over the bar's own glass
  *    (its picture, so the control is of a piece with the bar), no fringe;
  *  - the settings dialog and the search/date panel: a frosted sheet without a fringe.
+ * While a canvas draws the lists (web-canvas-stage.js) the round controls over the page are bent by the browser itself
+ * with the same light and shade (web-mirror-glass.js): a picture taken by a script always trailed the page while it
+ * scrolled (user reports 2026-12-22 to 2026-12-30). The sidebar's glass and the settings samples lie still: they stay here.
  * The glass bends a picture of the page (dom-snapshot): the media server allows CORS (checked on the
  * site, 2026-12-15), so photos and profile pictures are in it; a video shows its poster. (A see-through
  * CSS body was tried in PR #211 and taken back: its white tint hazed the glass over dark media.)
  * Play/download buttons on cards keep their fixed glass: there can be dozens of them.
  * The settings sliders tune all of it (see `look`); 색수차 only where a fringe is drawn. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl12-20261228';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl12-20261228';
-import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl12-20261228';
-import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl12-20261228';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl13-20261230';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl13-20261230';
+import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl13-20261230';
+import {mountMirrorLens,seesPage} from './web-mirror-glass.js?v=webgl13-20261230';
+import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl13-20261230';
 
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const DROP='#scrollTopBtn,#conversationNew,.glass-preview-lens';
@@ -88,6 +92,14 @@ function styleHost(el){
  if(getComputedStyle(el).position==='static')el.style.position='relative';
  return ()=>{delete el.dataset.webglGlass;if(owner)delete owner.dataset.webglHost;el.style.position=restore;};
 }
+// The round controls (see the top): on the canvas and off it again they change their glass.
+const round=new Set();
+const mirrored=(el,kind)=>(kind==='drop'||kind==='plain')&&document.documentElement.classList.contains('canvas-stage')&&!el.closest('#sidebar,dialog')&&seesPage(el);
+function lens(el,kind){
+ const options={optics:look(kind),press:false,tone:kind==='drop',fill:headerFill(),skip:el.parentElement};
+ return mirrored(el,kind)?mountMirrorLens(el,options):mountLensGlass(el,options);
+}
+document.addEventListener('fromm-canvas-stage',()=>{for(const change of round)change();});
 // One WebGL glass on `el`, with the calls the Meapri glass offers (update, destroy, suspend…).
 function mount(el,kind){
  const unstyle=styleHost(el);
@@ -95,17 +107,18 @@ function mount(el,kind){
  if(kind==='none')glass={view:{visible:false,dirty:false},update(){},refresh(){},stop(){}};
  else try{
   if(kind==='panel'||kind==='sheet'||kind==='menu')glass=mountCardGlass(el,{...look(kind),fill:headerFill(),follow:el.matches('.morph-menu-skin')?100:0});
+  else if(kind!=='rail')glass=lens(el,kind);
   // The sidebar lens magnifies the sidebar's own rows (its scope: the menu and the artist list), over
   // the sidebar's colour. A lens takes no press light: on a small control it filled the lens white.
-  // A drop floats over photos and videos: its icon follows how light the page under it is (glowme.css).
-  else glass=mountLensGlass(el,{optics:look(kind),press:false,tone:kind==='drop',fill:headerFill(),scope:kind==='rail'?el.closest('#sidebar')||el.closest('.glowme-nav'):null,skip:el.parentElement});
+  // (A drop floats over photos and videos: its icon follows how light the page under it is, glowme.css.)
+  else glass=mountLensGlass(el,{optics:look(kind),press:false,fill:headerFill(),scope:el.closest('#sidebar')||el.closest('.glowme-nav'),skip:el.parentElement});
  }catch{glass=null;}
  if(!glass){unstyle();failed=true;return null;}
  if(el.matches('.morph-menu-skin'))following.add(glass);
  const face={
   element:el,kind,get stats(){return glass.stats?{...glass.stats}:null;},filter:true,usesFallback:false,suspended:false,destroyed:false,resolved:Object.freeze({usesFallback:false}),
   update(){if(face.destroyed)return;glass.update(look(kind));},
-  destroy(){if(face.destroyed)return;face.destroyed=true;glass.stop();following.delete(glass);unstyle();},
+  destroy(){if(face.destroyed)return;face.destroyed=true;round.delete(change);glass.stop();following.delete(glass);unstyle();},
   suspend(){face.suspended=true;glass.view.visible=false;},
   // The glass hid from the engine when it paused, and its own watcher does not fire again while it stays on screen
   // (scroll-to-top only fades out): shown again here, or it would keep the last picture it drew.
@@ -115,6 +128,8 @@ function mount(el,kind){
   // The menu engine (vendor/meapri) eases the bend in and out while it morphs: the WebGL glass keeps its own.
   configuredRefraction:1,flexRefraction(){},syncToBackdrop(){glass.refresh?.();},
  };
+ function change(){if(!!glass.mirror===mirrored(el,kind))return;const next=lens(el,kind);if(!next)return;glass.stop();glass=next;if(face.suspended)glass.view.visible=false;}
+ if(kind==='drop'||kind==='plain')round.add(change);
  return face;
 }
 /** For createGlass (web-glass-material.js): the WebGL glass for `el`, or null for the Meapri one. */

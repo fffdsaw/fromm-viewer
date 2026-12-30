@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const {undoEarlyPaging}=require('./helpers/video-list-paging.cjs');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -387,8 +388,7 @@ test('pagination state and requests remain equivalent apart from restarting thum
       .replace('s.pages.set(channel.id, page)','s.pages.set(pageKey, page)')
       .replace('s.notice = page.isLast ?', 's.notice = s.mediaType === "all" ? (page.isLast ? "업로드된 미디어를 모두 확인했습니다." : "아직 추가 미디어가 없습니다. 다시 시도를 누르면 이어서 확인합니다.") : s.mediaType === "image" ? (page.isLast ? "업로드된 사진을 모두 확인했습니다." : "아직 추가 사진이 없습니다. 다시 시도를 누르면 이어서 확인합니다.") : page.isLast ?');
 
-    const actual=normalize(fn(name))
-      .replace('  bindVideoListThumbnails();\n','')
+    const actual=undoEarlyPaging(name,normalize(fn(name)))
       .replace('JSON.stringify(kind === \"channel\" && channelVideoState.mediaType !== \"video\" ? [kind,filter,channelVideoState.mediaType] : [kind, filter])','JSON.stringify([kind, filter])')
       .replace('  const artistList = kind === \"channel\" && channelVideoState.mediaType === \"artist\";\n  const member = artistList ? channelVideoState.artistMember : null;\n','')
       .replace('    (!artistList || channelVideoState.artistMember === member) &&\n','')
@@ -397,7 +397,8 @@ test('pagination state and requests remain equivalent apart from restarting thum
   }
   const declaration=source=>source.match(/^const videoListAuto = .*;$/m)?.[0];
   assert.ok(declaration(html)&&declaration(baseline),'pagination state declarations exist');
-  assert.equal(declaration(html),declaration(baseline));
+  // (No timer since 2026-12-30: the watcher itself asks for the next page.)
+  assert.equal(declaration(html),declaration(baseline).replace(' timer:null,',''));
 });
 
 test('quality changes restore prior PiP only; ordinary playback and Escape never enter PiP',async()=>{

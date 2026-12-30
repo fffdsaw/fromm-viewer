@@ -255,13 +255,14 @@
  let opening=null;
  // The message box changed its height while the page goes to the line (that reckons with it), or has just come there.
  function reopen(){if(opening&&!motionCleanup)openAt(opening.line,opening.valid);}
- function arrive(rows,valid=()=>true,line=null){
+ // placed: messages of the user's own that take the place of the bubble shown while they were sent. They are there already.
+ function arrive(rows,valid=()=>true,line=null,placed=new Set()){
   if(line&&rows.length>8){glide(valid,line);return;}
   // Many at once, or only older ones in between: nothing rolls in and no picture is waited for, the newest is there at once.
   // (Counted, not measured: measuring here gives the new row its height too early, and the page went 17px back.)
   if(!rows.length||rows.length>8){settleLatest(valid);return;}
   for(const row of rows){
-   const entry={row,valid,line,ready:false},left=new Set(row.querySelectorAll(PICTURES));coming.push(entry);
+   const entry={row,valid,line,still:placed.has(row),ready:false},left=new Set(row.querySelectorAll(PICTURES));coming.push(entry);
    const there=media=>{left.delete(media);if(!left.size&&!entry.ready){entry.ready=true;clearTimeout(entry.timer);show();}};
    for(const media of [...left]){
     if(media.localName==='img'){if(media.complete&&media.naturalWidth){left.delete(media);continue;}media.loading='eager';for(const type of ['load','error'])media.addEventListener(type,()=>there(media),{once:true});}
@@ -282,7 +283,7 @@
   const list=coming.splice(0,ready),{valid}=list.at(-1),line=list.find(entry=>entry.line)?.line;
   // A reader who has gone up meanwhile stays there.
   const follow=now||gliding||document.documentElement.scrollHeight-innerHeight-scrollY<100;
-  for(const {row,timer} of list){
+  for(const {row,timer,still} of list){
    clearTimeout(timer);row.classList.remove('arriving');if(row.previousElementSibling?.classList.contains(LINE))row.previousElementSibling.classList.remove('arriving');
    if(!row.isConnected||!valid()||!follow||calm())continue;
    // Its own height from the first frame, not the 80px of a row the browser has not looked at yet (index.html .msg).
@@ -290,7 +291,7 @@
    // From the bubble's own corner: from the row's, a sent bubble came 3px from the side.
    const own=row.classList.contains('me')?'right':'left',box=row.getBoundingClientRect(),bubble=(row.querySelector('.bubble')||row).getBoundingClientRect();
    row.style.transformOrigin=bubble[own]-box.left+'px 100%';
-   const motion=row.animate([{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:300,delay:40,easing:'ease-out',fill:'backwards'});
+   const motion=row.animate(still?[{opacity:1},{opacity:1}]:[{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:300,delay:40,easing:'ease-out',fill:'backwards'});
    motion.onfinish=motion.oncancel=()=>{row.style.removeProperty('content-visibility');row.style.removeProperty('transform-origin');};
   }
   if(follow&&valid())glide(valid,line);

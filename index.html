@@ -38,7 +38,7 @@
 <link rel="preload" as="script" href="js/web-chat-audio.js?v=lightbox-browse-20261209">
 <link rel="preload" as="script" href="js/web-ui-a11y.js?v=list-polish-20261107">
 <link rel="preload" as="script" href="js/web-view-state.js?v=sent-bubble-20261228">
-<link rel="preload" as="script" href="js/web-glowme.js?v=pc-screens-20261228">
+<link rel="preload" as="script" href="js/web-glowme.js?v=refresh-arrow-20261230">
 <link rel="preload" as="script" href="js/web-unread.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-artist-picker.js?v=pc-screens-20261228">
 <link rel="preload" as="script" href="js/web-login.js?v=pc-screens-20261228">
@@ -326,6 +326,7 @@ a.dl { color: rgb(255, 255, 255); text-decoration: none; background: rgb(48, 55,
 .reload-btn:active:not(:disabled) { transform: scale(0.94); }
 .reload-btn:disabled { opacity: 0.62; cursor: default; }
 .reload-icon { display: block; font-size: 23px; line-height: 1; transform-origin: 50% 50%; }
+.reload-icon > svg { display: block; width: 20px; height: 20px; }
 .reload-btn.loading .reload-icon { animation: auto ease 0s 1 normal none running none; opacity: 0.48; }
 .pill { display: inline-flex; align-items: center; justify-content: center; transition: background 0.16s, border-color 0.16s, color 0.16s, transform 0.12s; }
 .pill:active { transform: scale(0.96); }
@@ -1453,7 +1454,8 @@ body.download-marquee-active{user-select:none;cursor:default}
           </button>
           <button class="reload-btn" id="scanBtn" disabled
                   title="다시 불러오기" aria-label="다시 불러오기">
-            <span class="reload-icon" aria-hidden="true">↻</span>
+            <!-- A drawing, not the letter ↻: a letter sits on its line, and each computer's font put it somewhere else in the circle. -->
+            <span class="reload-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.2A6.6 6.6 0 1 1 7 4.1M1.9 3.6H7.6V9"/></svg></span>
           </button>
         </div>
       </div>
@@ -13138,7 +13140,7 @@ autoConnectSaved();
 
 <script src="js/web-ui-a11y.js?v=list-polish-20261107"></script>
 <script src="js/web-view-state.js?v=sent-bubble-20261228"></script>
-<script src="js/web-glowme.js?v=pc-screens-20261228" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
+<script src="js/web-glowme.js?v=refresh-arrow-20261230" onerror="document.documentElement.classList.add('glowme-shell-failed')"></script>
 <script src="js/web-unread.js?v=pc-screens-20261228"></script>
 <script src="js/web-artist-picker.js?v=pc-screens-20261228"></script>
 <script src="js/web-login.js?v=pc-screens-20261228"></script>

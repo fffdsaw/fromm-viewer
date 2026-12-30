@@ -12,6 +12,10 @@ async function openContentMenu(page){
  await page.locator('.viewer-header [data-channel-content-menu]').click();
  await page.waitForFunction(()=>document.querySelector('.morph-menu-content [role="menuitemradio"]')?.checkVisibility());
 }
+// The refresh arrow of a round button: the drawing, how far the drawn line (not its box) is from the button's middle, and its size.
+// (It was the letter ↻, up to 3px off with the font of the computer: user report 2026-12-30.)
+const arrow=(page,button)=>page.locator('.viewer-header '+button).evaluate(e=>{const icon=e.querySelector('.reload-icon'),path=icon.querySelector('path'),b=e.getBoundingClientRect(),p=path.getBoundingClientRect();
+ return {drawing:icon.innerHTML,seen:path.checkVisibility(),letter:[icon.textContent.trim(),getComputedStyle(e,'::after').content].join(),centred:Math.abs(p.left+p.width/2-b.left-b.width/2)<1&&Math.abs(p.top+p.height/2-b.top-b.height/2)<1,width:Math.round(p.width)};});
 async function closeMenu(page){await page.keyboard.press('Escape');await page.waitForFunction(()=>!window.FrommMorphMenus?.snapshot.open);}
 (async()=>{
  const server=await serve(),browser=await chromium.launch();
@@ -87,7 +91,8 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.equal((await ink()).on,false,'no underline without a current link');
   // A thin divider sits between the links and the refresh droplet.
   assert.deepEqual(await page.evaluate(()=>{const d=getComputedStyle(document.querySelector('#pcViewSwitch'),'::after');return [d.width,d.height,+d.opacity>0];}),['1px','22px',true]);
-  const chatGlyph=await page.locator('.viewer-header #scanBtn .reload-icon').evaluate(e=>[e.textContent.trim(),getComputedStyle(e).fontSize]);
+  const chatArrow=await arrow(page,'#scanBtn');
+  assert.deepEqual({...chatArrow,drawing:/<path/.test(chatArrow.drawing)},{drawing:true,seen:true,letter:',none',centred:true,width:chatArrow.width});assert.ok(chatArrow.width>=13&&chatArrow.width<=18,'arrow width '+chatArrow.width);
 
   // A fractional start (fonts differ between machines) must not round the underline off its link.
   await page.evaluate(()=>{document.querySelector('#pcViewSwitch').style.paddingLeft='.4px';});
@@ -101,15 +106,16 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
   assert.equal(line.color,line.text,'the underline takes the current link colour');
   assert.match(line.motion,/transform/,'the underline moves with a transition');
   assert.equal((await look()).shadow,'none');
-  // The Channel refresh shows the chat refresh's ↻ glyph at the same size; its arrow icon is hidden.
-  assert.deepEqual(await page.locator('.viewer-header #channelRefresh').evaluate(e=>{const g=e.querySelector('.pc-reload-glyph');return [g.checkVisibility(),g.textContent.trim(),getComputedStyle(g).fontSize,e.querySelector('svg').checkVisibility()];}),[true,...chatGlyph,false]);
+  // The Channel refresh shows the chat refresh's arrow at the same size and in the middle too; its other arrow icon is hidden.
+  assert.deepEqual(await arrow(page,'#channelRefresh'),chatArrow);assert.equal(await page.locator('.viewer-header #channelRefresh>svg').isVisible(),false);
   // ...centred in the round button like the chat refresh (it sat 10px left of centre in a block button).
   assert.deepEqual(await page.locator('.viewer-header #channelRefresh').evaluate(e=>{const b=e.getBoundingClientRect(),g=e.querySelector('.pc-reload-glyph').getBoundingClientRect();
-   return [Math.abs(g.left+g.width/2-(b.left+b.width/2))<.5,Math.abs(g.top+g.height/2-(b.top+b.height/2))<.5];}),[true,true],'the Channel ↻ glyph is centred');
+   return [Math.abs(g.left+g.width/2-(b.left+b.width/2))<.5,Math.abs(g.top+g.height/2-(b.top+b.height/2))<.5];}),[true,true],'the Channel arrow is centred');
   // LIVE: the same underline slides over (it stays on while it moves) and settles under LIVE.
   await page.locator('#pcViewSwitch [data-pc-view="live"]').click();
   await page.waitForFunction(()=>document.querySelector('#pcViewSwitch [data-pc-view="live"]').getAttribute('aria-current')==='page');
   assert.equal((await ink()).on,true,'the underline stays visible while it slides');
+  assert.deepEqual(await arrow(page,'#scanBtn'),chatArrow,'LIVE shows the same arrow in the same place');
   await page.waitForFunction(()=>!document.querySelector('#pcViewSwitch>.pc-view-ink').getAnimations().length);
   line=await ink();assert.ok(line.dx<.5&&line.dy<.5&&line.opacity===1,'the underline settles under LIVE');
   await page.locator('#pcViewSwitch [data-pc-view="channel"]').click();
@@ -200,6 +206,7 @@ async function closeMenu(page){await page.keyboard.press('Escape');await page.wa
 
   // Phones: the rail keeps LIVE/Replay/Channel, the header keeps its controls, and the menu has no Replay.
   const phone=await open(browser,server.url,{width:390,height:844});
+  assert.deepEqual(await arrow(phone.page,'#scanBtn'),chatArrow,'the phone too');
   assert.equal(await phone.page.locator('#pcViewSwitch').isVisible(),false);
   assert.deepEqual(await phone.page.locator('.glowme-nav :is([data-glow-nav="live"],[data-glow-nav="replay"],[data-glow-nav="channel"])').evaluateAll(es=>es.map(e=>getComputedStyle(e).display!=='none')),[true,true,true]);
   assert.equal(await phone.page.locator('.rail-foot').isVisible(),false);

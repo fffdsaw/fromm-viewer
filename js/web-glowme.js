@@ -304,8 +304,8 @@
       const refresh=candidate.querySelector('#channelRefresh')||pcRefresh;
       if(refresh){
         refresh.title='Channel 새로고침';refresh.setAttribute('aria-label','Channel 새로고침');
-        // PC shows the chat refresh's ↻ glyph (one look in every view); other layouts keep the arrow icon.
-        if(!refresh.querySelector('svg'))refresh.innerHTML=svg('M20 7v5h-5 M20 12a8 8 0 1 0-2 5 M20 12l-5-5')+'<span class="reload-icon pc-reload-glyph" aria-hidden="true">↻</span>';
+        // PC shows the chat refresh's arrow (one look in every view); other layouts keep the arrow icon.
+        if(!refresh.querySelector('svg'))refresh.innerHTML=svg('M20 7v5h-5 M20 12a8 8 0 1 0-2 5 M20 12l-5-5')+'<span class="reload-icon pc-reload-glyph" aria-hidden="true">'+$('#scanBtn .reload-icon').innerHTML+'</span>';
         if(!pcRefresh){pcRefresh=refresh;pcRefreshHome=document.createComment('Collection refresh home');refresh.before(pcRefreshHome);}
         const cluster=$('.header-icon-cluster');if(refresh.parentElement!==cluster)cluster.append(refresh);
       }

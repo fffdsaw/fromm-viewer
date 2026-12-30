@@ -7,7 +7,7 @@ const {serve,seed}=require('./helpers/phase3-fixture.cjs');
 const photo=i=>`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="hsl(${i*53%360} 70% 70%)"/><circle cx="600" cy="300" r="120" fill="#fff"/></svg>`;
 async function open(browser,server,size={viewport:{width:1440,height:900},deviceScaleFactor:1}){
  const context=await browser.newContext({...size,serviceWorkers:'block'});
- await context.addInitScript(()=>localStorage.setItem('fromm.webglGlass.v1','on'));
+ await context.addInitScript(()=>{localStorage.setItem('fromm.webglGlass.v1','on');localStorage.setItem('fromm.canvasStage.v1','on');});
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',route=>{let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
   if(u.hostname==='fixture.test')return route.fulfill({contentType:'image/svg+xml',headers:{'access-control-allow-origin':'*'},body:photo(+u.searchParams.get('i')||0)});

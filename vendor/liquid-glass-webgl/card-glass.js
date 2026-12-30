@@ -2,8 +2,8 @@
 // radial rim bend, no swell, no droplets, no pull). Ported from glass-layer.tsx / glass-card.tsx
 // of github.com/bilalgursen/liquid-glass (MIT); the engine and dom-snapshot carry small
 // changes of ours, marked "Fromm:".
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl13-20261230';
-import { drawDom, drawAround } from './dom-snapshot.js?v=webgl13-20261230';
+import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from './engine.js?v=webgl14-20261230';
+import { drawDom, drawAround } from './dom-snapshot.js?v=webgl14-20261230';
 
 export const CARD_OPTICS = {
   bendMode: 'radial', borderColor: '#000000', borderAlpha: 0, borderWidth: 0.95, outlineColor: '#000000', outlineAlpha: 0, outlineWidth: 0.1,
@@ -161,13 +161,19 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
   document.addEventListener('animationend', onLoad, true);
   // While a canvas draws the lists (js/web-canvas-stage.js) such a change shows only after its next redraw: it is told then.
   document.addEventListener('fromm-canvas-painted', onLoad, true);
-  // Fromm `follow` (ms): while it shows, the panel retakes the page picture this often, so what changes under it
+  // Fromm `follow` (ms): while it shows, the panel retakes the page picture at least this often, so what changes under it
   // without an event (a playing preview, a moving tile, a node added) shows inside within that time. A `still` panel
   // alone kept the picture it was opened over (user report 2026-12-20: the channel menu showed the page 1-2s late).
-  const follower = follow > 0 ? setInterval(() => { if (view.visible && !document.hidden) { page.stale = true; dirty(); } }, follow) : 0;
+  // Oftener where a picture is cheap, for an eighth of the time (2ms each: every 16ms): 100ms was seen as a card moving
+  // under the menu late inside it (user report 2026-12-24), and no canvas tells of the list's drawings any more.
+  let follower = 0;
+  const tick = () => {
+    follower = setTimeout(tick, Math.min(follow, Math.max(16, 8 * (stats.lastPictureMs || 0))));
+    if (view.visible && !document.hidden) { page.stale = page.drawn = true; dirty(); }
+  };
+  if (follow > 0) follower = setTimeout(tick, follow);
   // While a canvas draws the lists (js/web-canvas-stage.js) it tells each time it has drawn them: the panel is drawn with
-  // that picture in the same frame, so a video playing under it is no longer up to `follow` late inside (user report
-  // 2026-12-24). The timer above stays for the rest of the page, and for browsers without that canvas.
+  // that picture in the same frame. The timer above stays for the rest of the page.
   const onDrawn = () => { if (view.visible && !document.hidden) { page.stale = page.drawn = true; engine.now(view); } };
   if (follow > 0) document.addEventListener('fromm-canvas-drawn', onDrawn);
   engine.add(view);
@@ -180,6 +186,6 @@ export function mountCardGlass(host, { tint = 0.85, blur = 3, live = false, opti
       if (next.optics) optics = next.optics;
       view.dirty = true; engine.wake();
     },
-    stop() { clearTimeout(page.timer); clearInterval(follower); document.removeEventListener('fromm-canvas-drawn', onDrawn); engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true); document.removeEventListener('fromm-canvas-painted', onLoad, true); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
+    stop() { clearTimeout(page.timer); clearTimeout(follower); document.removeEventListener('fromm-canvas-drawn', onDrawn); engine.remove(view); io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll, { capture: true }); document.removeEventListener('load', onLoad, true); document.removeEventListener('loadeddata', onLoad, true); document.removeEventListener('transitionend', onLoad, true); document.removeEventListener('animationend', onLoad, true); document.removeEventListener('fromm-canvas-painted', onLoad, true); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
   };
 }

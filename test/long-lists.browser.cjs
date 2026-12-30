@@ -2,13 +2,14 @@
 // PC, lists that have been scrolled a long way (js/web-long-lists.js): rows far from the window are skipped by the
 // browser without moving anything, and large originals are shown from a small copy. Synthetic messages and photos only.
 //   node test/long-lists.browser.cjs        SITE=<folder> checks another copy of the site
+// Checked as anyone has it (the page drawn by the browser) and with the list's canvas switched on; LISTS=page or canvas: one of them.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const {serve,seed}=require('./helpers/phase3-fixture.cjs');
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#94d9c4"/></svg>';
 let large=null,small=null;
-async function open(browser,server,{canvas=true,phone=false}={}){
+async function open(browser,server,{mode='',phone=false}={}){
  const context=await browser.newContext({viewport:phone?{width:390,height:844}:{width:1200,height:700},isMobile:phone,hasTouch:phone,deviceScaleFactor:1,serviceWorkers:'block'});
- await context.addInitScript(on=>{localStorage.setItem('fromm.webglGlass.v1','on');if(!on)localStorage.setItem('fromm.canvasStage.v1','off');},canvas);
+ await context.addInitScript(mode=>{localStorage.setItem('fromm.webglGlass.v1','on');if(mode)localStorage.setItem('fromm.canvasStage.v1',mode);},mode);
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',route=>{let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
   if(u.hostname==='fixture.test'){const headers={'access-control-allow-origin':'*','cache-control':'max-age=9999'},body={'/large.jpg':large,'/small.jpg':small}[u.pathname];
@@ -49,9 +50,12 @@ try{
  {const page=await browser.newPage(),picture=async(w,h)=>Buffer.from(await page.evaluate(async([w,h])=>{const c=new OffscreenCanvas(w,h),x=c.getContext('2d');for(let i=0;i<60;i++){x.fillStyle=`hsl(${i*47%360} 60% 50%)`;x.fillRect(i%8*w/8,(i>>3)*h/8,w/8,h/8);}return [...new Uint8Array(await (await c.convertToBlob({type:'image/jpeg',quality:.8})).arrayBuffer())];},[w,h]));
   large=await picture(2400,3200);small=await picture(600,800);await page.close();}
 
+ // (Without HTML-in-Canvas there is one way only.)
+ let on=true;const ways=process.env.LISTS==='page'?['']:process.env.LISTS==='canvas'?['on']:['','on'];
+ for(const mode of ways){const ready=page=>page.waitForFunction(mode=>FrommCanvasStage.glass&&FrommCanvasStage.on===(mode==='on'),mode);
  // 1. The photo tab, scrolled a long way down and back.
- const {page,context,errors}=await open(browser,server),on=await page.evaluate(()=>!!window.FrommCanvasStage?.supported);
- if(on)await page.waitForFunction(()=>FrommCanvasStage.on);
+ const {page,context,errors}=await open(browser,server,{mode});on=await page.evaluate(()=>!!window.FrommCanvasStage?.supported);
+ if(on)await ready(page);else if(mode){await context.close();break;}
  await fill(page,'image',600,'photo.svg');await page.waitForFunction(()=>state.infiniteRendered>=240);
  await page.locator('.media-card').nth(1).click();await page.waitForFunction(()=>document.querySelectorAll('.media-card')[1].classList.contains('selected')); // (a click waits for a second one first)
  for(let y=0;y<=9000;y+=1500){await goTo(page,y);assert.equal(await empty(page),0,`no card near the window is left out at ${y}`);}
@@ -97,7 +101,8 @@ try{
   await page.waitForFunction(()=>FrommLongLists.report().late>=6);
   const slow=await kinds();assert.ok(slow.copy===0&&slow.original>=6,`the original is shown when a copy takes long (${JSON.stringify(slow)})`);
   await page.waitForFunction(()=>[...document.querySelectorAll('.gallery-image')].every(i=>i.src.startsWith('blob:')&&i.complete&&i.closest('.thumb').classList.contains('media-ready')&&getComputedStyle(i).visibility==='visible'),null,{timeout:30000});
-  const drawn=await page.evaluate(()=>({aside:aside.size,left:[...document.querySelectorAll('#timeline .thumb')].filter(t=>t.style.contentVisibility||getComputedStyle(t).contentVisibility!=='visible').length}));
+  // (Without the canvas the browser draws no photo far from the window anyway: css/conversation.css.)
+  const drawn=await page.evaluate(want=>({aside:aside.size,left:[...document.querySelectorAll('#timeline .thumb')].filter(t=>t.style.contentVisibility||getComputedStyle(t).contentVisibility!==want).length}),mode?'visible':'auto');
   assert.ok(drawn.aside>=6&&drawn.left===0,`a large original is drawn in the window only, its copy ahead of it too (${JSON.stringify(drawn)})`);
   await page.evaluate(()=>quickAgain());await fill(page,'image',60,'large.jpg');await goTo(page,0);
   await page.waitForFunction(()=>[...document.querySelectorAll('.gallery-image')].slice(0,8).every(i=>i.src.startsWith('blob:')&&i.complete));
@@ -120,7 +125,7 @@ try{
  assert.deepEqual(errors,[]);await context.close();
 
  // 4. The channel and Replay lists too (user report 2026-12-28: scrolling stutters in the channel tab alone).
- {const {page,context,errors}=await open(browser,server);if(on)await page.waitForFunction(()=>FrommCanvasStage.on);
+ {const {page,context,errors}=await open(browser,server,{mode});if(on)await ready(page);
   for(const mode of ['channel','artist','replay']){
    await posts(page,mode,180);const card=page.locator('.replay-card').nth(4);await goTo(page,0);
    await page.waitForFunction(()=>document.querySelectorAll('.replay-card.list-far').length>100);
@@ -140,12 +145,13 @@ try{
   }
   assert.deepEqual(errors,[]);await context.close();}
 
- // 5. The canvas off: rows are set aside too, photos are the originals. Phones: nothing changes.
- {const {page,context,errors}=await open(browser,server,{canvas:false});await fill(page,'image',400,'large.jpg');await page.waitForFunction(()=>state.infiniteRendered>=240);
-  await goTo(page,2500);await page.waitForFunction(()=>document.querySelectorAll('#timeline>.list-far').length>100);same(await places(page,false),await places(page,true),'canvas off');
-  assert.equal(await page.evaluate(()=>document.querySelectorAll('.gallery-image[src^="blob:"]').length),0,'no copies without the canvas');assert.deepEqual(errors,[]);await context.close();}
+ }
+ // 5. The browser's own glass off: rows are set aside too, photos are the originals. Phones: nothing changes.
+ {const {page,context,errors}=await open(browser,server,{mode:'off'});await fill(page,'image',400,'large.jpg');await page.waitForFunction(()=>state.infiniteRendered>=240);
+  await goTo(page,2500);await page.waitForFunction(()=>document.querySelectorAll('#timeline>.list-far').length>100);same(await places(page,false),await places(page,true),'glass off');
+  assert.equal(await page.evaluate(()=>document.querySelectorAll('.gallery-image[src^="blob:"]').length),0,'no copies without that glass');assert.deepEqual(errors,[]);await context.close();}
  {const {page,context,errors}=await open(browser,server,{phone:true});await fill(page,'image',300,'photo.svg');await page.waitForFunction(()=>state.infiniteRendered>=240);await goTo(page,9000);
   assert.equal(await page.evaluate(()=>document.querySelectorAll('.list-far').length),0,'phones keep the list as it was');assert.deepEqual(errors,[]);await context.close();}
- console.log(`long-lists: ok (${browser.version()}, canvas ${on?'on':'unsupported'})`);
+ console.log(`long-lists: ok (${browser.version()}, canvas ${on?ways.map(w=>w||'as anyone has it').join(', '):'unsupported'})`);
 }finally{await browser.close();await server.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

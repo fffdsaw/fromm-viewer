@@ -28,7 +28,8 @@ async function open(context, url) {
   page.on('pageerror', error => errors.push(error.message));
   // The runner draws WebGL in software: the glass (and so the canvas stage) waits for a graphics card unless told
   // 'on', as in the other glass tests.
-  await page.addInitScript(() => localStorage.setItem('fromm.webglGlass.v1', 'on'));
+  // The list's canvas is switched on by hand since 2026-12-30 (without it: test/mirror-glass.browser.cjs).
+  await page.addInitScript(() => {localStorage.setItem('fromm.webglGlass.v1', 'on');if (localStorage.getItem('fromm.canvasStage.v1') === null) localStorage.setItem('fromm.canvasStage.v1', 'on');});
   // dropReads(): the drop's small pictures of the page under it (drawing the canvas, from lens-glass.js, or from
   // web-mirror-glass.js with the canvas on) and its pixel reads, while on.
   await page.addInitScript(() => {

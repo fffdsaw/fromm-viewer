@@ -13,12 +13,14 @@ const boxes=(page,...list)=>page.evaluate(list=>Object.fromEntries(['.viewer-hea
 const live=page=>page.evaluate(()=>{state.filter='live';Object.assign(state.live,{centerMode:'live',discoveryLoaded:true,discoveryError:'',status:'ready',config:{isStreaming:true,liveRoomId:'fixture-room'},currentLiveRoomId:'fixture-room',
  entry:{kind:'ordinary',channelId:'fixture-channel',liveRoomId:'fixture-room'},entrances:[{channelId:'fixture-channel',liveRoomId:'fixture-room',artiName:'합성 아티스트'}],room:{id:'fixture-room',title:'합성 방송',startedAt:'2026-10-14T14:27:00Z'}});renderLiveView();});
 
-async function walk(browser,server,canvas){
- const device={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(canvas=>{localStorage.setItem('fromm.webglGlass.v1','on');if(!canvas)localStorage.setItem('fromm.canvasStage.v1','off');
+// mode: 'on' the canvas (switched on by hand), '' as anyone has it (the browser's own glass, no canvas), 'off' neither.
+async function walk(browser,server,mode){
+ const canvas=mode==='on';
+ const device={newContext:async options=>{const c=await browser.newContext(options);await c.addInitScript(mode=>{localStorage.setItem('fromm.webglGlass.v1','on');if(mode)localStorage.setItem('fromm.canvasStage.v1',mode);
   // Whether the page was ever drawn with a player inside the canvas.
-  window.__drawnInside=0;const look=()=>{if(document.querySelector('canvas #timeline :is(.replay-player-page,.channel-player,.live-shell:not(.replay-list-shell))'))window.__drawnInside++;requestAnimationFrame(look);};requestAnimationFrame(look);},canvas);return c;}};
+  window.__drawnInside=0;const look=()=>{if(document.querySelector('canvas #timeline :is(.replay-player-page,.channel-player,.live-shell:not(.replay-list-shell))'))window.__drawnInside++;requestAnimationFrame(look);};requestAnimationFrame(look);},mode);return c;}};
  const {page,context,errors}=await open(device,server.url,{width:1440,height:900}),out={},where=canvas?IN:OUT;
- await page.waitForFunction(canvas=>window.FrommCanvasStage&&(!canvas||FrommCanvasStage.on),canvas);
+ await page.waitForFunction(mode=>window.FrommCanvasStage&&FrommCanvasStage.on===(mode==='on')&&FrommCanvasStage.glass===(mode!=='off'),mode);
  assert.deepEqual(await inCanvas(page),where,'the conversation');
  // LIVE: out of the canvas in the same task as it is drawn, laid out as without it.
  await live(page);
@@ -138,8 +140,9 @@ try{
  if(!supported){console.log(`canvas-stage-players: HTML-in-Canvas unsupported in ${browser.version()}, lists stay in the page`);return;}
  // One window at a time: without a graphics card, two windows of the installed Chrome keep its graphics process so busy
  // drawing themselves that neither page gets a turn, and both stand still for good.
- const on=await walk(browser,server,true),off=await walk(browser,server,false);
+ const on=await walk(browser,server,'on'),off=await walk(browser,server,'off'),plain=await walk(browser,server,'');
  assert.deepEqual(on,off,'player pages laid out as without the canvas');
+ assert.deepEqual(plain,off,'player pages laid out the same under the browser\'s own glass');
  console.log(`canvas-stage-players ok in ${browser.version()}: ${JSON.stringify({live:on.live['.live-stage'],full:on.full['.live-stage'],replay:on.replay['.replay-page-stage'],channel:on.channel['.channel-player-stage']})}`);
 }finally{await browser.close();await server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

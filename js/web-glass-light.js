@@ -14,7 +14,7 @@
  *      match): the mean brightness of the solid CSS backgrounds beneath, with
  *      the glass engine's thresholds (vendor/meapri/liquid-glass.js
  *      adaptToBackdrop: >=0.55 light, <=0.45 dark, else keep the last). */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl13-20261230';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl14-20261230';
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const root=document.documentElement,header=document.querySelector('.viewer-header'),sidebar=document.querySelector('#sidebar');
 const rims=document.getElementsByClassName('glass-edge-light'),headerButtons=header?header.getElementsByTagName('button'):[];
@@ -127,8 +127,8 @@ function look(bar,r,tally){
 // (each bar's own coverage; the attribute written by apply is shared).
 function shared(bar,share){const was=bar.share==='media';bar.share=(was?share>=LEAVE:share>=ENTER)?'media':'page';}
 function unseen(bar){for(const name of['data-backdrop','data-glass-scheme'])bar.el.removeAttribute(name);bar.share=null;}
-// While a canvas draws the lists (web-canvas-stage.js) they move only when the main thread draws a frame, and a grid of
-// 36 hit tests (about 1ms each on a long list) made that frame late: there the grid is looked at between frames, at
+// A grid of 36 hit tests (about 1ms each on a long list) made a frame late: with the browser's own glass on
+// (web-canvas-stage.js) or a canvas drawing the lists the grid is looked at between frames, at
 // most 2ms at a time, and applied once every point is seen (a change meanwhile waits for the next pass).
 let pass=0,passing=false;
 function sliced(theme){
@@ -168,7 +168,7 @@ function backdrop(on){
  const now=performance.now();
  if(now-toneAt<TONE_GAP){later();return;}
  toneAt=now;toneDirty=false;
- if(root.classList.contains('canvas-stage')){sliced(theme);return;}
+ if(root.classList.contains('mirror-glass')){sliced(theme);return;}
  const tally={sum:0,count:0};
  for(const bar of bars){
   const box=bar.el===header?r:bar.el.checkVisibility()?bar.el.getBoundingClientRect():null;

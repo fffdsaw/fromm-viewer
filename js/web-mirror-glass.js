@@ -11,10 +11,10 @@
  *    mountLensGlass (lens-glass.js). Its light and shade do not depend on the page: the engine draws the lens once
  *    over black and once over grey, and what the two say (how much of the page comes through, how much light lies on
  *    it) goes into the filter; the soft shadow around it stays a still picture.
- * Used while a canvas draws the lists (web-canvas-stage.js, Chrome 157+); elsewhere the WebGL or CSS glass stays. */
-import { getGlassEngine, surfaceColorOf, clamp, lerp, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl13-20261230';
-import { drawDom } from '../vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl13-20261230';
-import { LENS_OPTICS, lensShape, sideOf } from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl13-20261230';
+ * Used where web-canvas-stage.js says so (html.mirror-glass: PC, Chrome 157+); elsewhere the WebGL or CSS glass stays. */
+import { getGlassEngine, surfaceColorOf, clamp, lerp, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl14-20261230';
+import { drawDom } from '../vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl14-20261230';
+import { LENS_OPTICS, lensShape, sideOf } from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl14-20261230';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const EDGE = 2;
@@ -189,11 +189,19 @@ export function mountMirrorLens(host, { optics = {}, tone = false, fill = null, 
       if (pass === 1) { dark = all; pass = 2; view.dirty = true; engine.wake(); return; }
       const black = dark; dark = null; pass = 0; view.visible = false;
       if (black?.width === all.width && black.height === all.height) put(black, all);
-      else start();
+      else { look = ''; start(); }
     },
     lost: () => {},
   };
-  const start = () => { if (gone || w < 2 || h < 2) return; pass = 1; view.visible = true; view.dirty = true; engine.wake(); };
+  // The look the glass has, or is being given. The same again is left alone: drawing it twice and reading it back held the
+  // page up for 50-120ms each time (user's PC, 2026-12-30), and the header's buttons are told of every change in the header.
+  let look = '';
+  const start = () => {
+    if (gone || w < 2 || h < 2) return;
+    const now = JSON.stringify([o, w, h, corner, surface, Math.min(devicePixelRatio, 2)]);
+    if (now === look) return;
+    look = now; pass = 1; view.visible = true; view.dirty = true; engine.wake();
+  };
   const put = (black, grey) => {
     // The face is EDGE larger all round than the lens: its edge is the engine's own soft one, a picture in the filter.
     const m = spec(), k = black.width / m.width, fw = w + 2 * EDGE, fh = h + 2 * EDGE, W = Math.round(fw * k), H = Math.round(fh * k), hx = w / 2, hy = h / 2, r = Math.min(m.radius, hx, hy);

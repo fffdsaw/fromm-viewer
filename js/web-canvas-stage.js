@@ -1,4 +1,18 @@
-/* PC: the lists drawn through HTML-in-Canvas (Chrome 157+, <canvas content="drawable">).
+/* PC: the glass over the page, and (switched on by hand) the lists drawn through HTML-in-Canvas.
+ *
+ * The header's glass and the round controls over the list are bent by the browser itself (web-mirror-glass.js; the header
+ * with the card glass values of vendor/liquid-glass-webgl), so they never lag behind the page, and follow Settings > 유리
+ * 효과 (the switch and the sliders); web-card-glass.js steps aside. The page itself is drawn and scrolled by the browser as
+ * any page is. The other glass (menus, panels) keeps drawing itself, from a picture of the page.
+ *
+ * Until 2026-12-30 the lists were drawn through a canvas, which those glasses read. Nothing over the page reads it any
+ * more, and drawing it cost: on the user's 4K screen (GeForce RTX 4070 Ti SUPER, 120Hz) each new stretch of the list
+ * held the graphics process for 35-47ms, so that three seconds of scrolling the channel list stopped 8 to 10 times for
+ * 25-90ms. Without it: once for 26ms in the first of five runs, none in the others.
+ * It stays for a while behind localStorage.setItem('fromm.canvasStage.v1','on') and reload (removeItem and reload: off).
+ * 'off' takes the browser's own glass away too: the header and the round controls are drawn by WebGL again.
+ *
+ * The rest of this note is about that canvas (Chrome 157+, <canvas content="drawable">).
  *
  * The list (#timeline: chat, media, photos, videos, voice, votes and the rest) moves into a box inside a
  * canvas that the browser paints itself (drawElementImage; clicks, selection and video controls stay where they
@@ -11,15 +25,12 @@
  * 2026-12-28: pinned to the window and redrawn for every step, scrolling felt stiff). Nothing in a list sticks to the
  * window: the channel and Replay toolbar sits in the header on PC (web-glowme.js syncPCLayout).
  *
- * The header's glass and the round controls over the list are bent by the browser itself meanwhile
- * (web-mirror-glass.js; the header with the card glass values of vendor/liquid-glass-webgl), so they never lag behind
- * the page, and follow Settings > 유리 효과 (the switch and the sliders); web-card-glass.js steps aside. The other glass
- * (menus, panels) keeps drawing itself and reads the list from the canvas. Pictures and videos in the list load with CORS, because the browser leaves cross-origin
- * pictures without it out of the canvas.
+ * The other glass (menus, panels) reads the list from the canvas. Pictures and videos in the list load with CORS, because
+ * the browser leaves cross-origin pictures without it out of the canvas.
  *
- * Off, the page is as it was: phones and tablets, browsers without HTML-in-Canvas, where the WebGL glass is off (no
- * graphics card, `fromm.webglGlass.v1`), with the glass switched off in Settings, and on the player pages (LIVE,
- * Replay and channel video): those fit the window and do not scroll, their layout needs the list right under the
+ * Both the glass and the canvas are off, and the page is as it was, on phones and tablets, browsers without
+ * HTML-in-Canvas, where the WebGL glass is off (no graphics card, `fromm.webglGlass.v1`) and with the glass switched off
+ * in Settings; the canvas also on the player pages (LIVE, Replay and channel video): those fit the window and do not scroll, their layout needs the list right under the
  * main column (index.html: .main:has(> .live-timeline > ...)), and a playing video would redraw the whole canvas
  * with every frame. Entering or leaving one moves the list out or in before the page is drawn (moveBefore: a
  * playing video, the focus and scrolled boxes inside keep their state).
@@ -28,31 +39,32 @@
  * (the loading shimmer on photos still loading, the list-end spinner, a playing voice message's wave) run only
  * while in the view: outside it they hold still and the canvas rests when nothing moves.
  *
- * Turn off: localStorage.setItem('fromm.canvasStage.v1','off') and reload; on again: removeItem and reload.
  * The drops (scroll-to-top, the chat's latest-message arrow) read how light the page under them is without waiting
  * for the graphics card (FrommCanvasTone, below): their arrow follows the page while it scrolls.
  *
  * Numbers while scrolling: FrommCanvasStage.report() in the console (frame gaps, each frame's time in code,
  * layout and paint, pixel reads back from the graphics card, the drops' reads (tone*), what the slow frames spent
- * their time on, and a log of each frame over 20ms: report().slow). Counted only once the canvas has been on.
+ * their time on, and a log of each frame over 20ms: report().slow). Counted only while the canvas is on.
  */
-import { clamp } from '../vendor/liquid-glass-webgl/engine.js?v=webgl13-20261230';
+import { clamp } from '../vendor/liquid-glass-webgl/engine.js?v=webgl14-20261230';
 // WebGL glass only on a graphics card (software WebGL takes 100ms+ a frame), or when `fromm.webglGlass.v1` says
 // 'on' (tests) / 'off'.
-import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl13-20261230';
-import { sheenOf } from './web-webgl-glass.js?v=webgl13-20261230';
-import { mountMirrorBar } from './web-mirror-glass.js?v=webgl13-20261230';
+import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl14-20261230';
+import { sheenOf } from './web-webgl-glass.js?v=webgl14-20261230';
+import { mountMirrorBar } from './web-mirror-glass.js?v=webgl14-20261230';
 
 const probe = document.createElement('canvas');
 probe.setAttribute('content', 'drawable');
 const supported = probe.content === 'drawable' && 'drawElementImage' in CanvasRenderingContext2D.prototype;
 const pc = matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');
-// web-canvas-observe.js runs before every other script and marks that the page's watchers can follow the list into
-// the canvas; it leaves the mark out where the canvas cannot be on, or is switched off.
-const enabled = () => window.FrommCanvasObserve === true && localStorage.getItem('fromm.canvasStage.v1') !== 'off';
+// (See the top: 'on' the canvas too, 'off' not even the glass.)
+const asked = () => { try { return localStorage.getItem('fromm.canvasStage.v1'); } catch { return null; } };
 const prefs = () => window.FrommGlassSettings?.value || null;
 const opaque = matchMedia('(prefers-reduced-transparency: reduce)'), contrast = matchMedia('(forced-colors: active)');
-const on = () => supported && enabled() && prefs()?.enabled !== false && pc.matches && !opaque.matches && !contrast.matches && webglGlassAllowed();
+const on = () => supported && asked() !== 'off' && prefs()?.enabled !== false && pc.matches && !opaque.matches && !contrast.matches && webglGlassAllowed();
+// web-canvas-observe.js runs before every other script and marks that the page's watchers can follow the list into
+// the canvas.
+const drawsLists = () => asked() === 'on' && window.FrommCanvasObserve === true;
 
 // The header's card glass values (vendor/liquid-glass-webgl/card-glass.js).
 const OPTICS = {
@@ -428,7 +440,7 @@ function activate() {
   // The stretch of the page the canvas lies on: from `base`, `span` tall; `origin`: the page place its top is
   // measured from; `end`: how far it may reach (the page's end); `painted`: the base its picture was drawn for; `fresh`: the part of
   // it drawn last, where that was not all of it (from, to: CSS pixels from its top).
-  const s = stage = { tl, header, main, canvas, scroller, place, ctx, card: null, scrolledAt: -1e9, paintedAt: -1e9, observers: [],
+  const s = stage = { tl, header, main, canvas, scroller, place, ctx, scrolledAt: -1e9, paintedAt: -1e9, observers: [],
     base: 0, span: document.documentElement.clientHeight, origin: 0, end: 0, painted: 0, empty: true, y: 0, down: true,
     fresh: null, rest: false };
   const root = document.documentElement;
@@ -503,7 +515,6 @@ function activate() {
   put(inner, tl);
   if (sending?.id === 'conversationPending') put(inner, sending);
   root.classList.add('canvas-stage');
-  window.FrommCardGlass?.sync();
   cors(tl);
   const size = new ResizeObserver(([entry]) => {
     const box = entry.devicePixelContentBoxSize?.[0];
@@ -675,7 +686,6 @@ function activate() {
   refit();
   back(y);
   follow();
-  s.card = mountMirrorBar(header, look);
   canvas.requestPaint?.();
   stats.active = true;
   // The page's IntersectionObservers measure the list's items against the box now (web-canvas-observe.js).
@@ -687,7 +697,6 @@ function deactivate() {
   if (!s) return;
   stage = null;
   const y = scrollY;
-  s.card?.stop();
   for (const stop of s.observers) stop();
   // Another list may already be in place: ours is then gone from the page.
   if (s.scroller.contains(s.tl)) for (const el of [...s.tl.parentNode.children]) { if (s.place.isConnected) put(s.place.parentNode, el, s.place); else put(s.main, el); }
@@ -699,11 +708,30 @@ function deactivate() {
   document.dispatchEvent(new Event('fromm-canvas-stage'));
 }
 
+// The browser's own glass (html.mirror-glass): the header here, the round controls in web-webgl-glass.js, which is told.
+let bar = null, noEngine = false;
+function glass() {
+  const header = document.querySelector('.viewer-header'), want = !!header && !noEngine && on(), root = document.documentElement;
+  if (want === !!bar) return;
+  if (want) {
+    root.classList.add('mirror-glass');
+    // (Before the new glass, or the WebGL card would take the header's marks with it as it goes.)
+    window.FrommCardGlass?.sync();
+    bar = mountMirrorBar(header, look);
+    if (!bar) { noEngine = true; root.classList.remove('mirror-glass'); window.FrommCardGlass?.sync(); return; }
+  } else {
+    bar.stop(); bar = null;
+    root.classList.remove('mirror-glass');
+  }
+  document.dispatchEvent(new Event('fromm-mirror-glass'));
+}
+
 function sync() {
+  glass();
   const tl = document.querySelector('#timeline');
   // The page put another list in place, or took ours out: start again with what is there.
   if (stage && (tl !== stage.tl || !stage.scroller.contains(tl) || !stage.place.isConnected)) deactivate();
-  const want = !!tl && !player(tl) && on();
+  const want = !!tl && !!bar && drawsLists() && !player(tl);
   if (want && !stage) activate();
   else if (!want && stage) deactivate();
 }
@@ -728,7 +756,10 @@ sync();
 const pct = (list, p) => { if (!list.length) return 0; const a = [...list].sort((x, y) => x - y); return +a[Math.min(a.length - 1, Math.floor(p * a.length))].toFixed(1); };
 window.FrommCanvasStage = {
   supported, stats,
+  /** Whether a canvas draws the list. */
   get on() { return !!stage; },
+  /** Whether the header and the round controls wear the browser's own glass. */
+  get glass() { return !!bar; },
   report() {
     const g = stats.gaps, r = stats.reads, t = stats.tone;
     return {

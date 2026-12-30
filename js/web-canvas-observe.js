@@ -1,4 +1,5 @@
-/* PC, for web-canvas-stage.js: the page's "is it near the screen?" watchers keep working while the canvas draws the list.
+/* PC, for web-canvas-stage.js: the page's "is it near the screen?" watchers keep working while the canvas draws the list
+ * (only where that is switched on by hand: `fromm.canvasStage.v1` 'on').
  *
  * The page watches list items with IntersectionObserver against the window, often with a margin (older chat
  * messages are added while their marker is still 1800px above the screen; photos and players start early).
@@ -12,8 +13,8 @@
  * browser's own. web-canvas-stage.js sends 'fromm-canvas-stage' when the list moves in or out of the box. Loaded before
  * any other script, so every watcher the page makes is one of these.
  *
- * Where the canvas cannot be on (phones and tablets, browsers without HTML-in-Canvas) or is switched off
- * (`fromm.canvasStage.v1` 'off'), nothing is replaced and web-canvas-stage.js stays off.
+ * Where the canvas cannot be on (phones and tablets, browsers without HTML-in-Canvas) or is not switched on, nothing
+ * is replaced and the canvas stays off.
  */
 (() => {
   const Native = window.IntersectionObserver;
@@ -21,7 +22,7 @@
   const probe = document.createElement('canvas');
   probe.setAttribute('content', 'drawable');
   if (probe.content !== 'drawable' || !('drawElementImage' in CanvasRenderingContext2D.prototype)) return;
-  try { if (localStorage.getItem('fromm.canvasStage.v1') === 'off') return; } catch { return; }
+  try { if (localStorage.getItem('fromm.canvasStage.v1') !== 'on') return; } catch { return; }
   const BOX = '.canvas-stage-scroll';
   const live = new Set();
   // The taller box reaches at least this far past the window wherever the page goes on (web-canvas-stage.js).

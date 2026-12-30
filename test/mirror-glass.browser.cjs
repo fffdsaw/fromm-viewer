@@ -63,8 +63,10 @@ try{
  const late=await page.evaluate(async()=>{const skin=document.querySelector('.morph-menu-skin'),glass=skin.querySelector('canvas[data-glass-canvas]'),tl=document.querySelector('#timeline'),b=skin.getBoundingClientRect(),l=tl.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height*.7;
   const tile=document.createElement('div');Object.assign(tile.style,{position:'absolute',left:x-60-l.left+'px',top:y-35-l.top+'px',width:'120px',height:'70px',zIndex:50,background:'rgb(255,220,0)'});if(getComputedStyle(tl).position==='static')tl.style.position='relative';tl.prepend(tile);
   const mini=Object.assign(document.createElement('canvas'),{width:2,height:2}).getContext('2d',{willReadFrequently:true}),blue=()=>{const g=glass.getBoundingClientRect(),k=glass.width/g.width;mini.clearRect(0,0,2,2);mini.drawImage(glass,(x-g.left)*k-2,(y-g.top)*k-2,4,4,0,0,2,2);const d=mini.getImageData(0,0,1,1).data;return d[2]>d[0];};
-  const out=[];let on=false;await new Promise(r=>setTimeout(r,500));for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,60+i*23%110));on=!on;const t=performance.now();tile.style.background=on?'rgb(0,60,255)':'rgb(255,220,0)';while(blue()!==on&&performance.now()-t<2000)await new Promise(requestAnimationFrame);out.push(Math.round(performance.now()-t));}tile.remove();return out;});
- assert.ok(late.every(ms=>ms<600),'what changes under the menu shows inside it: '+late.join(' '));
+  const out=[];let on=false;await new Promise(r=>setTimeout(r,500));for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,60+i*23%110));on=!on;const t=performance.now();let over=0;tile.style.background=on?'rgb(0,60,255)':'rgb(255,220,0)';while(blue()!==on&&over<40){await new Promise(requestAnimationFrame);if(performance.now()-t>100)over++;}out.push([Math.round(performance.now()-t),over]);}tile.remove();return out;});
+ // (The picture is due within 100ms; on a computer that needs 0.1-0.2s for each frame, as a runner without a graphics card, a few frames go by
+ // until it is taken and drawn. Counted in frames after those 100ms, not in time: 0.6s in all was once too little there.)
+ assert.ok(late.every(([,over])=>over<=4),'what changes under the menu shows inside it (ms, frames past 100ms): '+late.join(' '));
  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.morph-menu-skin')&&FrommWebglGlass.following===0,null,{timeout:10000});
 
  // 5. The player pages wear it too; the switch in Settings takes it away and brings it back.

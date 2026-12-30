@@ -20,11 +20,10 @@ try{
  {const {page,context,errors}=await open(forced('off'),server.url,{width:1440,height:900});await page.waitForTimeout(2500);
   assert.deepEqual(await faces(page),[],'no WebGL surface without the WebGL glass');
   // The picture module loads with the glass off too; it makes no photo copies until a glass draws.
-  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl12-20261228',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
+  assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl13-20261230',location.href).href)).smallCopies.armed),false,'no photo copies with the WebGL glass off');
   assert.deepEqual(errors,[]);await context.close();}
  const {page,context,errors}=await open(forced('on'),server.url,{width:1440,height:900});
  await page.waitForFunction(()=>document.querySelector('.viewer-header')?.hasAttribute('data-glass-ready'),null,{timeout:20000});
- assert.equal(await page.evaluate(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl12-20261228',location.href).href)).smallCopies.armed),true,'photo copies start once a glass draws');
  // The header card: no CSS border beside its WebGL rim, in a theme that draws one (Aqua) as in Glow ME.
  await page.evaluate(()=>FrommThemes.set('aqua'));await page.waitForTimeout(200);
  assert.equal((await rimless(page,'.viewer-header')).border,'rgba(0, 0, 0, 0)','the header keeps no CSS border under its WebGL card');
@@ -48,6 +47,8 @@ try{
  const row=await page.locator('[data-glow-nav="image"]').boundingBox();
  await page.mouse.move(row.x+row.width/2,row.y+row.height/2);
  await drawn(page,'.rail-pointer-light>.rail-lens-surface');
+ // (Where the browser bends the header itself, web-mirror-glass.js, this is the first glass that draws the page.)
+ await page.waitForFunction(async()=>(await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl13-20261230',location.href).href)).smallCopies.armed,null,{timeout:10000});
  const lens=await page.locator('.rail-pointer-light').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,height:r.height,host:e.hasAttribute('data-webgl-host'),border:getComputedStyle(e).borderTopColor};});
  assert.ok(Math.abs(lens.top+lens.height/2-(row.y+row.height/2))<8,'the lens sits on the hovered row: '+JSON.stringify(lens));
  assert.equal(lens.host,true);assert.equal(lens.border,'rgba(0, 0, 0, 0)','the CSS lens rim steps aside');
@@ -92,7 +93,7 @@ try{
   await page.evaluate(()=>{FrommViewState.cancel();scrollTo(0,0);});
   await page.waitForFunction(()=>{const all=[...document.querySelectorAll('.gallery-image')].slice(0,2);return all.length===2&&all.every(i=>i.complete&&i.naturalWidth>0);},null,{timeout:15000});
   const small=await page.evaluate(async()=>{
-   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl12-20261228',location.href).href);
+   const {drawDom,smallCopies}=await import(new URL('vendor/liquid-glass-webgl/dom-snapshot.js?v=webgl13-20261230',location.href).href);
    const imgs=[...document.querySelectorAll('.gallery-image')].slice(0,2);
    for(let k=0;k<100&&!imgs.every(i=>smallCopies.copyOf(i.currentSrc)?.bitmap);k++)await new Promise(r=>setTimeout(r,50));
    const pic=(img,off)=>{const r=img.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.ceil(r.width);c.height=Math.ceil(r.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
@@ -136,8 +137,13 @@ try{
  await drawn(page,'#glassSettingsDialog');await drawn(page,'#glassSettingsDialog .glass-preview-menu');await drawn(page,'#glassSettingsDialog .glass-preview-card');await drawn(page,'#scanBtn');await page.waitForTimeout(1000);
  const gloss=await page.evaluate(async()=>{
   const glass={menu:'.glass-preview-menu>canvas',card:'.glass-preview-card>canvas',sheet:'#glassSettingsDialog>canvas[data-glass-canvas]',drop:'.glass-preview-lens canvas[data-glass-canvas]',round:'#scanBtn>canvas[data-glass-canvas]'};
+  // (Where the browser bends the page itself, web-mirror-glass.js: what the button's filter makes of an even grey.)
+  const mirror=document.querySelector('#scanBtn>[data-mirror-glass]');
+  const mirrored=async()=>{const filter=document.querySelector(mirror.style.backdropFilter.match(/#[\w-]+/)[0]),at=async name=>{const i=new Image();i.src=filter.querySelector(`feImage[result="${name}"]`).getAttribute('href');await i.decode();
+     const x=Object.assign(document.createElement('canvas'),{width:i.naturalWidth,height:i.naturalHeight}).getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);return x.getImageData(0,0,i.naturalWidth,i.naturalHeight);};
+   const through=await at('through'),light=await at('light'),body=await at('body'),d=new Uint8ClampedArray(light.data);for(let i=0;i<d.length;i+=4){for(let c=0;c<3;c++)d[i+c]=light.data[i+c]+through.data[i+c]/2;d[i+3]=body.data[i+3];}return {w:light.width,h:light.height,d};};
   const grab=async specular=>{FrommGlassSettings.set({specular},{immediate:true});await new Promise(r=>setTimeout(r,1000));const got={};
-   for(const k in glass){const c=document.querySelector(glass[k]),x=Object.assign(document.createElement('canvas'),{width:c.width,height:c.height}).getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0);got[k]={w:c.width,h:c.height,d:x.getImageData(0,0,c.width,c.height).data};}return got;};
+   for(const k in glass){if(k==='round'&&mirror){got[k]=await mirrored();continue;}const c=document.querySelector(glass[k]),x=Object.assign(document.createElement('canvas'),{width:c.width,height:c.height}).getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0);got[k]={w:c.width,h:c.height,d:x.getImageData(0,0,c.width,c.height).data};}return got;};
   const none=await grab(0),full=await grab(60),out={};
   for(const k in glass){const {w,h,d:a}=none[k],b=full[k].d,rows=[];let darkest=0,step=0;
    for(let y=0;y<h;y++){let sum=0,n=0,left=null;for(let x=0;x<w;x++){const i=(y*w+x)*4;if(a[i+3]<255||b[i+3]<255){left=null;continue;}
@@ -158,10 +164,10 @@ try{
  assert.equal(await page.locator('#chatToolsPanel').evaluate(e=>getComputedStyle(e,'::before').display),'none','nor its inner ring');
  // A pressed day or button answers by itself: the glass around it stays as it was (user report 2026-12-28: on the
  // dark theme each press whitened the panel around the pointer). The same for the header's glass.
- {await page.evaluate(()=>FrommThemes.set('classic'));await drawn(page,'#chatToolsPanel');await page.waitForFunction(()=>document.querySelector('.viewer-header>canvas[data-glass-canvas]')&&document.querySelector('.viewer-header').hasAttribute('data-glass-ready'));await page.waitForTimeout(600);
+ {await page.evaluate(()=>FrommThemes.set('classic'));await drawn(page,'#chatToolsPanel');await page.waitForFunction(()=>document.querySelector('.viewer-header>:is(canvas[data-glass-canvas],[data-mirror-glass])')&&document.querySelector('.viewer-header').hasAttribute('data-glass-ready'));await page.waitForTimeout(600);
   const day=page.locator('#dateCalendar .date-day:not(.other-month)').nth(9),at=await day.evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};}),bar=await page.locator('.viewer-header').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width*.6,y:r.top+4};});
-  // The brightness of the glass itself, 24px around the pointer.
-  const light=(host,{x,y})=>page.evaluate(([host,x,y])=>{const c=document.querySelector(host+'>canvas[data-glass-canvas]'),r=c.getBoundingClientRect(),k=c.width/r.width,d=c.getContext('2d').getImageData(Math.round((x-r.left-24)*k),Math.round((y-r.top)*k),Math.round(48*k),Math.round(24*k)).data;let sum=0;for(let i=0;i<d.length;i+=4)sum+=d[i]+d[i+1]+d[i+2];return sum/(d.length/4*3);},[host,x,y]);
+  // The brightness of the glass itself, 24px around the pointer. (Where the browser bends the page itself: of the screen there.)
+  const light=async(host,{x,y})=>await page.locator(host+'>[data-mirror-glass]').count()?page.evaluate(async([shot,x,y])=>{const i=new Image();i.src='data:image/png;base64,'+shot;await i.decode();const c=Object.assign(document.createElement('canvas'),{width:48,height:24}).getContext('2d',{willReadFrequently:true});c.drawImage(i,24-x,-y);const d=c.getImageData(0,0,48,24).data;let sum=0;for(let k=0;k<d.length;k+=4)sum+=d[k]+d[k+1]+d[k+2];return sum/(d.length/4*3);},[(await page.screenshot()).toString('base64'),Math.round(x),Math.round(y)]):page.evaluate(([host,x,y])=>{const c=document.querySelector(host+'>canvas[data-glass-canvas]'),r=c.getBoundingClientRect(),k=c.width/r.width,d=c.getContext('2d').getImageData(Math.round((x-r.left-24)*k),Math.round((y-r.top)*k),Math.round(48*k),Math.round(24*k)).data;let sum=0;for(let i=0;i<d.length;i+=4)sum+=d[i]+d[i+1]+d[i+2];return sum/(d.length/4*3);},[host,x,y]);
   for(const [host,p] of [['#chatToolsPanel',at],['.viewer-header',bar]]){
    await page.mouse.move(p.x,p.y);await page.waitForTimeout(200);const rest=await light(host,p);await page.mouse.down();await page.waitForTimeout(450);const held=await light(host,p);
    await page.mouse.move(p.x,p.y+(host==='#chatToolsPanel'?-3:0));if(host==='#chatToolsPanel')await shot(page,'panel-held');await page.mouse.up();

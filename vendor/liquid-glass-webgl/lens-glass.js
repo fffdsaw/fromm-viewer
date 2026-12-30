@@ -17,14 +17,41 @@
 //    picture stays on the card with that canvas, and a worker reads it (FrommCanvasTone).
 // The page picture is otherwise retaken when the lens moves, the page scrolls or something under
 // it changes (at most every 48ms for a change alone).
-import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl12-20261228';
-import { drawDom } from './dom-snapshot.js?v=webgl12-20261228';
+import { getGlassEngine, surfaceColorOf } from './engine.js?v=webgl13-20261230';
+import { drawDom } from './dom-snapshot.js?v=webgl13-20261230';
 
 const OPTION_UNITS = 80, OPTICS = (OPTION_UNITS * 1.35) / 120;
 /** The look at the defaults; `optics` passed to mountLensGlass / update override these. */
 export const LENS_OPTICS = Object.freeze({
   refract: 37, magnify: 0.12, dispersion: 0, bevel: 1, shadow: 0.06, frost: 0, saturation: 1, light: 1, sheen: 0, blurCenter: 0.35, blurEdge: 2.2,
 });
+
+/** The lens on a control of w x h (CSS pixels): the engine's shape, light and shadow, without where it is on the screen and
+ * without a picture (also js/web-mirror-glass.js). `cx`, `cy`: its middle, from the corner of a canvas with room for the shadow. */
+export function lensShape(o, w, h, corner, surface) {
+  const pad = Math.round(h * 0.6 + 8), strength = Math.max(1e-4, o.light);
+  return {
+    width: w + 2 * pad, height: h + 2 * pad,
+    unit: h / OPTION_UNITS, cx: pad + w / 2, cy: pad + h / 2, hx: w / 2, hy: h / 2, radius: corner === null ? 999 : corner, bodyX: 0,
+    bevel: 62 * OPTICS * Math.max(0.05, o.bevel), shadow: o.shadow / strength, shadowSoftness: 34 * OPTICS, shadowOffset: 22 * OPTICS,
+    strength, color: [1, 1, 1], surface, edgeClear: 0,
+    // The rim's mirror of the surroundings greys a lens on a light page: off.
+    tune: { reflection: 0, saturation: o.saturation, sheen: o.sheen },
+    refraction: { refract: o.refract * OPTICS, magnify: o.magnify, dispersion: o.dispersion, blurCenter: o.blurCenter, blurEdge: o.blurEdge, frost: Math.max(0, Math.min(1, o.frost)) },
+  };
+}
+/** 'dark' or 'light': how light the page's pixels (RGBA bytes; the glass colour where they are clear) are, with some
+ * hysteresis so a photo of middling lightness does not flip the icon back and forth. */
+export function sideOf(d, surface, was) {
+  const under = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
+  let sum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 16) {
+    const a = d[i + 3] / 255;
+    sum += a * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 + (1 - a) * under; n++;
+  }
+  const light = n ? sum / n : under;
+  return light < 0.42 ? 'dark' : light > 0.55 ? 'light' : was || 'light';
+}
 
 export function mountLensGlass(host, { optics = {}, scope = null, plain = false, press = true, tone = false, fill = null, skip: also = null } = {}) {
   const engine = getGlassEngine();
@@ -43,19 +70,11 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
   const keyOf = (r) => `${Math.round(r.left * 2)}:${Math.round(r.top * 2)}:${Math.round(r.width * 2)}:${Math.round(r.height * 2)}`;
   const wake = () => { view.dirty = true; engine.wake(); };
   const stale = () => { page.stale = true; view.repaint = true; engine.wake(); };
-  // How light the page under the lens is (its middle half; the glass colour where the picture is clear),
-  // with some hysteresis so a photo of middling lightness does not flip the icon back and forth.
+  // How light the page under the lens is (its middle half).
   const middle = (x, y, cw, ch) => [x + (cw >> 2), y + (ch >> 2), Math.max(1, cw >> 1), Math.max(1, ch >> 1)];
   const toneOf = (d) => {
-    const carrier = also || host, under = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
-    let sum = 0, n = 0;
-    for (let i = 0; i < d.length; i += 16) {
-      const a = d[i + 3] / 255;
-      sum += a * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 + (1 - a) * under; n++;
-    }
-    const light = n ? sum / n : under, was = carrier.dataset.webglUnder;
-    const now = light < 0.42 ? 'dark' : light > 0.55 ? 'light' : was || 'light';
-    if (now !== was) carrier.dataset.webglUnder = now;
+    const carrier = also || host, now = sideOf(d, surface, carrier.dataset.webglUnder);
+    if (now !== carrier.dataset.webglUnder) carrier.dataset.webglUnder = now;
   };
   // Fromm: reading a picture back from the graphics card stalls, so a toned lens keeps its picture in memory
   // (willReadFrequently) and reads its lightness with every new picture, in the same frame: the icon turns as
@@ -106,17 +125,11 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
       }
       if (w < 2 || h < 2) return null;
       const r = host.getBoundingClientRect();
-      const pad = Math.round(h * 0.6 + 8);
-      const unit = h / OPTION_UNITS;
-      const strength = Math.max(1e-4, o.light);
+      const shape = lensShape(o, w, h, corner, surface), pad = shape.cx - w / 2;
       return {
-        left: -pad - host.clientLeft, top: -pad - host.clientTop, width: w + 2 * pad, height: h + 2 * pad,
-        unit, cx: pad + w / 2, cy: pad + h / 2, hx: w / 2, hy: h / 2, radius: corner === null ? 999 : corner, bodyX: 0,
-        bevel: 62 * OPTICS * Math.max(0.05, o.bevel), shadow: o.shadow / strength, shadowSoftness: 34 * OPTICS, shadowOffset: 22 * OPTICS,
-        strength, color: [1, 1, 1], surface, edgeClear: 0,
-        // The rim's mirror of the surroundings greys a lens on a light page: off.
-        tune: { reflection: 0, saturation: o.saturation, sheen: o.sheen },
+        ...shape, left: -pad - host.clientLeft, top: -pad - host.clientTop,
         refraction: {
+          ...shape.refraction,
           paint: (back) => {
             const target = back.canvas;
             back.save(); back.setTransform(1, 0, 0, 1, 0, 0); back.fillStyle = css(surface); back.fillRect(0, 0, target.width, target.height); back.restore();
@@ -162,8 +175,6 @@ export function mountLensGlass(host, { optics = {}, scope = null, plain = false,
             page.placed = placed;
             return again || moved;
           },
-          refract: o.refract * OPTICS, magnify: o.magnify, dispersion: o.dispersion,
-          blurCenter: o.blurCenter, blurEdge: o.blurEdge, frost: Math.max(0, Math.min(1, o.frost)),
         },
         cursorLight: true, pointerLight: press,
         screenX: r.left + r.width / 2, screenY: r.top + r.height / 2, scale: 1,

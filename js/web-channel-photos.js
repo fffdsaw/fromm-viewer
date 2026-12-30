@@ -473,7 +473,8 @@ window.FrommChannelPhotos=(()=>{
       fetchChannelPhotoDetail(post,{signal:controller.signal}).then(()=>{if(countOwner===c&&c.valid())refreshCounts();}).catch(()=>{/* Keep a usable album card when count lookup fails. */}).finally(()=>{c.controllers.delete(controller);c.active--;countPump(c);});
     }
   }
-  function bindCounts(){
+  // `fresh`: cards just added at the list's end (growVideoList); without it every card on the page.
+  function bindCounts(fresh){
     if(!channelVideosActive()||channelVideoState.mediaType==='video'||channelVideoState.selected){stopCounts();return;}
     if(countOwner&&!countOwner.valid())stopCounts();
     if(!countOwner){
@@ -481,21 +482,23 @@ window.FrommChannelPhotos=(()=>{
       if(typeof IntersectionObserver==='function')c.observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting)c.queue.add(e.target);else c.queue.delete(e.target);countPump(c);});
       countOwner=c;
     }
-    const c=countOwner,posts=channelVideoPage()?.posts||[],cards=new Set(document.querySelectorAll('.channel-photo-card'));
-    for(const card of c.cards.keys())if(!cards.has(card)){c.observer?.unobserve(card);c.cards.delete(card);c.queue.delete(card);}
+    const c=countOwner,posts=postsById(),cards=new Set(fresh?fresh.filter(card=>card.matches('.channel-photo-card')):document.querySelectorAll('.channel-photo-card'));
+    if(!fresh)for(const card of c.cards.keys())if(!cards.has(card)){c.observer?.unobserve(card);c.cards.delete(card);c.queue.delete(card);}
     for(const card of cards){
-      const post=posts.find(p=>String(p.id)===card.dataset.channelVideoCard);if(!post)continue;
+      const post=posts.get(card.dataset.channelVideoCard);if(!post)continue;
       const previous=c.cards.get(card);c.cards.set(card,post);countLabel(card,post);
       if(previous!==post){if(c.observer)c.observer.observe(card);else{const r=card.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)c.queue.add(card);}}
     }
     countPump(c);
   }
-  function bind(){
-    bindCounts();
-    for(const button of document.querySelectorAll('[data-channel-photo-open]'))button.onclick=()=>open(channelVideoPage().posts.find(p=>String(p.id)===button.dataset.channelPhotoOpen));
-    for(const button of document.querySelectorAll('[data-channel-photo-download]'))button.onclick=()=>saveChannelPhotoPosts([channelVideoPage().posts.find(p=>String(p.id)===button.dataset.channelPhotoDownload)],{button});
+  const postsById=()=>new Map((channelVideoPage()?.posts||[]).map(p=>[String(p.id),p]));
+  function bind(fresh){
+    bindCounts(fresh);
+    const all=selector=>fresh?fresh.flatMap(card=>card.matches(selector)?[card]:[...card.querySelectorAll(selector)]):document.querySelectorAll(selector);
+    for(const button of all('[data-channel-photo-open]'))button.onclick=()=>open(channelVideoPage().posts.find(p=>String(p.id)===button.dataset.channelPhotoOpen));
+    for(const button of all('[data-channel-photo-download]'))button.onclick=()=>saveChannelPhotoPosts([channelVideoPage().posts.find(p=>String(p.id)===button.dataset.channelPhotoDownload)],{button});
     // The whole text card opens it; its button (over the text panel) is the keyboard way in.
-    for(const card of document.querySelectorAll('.channel-text-card')){
+    for(const card of all('.channel-text-card')){
       const button=card.querySelector('[data-channel-text-open]');
       card.onclick=e=>{if(e.detail>1)return;openText(channelVideoPage()?.posts.find(p=>String(p.id)===card.dataset.channelVideoCard),button);};
     }

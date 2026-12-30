@@ -101,7 +101,9 @@ test('Replay download and Native transport/auth contracts remain protected aroun
   for (const name of names.filter(name => !['downloadReplayStream','renderReplayView', 'visibleReplayPosts', 'replayHasMore', 'createReplayDownloadSink', 'downloadReplayPost', 'ensureReplayChannels', 'fetchReplayPage', 'prefetchReplayPage', 'prefetchReplayPages', 'scheduleReplayPrefetch', 'runReplayBatches', 'loadReplayCenter', 'setReplayFilter', 'renderReplayPlayerView', 'stopReplayPlayback', 'replayVariantFromMaster', 'resolveReplayMediaPlaylist', 'attachReplayVideo', 'fetchReplayPostDetail'].includes(name))) {
     const previous=fn(name,baseline);
     // Leaving a Replay keeps one that is playing in PiP, and opening another ends any PiP (browser coverage: replay-player).
-    const expected=name==='replayDateLabel'?previous.replace('minute:"2-digit"','minute:"2-digit",hourCycle:"h23"'):
+    // (One date formatter for all cards since 2026-12-30: the same format.)
+    const expected=name==='replayDateLabel'?previous.replace('minute:"2-digit"','minute:"2-digit",hourCycle:"h23"')
+        .replace(/  return d\.toLocaleString\("ko-KR",(\{.*\})\);/,'  // (One formatter for all: making it anew for every card took longer than the card.)\r\n  return (replayDateLabel.format ||= new Intl.DateTimeFormat("ko-KR",$1)).format(d);'):
       // Back follows only Replay entries this page pushed; an earlier load's entry shows the
       // list in place (browser coverage: card-preview "Replay Back after a reload").
       name==='returnToReplayList'?previous.replace('stopReplayPlayback();','stopReplayPlayback({keepPip:true});')

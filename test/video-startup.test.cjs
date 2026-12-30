@@ -3,6 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {execFileSync}=require('node:child_process');
 const path=require('node:path'),root=path.resolve(__dirname,'..');
 const {undoLongKeyChange}=require('./helpers/live-long-key-change.cjs');
+const {undoEarlyPaging}=require('./helpers/video-list-paging.cjs');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const fn=(name,source=html)=>source.match(new RegExp('^(?:async )?function '+name+'\\([^]*?^}', 'm'))[0];
 function fixture(observer=true){
@@ -11,7 +12,7 @@ function fixture(observer=true){
  class Observer{constructor(callback,options){this.callback=callback;this.options=options;this.targets=new Set();observers.push(this);}observe(img){this.targets.add(img);}unobserve(img){this.targets.delete(img);}disconnect(){this.disconnected=true;}}
  const window={innerHeight:900};if(observer)window.IntersectionObserver=Observer;
  const c=vm.createContext({window,document:{querySelectorAll:()=>images.filter(img=>img.dataset.videoThumb)},IntersectionObserver:Observer});
- vm.runInContext('const videoListThumbnails={observer:null};'+fn('bindVideoListThumbnails'),c);
+ vm.runInContext('const videoListThumbnails={observer:null};'+fn('loadVideoListThumbnail')+fn('bindVideoListThumbnails'),c);
  return {c,images,requests,observers};
 }
 test('visible thumbnails precede look-ahead; far thumbnails stay unloaded and rerenders do not reload',()=>{
@@ -34,7 +35,7 @@ test('pagination cleanup restarts pending thumbnails even when the terminal page
  const h=fixture();h.c.clearTimeout=clearTimeout;h.c.channelVideoSession=()=>()=>true;
  h.c.state={filter:'live',live:{centerMode:'replay',replayFilter:'all'}};
  h.c.document.querySelector=()=>null;
- vm.runInContext('const videoListAuto={observer:null,timer:null,scope:""};'+fn('disconnectVideoListAuto')+fn('bindVideoListAuto'),h.c);
+ vm.runInContext('const videoListAuto={observer:null,scope:""},videoListGrowth={rest:[]};'+fn('disconnectVideoListAuto')+fn('disconnectVideoListMore')+fn('bindVideoListAuto'),h.c);
  h.c.bindVideoListThumbnails();const original=h.observers.at(-1);
  h.c.bindVideoListAuto('replay','all');
  assert.equal(original.disconnected,true);
@@ -54,9 +55,8 @@ test('startup changes preserve LIVE/auth/download and automatic pagination sourc
   if(name==='subscribeLiveUser'||name==='connectAgoraLive')actual=actual.replace(
    /\&\&\r?\n    \(\(state\.filter==="live" && state\.live\.centerMode==="live"\) \|\| window\.FrommLivePip\?\.isParked\(\)\);/,
    '&& state.filter==="live" && state.live.centerMode==="live";');
-  if(name==='bindVideoListAuto')actual=actual
+  if(name==='bindVideoListAuto')actual=undoEarlyPaging(name,actual.replace(/\r\n/g,'\n'))
    .replace(/\r\n/g,'\n')
-   .replace('  bindVideoListThumbnails();\n','')
    .replace('JSON.stringify(kind === \"channel\" && channelVideoState.mediaType !== \"video\" ? [kind,filter,channelVideoState.mediaType] : [kind, filter])','JSON.stringify([kind, filter])')
    .replace('  const artistList = kind === \"channel\" && channelVideoState.mediaType === \"artist\";\n  const member = artistList ? channelVideoState.artistMember : null;\n','')
    .replace('    (!artistList || channelVideoState.artistMember === member) &&\n','')

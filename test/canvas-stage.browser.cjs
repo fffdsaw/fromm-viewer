@@ -29,7 +29,8 @@ async function open(context, url) {
   // The runner draws WebGL in software: the glass (and so the canvas stage) waits for a graphics card unless told
   // 'on', as in the other glass tests.
   await page.addInitScript(() => localStorage.setItem('fromm.webglGlass.v1', 'on'));
-  // dropReads(): the drop's picture retakes (drawing the canvas, from lens-glass.js) and its pixel reads, while on.
+  // dropReads(): the drop's small pictures of the page under it (drawing the canvas, from lens-glass.js, or from
+  // web-mirror-glass.js with the canvas on) and its pixel reads, while on.
   await page.addInitScript(() => {
     const log = window.__dropLog = [];
     const P = CanvasRenderingContext2D.prototype, draw = P.drawImage, read = P.getImageData;
@@ -37,17 +38,12 @@ async function open(context, url) {
     window.__plainRead = read;
     const stack = () => { const limit = Error.stackTraceLimit; Error.stackTraceLimit = 80; const s = new Error().stack; Error.stackTraceLimit = limit; return s; };
     P.drawImage = function (src, ...rest) {
-      const ours = src instanceof HTMLCanvasElement && src.classList.contains('canvas-stage-view') && /lens-glass\.js/.test(stack());
+      const ours = src instanceof HTMLCanvasElement && src.classList.contains('canvas-stage-view') && /(lens|mirror)-glass\.js/.test(stack());
       if (window.__dropLogOn && ours) log.push({type: 'take', at: performance.now()});
-      // dropFollows(): the scroll-to-top drop's picture of the page (the canvas drawn at its place from the drop's corner).
-      if (ours && rest.length === 4) {
-        const r = document.querySelector('#scrollTopBtn')?.getBoundingClientRect(), sr = src.getBoundingClientRect();
-        if (r && Math.abs(rest[0] + r.left - sr.left) < 3 && Math.abs(rest[1] + r.top - sr.top - (src.pictureOff || 0)) < 3) window.__dropPicture = this.canvas;
-      }
       return draw.call(this, src, ...rest);
     };
     P.getImageData = function (...args) {
-      if (window.__dropLogOn) { const s = stack(); if (/lens-glass\.js/.test(s)) log.push({type: 'read', at: performance.now(), inFrame: /engine\.js/.test(s)}); }
+      if (window.__dropLogOn) { const s = stack(); if (/(lens|mirror)-glass\.js/.test(s)) log.push({type: 'read', at: performance.now(), inFrame: /engine\.js/.test(s)}); }
       return read.apply(this, args);
     };
   });
@@ -136,20 +132,22 @@ const chatBoxes = async (page) => {
   }
   return last;
 };
+// The screen as it is now, cut in the page: a picture of a part alone (`clip`) shows the browser's own glass otherwise.
+const screenOf = async (page, box) => page.evaluate(async ([s, box]) => {
+  const bmp = await createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
+  const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+  ctx.drawImage(bmp, 0, 0);
+  const x = Math.round(box.x), y = Math.round(box.y), w = Math.round(box.width), h = Math.round(box.height);
+  return {w, h, d: [...ctx.getImageData(x, y, w, h).data]};
+}, [(await page.screenshot()).toString('base64'), box]);
 // The scroll-to-top button's glass once it has settled (two reads 400ms apart agree): mean colour of its left
 // third, beside the arrow.
 const dropGlass = async (page) => {
   const read = async () => {
     const clip = await page.evaluate(() => {const r = document.querySelector('#scrollTopBtn').getBoundingClientRect(); return {x:r.left + 4, y:r.top + r.height / 3, width:r.width / 3 - 4, height:r.height / 3};});
-    const shot = (await page.screenshot({clip})).toString('base64');
-    return page.evaluate(async (s) => {
-      const bmp = await createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
-      const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
-      ctx.drawImage(bmp, 0, 0);
-      const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data, sum = [0, 0, 0];
-      for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k];
-      return sum.map(v => Math.round(v / (d.length / 4)));
-    }, shot);
+    const {d} = await screenOf(page, clip), sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k];
+    return sum.map(v => Math.round(v / (d.length / 4)));
   };
   let last = await read();
   for (let i = 0; i < 20; i++) {
@@ -272,25 +270,30 @@ const shimmerBelow = (page) => page.evaluate(() => {
   const below = [...document.querySelectorAll('#timeline .thumb:not(.media-ready)')].find(t => t.getBoundingClientRect().top > vh + 100);
   return below ? getComputedStyle(below).animationPlayState : 'none below';
 });
-// Whether the scroll-to-top drop's picture of the page shows what the canvas shows under the drop's middle now
-// (waits up to 5s for it). It kept a picture from before the canvas redrew: the photos' dark placeholder (a black drop
-// from its first showing on), or the list before a jump.
-const dropFollows = (page) => page.evaluate(async () => {
-  const px = (ctx, x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3);
-  const look = () => {
-    const btn = document.querySelector('#scrollTopBtn'), r = btn.getBoundingClientRect(), pic = window.__dropPicture;
-    const stage = document.querySelector('.canvas-stage-view'), sr = stage.getBoundingClientRect();
-    const one = new OffscreenCanvas(1, 1).getContext('2d');
-    one.drawImage(stage, (r.left + r.width / 2 - sr.left) * stage.width / sr.width, (r.top + r.height / 2 - sr.top) * stage.height / sr.height, 1, 1, 0, 0, 1, 1);
-    const shown = pic ? px(pic.getContext('2d'), pic.width >> 1, pic.height >> 1) : null, under = px(one, 0, 0);
-    return {y: Math.round(scrollY), shown, under, same: !!shown && shown.every((v, k) => Math.abs(v - under[k]) <= 12)};
-  };
-  let last = look();
-  for (let i = 0; i < 50 && !last.same; i++) { await new Promise((resolve) => setTimeout(resolve, 100)); last = look(); }
+// Whether the scroll-to-top drop shows, beside its arrow, what the canvas shows under it now (waits up to 5s for it). While
+// a script took its picture it kept one from before the canvas redrew: the photos' dark placeholder (a black drop from its
+// first showing on), or the list before a jump. The browser bends the page itself now (web-mirror-glass.js): a few px aside, a
+// little darker or lighter.
+const dropFollows = async (page) => {
+  let last = null;
+  for (let i = 0; i < 50 && !last?.same; i++) {
+    if (last) await page.waitForTimeout(100);
+    const at = await page.evaluate(() => {
+      const btn = document.querySelector('#scrollTopBtn'), r = btn.getBoundingClientRect(), stage = document.querySelector('.canvas-stage-view'), sr = stage.getBoundingClientRect(), kx = stage.width / sr.width, ky = stage.height / sr.height;
+      const x = r.left + r.width * .24, y = r.top + r.height / 2, part = new OffscreenCanvas(17, 17).getContext('2d');
+      part.drawImage(stage, (x - 8 - sr.left) * kx, (y - 8 - sr.top) * ky, 17 * kx, 17 * ky, 0, 0, 17, 17);
+      return {y: Math.round(scrollY), box: {x: x - 1, y: y - 1, width: 3, height: 3}, under: [...part.getImageData(0, 0, 17, 17).data], bent: !!btn.querySelector('[data-mirror-glass]')?.style.backdropFilter.includes('url(')};
+    });
+    const {d} = await screenOf(page, at.box), shown = [16, 17, 18].map((k) => d[k]);
+    let off = 255;
+    for (let k = 0; k < at.under.length; k += 4) off = Math.min(off, Math.max(...shown.map((v, c) => Math.abs(v - at.under[k + c]))));
+    last = {y: at.y, shown, off, bent: at.bent, same: at.bent && off <= 40};
+  }
   return last;
-});
+};
 // The drop over the photos as a person meets it: the mouse wheel down from the top (the drop shows for the first time),
-// a step further, then back to the top (it fades out) and down again at two places. The drop glass froze on
+// a step further, then back to the top (it fades out) and down again at two places. (With the canvas on what fades is the
+// button's parts: the browser's own glass shows nothing inside a see-through button.) The drop glass froze on
 // its last picture once it had faded out (resuming did not show it again: js/web-webgl-glass.js, fixed in the build).
 const dropTrip = async (page, canvas) => {
   const at = async (y) => { await page.evaluate((y) => scrollTo(0, y), y); await page.waitForTimeout(600); };
@@ -302,9 +305,10 @@ const dropTrip = async (page, canvas) => {
   trip.step = canvas ? await dropFollows(page) : null;
   await at(0);
   // Faded out: up to 3s here on software graphics (the button's class goes with the first scroll event drawn).
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('#scrollTopBtn')).opacity === '0', null, {timeout:10000}).catch(() => {});
+  const seen = () => { const b = document.querySelector('#scrollTopBtn'); return String(getComputedStyle(b).opacity * getComputedStyle(b.querySelector('svg')).opacity * getComputedStyle(b.querySelector('[data-mirror-glass]') || b).opacity); };
+  await page.waitForFunction(`(${seen})() === '0'`, null, {timeout:10000}).catch(() => {});
   await page.waitForTimeout(1400);
-  trip.hidden = await page.evaluate(() => getComputedStyle(document.querySelector('#scrollTopBtn')).opacity);
+  trip.hidden = await page.evaluate(seen);
   await at(1500);
   trip.back = canvas ? await dropFollows(page) : null;
   trip.glassBack = await dropGlass(page);
@@ -330,7 +334,9 @@ const dropTrip = async (page, canvas) => {
       console.log(`HTML-in-Canvas unsupported in ${browser.version()}: tabs unchanged (stage checks skipped)`);
       return;
     }
-    await page.waitForFunction(() => window.FrommCanvasStage.on && document.querySelector('.viewer-header [data-glass-canvas]'));
+    await page.waitForFunction(() => window.FrommCanvasStage.on && document.querySelector('.viewer-header').hasAttribute('data-glass-ready'));
+    // The header's glass is the browser's own while it bends (user reports 2026-12-22 to 2026-12-30: one a script draws trails the page).
+    assert.deepEqual(await page.evaluate(() => { const h = document.querySelector('.viewer-header'); return {bent: /url\(.#mirror-glass-\d+.\)/.test(getComputedStyle(h.querySelector(':scope > [data-mirror-glass]')).backdropFilter), drawn: h.querySelectorAll(':scope > canvas').length}; }), {bent: true, drawn: 0}, 'the header bends the page itself');
     assert.equal(await page.evaluate(() => document.querySelector('#timeline').closest('canvas[content="drawable"] > .canvas-stage-scroll[drawable]') !== null), true, 'list inside the drawable canvas');
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('#timeline img.gallery-image')].every(img => img.crossOrigin === 'anonymous')), true, 'media photos load with CORS');
     // The browser paints the gallery into the canvas, photos included (once the photo has loaded and faded in;
@@ -369,8 +375,7 @@ const dropTrip = async (page, canvas) => {
     assert.deepEqual(rows, ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'], 'header rows stay clear over the glass in the dark theme');
     // The page-coloured inner corners under the opaque header would stay put while the list moves under the glass.
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.pc-media-row:not([hidden])'), '::after').display), 'none', 'no fixed corner pieces under the glass header');
-    // The page itself scrolls (wheel over the list); the list in the canvas stays at its place on the page, and the
-    // header glass is redrawn. The canvas is taller than the window and moves with the page: it is redrawn only when it
+    // The page itself scrolls (wheel over the list); the list in the canvas stays at its place on the page. The canvas is taller than the window and moves with the page: it is redrawn only when it
     // goes to its next stretch.
     await page.evaluate(() => FrommCanvasStage.reset());
     await page.mouse.move(700, 600);
@@ -378,7 +383,7 @@ const dropTrip = async (page, canvas) => {
     await page.waitForTimeout(400);
     const after = await page.evaluate(() => ({y:scrollY, ...__stageAt(), report:FrommCanvasStage.report()}));
     assert.ok(after.y > 600 && after.off < 1 && after.covers && after.tall > 1.4, `page scrolled and the list followed: ${JSON.stringify({...after, report:0})}`);
-    assert.ok(after.report.paints >= 1 && after.report.headerPictures >= 3, `canvas and header redrawn: ${JSON.stringify(after.report)}`);
+    assert.ok(after.report.paints >= 1 && after.report.paints <= 8, `the canvas redrawn, seldom: ${JSON.stringify(after.report)}`);
     // With the canvas on, the drop's picture holds the list's canvas and reading it back with getImageData waits for the
     // graphics card to draw the list (Windows: up to ~30ms a read). It is read without the page waiting instead
     // (FrommCanvasTone: a snapshot read by a worker): no getImageData on the page, the bytes arrive while the page still
@@ -428,16 +433,17 @@ const dropTrip = async (page, canvas) => {
     // 광택 0 no pixel gets darker, none gains more than the light's 16% white, no line shows (neighbours change alike)
     // and it fades towards the bottom. (The library's own light drew white lines, a mirrored band and an inner shade
     // along the rim: user report 2026-12-22.)
-    const gloss = await page.evaluate(async () => {
-      const c = document.querySelector('.viewer-header [data-glass-canvas]');
-      const at = async (specular) => {
-        FrommGlassSettings.set({specular}, {immediate:true});
-        await new Promise((resolve) => setTimeout(resolve, 900));
-        const copy = Object.assign(document.createElement('canvas'), {width:c.width, height:c.height}), x = copy.getContext('2d', {willReadFrequently:true});
-        x.drawImage(c, 0, 0);
-        return x.getImageData(0, 0, c.width, c.height).data;
-      };
-      const none = await at(0), full = await at(60), again = await at(0);
+    // (The header without what stands on it, between its round corners.)
+    await page.addStyleTag({content:'.gloss-only>:not([data-mirror-glass]){visibility:hidden!important}'});
+    const bar = await page.evaluate(() => { const h = document.querySelector('.viewer-header'), r = h.getBoundingClientRect(); h.classList.add('gloss-only'); return {x:r.left + 30, y:r.top, width:r.width - 60, height:r.height}; });
+    const shine = async (specular) => {
+      await page.evaluate((specular) => FrommGlassSettings.set({specular}, {immediate:true}), specular);
+      await page.waitForTimeout(900);
+      return screenOf(page, bar);
+    };
+    const looks = [await shine(0), await shine(60), await shine(0)];
+    const gloss = (([{d:none, w, h}, {d:full}, {d:again}]) => {
+      const c = {width:w, height:h};
       let darkest = 0, brightest = 0, step = 0, rest = 0;
       const rows = [];
       for (let y = 0; y < c.height; y++) {
@@ -456,7 +462,8 @@ const dropTrip = async (page, canvas) => {
         if (n > c.width / 2) rows.push(sum / n);
       }
       return {rest, darkest:+darkest.toFixed(1), brightest:+brightest.toFixed(1), step:+step.toFixed(3), top:+rows[2].toFixed(3), middle:+rows[rows.length >> 1].toFixed(3), bottom:+rows.at(-3).toFixed(3)};
-    });
+    })(looks);
+    await page.evaluate(() => document.querySelector('.viewer-header').classList.remove('gloss-only'));
     console.log('header 광택 0 -> 60:', JSON.stringify(gloss));
     assert.ok(gloss.rest === 0 && gloss.darkest >= -1 && gloss.brightest > 10 && gloss.brightest <= .16 * 255 + 1 && gloss.step < .03, `광택 only lightens, evenly, with no line at the rim: ${JSON.stringify(gloss)}`);
     assert.ok(gloss.top > .1 && gloss.top > gloss.middle && gloss.middle > gloss.bottom && gloss.bottom < .02, `the light comes from above and fades out: ${JSON.stringify(gloss)}`);
@@ -479,9 +486,9 @@ const dropTrip = async (page, canvas) => {
       const r = FrommCanvasStage.report();
       P.getImageData = read;
       FrommGlassSettings.reset();
-      return {pictures: r.headerPictures, compared};
+      return {paints: r.paints, steps, compared, drawn: document.querySelectorAll('.viewer-header > canvas').length};
     });
-    assert.ok(rim.pictures >= 2 && rim.compared === 0, `header glass follows the scroll, nothing read back: ${JSON.stringify(rim)}`);
+    assert.ok(rim.steps >= 6 && rim.drawn === 0 && rim.compared === 0, `nothing is drawn or read back for the header while the page scrolls: ${JSON.stringify(rim)}`);
     // What lies under the header (web-glass-light.js: a grid of hit tests at most every 120ms while the
     // page scrolls) is looked at between frames, 2ms at a time: inside a frame the whole grid made it late (with the
     // canvas the list moves only when the main thread draws). The header still learns what is under it.
@@ -504,6 +511,9 @@ const dropTrip = async (page, canvas) => {
     // The gap outside the header's rounded bottom-left corner takes the page colour with a photo crossing the
     // header's bottom edge (the scroll edge reaches up behind the corners): it showed the photo's square edge.
     const corner = await page.evaluate(async () => {
+      // (From the same place each time: the scrolling above may have reached the page's end, where no photo can move up.)
+      scrollTo(0, 1200);
+      await new Promise((resolve) => setTimeout(resolve, 600));
       const h = document.querySelector('.viewer-header'), radius = parseFloat(getComputedStyle(h).borderBottomLeftRadius) || 0;
       const imgs = [...document.querySelectorAll('#timeline img')], left = Math.min(...imgs.map(i => i.getBoundingClientRect().left));
       const img = imgs.find(i => i.getBoundingClientRect().left === left && i.getBoundingClientRect().top > 300);
@@ -542,12 +552,13 @@ const dropTrip = async (page, canvas) => {
       FrommCanvasStage.reset();
       const hold = () => { const t = performance.now(); while (performance.now() - t < 80); };
       // Ten frames (a slow runner draws a few a second): the third one held 80ms in its callback, the first
-      // canvas redraw from the sixth on held 80ms, then two more to log the last.
+      // canvas redraw from the sixth on held 80ms (a leap of a window and a half there: small steps redraw nothing since
+      // 2026-12-30), then two more to log the last.
       let n = 0, held = false;
       const canvas = document.querySelector('canvas.canvas-stage-view');
       const paint = () => { if (n >= 6 && !held) { held = true; hold(); } };
       canvas.addEventListener('paint', paint);
-      await new Promise((resolve) => { const step = () => { if (++n > 12) return resolve(); if (n <= 10) scrollBy(0, 40); if (n === 3) hold(); requestAnimationFrame(step); }; requestAnimationFrame(step); });
+      await new Promise((resolve) => { const step = () => { if (++n > 12) return resolve(); if (n <= 10) scrollBy(0, n === 6 ? innerHeight * 1.5 : 40); if (n === 3) hold(); requestAnimationFrame(step); }; requestAnimationFrame(step); });
       canvas.removeEventListener('paint', paint);
       return {...FrommCanvasStage.report(), held};
     });
@@ -670,10 +681,11 @@ const dropTrip = async (page, canvas) => {
         photo:Math.round(document.querySelector('.msg[data-message-id="c383"]')?.getBoundingClientRect().height), canvas:!!FrommCanvasStage.on, hidden:document.hidden};
     });
     assert.ok(lazy[0] !== null && lazy[0] < 75 && lazy[1] === 80, `rows near the view drawn, far ones lazy, through the canvas: ${JSON.stringify([lazy, await lazyState()])}`);
-    // Settings > 유리 효과: a slider redraws the header glass; the switch puts the page back and brings the canvas again.
-    const pictures = await page.evaluate(() => FrommCanvasStage.report().headerPictures);
+    // Settings > 유리 효과: a slider makes the header glass anew; the switch puts the page back and brings the canvas again.
+    const bent = () => { const s = getComputedStyle(document.querySelector('.viewer-header > [data-mirror-glass]')); return s.backdropFilter + s.backgroundColor; };
+    const before = await page.evaluate(bent);
     await page.evaluate(() => FrommGlassSettings.set({refraction:80, opacity:60}, {immediate:true}));
-    await page.waitForFunction((n) => FrommCanvasStage.report().headerPictures > n, pictures, {timeout:5000});
+    await page.waitForFunction(`(${bent})() !== ${JSON.stringify(before)}`, null, {timeout:5000});
     await page.evaluate(() => FrommGlassSettings.reset());
     await page.evaluate(() => FrommGlassSettings.set({enabled:false}, {immediate:true}));
     await page.waitForFunction(() => !window.FrommCanvasStage.on);

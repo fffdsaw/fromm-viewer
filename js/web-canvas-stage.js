@@ -11,10 +11,10 @@
  * 2026-12-28: pinned to the window and redrawn for every step, scrolling felt stiff). Nothing in a list sticks to the
  * window: the channel and Replay toolbar sits in the header on PC (web-glowme.js syncPCLayout).
  *
- * The header's WebGL glass (vendor/liquid-glass-webgl, card glass values) takes its picture from that canvas instead
- * of redrawing the page in JavaScript, and follows Settings > 유리 효과 (the switch and the sliders);
- * web-card-glass.js steps aside meanwhile. The other glass (buttons, menus, panels) keeps drawing itself and reads
- * the list from the canvas. Pictures and videos in the list load with CORS, because the browser leaves cross-origin
+ * The header's glass and the round controls over the list are bent by the browser itself meanwhile
+ * (web-mirror-glass.js; the header with the card glass values of vendor/liquid-glass-webgl), so they never lag behind
+ * the page, and follow Settings > 유리 효과 (the switch and the sliders); web-card-glass.js steps aside. The other glass
+ * (menus, panels) keeps drawing itself and reads the list from the canvas. Pictures and videos in the list load with CORS, because the browser leaves cross-origin
  * pictures without it out of the canvas.
  *
  * Off, the page is as it was: phones and tablets, browsers without HTML-in-Canvas, where the WebGL glass is off (no
@@ -24,7 +24,7 @@
  * with every frame. Entering or leaving one moves the list out or in before the page is drawn (moveBefore: a
  * playing video, the focus and scrolled boxes inside keep their state).
  *
- * Any change inside the list redraws the whole canvas and the header glass, so endless animations in the list
+ * Any change inside the list redraws the canvas, so endless animations in the list
  * (the loading shimmer on photos still loading, the list-end spinner, a playing voice message's wave) run only
  * while in the view: outside it they hold still and the canvas rests when nothing moves.
  *
@@ -36,11 +36,12 @@
  * layout and paint, pixel reads back from the graphics card, the drops' reads (tone*), what the slow frames spent
  * their time on, and a log of each frame over 20ms: report().slow). Counted only once the canvas has been on.
  */
-import { getGlassEngine, surfaceColorOf, clamp, lerp, rgbCss, DESIGN_HEIGHT } from '../vendor/liquid-glass-webgl/engine.js?v=webgl12-20261228';
+import { clamp } from '../vendor/liquid-glass-webgl/engine.js?v=webgl13-20261230';
 // WebGL glass only on a graphics card (software WebGL takes 100ms+ a frame), or when `fromm.webglGlass.v1` says
 // 'on' (tests) / 'off'.
-import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl12-20261228';
-import { sheenOf } from './web-webgl-glass.js?v=webgl12-20261228';
+import { webglGlassAllowed } from './web-webgl-glass-gate.js?v=webgl13-20261230';
+import { sheenOf } from './web-webgl-glass.js?v=webgl13-20261230';
+import { mountMirrorBar } from './web-mirror-glass.js?v=webgl13-20261230';
 
 const probe = document.createElement('canvas');
 probe.setAttribute('content', 'drawable');
@@ -67,24 +68,24 @@ const TINT = 0.85, BLUR = 3;
  * 0.95: some glass stays), 광택 adds an even soft light from the upper left (nothing at the rim). */
 function look() {
   const p = prefs(), d = window.FrommGlassSettings?.defaults || {};
-  const base = { refraction: 1, bevel: 1, blur: BLUR, saturation: OPTICS.saturation, dispersion: 0, tint: 0, sheen: 0 };
+  const base = { optics: OPTICS, dark: DARK, tint: TINT, refraction: 1, blur: BLUR, saturation: OPTICS.saturation, dispersion: 0, bright: 0, sheen: 0 };
   if (!p) return base;
   const scale = (v, def, max, low) => v <= def ? low + (1 - low) * v / def : 1 + 0.5 * (v - def) / (max - def);
   return {
+    ...base,
     refraction: scale(p.refraction, d.refraction ?? 34, 80, 0.3),
-    bevel: scale(p.thickness, d.thickness ?? 28, 60, 0.15),
     blur: BLUR + p.blur * 1.5,
     saturation: OPTICS.saturation * p.saturation / (d.saturation || 100),
     dispersion: 0.6 * p.chromatic / 100,
-    tint: 0.15 * clamp((p.opacity - (d.opacity ?? 28)) / 32, -1, 1),
+    bright: 0.15 * clamp((p.opacity - (d.opacity ?? 28)) / 32, -1, 1),
     sheen: sheenOf(p.specular),
   };
 }
 
-const stats = { active: false, paints: 0, partPaints: 0, drawMs: 0, pictures: 0, gaps: [], work: [], parts: { code: [], layout: [], paint: [] }, slow: [], scrolling: false, plain: 0, reads: [], long: [],
+const stats = { active: false, paints: 0, partPaints: 0, drawMs: 0, gaps: [], work: [], parts: { code: [], layout: [], paint: [] }, slow: [], scrolling: false, plain: 0, reads: [], long: [],
   tone: { reads: 0, results: 0, skipped: 0, waited: 0, issueMs: [], postMs: [], fetchMs: [], lagMs: [], lagFrames: [] } };
 // Running counts for the stutter log (report().slow): what happened between one frame and the next.
-const count = { paints: 0, drawMs: 0, header: 0, copies: 0, reads: 0, readMs: 0, hits: 0, hitMs: 0, loads: 0, tones: 0, toneMs: 0 };
+const count = { paints: 0, drawMs: 0, copies: 0, reads: 0, readMs: 0, hits: 0, hitMs: 0, loads: 0, tones: 0, toneMs: 0 };
 
 const fileOf = (url) => String(url || '').split(/[?#]/)[0].split('/').pop();
 // The counters for report(), put in place when the canvas first comes on (a page without it keeps the browser's own).
@@ -155,126 +156,11 @@ style.textContent = `
 `;
 document.head.append(style);
 
-/** The header's glass, drawn by the glass engine from the stage canvas (no page redraw in JS). */
-function mountHeaderGlass(host, source) {
-  const engine = getGlassEngine();
-  if (!engine) return null;
-  const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.dataset.glassCanvas = '';
-  Object.assign(canvas.style, { position: 'absolute', zIndex: '-1', maxWidth: 'none', pointerEvents: 'none', width: '0px', height: '0px' });
-  host.prepend(canvas);
-  // The same marks as the card glass (card-glass.js), so the site's CSS treats this one alike.
-  host.dataset.glassHost = '';
-  const ctx = canvas.getContext('2d');
-  let w = 0, h = 0, corner = 24, surface = [1, 1, 1], color = [1, 1, 1], border = null, borderAlpha = 1, outline = null, darkGlass = false, lastFill = '', retaken = false;
-  const padX = 8, padTop = 10, padBottom = 10;
-  // Copies the stage canvas under page rectangle (left, top, width, height) to ctx at (dx, dy) in CSS pixels.
-  const copy = (target, left, top, width, height, dx, dy) => {
-    const box = source.getBoundingClientRect();
-    if (!box.width || !box.height) return;
-    // Moved to its next stretch and not redrawn yet: its picture is still of the one before.
-    const d = new DOMRect(box.x, box.y + (source.pictureOff || 0), box.width, box.height);
-    const kx = source.width / d.width, ky = source.height / d.height;
-    const x0 = Math.max(left, d.left), y0 = Math.max(top, d.top), x1 = Math.min(left + width, d.right), y1 = Math.min(top + height, d.bottom);
-    if (x1 <= x0 || y1 <= y0) return;
-    target.drawImage(source, (x0 - d.left) * kx, (y0 - d.top) * ky, (x1 - x0) * kx, (y1 - y0) * ky, dx + x0 - left, dy + y0 - top, x1 - x0, y1 - y0);
-  };
-  const view = {
-    canvas, ctx, dirty: true, visible: true, button: false, pull: false, grow: 1,
-    step: () => false,
-    lens: (refresh) => {
-      if (refresh) {
-        w = host.offsetWidth; h = host.offsetHeight;
-        const px = parseFloat(getComputedStyle(host).borderTopLeftRadius) || 0;
-        corner = px >= Math.min(w, h) / 2 - 0.5 ? null : px;
-        const s = engine.resolveColor(surfaceColorOf(host.parentElement));
-        surface = [s[0], s[1], s[2]];
-        const lum = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
-        const custom = getComputedStyle(host).getPropertyValue('--glass-tint').trim() || (lum > 0.5 ? '' : DARK.tintColor);
-        const t = custom ? engine.resolveColor(custom) : null;
-        const tc = t ? [t[0], t[1], t[2]] : lum > 0.5 ? [1, 1, 1] : [0, 0, 0];
-        darkGlass = 0.2126 * tc[0] + 0.7152 * tc[1] + 0.0722 * tc[2] <= 0.5;
-        const tone = darkGlass ? 'dark' : 'light';
-        if (host.dataset.glassTone !== tone) host.dataset.glassTone = tone;
-        color = tc;
-        const line = darkGlass ? { ...OPTICS, ...DARK } : OPTICS;
-        const bc = line.borderColor && (line.borderAlpha ?? 0) > 0 ? engine.resolveColor(line.borderColor) : null;
-        border = bc ? [bc[0], bc[1], bc[2]] : null;
-        borderAlpha = bc ? clamp((line.borderAlpha ?? 0) * bc[3]) : 1;
-        const oc = (line.outlineAlpha ?? 0) > 0 ? engine.resolveColor(line.outlineColor || '#000000') : null;
-        outline = oc ? { color: [oc[0], oc[1], oc[2]], alpha: clamp((line.outlineAlpha ?? 0) * oc[3]) } : null;
-      }
-      if (w < 2 || h < 2) return null;
-      const rect = host.getBoundingClientRect();
-      const unit = h / DESIGN_HEIGHT;
-      const bevel = lerp(DESIGN_HEIGHT * 0.42, 62, 0);
-      const radius = corner === null ? 999 : corner;
-      const L = look();
-      const o = { ...OPTICS, refraction: L.refraction, bevel: L.bevel, saturation: L.saturation, dispersion: L.dispersion };
-      // The library's rim light, mirror and inner shade stay off.
-      const strength = 1e-4;
-      return {
-        left: -padX - host.clientLeft, top: -padTop - host.clientTop, width: w + 2 * padX, height: h + padTop + padBottom,
-        unit, cx: padX + w / 2, cy: padTop + h / 2, hx: w / 2, hy: h / 2, radius, bodyX: 0,
-        bevel: (corner === null ? bevel : Math.min(bevel, (radius / unit) * 1.2)) * Math.max(0.05, o.bevel ?? 1),
-        band: corner === null ? undefined : bevel * 0.35 * Math.max(0.05, o.bendDepth ?? 1),
-        shadow: (0.12 * 0.55 * Math.max(0, o.shadow ?? 1)) / strength,
-        shadowSoftness: 34 * 0.6 * Math.max(0.05, o.shadowSoftness ?? 1),
-        shadowOffset: 22 * 0.5 * Math.max(0, o.shadowOffset ?? 1),
-        shadowFlush: o.shadowFlush, strength,
-        tune: { rim: o.rim, rimWidth: o.rimWidth, fresnel: o.fresnel, inner: o.inner, reflection: o.reflection, caustic: o.caustic, mirror: o.mirror, bendCurve: o.bendCurve, bendDepth: o.bendDepth, saturation: o.saturation, frostEdge: o.frostEdge, sheen: L.sheen },
-        color, border: border || undefined, borderAlpha, borderWidth: o.borderWidth,
-        outline: outline ? { ...outline, width: Math.max(0, o.outlineWidth ?? 1) } : undefined,
-        surface, edgeClear: 0.2, cursorLight: false, pointerLight: false, // as card-glass.js: no light where it is pressed
-        refraction: {
-          paint: (back) => {
-            const t0 = performance.now();
-            back.translate(padX, padTop);
-            const fill = rgbCss(surface);
-            lastFill = fill;
-            back.fillStyle = fill;
-            back.fillRect(-padX, -padTop, w + 2 * padX, h + padTop + padBottom);
-            const r = host.getBoundingClientRect();
-            copy(back, r.left - padX, r.top - padTop, w + 2 * padX, h + padTop + padBottom, -padX, -padTop);
-            retaken = true;
-            stats.pictures++; stats.pictureMs = (stats.pictureMs || 0) + performance.now() - t0; count.header++;
-            return true;
-          },
-          refract: 44 * Math.max(0, o.refraction), magnify: 0, dispersion: o.dispersion,
-          blurCenter: 0.35, blurEdge: 2.2,
-          frost: clamp((darkGlass ? DARK.tint : TINT) + L.tint, 0, 0.95), blur: L.blur, blurMix: o.frostMix,
-          radial: 0.065 * Math.max(0, o.refraction),
-        },
-        screenX: rect.left + rect.width / 2, screenY: rect.top + rect.height / 2, scale: 1,
-      };
-    },
-    // After each new picture (a scroll, a photo that came up, a slider, the theme) the round buttons on the bar, which
-    // show it under them, take a new one of it (lens-glass.js): drawn before the bar in the same frame, or not told of
-    // the change, they would keep the old one until the next scroll.
-    drawn: () => {
-      if (host.dataset.glassReady === undefined) host.dataset.glassReady = '';
-      if (retaken) { retaken = false; canvas.dispatchEvent(new Event('fromm-canvas-painted')); }
-    },
-    lost: () => { delete host.dataset.glassReady; },
-  };
-  const ro = new ResizeObserver(() => { view.dirty = true; engine.wake(); });
-  ro.observe(host);
-  const onTheme = () => { view.dirty = true; engine.wake(); };
-  addEventListener('fromm-theme-change', onTheme);
-  // A slider moves the glass while it is held.
-  const unlook = window.FrommGlassSettings?.subscribe?.(() => { view.dirty = true; view.repaint = true; engine.wake(); });
-  engine.add(view);
-  return {
-    view,
-    redraw() { view.repaint = true; engine.wake(); },
-    stop() { engine.remove(view); ro.disconnect(); removeEventListener('fromm-theme-change', onTheme); unlook?.(); canvas.remove(); delete host.dataset.glassReady; delete host.dataset.glassHost; delete host.dataset.glassTone; },
-  };
-}
-
 // How tall the canvas is and when it moves on, in windows: room behind (where the page came from) and ahead of the
 // window, and how little may be left ahead. A wheel turned fast goes about 60px a frame.
-const REACH = 1.5, BEHIND = 0.35, NEAR = 0.62, HOLD = 200;
+// Little room behind and a late move give the longest way between two drawings (about a window, 2026-12-30: each drawing
+// of a tab full of photos cost a frame, one every third of a window).
+const REACH = 1.5, BEHIND = 0.12, NEAR = 0.32, HOLD = 200;
 // Drawn beside the window when something in the list changed, in windows: ahead (more than the page goes on one stretch) and
 // behind; the whole canvas SETTLE ms after the last such drawing.
 const AHEAD = 0.45, BACK = 0.1, SETTLE = 400;
@@ -642,8 +528,7 @@ function activate() {
   const onScroll = (e) => {
     if (e.target !== document) return;
     follow();
-    // The canvas is not redrawn for a scroll: the header's glass takes the part of it that is under it now.
-    s.card?.redraw();
+    // (The canvas is not redrawn for a scroll: the browser moves it with the page.)
     if (outside()) canvas.requestPaint?.();
     s.scrolledAt = performance.now(); frames();
   };
@@ -694,6 +579,7 @@ function activate() {
   const settled = (e) => {
     if (!(e.target instanceof Element)) return;
     if (e.type === 'load') count.loads++;
+    if (!s.came) { const box = e.target.getBoundingClientRect(); s.came = box.bottom > 0 && box.top < innerHeight; }
     shown.add(e.target);
     if (!late) late = requestAnimationFrame(() => { late = requestAnimationFrame(() => { late = 0; tell(false); }); });
   };
@@ -708,7 +594,9 @@ function activate() {
   // While the page scrolls the canvas goes with it by itself, but the list inside keeps changing a little: a button's
   // rim turns its light to the pointer it passes, a row far below is laid out. Each such change redrew the whole canvas,
   // up to 2.5 windows tall, on every frame (user report 2026-12-22: chat and photos still stiff). They are drawn together
-  // now, HOLD ms after the last redraw. Not held: rows in view that moved in the list (below), a new stretch (its place on the page is empty until it is drawn), a
+  // now, HOLD ms after the last redraw; in the lists of photos and videos only once something came up in the window (`came`)
+  // or the mouse is held down (cards chosen in a drag), else when the page rests (2026-12-30: a photo tab still redrew five
+  // times a second for changes nobody saw). Not held: rows in view that moved in the list (below), a new stretch (its place on the page is empty until it is drawn), a
   // canvas emptied by a new size, and a video playing in the list.
   const videos = tl.getElementsByTagName('video');
   // The rows the picture has, and where in it. A row above the window took its own height
@@ -735,12 +623,16 @@ function activate() {
     }
     return false;
   };
-  let held = 0;
+  let held = 0, pressed = false;
+  const press = (e) => { pressed = e.type === 'pointerdown'; };
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(type, press, true);
+  s.observers.push(() => { for (const type of ['pointerdown', 'pointerup', 'pointercancel']) removeEventListener(type, press, true); });
+  const quiet = () => !s.came && !pressed && !!(tl.querySelector(CARDS) || tl.querySelector(':scope > .media-card'));
   const hold = (now) => {
-    if (s.empty || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD) return false;
+    if (s.empty || s.painted !== s.base || now - s.scrolledAt > HOLD * 2 || now - s.paintedAt >= HOLD && !quiet()) return false;
     for (const v of videos) if (!v.paused) return false;
     if (outside() || shifted()) return false;
-    if (!held) held = setTimeout(() => { held = 0; canvas.requestPaint?.(); }, Math.max(0, s.paintedAt + HOLD - now));
+    if (!held) held = setTimeout(() => { held = 0; canvas.requestPaint?.(); }, Math.max(HOLD / 2, s.paintedAt + HOLD - now));
     return true;
   };
   // The rest of a picture drawn in part, once the page rests.
@@ -765,7 +657,7 @@ function activate() {
     ctx.drawElementImage(scroller, 0, 0, canvas.width, canvas.height);
     ctx.restore();
     clearTimeout(resting);
-    s.rest = false;
+    s.rest = s.came = false;
     s.fresh = part && (from > 0 || to < canvas.height) ? [from / k, to / k] : null;
     if (s.fresh) { stats.partPaints++; resting = setTimeout(rest, SETTLE); }
     s.painted = s.base; s.empty = false; canvas.pictureOff = 0;
@@ -775,8 +667,7 @@ function activate() {
     drawnRows = [...rows];
     const ms = performance.now() - t0;
     stats.paints++; stats.drawMs += ms; count.paints++; count.drawMs += ms;
-    s.card?.redraw();
-    // An open menu's glass over the list takes the new picture in this same frame, as the header's just did (card-glass.js `follow`).
+    // An open menu's glass over the list takes the new picture in this same frame (card-glass.js `follow`).
     document.dispatchEvent(new Event('fromm-canvas-drawn'));
     if (t0 - s.scrolledAt < 2000) shown.add(scroller);
     tell(true);
@@ -784,7 +675,7 @@ function activate() {
   refit();
   back(y);
   follow();
-  s.card = mountHeaderGlass(header, canvas);
+  s.card = mountMirrorBar(header, look);
   canvas.requestPaint?.();
   stats.active = true;
   // The page's IntersectionObservers measure the list's items against the box now (web-canvas-observe.js).
@@ -843,7 +734,6 @@ window.FrommCanvasStage = {
     return {
       supported, active: !!stage, tab: typeof state === 'undefined' ? '' : state.filter, plainPictures: stats.plain,
       paints: stats.paints, partPaints: stats.partPaints, drawMsAvg: stats.paints ? +(stats.drawMs / stats.paints).toFixed(2) : 0,
-      headerPictures: stats.pictures, headerPictureMsAvg: stats.pictures ? +((stats.pictureMs || 0) / stats.pictures).toFixed(2) : 0,
       frames: g.length, frameP50: pct(g, 0.5), frameP95: pct(g, 0.95), frameMax: pct(g, 1), over20ms: g.filter((x) => x > 20).length, over50ms: g.filter((x) => x > 50).length,
       drawingP50: pct(stats.work, 0.5), drawingP95: pct(stats.work, 0.95),
       codeP50: pct(stats.parts.code, 0.5), layoutP50: pct(stats.parts.layout, 0.5), paintP50: pct(stats.parts.paint, 0.5),
@@ -859,6 +749,6 @@ window.FrommCanvasStage = {
       toneLagMsP50: pct(t.lagMs, 0.5), toneLagMsP95: pct(t.lagMs, 0.95), toneLagFramesP50: pct(t.lagFrames, 0.5), toneLagFramesMax: pct(t.lagFrames, 1),
     };
   },
-  reset() { stats.paints = stats.partPaints = stats.drawMs = stats.pictures = stats.pictureMs = 0; stats.gaps.length = 0; stats.work.length = 0; for (const k in stats.parts) stats.parts[k].length = 0; stats.slow.length = 0; stats.reads.length = 0; stats.long.length = 0;
+  reset() { stats.paints = stats.partPaints = stats.drawMs = 0; stats.gaps.length = 0; stats.work.length = 0; for (const k in stats.parts) stats.parts[k].length = 0; stats.slow.length = 0; stats.reads.length = 0; stats.long.length = 0;
     const t = stats.tone; t.reads = t.results = t.skipped = t.waited = 0; for (const k of ['issueMs', 'postMs', 'fetchMs', 'lagMs', 'lagFrames']) t[k].length = 0; },
 };

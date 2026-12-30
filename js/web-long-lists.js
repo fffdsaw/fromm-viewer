@@ -76,8 +76,9 @@ function sort() {
   for (const row of near) {
     if (!open.has(row)) { whole(row); open.add(row); }
     // A card's photo is asked for now (without this only once the canvas has come to it) and its copy is ready in time.
-    const photo = ahead && row.querySelector('.gallery-image[loading="lazy"]');
-    if (photo) photo.loading = 'eager';
+    const photo = ahead ? row.querySelector('.gallery-image[loading="lazy"],.replay-thumb>img[data-video-thumb]') : null;
+    if (photo?.dataset.videoThumb) window.loadVideoListThumbnail?.(photo, false); // (the channel and Replay lists: index.html)
+    else if (photo) photo.loading = 'eager';
   }
   for (const [row, h] of leave) if (h > 0) {
     row.style.setProperty('--list-far-h', h + 'px');
@@ -115,7 +116,7 @@ const remeasure = () => {
 /* 2. The list shows a copy of a large original, about one and a half times the size it is shown at, made off the main
  * thread. The viewer and every download use the original as before, and a right click puts it back first, so the
  * browser's own menu (save, copy, open) gets the original. Thumbnails and small photos are shown as they are. */
-const PHOTO = '.media-card .gallery-image,.media-wrap>img';
+const PHOTO = '.media-card .gallery-image,.media-wrap>img,.replay-card>.replay-thumb>img';
 const LARGE = 1.2e6, SHARP = 1.5, KEPT = 400, WAIT = 4000, AT_HAND = 3;
 // The photo has just loaded: this reads it from the browser's cache. Moving pictures (GIF, WebP) would stand still.
 const WORKER = `onmessage = async ({ data: { id, src, w, h } }) => {
@@ -184,7 +185,7 @@ async function loaded(e) {
   const img = e.target;
   if (waiting) plan();
   if (!(img instanceof HTMLImageElement) || !img.matches(PHOTO)) return;
-  const card = img.classList.contains('gallery-image'), src = img.src;
+  const card = !!img.closest(CARD), src = img.src;
   if (img.dataset.smallOf) { // the copy is there
     img.style.removeProperty('visibility');
     shimmer(img, true);

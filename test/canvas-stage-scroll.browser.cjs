@@ -95,8 +95,8 @@ try{
  const small=await page.evaluate(`(${at})()`);assert.ok(small.off<1&&small.covers,'a smaller window: '+JSON.stringify(small));
  await page.setViewportSize({width:1440,height:900});await page.waitForTimeout(500);
 
- // 4. The refresh button on the header shows the header's glass under it: with a new blur or tint it takes a new picture
- // at once, not only at the next scroll (user report 2026-12-22: the button stayed clear on a frosted header).
+ // 4. The refresh button on the header shows the header's glass under it, also with a new blur or tint, not only
+ // at the next scroll (user report 2026-12-22: the button stayed clear on a frosted header).
  await page.evaluate(()=>{const t0=1791534600000;state.messages=Array.from({length:40},(_,i)=>({messageId:'b'+i,type:'image',userType:'star',content:`https://fixture.test/p.jpg?i=${i}`,createdAt:t0-i*60000}));state.chatMessages=state.messages;state.filter='media';render();for(const b of document.querySelectorAll('.viewer-header button'))b.disabled=false;});
  await page.waitForTimeout(1500);await page.evaluate(()=>{FrommThemes.set('classic');scrollTo(0,560);});await page.waitForTimeout(1200);await page.mouse.move(600,700);
  const box=await page.locator('#scanBtn').boundingBox(),clip={x:Math.round(box.x)+4,y:Math.round(box.y)+4,width:Math.round(box.width)-8,height:Math.round(box.height)-8};
@@ -110,8 +110,8 @@ try{
   const most=await stale();assert.ok(most<=4,`the refresh button follows the header's glass (${name}): ${most}`);}
  // 5. The glass switched off and on (a player page opened and left does the same): the header keeps its marks, so the CSS
  // frost of the bar without WebGL glass stays off it (the card glass before it stopped a moment later and took them away).
- const marks=()=>page.evaluate(()=>{const h=document.querySelector('.viewer-header'),s=getComputedStyle(h,'::after');return {host:h.dataset.glassHost,ready:h.dataset.glassReady,canvases:h.querySelectorAll(':scope > canvas[data-glass-canvas]').length,frost:s.content!=='none'&&s.display!=='none'&&s.backdropFilter!=='none'&&s.visibility!=='hidden'};});
- const before=await marks();assert.deepEqual(before,{host:'',ready:'',canvases:1,frost:false},'the canvas glass on the header');
+ const marks=()=>page.evaluate(()=>{const h=document.querySelector('.viewer-header'),s=getComputedStyle(h,'::after');return {host:h.dataset.glassHost,ready:h.dataset.glassReady,mirrors:h.querySelectorAll(':scope > [data-mirror-glass]').length,frost:s.content!=='none'&&s.display!=='none'&&s.backdropFilter!=='none'&&s.visibility!=='hidden'};});
+ const before=await marks();assert.deepEqual(before,{host:'',ready:'',mirrors:1,frost:false},'the mirror glass on the header');
  for(const enabled of [false,true]){await page.evaluate(enabled=>FrommGlassSettings.set({enabled},{immediate:true}),enabled);await page.waitForFunction(on=>FrommCanvasStage.on===on,enabled);await page.waitForTimeout(1000);}
  assert.deepEqual(await marks(),before,'glass off and on');
  assert.deepEqual(errors,[]);await context.close();
@@ -129,6 +129,15 @@ try{
     for(const by of [80,-80])for(let i=0;i<25;i++){scrollBy(0,by);await new Promise(requestAnimationFrame);const now=look();out.steps++;if(c.style.top!==last){out.moves++;last=c.style.top;}out.off=Math.max(out.off,now.off);if(!now.covers)out.open++;}
     return out;},`(${at})`);
    assert.ok(steps.moves>=2&&steps.moves<=14&&steps.off<1&&steps.open===0,`the ${mode} list moves on in stretches: `+JSON.stringify(steps));
+   // While it scrolls, a change below the window redraws nothing (user report 2026-12-30: this tab still stutters; it was
+   // redrawn five times a second); it is drawn once the page rests. The cards' photos are asked for before the canvas
+   // comes to them, and the header is bent by the browser: nothing is drawn for it.
+   const calm=await page.evaluate(async()=>{const paints=()=>FrommCanvasStage.report().paints,c=document.querySelector('.canvas-stage-view'),out={steps:0,moves:0,early:0,drawn:document.querySelectorAll('.viewer-header>canvas').length};scrollTo(0,300);await new Promise(r=>setTimeout(r,900));
+    const far=()=>[...document.querySelectorAll('.replay-card')].find(e=>e.getBoundingClientRect().top>innerHeight+60);let top=c.style.top,from=paints();const end=performance.now()+1300;
+    while(performance.now()<end||out.steps<12){const card=far();if(card)card.style.outline=(out.steps%2+1)+'px solid red';scrollBy(0,out.steps%40<20?6:-6);await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r));out.steps++;if(c.style.top!==top){top=c.style.top;out.moves++;}}
+    out.early=paints()-from;await new Promise(r=>setTimeout(r,900));out.rested=paints()-from-out.early>0;
+    out.photos=[...document.querySelectorAll('.replay-card')].filter(e=>e.getBoundingClientRect().top<innerHeight*2.4).every(e=>!e.querySelector('img[data-video-thumb]'));return out;});
+   assert.ok(calm.early<=calm.moves+1&&calm.rested&&calm.photos&&calm.drawn===0,`${mode}: nothing is redrawn for what is out of sight: `+JSON.stringify(calm));
    const lift=await page.evaluate(async()=>{const c=document.querySelector('.canvas-stage-view'),frame=async()=>{await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r));},paints=()=>FrommCanvasStage.report().paints;
     await new Promise(r=>setTimeout(r,900));const card=[...document.querySelectorAll('.replay-card')].find(e=>e.getBoundingClientRect().top>200);c.onpaint();scrollBy(0,2);await frame();c.onpaint();
     // The clock stands still: a held picture stays held, however slow this machine is.

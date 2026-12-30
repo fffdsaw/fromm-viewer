@@ -12,13 +12,13 @@
      so without these hints each file below waits for the previous one (slow right after
      a deploy, when no file is cached). Each href must equal its tag or import below:
      test/startup-preload.test.cjs checks this. -->
-<link rel="preload" as="script" href="js/web-canvas-observe.js?v=webgl12-20261228">
+<link rel="preload" as="script" href="js/web-canvas-observe.js?v=webgl13-20261230">
 <link rel="preload" as="script" href="js/web-startup.js?v=startup-20261203">
-<link rel="preload" as="style" href="css/glowme.css?v=vote-photo-20261223">
-<link rel="preload" as="style" href="css/conversation.css?v=sent-bubble-20261228">
+<link rel="preload" as="style" href="css/glowme.css?v=scroll-zero-20261230">
+<link rel="preload" as="style" href="css/conversation.css?v=scroll-zero-20261230">
 <link rel="preload" as="style" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="preload" as="style" href="css/themes.css?v=pointer-light-20261228">
-<link rel="preload" as="style" href="css/settings-panel.css?v=webgl12-20261228">
+<link rel="preload" as="style" href="css/settings-panel.css?v=webgl13-20261230">
 <link rel="preload" as="style" href="css/folder-open.css?v=folder-open-20261210">
 <link rel="preload" as="style" href="css/channel-photos.css?v=album-save-20261228">
 <link rel="preload" as="style" href="css/glowme-controls.css?v=pointer-light-20261228">
@@ -54,24 +54,25 @@
 <link rel="preload" as="script" href="js/web-video-playlist.js?v=replay-back-20261207">
 <link rel="preload" as="script" href="js/web-compact-player.js?v=card-preview-20261207">
 <link rel="preload" as="script" href="js/web-card-preview.js?v=text-post-20261220">
-<link rel="preload" as="script" href="js/web-channel-photos.js?v=album-save-20261228">
+<link rel="preload" as="script" href="js/web-channel-photos.js?v=scroll-zero-20261230">
 <link rel="preload" as="script" href="js/web-lightbox-browse.js?v=lightbox-warm-20261210">
 <link rel="preload" as="script" href="js/web-pwa.js">
-<link rel="modulepreload" href="js/web-glass.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-morph-menu.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-settings.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-artist-folder-switch.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-material.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-rail-lens.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-clear-controls.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-controls.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-glass-light.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-card-glass.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-webgl-glass-gate.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-webgl-glass.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-canvas-stage.js?v=webgl12-20261228" fetchpriority="low">
-<link rel="modulepreload" href="js/web-long-lists.js?v=channel-scroll-20261228" fetchpriority="low">
-<script src="js/web-canvas-observe.js?v=webgl12-20261228"></script>
+<link rel="modulepreload" href="js/web-glass.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-morph-menu.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-settings.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-artist-folder-switch.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-material.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-rail-lens.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-clear-controls.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-controls.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-glass-light.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-card-glass.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-webgl-glass-gate.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-webgl-glass.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-mirror-glass.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-canvas-stage.js?v=webgl13-20261230" fetchpriority="low">
+<link rel="modulepreload" href="js/web-long-lists.js?v=scroll-zero-20261230" fetchpriority="low">
+<script src="js/web-canvas-observe.js?v=webgl13-20261230"></script>
 <script src="js/web-startup.js?v=startup-20261203"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d5f5f0">
@@ -1328,15 +1329,15 @@ body.download-marquee-active{user-select:none;cursor:default}
 @media(max-width:600px){.mvc-popover label.mvc-mobile-volume{display:flex;margin-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.modern-video-controls,.modern-video-controls.mvc-hidden{transition:none}}
 </style>
-<link rel="stylesheet" href="css/glowme.css?v=vote-photo-20261223">
+<link rel="stylesheet" href="css/glowme.css?v=scroll-zero-20261230">
 <script src="js/web-video-download.js?v=pool-20261109"></script>
 <script src="js/web-save-folder.js?v=folder-open-20261210"></script>
 <script src="js/web-folder-open.js?v=folder-open-20261210"></script>
 <script src="js/web-artists.js?v=artist-order-20261203"></script>
-<link rel="stylesheet" href="css/conversation.css?v=sent-bubble-20261228">
+<link rel="stylesheet" href="css/conversation.css?v=scroll-zero-20261230">
 <link rel="stylesheet" href="css/compact-player.css?v=controls-live-20261116">
 <link rel="stylesheet" href="css/themes.css?v=pointer-light-20261228">
-<link rel="stylesheet" href="css/settings-panel.css?v=webgl12-20261228">
+<link rel="stylesheet" href="css/settings-panel.css?v=webgl13-20261230">
 <link rel="stylesheet" href="css/folder-open.css?v=folder-open-20261210">
 <link rel="stylesheet" href="css/channel-photos.css?v=album-save-20261228">
 <link rel="stylesheet" href="css/glowme-controls.css?v=pointer-light-20261228">
@@ -1596,7 +1597,7 @@ body.download-marquee-active{user-select:none;cursor:default}
 
 <script id="channelVideosScript">
 // Shared list-only UI. Existing cards stay mounted while pages append.
-const videoListAuto = {observer:null, timer:null, scope:"", running:false, emptyPages:0, paused:false};
+const videoListAuto = {observer:null, scope:"", running:false, emptyPages:0, paused:false};
 function subscribedChannelSelection(value, channels=state.live.channels) {
   const key=String(value || "");
   return (key!=="all" && channels.some(c=>String(c.id)===key)) ? key : String(channels[0]?.id || "");
@@ -1674,15 +1675,16 @@ function renderVideoListMarkup(markup, scope) {
   }
 }
 // Metadata-free thumbnail scheduling: only the viewport and a small look-ahead.
+// (On PC web-long-lists.js asks for them earlier still.)
 const videoListThumbnails = {observer:null};
+function loadVideoListThumbnail(img,visible) {
+  if(!img.isConnected || !img.dataset.videoThumb) return;
+  img.fetchPriority=visible?'high':'low';img.loading='eager';if(window.frommMediaCors?.()){img.crossOrigin='anonymous';img.dataset.mediaCors='';}
+  img.src=img.dataset.videoThumb;delete img.dataset.videoThumb;
+}
 function bindVideoListThumbnails() {
   videoListThumbnails.observer?.disconnect();
-  const pending=[...document.querySelectorAll('.replay-grid img[data-video-thumb]')];
-  const load=(img,visible)=>{
-    if(!img.isConnected || !img.dataset.videoThumb) return;
-    img.fetchPriority=visible?'high':'low';img.loading='eager';if(window.frommMediaCors?.()){img.crossOrigin='anonymous';img.dataset.mediaCors='';}
-    img.src=img.dataset.videoThumb;delete img.dataset.videoThumb;
-  };
+  const pending=[...document.querySelectorAll('.replay-grid img[data-video-thumb]')],load=loadVideoListThumbnail;
   // Issue visible requests first, before admitting the nearby row.
   for(const img of pending) {
     const box=img.getBoundingClientRect();
@@ -1704,10 +1706,55 @@ function bindVideoListThumbnails() {
 function disconnectVideoListAuto() {
   videoListThumbnails.observer?.disconnect();
   videoListThumbnails.observer = null;
+  disconnectVideoListMore();
+}
+function disconnectVideoListMore() {
   videoListAuto.observer?.disconnect();
   videoListAuto.observer = null;
-  clearTimeout(videoListAuto.timer);
-  videoListAuto.timer = null;
+}
+// A next page that only adds cards at the end (2026-12-30: drawing the whole list again for it stopped a scroll for
+// up to 0.3s): the cards there, the toolbar and the page's place stay as they are, and the new ones go in a few a frame.
+// `view`: what the list was drawn from (channelListView, replayListView, here `make`); false when anything else changed
+// too, then it is drawn as before.
+const videoListGrowth = {view:null, rest:[], frame:0};
+const VIDEO_LIST_AHEAD = 4000, VIDEO_LIST_STEP = 5;
+function videoListDrawn(view) {
+  cancelAnimationFrame(videoListGrowth.frame);
+  Object.assign(videoListGrowth, {view, rest:[], frame:0});
+  view.grid = document.querySelector("#timeline .replay-grid");
+}
+function growVideoList(make) {
+  const s = videoListGrowth, now = s.view;
+  if (!now?.grid?.isConnected) return false;
+  const next = make();
+  if (now.kind !== next.kind || now.head !== next.head || next.posts.length < now.posts.length ||
+      now.posts.some((p,i) => p.id !== next.posts[i].id || p._channelId !== next.posts[i]._channelId)) return false;
+  s.rest.push(...next.posts.slice(now.posts.length));
+  s.view = {...next, grid:now.grid};
+  const list = now.grid.closest("[data-video-list-scope]"), footer = list.querySelector(".video-list-footer"), after = document.createElement("div");
+  after.innerHTML = next.footer;
+  if (now.footer !== next.footer) footer.replaceChildren(...after.childNodes);
+  // (On PC the toolbar stands in the header.)
+  const count = document.querySelector(".replay-count"), refresh = document.querySelector("#channelRefresh");
+  if (count) count.textContent = next.count;
+  if (refresh && !next.loading) refresh.disabled = false;
+  if (s.rest.length && !s.frame) s.frame = requestAnimationFrame(growVideoListStep);
+  bindVideoListAuto(next.kind, next.filter, true);
+  if (now.posts.length !== next.posts.length) updateSelectedCount();
+  return true;
+}
+function growVideoListStep() {
+  const s = videoListGrowth, {view} = s;
+  s.frame = 0;
+  if (!view?.grid.isConnected || !s.rest.length) return;
+  const template = document.createElement("template");
+  template.innerHTML = s.rest.splice(0, VIDEO_LIST_STEP).map(view.card).join("");
+  const cards = [...template.content.children];
+  view.grid.append(template.content);
+  view.bind(cards);
+  for (const img of cards.flatMap(c => [...c.querySelectorAll("img[data-video-thumb]")])) videoListThumbnails.observer?.observe(img);
+  if (s.rest.length) s.frame = requestAnimationFrame(growVideoListStep);
+  else bindVideoListAuto(view.kind, view.filter, true);
 }
 function videoListError(kind) {
   if (kind === "channel") return !!channelVideoState.error;
@@ -1715,9 +1762,9 @@ function videoListError(kind) {
   const channels = state.live.channels.filter(c => c.id === id);
   return !!state.live.replayError || channels.some(c => replayPagingFor(c.id).lastError);
 }
-function bindVideoListAuto(kind, filter) {
-  disconnectVideoListAuto();
-  bindVideoListThumbnails();
+function bindVideoListAuto(kind, filter, grown = false) {
+  if (grown && videoListThumbnails.observer) disconnectVideoListMore();
+  else { disconnectVideoListAuto(); bindVideoListThumbnails(); }
   const s = videoListAuto, scope = JSON.stringify(kind === "channel" && channelVideoState.mediaType !== "video" ? [kind,filter,channelVideoState.mediaType] : [kind, filter]);
   const artistList = kind === "channel" && channelVideoState.mediaType === "artist";
   const member = artistList ? channelVideoState.artistMember : null;
@@ -1745,8 +1792,8 @@ function bindVideoListAuto(kind, filter) {
     } finally {
       s.running = false;
       if (state.filter === "live") {
-        if (state.live.centerMode === "channel" && !channelVideoState.selected) bindVideoListAuto("channel", channelVideoState.channelId);
-        if (state.live.centerMode === "replay" && !state.live.replaySelected) bindVideoListAuto("replay", state.live.replayFilter);
+        if (state.live.centerMode === "channel" && !channelVideoState.selected) bindVideoListAuto("channel", channelVideoState.channelId, true);
+        if (state.live.centerMode === "replay" && !state.live.replaySelected) bindVideoListAuto("replay", state.live.replayFilter, true);
       }
     }
   };
@@ -1768,16 +1815,13 @@ function bindVideoListAuto(kind, filter) {
     sentinel.setAttribute("aria-hidden", "true");
     target.before(sentinel);
   }
-  if (!more() || target.disabled) return;
+  // (While cards are still being added, the end is not where it will be: growVideoListStep comes back here.)
+  if (!more() || target.disabled || videoListGrowth.rest.length) return;
+  // Asked for well before the end comes into view, so a scroll does not run into it. (With the list on a canvas the
+  // margin counts from the canvas, up to a window further: js/web-canvas-observe.js. So the distance is not looked at again.)
   s.observer = new IntersectionObserver(entries => {
-    if (!entries.some(e => e.isIntersecting) || s.timer) return;
-    s.timer = setTimeout(() => {
-      s.timer = null;
-      if (!target.isConnected || !sentinel.isConnected) return;
-      const rect = sentinel.getBoundingClientRect();
-      if (rect.top <= innerHeight + 320 && rect.bottom >= 0) void load();
-    }, 250);
-  }, {rootMargin:"0px 0px 320px 0px"});
+    if (entries.some(e => e.isIntersecting) && target.isConnected && sentinel.isConnected) void load();
+  }, {rootMargin:`0px 0px ${VIDEO_LIST_AHEAD}px 0px`});
   s.observer.observe(sentinel);
 }
 
@@ -2185,7 +2229,7 @@ async function loadChannelVideos({loadMore = false, refresh = false} = {}) {
   s.notice = "";
   s.loadingMessage = s.mediaType === "all" ? "채널 미디어를 불러오는 중..." : s.mediaType === "image" ? "채널 사진을 불러오는 중..." : loadMore ? "다음 업로드 영상을 확인하고 있습니다..." : "채널 영상을 불러오는 중...";
   if (s.mediaType === "artist") s.loadingMessage = "아티스트 게시물을 불러오는 중...";
-  if (channelVideosActive() && !s.selected) renderLiveView();
+  if (channelVideosActive() && !s.selected && !(loadMore && growVideoList(channelListView))) renderLiveView();
   try {
     const channels = await channelVideoChannels(current);
     if (!current()) return;
@@ -2253,7 +2297,7 @@ async function loadChannelVideos({loadMore = false, refresh = false} = {}) {
       s.loading = false;
       if (channelVideosActive() && !s.selected) {
         if (refresh) document.querySelector("#timeline > [data-video-list-scope]")?.removeAttribute("data-video-list-scope");
-        renderLiveView();
+        if (!(loadMore && growVideoList(channelListView))) renderLiveView();
       }
     }
   }
@@ -2317,12 +2361,55 @@ async function selectChannelVideos(channelId, {restoreHistory = false} = {}) {
   if(focused && s.channelId===id && !s.selected && (document.activeElement===document.body || document.activeElement?.dataset?.channelVideoFilter===id)) focusSubscribedChannelFilter(`[data-channel-video-filter="${CSS.escape(id)}"]`);
 }
 
+function channelCardMarkup(p) {
+  if(p.type === "image") return renderChannelPhotoCard(p);
+  if(p.type === "text") return renderChannelTextCard(p);
+  const thumb = replayThumb(p);
+  const download = `<button class="replay-download" data-channel-video-download="${esc(p.id)}" type="button" aria-label="${esc(p.title || "채널 영상")} 다운로드">${downloadFeedbackIcon()}</button>`;
+  return `<article class="replay-card channel-video-card" data-channel-video-card="${esc(p.id)}">
+        <div class="replay-thumb">${thumb ? `<img data-video-thumb="${esc(thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="replay-thumb-empty">${channelVideoState.mediaType === "artist" ? "영상" : "Channel"}</span>`}<button class="channel-video-play replay-play" data-channel-video-play="${esc(p.id)}" type="button" aria-label="${esc(p.title || "채널 영상")} 재생"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg></button>${download}</div>
+        <div class="replay-body"><div class="replay-title" title="${esc(p.title)}">${esc(p.title || "채널 영상")}</div><div class="replay-meta">${esc(channelPostMetadata(p))}</div></div>
+      </article>`;
+}
+function bindChannelCards(cards, byId) {
+  // Text posts open their text on a click; they have nothing to select or save.
+  for (const card of cards) {
+    if (card.matches(".channel-text-card") || card.dataset.videoListBound) continue;
+    bindDownloadSelection(card,channelVideoState.mediaType === "image" ? "channel-image" : "channel",byId.get(card.dataset.channelVideoCard));
+    card.dataset.videoListBound = "true";
+  }
+  for (const card of cards) {
+    const play=card.querySelector("[data-channel-video-play]"),download=card.querySelector("[data-channel-video-download]");
+    if(play) play.onclick = () => playChannelVideo(play.dataset.channelVideoPlay);
+    if(!download) continue;
+    const post=byId.get(download.dataset.channelVideoDownload);
+    bindPostDownloadFeedback(download,"channel",post);download.onclick=()=>downloadChannelVideo(post,download);
+  }
+}
+// The Channel list's parts. `head`: what a next page leaves as it is (growVideoList).
+function channelListView() {
+  const s = channelVideoState, artist = s.mediaType === "artist", posts = [...visibleChannelPosts()], page = channelVideoPage();
+  const filters = state.live.channels.map(c => `<button class="replay-filter ${s.channelId === c.id ? "active" : ""}" data-channel-video-filter="${esc(c.id)}" type="button" aria-pressed="${s.channelId === c.id}">${esc(c.channelName)}</button>`).join("");
+  const scope = JSON.stringify(s.mediaType !== "video" ? ["channel",s.channelId,s.mediaType] : ["channel", s.channelId]);
+  let footer = `<p id="channelLoadStatus" class="live-entry-note${!s.loading && !s.error && page?.isLast && posts.length ? " video-list-end" : ""}" role="status" ${s.loading || s.notice || (!s.error && page?.loaded && page?.isLast && posts.length) ? "" : "hidden"}>${esc(s.loading ? s.loadingMessage : s.notice || (artist ? "더 불러올 아티스트 미디어가 없습니다." : s.mediaType === "all" ? "더 불러올 미디어가 없습니다." : s.mediaType === "image" ? "더 불러올 사진이 없습니다." : "더 불러올 영상이 없습니다."))}</p>`;
+  if (s.loading || s.error || (s.channelId && (!page?.loaded || !page?.isLast))) {
+    footer += `<button id="channelLoadMore" class="btn replay-more" type="button" ${s.loading ? 'disabled aria-busy="true"' : ""}>${s.loading ? "불러오는 중..." : s.error ? "다시 시도" : "더 불러오기"}</button>`;
+  }
+  let byId = null;
+  return {
+    kind:"channel", filter:s.channelId, scope, posts, filters, footer, loading:s.loading,
+    count:`${artist || s.mediaType === "all" ? "미디어" : s.mediaType === "image" ? "사진 게시물" : "업로드된 비디오"} ${posts.length}개`,
+    head:JSON.stringify([scope,filters,s.error,artist && s.artistMember,state.collectionSort?.channel]),
+    card:channelCardMarkup,
+    bind(cards, all = false) { window.FrommChannelPhotos?.bind(all ? undefined : cards); bindChannelCards(cards, byId ||= new Map(posts.map(p=>[String(p.id),p]))); },
+  };
+}
+
 function renderChannelVideosView() {
   const s = channelVideoState;
   const artist = s.mediaType === "artist";
   if(!s.selected && (state.live.channelsLoaded || state.live.channels.length)) s.channelId=subscribedChannelSelection(s.channelId);
-  const posts = visibleChannelPosts();
-  const filters = state.live.channels.map(c => `<button class="replay-filter ${s.channelId === c.id ? "active" : ""}" data-channel-video-filter="${esc(c.id)}" type="button" aria-pressed="${s.channelId === c.id}">${esc(c.channelName)}</button>`).join("");
+  const view = channelListView(), {posts, filters} = view;
   const selected = s.selected;
   let body;
   if (selected) {
@@ -2335,44 +2422,20 @@ function renderChannelVideosView() {
       <div class="channel-player-stage">${s.playerError ? `<p class="replay-page-status replay-error" role="alert">${esc(s.playerError)}</p>` : selected._streamUrl ? `<video id="channelVideo" controls playsinline autoplay></video>` : videoLoadingIndicator()}</div>
     </div>`;
   } else {
-    body = posts.length ? `<div class="replay-grid">${posts.map(p => {
-      if(p.type === "image") return renderChannelPhotoCard(p);
-      if(p.type === "text") return renderChannelTextCard(p);
-      const thumb = replayThumb(p);
-      const download = `<button class="replay-download" data-channel-video-download="${esc(p.id)}" type="button" aria-label="${esc(p.title || "채널 영상")} 다운로드">${downloadFeedbackIcon()}</button>`;
-      return `<article class="replay-card channel-video-card" data-channel-video-card="${esc(p.id)}">
-        <div class="replay-thumb">${thumb ? `<img data-video-thumb="${esc(thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="replay-thumb-empty">${artist ? "영상" : "Channel"}</span>`}<button class="channel-video-play replay-play" data-channel-video-play="${esc(p.id)}" type="button" aria-label="${esc(p.title || "채널 영상")} 재생"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg></button>${download}</div>
-        <div class="replay-body"><div class="replay-title" title="${esc(p.title)}">${esc(p.title || "채널 영상")}</div><div class="replay-meta">${esc(channelPostMetadata(p))}</div></div>
-      </article>`;
-    }).join("")}</div>` : `<div class="replay-empty" role="status">${s.loading ? (artist ? "아티스트 게시물을 불러오는 중..." : s.mediaType === "all" ? "채널 미디어를 불러오는 중..." : s.mediaType === "image" ? "채널 사진을 불러오는 중..." : "채널 영상을 불러오는 중...") : !state.live.channels.length ? "구독 중인 채널이 없습니다." : (artist ? "불러온 아티스트 게시물에 볼 수 있는 사진이나 영상이 없습니다." : s.mediaType === "all" ? "이 페이지에 업로드된 미디어가 없습니다." : s.mediaType === "image" ? "이 페이지에 업로드된 사진이 없습니다." : "이 페이지에 업로드된 비디오가 없습니다.")}</div>`;
-    body = `<div class="video-list-content">${body}</div><div class="video-list-footer">`;
-    body += `<p id="channelLoadStatus" class="live-entry-note${!s.loading && !s.error && channelVideoPage()?.isLast && posts.length ? " video-list-end" : ""}" role="status" ${s.loading || s.notice || (!s.error && channelVideoPage()?.loaded && channelVideoPage()?.isLast && posts.length) ? "" : "hidden"}>${esc(s.loading ? s.loadingMessage : s.notice || (artist ? "더 불러올 아티스트 미디어가 없습니다." : s.mediaType === "all" ? "더 불러올 미디어가 없습니다." : s.mediaType === "image" ? "더 불러올 사진이 없습니다." : "더 불러올 영상이 없습니다."))}</p>`;
-    if (s.loading || s.error || (s.channelId && (!channelVideoPage()?.loaded || !channelVideoPage()?.isLast))) {
-      body += `<button id="channelLoadMore" class="btn replay-more" type="button" ${s.loading ? 'disabled aria-busy="true"' : ""}>${s.loading ? "불러오는 중..." : s.error ? "다시 시도" : "더 불러오기"}</button>`;
-    }
+    body = posts.length ? `<div class="replay-grid">${posts.map(view.card).join("")}</div>` : `<div class="replay-empty" role="status">${s.loading ? (artist ? "아티스트 게시물을 불러오는 중..." : s.mediaType === "all" ? "채널 미디어를 불러오는 중..." : s.mediaType === "image" ? "채널 사진을 불러오는 중..." : "채널 영상을 불러오는 중...") : !state.live.channels.length ? "구독 중인 채널이 없습니다." : (artist ? "불러온 아티스트 게시물에 볼 수 있는 사진이나 영상이 없습니다." : s.mediaType === "all" ? "이 페이지에 업로드된 미디어가 없습니다." : s.mediaType === "image" ? "이 페이지에 업로드된 사진이 없습니다." : "이 페이지에 업로드된 비디오가 없습니다.")}</div>`;
+    body = `<div class="video-list-content">${body}</div><div class="video-list-footer">${view.footer}</div>`;
   }
-  if (!selected) body += `</div>`;
   const markup = `<div class="live-shell replay-list-shell channel-list-shell"><div class="live-card">${liveCenterTabsHtml()}<div class="replay-shell">
-    <div class="replay-toolbar"><div class="replay-filter-strip" aria-label="구독 채널 선택">${filters}</div><span class="replay-count">${artist || s.mediaType === "all" ? "미디어" : s.mediaType === "image" ? "사진 게시물" : "업로드된 비디오"} ${posts.length}개</span><button id="channelRefresh" class="btn" type="button" ${s.loading ? "disabled" : ""}>새로고침</button></div>
+    <div class="replay-toolbar"><div class="replay-filter-strip" aria-label="구독 채널 선택">${filters}</div><span class="replay-count">${view.count}</span><button id="channelRefresh" class="btn" type="button" ${s.loading ? "disabled" : ""}>새로고침</button></div>
     ${selected ? "" : `<div class="channel-media-tabs" role="group" aria-label="채널 미디어 종류"><button class="btn channel-content-trigger" type="button" data-channel-content-menu aria-haspopup="menu" aria-expanded="false">${CHANNEL_MEDIA_LABELS[s.mediaType]} ${filterChevronIcon()}</button></div>`}
     <div class="video-list-feedback">${s.error ? `<p class="live-entry-note replay-error" role="alert">${esc(s.error)}</p>` : ""}</div>${body}
   </div></div></div>`;
   if (selected) $("#timeline").innerHTML = markup;
-  else renderVideoListMarkup(markup, JSON.stringify(s.mediaType !== "video" ? ["channel",s.channelId,s.mediaType] : ["channel", s.channelId]));
+  else renderVideoListMarkup(markup, view.scope);
   bindLiveCenterTabs();
-  window.FrommChannelPhotos?.bind();
-  // Text posts open their text on a click; they have nothing to select or save.
-  for (const card of document.querySelectorAll("[data-channel-video-card]:not(.channel-text-card)")) {
-    if (card.dataset.videoListBound) continue;
-    bindDownloadSelection(card,s.mediaType === "image" ? "channel-image" : "channel",posts.find(p=>String(p.id)===card.dataset.channelVideoCard));
-    card.dataset.videoListBound = "true";
-  }
+  view.bind([...document.querySelectorAll("[data-channel-video-card]")], true);
+  videoListDrawn(selected ? {} : view);
   for (const btn of document.querySelectorAll("[data-channel-video-filter]")) btn.onclick = () => selectChannelVideos(btn.dataset.channelVideoFilter);
-  for (const btn of document.querySelectorAll("[data-channel-video-play]")) btn.onclick = () => playChannelVideo(btn.dataset.channelVideoPlay);
-  for (const btn of document.querySelectorAll("[data-channel-video-download]")){
-    const post=posts.find(p=>String(p.id)===btn.dataset.channelVideoDownload);
-    bindPostDownloadFeedback(btn,"channel",post);btn.onclick=()=>downloadChannelVideo(post,btn);
-  }
   if (!selected) bindVideoListAuto("channel", s.channelId);
   else disconnectVideoListAuto();
   const refreshButton = $("#channelRefresh");
@@ -4732,7 +4795,8 @@ function replayDateLabel(value){
   const n=Number(value);
   const d=new Date(Number.isFinite(n) && n>0 ? (n<10_000_000_000?n*1000:n) : value);
   if(Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  // (One formatter for all: making it anew for every card took longer than the card.)
+  return (replayDateLabel.format ||= new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})).format(d);
 }
 
 function replayChannelName(channel){
@@ -5033,7 +5097,7 @@ async function loadReplayCenter({loadMore=false,refresh=false}={}){
     state.live.replayPosts=[];
     state.live.replayPaging.clear();
   }
-  if(!state.live.replaySelected) renderLiveView();
+  if(!state.live.replaySelected && !(loadMore && replayListActive() && growVideoList(replayListView))) renderLiveView();
   try{
     const channels=await ensureReplayChannels(current);
     if(!current()) return;
@@ -5063,10 +5127,11 @@ async function loadReplayCenter({loadMore=false,refresh=false}={}){
     if(current()) state.live.replayLoading=false;
     if(current() && state.filter==="live" && state.live.centerMode==="replay" && !state.live.replaySelected) {
       if(refresh) document.querySelector("#timeline > [data-video-list-scope]")?.removeAttribute("data-video-list-scope");
-      renderLiveView();
+      if(!(loadMore && growVideoList(replayListView))) renderLiveView();
     }
   }
 }
+const replayListActive=()=>state.filter==="live" && state.live.centerMode==="replay";
 
 function visibleReplayPosts(){
   const id=normalizeReplayChannelSelection();
@@ -5184,42 +5249,15 @@ function renderReplayPlayerView(){
   }
 }
 
-function renderReplayView(){
-  const tl=$("#timeline");
-  const posts=visibleReplayPosts();
-  const channels=state.live.channels;
-  const selected=state.live.replaySelected;
-  if(selected){
-    disconnectVideoListAuto();
-    renderReplayPlayerView();
-    return;
-  }
-
-  const filters=channels.length ? `<div class="replay-filter-strip" aria-label="구독 채널 선택">
-    ${channels.map(c=>`<button class="replay-filter ${state.live.replayFilter===c.id?"active":""}" data-replay-filter="${esc(c.id)}" type="button" aria-pressed="${state.live.replayFilter===c.id}">${esc(c.channelName)}</button>`).join("")}
-  </div>` : "";
-
-  const grid=posts.length ? `<div class="replay-grid">${posts.map(p=>{
-    const thumb=replayThumb(p);
-    const active=selected && String(selected.id)===String(p.id) && selected._channelId===p._channelId;
-    return `<article class="replay-card ${active?"active":""}" data-replay-post="${esc(String(p.id))}" data-replay-channel="${esc(p._channelId)}" role="button" tabindex="0" aria-label="${esc(p.title || "LIVE Replay")} 재생">
+function replayCardMarkup(p){
+  const thumb=replayThumb(p);
+  return `<article class="replay-card " data-replay-post="${esc(String(p.id))}" data-replay-channel="${esc(p._channelId)}" role="button" tabindex="0" aria-label="${esc(p.title || "LIVE Replay")} 재생">
       <div class="replay-thumb">${thumb?`<img data-video-thumb="${esc(thumb)}" alt="" loading="lazy" decoding="async"/>`:`<div class="replay-thumb-empty">Replay</div>`}<button class="replay-download" data-replay-download="${esc(String(p.id))}" data-replay-channel="${esc(p._channelId)}" type="button" aria-label="${esc(p.title || "LIVE Replay")} 다운로드" title="Replay 다운로드">${downloadFeedbackIcon()}</button><button class="replay-play" type="button" aria-label="${esc(p.title || "LIVE Replay")} 재생"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg></button></div>
       <div class="replay-body"><div class="replay-title">${esc(p.title || "LIVE Replay")}</div><div class="replay-meta">${esc(replayDateLabel(p.displayStartAt))}</div></div>
     </article>`;
-  }).join("")}</div>` : `<div class="replay-empty">${state.live.replayLoading?"Replay를 불러오는 중...":state.live.replayError?esc(state.live.replayError):"표시할 Replay가 없습니다."}</div>`;
-
-  const markup=`<div class="live-shell replay-list-shell"><div class="live-card">${liveCenterTabsHtml()}<div class="replay-shell">
-    <div class="replay-toolbar">${filters}<span class="replay-count">Replay ${posts.length}개</span></div>
-    <div class="channel-media-tabs replay-content-tabs" role="group" aria-label="채널 미디어 종류"><button class="btn channel-content-trigger" type="button" data-channel-content-menu aria-haspopup="menu" aria-expanded="false">Replay ${filterChevronIcon()}</button></div>
-    <div class="video-list-feedback">${state.live.replayError?`<div class="live-entry-note replay-error" role="alert">${esc(state.live.replayError)}</div>`:""}</div>
-    <div class="video-list-content">${grid}</div>
-    <div class="video-list-footer">${!state.live.replayLoading && !state.live.replayError && posts.length && !replayHasMore()?`<p class="video-list-end live-entry-note" role="status">더 불러올 영상이 없습니다.</p>`:""}${replayHasMore() || state.live.replayError?`<button id="replayLoadMore" class="btn replay-more" type="button" ${state.live.replayLoading?'disabled aria-busy="true"':""}>${state.live.replayLoading?"불러오는 중...":videoListError("replay")?"다시 시도":"더 불러오기"}</button>`:""}</div>
-  </div></div></div>`;
-
-  renderVideoListMarkup(markup, JSON.stringify(["replay", state.live.replayFilter]));
-  bindLiveCenterTabs();
-  for(const btn of document.querySelectorAll("[data-replay-filter]")) btn.onclick=()=>setReplayFilter(btn.dataset.replayFilter);
-  for(const card of document.querySelectorAll("[data-replay-post]")){
+}
+function bindReplayCards(cards,byKey){
+  for(const card of cards){
     if(card.dataset.videoListBound) continue;
     card.dataset.videoListBound="true";
     const play=()=>playReplay(card.dataset.replayPost,card.dataset.replayChannel);
@@ -5233,13 +5271,13 @@ function renderReplayView(){
 
     card.addEventListener("pointerenter",prefetch,{once:true,passive:true});
     card.addEventListener("focus",prefetch,{once:true});
-    const post=posts.find(p=>String(p.id)===card.dataset.replayPost && String(p._channelId)===card.dataset.replayChannel);
-    bindDownloadSelection(card,"replay",post);
+    bindDownloadSelection(card,"replay",byKey.get(videoListCardKey(card)));
     const playButton=card.querySelector(".replay-play");
     playButton.addEventListener("click",e=>{e.stopPropagation();play();});
   }
-  for(const btn of document.querySelectorAll("[data-replay-download]")){
-    bindPostDownloadFeedback(btn,"replay",state.live.replayPosts.find(p=>String(p.id)===String(btn.dataset.replayDownload)&&p._channelId===String(btn.dataset.replayChannel)));
+  for(const card of cards){
+    const btn=card.querySelector("[data-replay-download]");
+    bindPostDownloadFeedback(btn,"replay",byKey.get(videoListCardKey(card)));
     btn.onclick=e=>{
       e.stopPropagation();
       const post=state.live.replayPosts.find(p=>String(p.id)===String(btn.dataset.replayDownload)&&p._channelId===String(btn.dataset.replayChannel));
@@ -5247,6 +5285,47 @@ function renderReplayView(){
     };
     btn.onkeydown=e=>e.stopPropagation();
   }
+}
+// The Replay list's parts, as channelListView.
+function replayListView(){
+  const posts=visibleReplayPosts(),channels=state.live.channels,loading=state.live.replayLoading,error=state.live.replayError,more=replayHasMore();
+  const filters=channels.length ? `<div class="replay-filter-strip" aria-label="구독 채널 선택">
+    ${channels.map(c=>`<button class="replay-filter ${state.live.replayFilter===c.id?"active":""}" data-replay-filter="${esc(c.id)}" type="button" aria-pressed="${state.live.replayFilter===c.id}">${esc(c.channelName)}</button>`).join("")}
+  </div>` : "";
+  let byKey=null;
+  return {
+    kind:"replay",filter:state.live.replayFilter,posts,filters,loading,count:`Replay ${posts.length}개`,
+    footer:`${!loading && !error && posts.length && !more?`<p class="video-list-end live-entry-note" role="status">더 불러올 영상이 없습니다.</p>`:""}${more || error?`<button id="replayLoadMore" class="btn replay-more" type="button" ${loading?'disabled aria-busy="true"':""}>${loading?"불러오는 중...":videoListError("replay")?"다시 시도":"더 불러오기"}</button>`:""}`,
+    head:JSON.stringify([filters,error,state.collectionSort?.replay]),
+    card:replayCardMarkup,
+    bind(cards){bindReplayCards(cards,byKey||=new Map(posts.map(p=>[JSON.stringify([String(p._channelId),String(p.id)]),p])));},
+  };
+}
+
+function renderReplayView(){
+  const selected=state.live.replaySelected;
+  if(selected){
+    disconnectVideoListAuto();
+    renderReplayPlayerView();
+    return;
+  }
+
+  const view=replayListView(),{posts,filters}=view;
+  const grid=posts.length ? `<div class="replay-grid">${posts.map(view.card).join("")}</div>` : `<div class="replay-empty">${state.live.replayLoading?"Replay를 불러오는 중...":state.live.replayError?esc(state.live.replayError):"표시할 Replay가 없습니다."}</div>`;
+
+  const markup=`<div class="live-shell replay-list-shell"><div class="live-card">${liveCenterTabsHtml()}<div class="replay-shell">
+    <div class="replay-toolbar">${filters}<span class="replay-count">${view.count}</span></div>
+    <div class="channel-media-tabs replay-content-tabs" role="group" aria-label="채널 미디어 종류"><button class="btn channel-content-trigger" type="button" data-channel-content-menu aria-haspopup="menu" aria-expanded="false">Replay ${filterChevronIcon()}</button></div>
+    <div class="video-list-feedback">${state.live.replayError?`<div class="live-entry-note replay-error" role="alert">${esc(state.live.replayError)}</div>`:""}</div>
+    <div class="video-list-content">${grid}</div>
+    <div class="video-list-footer">${view.footer}</div>
+  </div></div></div>`;
+
+  renderVideoListMarkup(markup, JSON.stringify(["replay", state.live.replayFilter]));
+  bindLiveCenterTabs();
+  for(const btn of document.querySelectorAll("[data-replay-filter]")) btn.onclick=()=>setReplayFilter(btn.dataset.replayFilter);
+  view.bind([...document.querySelectorAll("[data-replay-post]")]);
+  videoListDrawn(view);
   bindVideoListAuto("replay", state.live.replayFilter);
   updateSelectedCount();
 }
@@ -7691,7 +7770,7 @@ function preloadViewerGlass(){
   const engine=document.createElement("link");
   engine.id="viewerGlassPreload";
   engine.rel="modulepreload";
-  engine.href="vendor/meapri/liquid-glass.js?v=webgl12-20261228";
+  engine.href="vendor/meapri/liquid-glass.js?v=webgl13-20261230";
   engine.fetchPriority="low";
   document.head.append(engine);
 }
@@ -13157,7 +13236,7 @@ autoConnectSaved();
 <script src="js/web-video-playlist.js?v=replay-back-20261207"></script>
 <script src="js/web-compact-player.js?v=card-preview-20261207"></script>
 <script src="js/web-card-preview.js?v=text-post-20261220"></script>
-<script src="js/web-channel-photos.js?v=album-save-20261228"></script>
+<script src="js/web-channel-photos.js?v=scroll-zero-20261230"></script>
 <script src="js/web-lightbox-browse.js?v=lightbox-warm-20261210"></script>
 <script>
 (function () {
@@ -13171,8 +13250,8 @@ autoConnectSaved();
 })();
 </script>
 <script src="js/web-pwa.js"></script>
-<script type="module" src="js/web-glass.js?v=webgl12-20261228"></script>
-<script type="module" src="js/web-canvas-stage.js?v=webgl12-20261228"></script>
-<script type="module" src="js/web-long-lists.js?v=channel-scroll-20261228"></script>
+<script type="module" src="js/web-glass.js?v=webgl13-20261230"></script>
+<script type="module" src="js/web-canvas-stage.js?v=webgl13-20261230"></script>
+<script type="module" src="js/web-long-lists.js?v=scroll-zero-20261230"></script>
 </body>
 </html>

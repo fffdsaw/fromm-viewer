@@ -19,7 +19,9 @@ async function pixelDifference(page,a,b){return page.evaluate(async([a,b])=>{con
   // the source text. Liquid look (2026-12-11): it stretches along the motion, then springs back to rest.
   // On PC the lens is an artist row high (user choice A, 2026-12-11), so use its own height, not the kind's.
   const size=(await lens.boundingBox()).height,x=box.x+box.width/2,y=label.y+label.height/2+size/2;
-  await page.mouse.move(x,y,{steps:12});await page.waitForFunction(()=>/scale\(1, 1\)/.test(document.querySelector('.rail-pointer-light').style.transform));
+  // At rest is the same box four frames in a row: on its way the spring passes 1.0000004, which reads "scale(1, 1)" too
+  // (six digits), about once in 440 stops (CI, 2026-12-28: 219.99997px there and 220px afterwards).
+  await page.mouse.move(x,y,{steps:12});await page.waitForFunction(()=>{const el=document.querySelector('.rail-pointer-light'),r=el.getBoundingClientRect(),now=[r.x,r.y,r.width,r.height].join(),seen=window.lensSeen;window.lensSeen={now,times:seen?.now===now?seen.times+1:0};return lensSeen.times>=3&&/scale\(1, 1\)/.test(el.style.transform);});
   const pose=await lens.boundingBox();assert.ok(Math.abs(pose.y-(y-size/2))<1,'lens follows the input position');
   assert.equal(await lens.evaluate(el=>{const m=new DOMMatrix(getComputedStyle(el).transform);return m.a===1&&m.d===1&&m.b===0&&m.c===0}),true,'at rest: no scale, stretch or rotation');
   await page.waitForTimeout(180);assert.deepEqual(await lens.boundingBox(),pose,'a stopped pointer leaves the lens at rest');assert.equal(await selected.evaluate(el=>getComputedStyle(el).backgroundColor),base,'selected marker remains');

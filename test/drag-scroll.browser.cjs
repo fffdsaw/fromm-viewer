@@ -3,12 +3,13 @@
 // selection down the page stuttered, and text boxes lagged as they went under the top bar), and photos that came up late on the
 // way back up a photo, video or media tab (2026-12-27). Synthetic messages and photos only.
 //   node test/drag-scroll.browser.cjs        SITE=<folder> checks another copy of the site
+// Checked as anyone has it (the page drawn by the browser) and with the list's canvas switched on; LISTS=page or canvas: one of them.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const {serve,seed}=require('./helpers/phase3-fixture.cjs');
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#94d9c4"/></svg>';
-async function open(browser,server){
+async function open(browser,server,mode){
  const context=await browser.newContext({viewport:{width:1200,height:700},deviceScaleFactor:1,serviceWorkers:'block'});
- await context.addInitScript(()=>localStorage.setItem('fromm.webglGlass.v1','on'));
+ await context.addInitScript(mode=>{localStorage.setItem('fromm.webglGlass.v1','on');if(mode)localStorage.setItem('fromm.canvasStage.v1',mode);},mode);
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',route=>{let u=new URL(route.request().url());if(u.pathname==='/__fromm_proxy')u=new URL(u.searchParams.get('url'));
   if(u.hostname==='fixture.test')return route.fulfill({contentType:'image/svg+xml',headers:{'access-control-allow-origin':'*','cache-control':'max-age=9999'},body:svg});
@@ -25,8 +26,9 @@ const PHOTOS=n=>`Array.from({length:${n}},(_,i)=>({messageId:'p'+i,type:'image',
 
 (async()=>{const server=await serve(process.env.SITE?path.resolve(process.env.SITE):undefined),browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
- const {page,context,errors}=await open(browser,server),on=await page.evaluate(()=>!!window.FrommCanvasStage?.supported);
- if(on)await page.waitForFunction(()=>FrommCanvasStage.on);
+ for(const mode of process.env.LISTS==='page'?['']:process.env.LISTS==='canvas'?['on']:['','on']){
+ const {page,context,errors}=await open(browser,server,mode),supported=await page.evaluate(()=>!!window.FrommCanvasStage?.supported),on=supported&&mode==='on';
+ if(supported)await page.waitForFunction(mode=>FrommCanvasStage.glass&&FrommCanvasStage.on===(mode==='on'),mode);else if(mode){await context.close();break;}
 
  // 1. A conversation read upwards. Its rows take their own height half a window of them at a time, well before they come near:
  // one at nearly every step moved the page each time, and the top bar's glass was a frame late.
@@ -155,5 +157,5 @@ try{
   assert.ok(whole[tab].far>20,tab+': cards far away are still skipped '+JSON.stringify(whole[tab]));
  }
  assert.deepEqual(errors,[]);await context.close();
- console.log(`drag-scroll ok in ${browser.version()}: ${JSON.stringify({up,back,step,caught,top,drag:{selected:drag.got.length,steps:drag.steps,asked:drag.asked},drawn,whole})}`);
+ console.log(`drag-scroll ok in ${browser.version()} (${on?'the list in a canvas':'as anyone has it'}): ${JSON.stringify({up,back,step,caught,top,drag:{selected:drag.got.length,steps:drag.steps,asked:drag.asked},drawn,whole})}`);}
 }finally{await browser.close();await server.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

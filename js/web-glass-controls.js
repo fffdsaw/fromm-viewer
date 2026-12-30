@@ -1,10 +1,10 @@
 /* PC control optics. Meapri demo: LiquidGlass + LiquidInteractive/PointerField.
  * Only decorative faces flex: native controls, hit boxes and handlers stay put.
  * MIT upstream is preserved in vendor/meapri/LICENSE. */
-import {clearControls} from './web-clear-controls.js?v=webgl13-20261230';
-import {updateRailCrossing} from './web-rail-lens.js?v=webgl13-20261230';
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl13-20261230';
-import {createGlass,materialOptions} from './web-glass-material.js?v=webgl13-20261230';
+import {clearControls} from './web-clear-controls.js?v=webgl14-20261230';
+import {updateRailCrossing} from './web-rail-lens.js?v=webgl14-20261230';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl14-20261230';
+import {createGlass,materialOptions} from './web-glass-material.js?v=webgl14-20261230';
 const edgeLight=()=>Object.assign(document.createElement('span'),{className:'glass-edge-light'});
 const controls='.card-download,.replay-download,.chat-media-download,.chat-audio-play:not(.small-player-button),.chat-sound-download,.replay-play,#conversationNew,#chatToolsBtn,#chatMatchPrev,#chatMatchNext,#tokenLifeWrap,#scanBtn,#logoutMiniBtn,#channelRefresh,#scrollTopBtn,#sortBtn,#selectAllBtn,#saveSelectedBtn,#clearSelectionBtn,.live-mini-btn,.replay-page-back,.replay-page-download,#glassSettingsBtn,.glass-switch-thumb:not(#glassSettingsDialog *),.glass-preview-lens';
 // The PC card marks the current artist with a plain filled row, like the current kind: no lens there.
@@ -26,6 +26,10 @@ const visibility=typeof IntersectionObserver==='function'?new IntersectionObserv
 function enabled(){return !!visibility&&glassPC.matches&&settings.enabled&&!opaque.matches&&!contrast.matches&&document.querySelector('#loginGate')?.classList.contains('hidden');}
 function optics(){return enabled()&&!motion.matches&&!document.hidden;}
 function visible(el){return !el.hidden&&el.checkVisibility()&&el.clientWidth>0&&el.clientHeight>0&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).pointerEvents!=='none';}
+// The scroll-to-top button's own glass (web-mirror-glass.js) is made while the page is idle, before the button first shows:
+// made as it came up it held the page for 100-200ms, in the middle of a scroll. Shown or not, it costs nothing afterwards.
+let idle=false;
+const early=el=>idle&&el.id==='scrollTopBtn'&&!el.hidden&&el.clientWidth>0&&document.documentElement.classList.contains('mirror-glass');
 function releaseEngine(item){if(item.glass){item.glass.destroy();item.glass=null;item.face.style.backgroundColor='';disposed++;}if(item.el.dataset.controlOptics!=='basic')item.el.dataset.controlOptics='basic';}
 function stopInteractive(item){
  if(!item.interactive)return;
@@ -80,7 +84,7 @@ function sync(){
   for(const el of allControls)if(!watched.has(el)){watched.add(el);visibility.observe(el);}
   for(const el of watched)if(!allSet.has(el)||!el.isConnected){visibility.unobserve(el);watched.delete(el);inView.delete(el);}
  }
- const candidates=[...inView].filter(el=>allSet.has(el)&&!el.matches('.rail-pointer-light')&&visible(el));
+ const candidates=[...inView].filter(el=>allSet.has(el)&&!el.matches('.rail-pointer-light')&&(visible(el)||early(el)));
  const pointer=document.querySelector('.rail-pointer-light');
  // Prewarm the single cursor lens at the active row's size, before first hover.
  // Its existing rail position/scroll/leave logic remains authoritative.
@@ -111,7 +115,7 @@ function sync(){
  for(const el of targets)if(!faces.has(el))create(el,relative.has(el));
  if(!useEngine){for(const item of faces.values()){releaseEngine(item);stopInteractive(item);}return;}
  if(!module){
-  if(!loading&&!importFailed)loading=import('../vendor/meapri/liquid-glass.js?v=webgl13-20261230').then(m=>{module=m;}).catch(()=>{importFailed=true;}).finally(()=>{loading=null;if(module)schedule();});
+  if(!loading&&!importFailed)loading=import('../vendor/meapri/liquid-glass.js?v=webgl14-20261230').then(m=>{module=m;}).catch(()=>{importFailed=true;}).finally(()=>{loading=null;if(module)schedule();});
   return;
  }
  // Prepare one viewport ahead. Retain completed maps on connected controls;
@@ -189,3 +193,7 @@ window.addEventListener('pagehide',()=>{leaving=true;active=null;clearPress();ca
 window.addEventListener('pageshow',()=>{leaving=false;schedule();});
 window.FrommControlGlass=Object.freeze({sync:schedule,syncRailLens,get snapshot(){return{scans,parked:[...faces.values()].filter(x=>x.glass?.suspended).length,count:faces.size,live:[...faces.values()].filter(x=>x.glass).length,interactive:[...faces.values()].filter(x=>!!x.interactive).length,builds,disposed,railHolds,limit:null};}});
 schedule();
+{
+ const ready=()=>{idle=true;schedule();},soon=()=>typeof requestIdleCallback==='function'?requestIdleCallback(ready,{timeout:4000}):setTimeout(ready,1500);
+ if(document.readyState==='complete')soon();else addEventListener('load',soon,{once:true});
+}

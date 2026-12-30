@@ -3,8 +3,8 @@
  * User report 2026-12-22: photo tabs get stiffer as photos pile up. Two causes, both measured:
  * 1. Rows are only ever added while the page scrolls. The browser goes through all of them for every frame, also the
  *    ones far out of the window (240 cards: 2.0s of its own work for 20 wheel steps, 1440 cards: 5.7s).
- * 2. A photo without a thumbnail is shown from its original. With the list drawn by a canvas (web-canvas-stage.js) the
- *    main thread unpacks it (a 12-megapixel photo: up to 52ms each, a small one 4ms).
+ * 2. A photo without a thumbnail is shown from its original: large to unpack and to hand to the graphics card (with the list
+ *    drawn by a canvas, web-canvas-stage.js, on the main thread: a 12-megapixel photo up to 52ms, a small one 4ms).
  */
 const PC = matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)');
 const timeline = document.querySelector('#timeline');
@@ -66,7 +66,7 @@ function sort() {
   const reach = innerHeight * KEEP, within = (list) => list.slice(first(list, (r) => r.bottom > -reach), first(list, (r) => r.top >= innerHeight + reach));
   const said = new Set(within(words));
   if (!rows.length) { heights(said); return; }
-  const ahead = !!window.FrommCanvasStage?.on;
+  const ahead = !!window.FrommCanvasStage?.glass;
   const near = new Set(within(rows)), leave = [];
   waiting = false;
   for (const row of open) if (!near.has(row)) {
@@ -75,7 +75,7 @@ function sort() {
   }
   for (const row of near) {
     if (!open.has(row)) { whole(row); open.add(row); }
-    // A card's photo is asked for now (without this only once the canvas has come to it) and its copy is ready in time.
+    // A card's photo is asked for now (without this only once the browser or the canvas has come near it) and its copy is ready in time.
     const photo = ahead ? row.querySelector('.gallery-image[loading="lazy"],.replay-thumb>img[data-video-thumb]') : null;
     if (photo?.dataset.videoThumb) window.loadVideoListThumbnail?.(photo, false); // (the channel and Replay lists: index.html)
     else if (photo) photo.loading = 'eager';
@@ -195,7 +195,7 @@ async function loaded(e) {
   }
   if (img.dataset.photoWhole !== undefined) { img.style.removeProperty('background'); return; }
   const nw = img.naturalWidth, nh = img.naturalHeight;
-  if (!window.FrommCanvasStage?.on || !/^https?:/.test(src) || img.crossOrigin === null || nw * nh < LARGE) return;
+  if (!window.FrommCanvasStage?.glass || !/^https?:/.test(src) || img.crossOrigin === null || nw * nh < LARGE) return;
   const box = img.getBoundingClientRect(), k = Math.max(box.width / nw, box.height / nh) * devicePixelRatio * SHARP;
   if (!(k > 0 && k < 0.6)) return;
   // In view with the page at rest it shows at once, as before, and the copy takes its place later. Else it is not drawn

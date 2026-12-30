@@ -716,6 +716,35 @@ function localeOf(lang) {
   locale = { of: lang, is };
   return is;
 }
+// Fromm: the lists of the page (#timeline, and the cards' own box in the channel and Replay lists) hold hundreds of rows
+// that lie in order down the page: the ones that can touch the region are looked up instead of measuring them all (the
+// lightness under a button is read as the page scrolls: 5-6ms each time with 150 cards, all of it here).
+const ROWS = "#timeline,.replay-grid";
+const MANY = 24;
+const SIDE = 12;
+function rowsIn(list, region) {
+  const all = list.children;
+  // (A hidden row lies nowhere: the next one that lies somewhere tells for it.)
+  const from = (i) => {
+    for (; i < all.length; i++) {
+      const rect = all[i].getBoundingClientRect();
+      if (rect.width || rect.height) return [i, rect];
+    }
+    return null;
+  };
+  let a = 0;
+  let b = all.length;
+  while (a < b) {
+    const m = a + b >> 1;
+    const row = from(m);
+    if (!row || row[1].bottom > region.top) b = m;
+    else a = row[0] + 1;
+  }
+  // (Cards side by side end at different heights: a few before it may still reach in. Those that do not are left out as ever.)
+  const rows = [];
+  for (let row = from(Math.max(0, a - SIDE)); row && row[1].top < region.bottom; row = from(row[0] + 1)) rows.push(all[row[0]]);
+  return rows;
+}
 function drawDom(ctx, root, options) {
   arm();
   const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options;
@@ -740,7 +769,7 @@ function drawDom(ctx, root, options) {
       const children = [];
       if (style.contentVisibility === "hidden") return;
       const summary = element instanceof HTMLDetailsElement && !element.open ? element.querySelector(":scope > summary") : void 0;
-      for (const node of element.childNodes) {
+      for (const node of region && element.childElementCount > MANY && element.matches(ROWS) ? rowsIn(element, region) : element.childNodes) {
         if (summary !== void 0 && node !== summary) continue;
         if (!(node instanceof Element)) {
           children.push({ node, childStyle: null, layer: 1, z: 0 });

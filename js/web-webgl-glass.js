@@ -6,12 +6,11 @@
  *  - scroll-to-top, the chat's latest-message arrow, their settings sample: a clear drop with a fringe;
  *  - the morph menu, the save-result card and their settings samples: a frosted panel with a bending
  *    edge and a fringe; the menu (and its sample) with a thinner edge and one rim, and while it is open
- *    it retakes its picture every 100ms (`follow`), and with the list drawn by a canvas (web-canvas-stage.js) in the
- *    same frame as each drawing of the list, so what moves under it shows inside at once;
+ *    it retakes its picture every 16-100ms, as cheap as that is (`follow`), so what moves under it shows inside at once;
  *  - round controls on the header (and the sidebar's settings button): a lens over the bar's own glass
  *    (its picture, so the control is of a piece with the bar), no fringe;
  *  - the settings dialog and the search/date panel: a frosted sheet without a fringe.
- * While a canvas draws the lists (web-canvas-stage.js) the round controls over the page are bent by the browser itself
+ * Where the header is (web-canvas-stage.js, html.mirror-glass) the round controls over the page are bent by the browser itself
  * with the same light and shade (web-mirror-glass.js): a picture taken by a script always trailed the page while it
  * scrolled (user reports 2026-12-22 to 2026-12-30). The sidebar's glass and the settings samples lie still: they stay here.
  * The glass bends a picture of the page (dom-snapshot): the media server allows CORS (checked on the
@@ -19,11 +18,11 @@
  * CSS body was tried in PR #211 and taken back: its white tint hazed the glass over dark media.)
  * Play/download buttons on cards keep their fixed glass: there can be dozens of them.
  * The settings sliders tune all of it (see `look`); 색수차 only where a fringe is drawn. */
-import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl13-20261230';
-import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl13-20261230';
-import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl13-20261230';
-import {mountMirrorLens,seesPage} from './web-mirror-glass.js?v=webgl13-20261230';
-import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl13-20261230';
+import {glassPC,glassPreferences} from './web-glass-settings.js?v=webgl14-20261230';
+import {webglGlassAllowed} from './web-webgl-glass-gate.js?v=webgl14-20261230';
+import {mountLensGlass} from '../vendor/liquid-glass-webgl/lens-glass.js?v=webgl14-20261230';
+import {mountMirrorLens,seesPage} from './web-mirror-glass.js?v=webgl14-20261230';
+import {mountCardGlass,CARD_OPTICS,CARD_DARK} from '../vendor/liquid-glass-webgl/card-glass.js?v=webgl14-20261230';
 
 const opaque=matchMedia('(prefers-reduced-transparency: reduce)'),contrast=matchMedia('(forced-colors: active)');
 const DROP='#scrollTopBtn,#conversationNew,.glass-preview-lens';
@@ -48,7 +47,7 @@ export function webglReady(){return !failed&&glassPC.matches&&webglGlassAllowed(
 // at most 0.15. 광택 is an even soft light from the upper left (`sheen`), at most 16% white: turned up as the
 // library's own light it drew white lines, a mirrored band and an inner shade along the rim (user choice, 2026-12-22).
 const scale=(v,def,max,low)=>v<=def?low+(1-low)*v/def:1+.5*(v-def)/(max-def);
-/** Settings > 광택 (0-60) as the engine's sheen: also for the header's glass on the list canvas (web-canvas-stage.js). */
+/** Settings > 광택 (0-60) as the engine's sheen: also for the header's glass (web-canvas-stage.js). */
 export const sheenOf=specular=>.16*Math.max(0,Math.min(1,specular/60));
 function look(kind){
  const p=glassPreferences.value,bend=scale(p.refraction,34,80,.3),thick=scale(p.thickness,28,60,.15),sat=p.saturation/100;
@@ -92,14 +91,14 @@ function styleHost(el){
  if(getComputedStyle(el).position==='static')el.style.position='relative';
  return ()=>{delete el.dataset.webglGlass;if(owner)delete owner.dataset.webglHost;el.style.position=restore;};
 }
-// The round controls (see the top): on the canvas and off it again they change their glass.
+// The round controls (see the top): they change their glass as the browser's own comes on and goes.
 const round=new Set();
-const mirrored=(el,kind)=>(kind==='drop'||kind==='plain')&&document.documentElement.classList.contains('canvas-stage')&&!el.closest('#sidebar,dialog')&&seesPage(el);
+const mirrored=(el,kind)=>(kind==='drop'||kind==='plain')&&document.documentElement.classList.contains('mirror-glass')&&!el.closest('#sidebar,dialog')&&seesPage(el);
 function lens(el,kind){
  const options={optics:look(kind),press:false,tone:kind==='drop',fill:headerFill(),skip:el.parentElement};
  return mirrored(el,kind)?mountMirrorLens(el,options):mountLensGlass(el,options);
 }
-document.addEventListener('fromm-canvas-stage',()=>{for(const change of round)change();});
+document.addEventListener('fromm-mirror-glass',()=>{for(const change of round)change();});
 // One WebGL glass on `el`, with the calls the Meapri glass offers (update, destroy, suspend…).
 function mount(el,kind){
  const unstyle=styleHost(el);
@@ -159,13 +158,14 @@ function wantedOwn(){
 }
 function syncOwn(){
  frame=0;
- const want=wantedOwn();
+ // (As text: glassPreferences hands out a new copy each time, and every change in the header made these buttons' glass anew.)
+ const want=wantedOwn(),now=JSON.stringify(glassPreferences.value);
  for(const [el,face]of own)if(want.get(el)!==face.kind||!el.isConnected){face.destroy();own.delete(el);}
  for(const [el,kind]of want){
   const face=own.get(el);
-  if(face){if(face.look!==glassPreferences.value){face.look=glassPreferences.value;face.update();}continue;}
+  if(face){if(face.look!==now){face.look=now;face.update();}continue;}
   const next=mount(el,kind);if(!next)return;
-  next.look=glassPreferences.value;own.set(el,next);
+  next.look=now;own.set(el,next);
  }
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(syncOwn);}

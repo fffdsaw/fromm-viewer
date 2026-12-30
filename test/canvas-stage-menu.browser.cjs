@@ -8,7 +8,7 @@ const {serve,seed}=require('./helpers/phase3-fixture.cjs'),{seedCollection}=requ
 (async()=>{const server=await serve(process.env.SITE?path.resolve(process.env.SITE):undefined),browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
  const context=await browser.newContext({viewport:{width:900,height:600},deviceScaleFactor:1,serviceWorkers:'block'});
- await context.addInitScript(()=>{localStorage.setItem('fromm.webglGlass.v1','on');
+ await context.addInitScript(()=>{localStorage.setItem('fromm.webglGlass.v1','on');localStorage.setItem('fromm.canvasStage.v1','on');
   // Who listens to the list's drawings (an open menu; nobody once it closed).
   const add=document.addEventListener,remove=document.removeEventListener;window.__heard=new Set();
   document.addEventListener=function(type,fn,...rest){if(type==='fromm-canvas-drawn')__heard.add(fn);return add.call(this,type,fn,...rest);};

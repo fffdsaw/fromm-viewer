@@ -13,6 +13,14 @@ try{
  await page.waitForFunction(()=>document.documentElement.classList.contains('glass-light'));
  const edgeShown=()=>page.evaluate(()=>{const e=document.querySelector('.pc-scroll-edge');return !!e&&!e.hidden&&getComputedStyle(e).display!=='none';});
 
+ // The light themes have the bar alone (user, 2026-12-30): no strip under it, and what hides the page above the bar stops
+ // before its round lower corners. (mirror-glass.browser.cjs looks at the pixels around the bar.)
+ await page.evaluate(()=>scrollTo(0,640));await page.waitForFunction(()=>{const e=document.querySelector('.pc-scroll-edge');return e&&!e.hidden;});
+ for(const theme of ['glow','lavender']){await page.evaluate(t=>FrommThemes.set(t),theme);assert.equal(await edgeShown(),false,theme+': no strip under a light bar');
+  assert.ok(await page.evaluate(()=>{const h=document.querySelector('.viewer-header'),s=getComputedStyle(h,'::before');return parseFloat(s.bottom)>h.offsetHeight/3;}),theme+': what hides the page above the bar ends beside its upper half');}
+ // The strip is the dark theme's.
+ await page.evaluate(()=>FrommThemes.set('classic'));
+
  // At the top nothing sits under the header, so there is no scroll edge.
  await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(120);
  assert.equal(await edgeShown(),false,'no scroll edge at the top');
@@ -42,17 +50,20 @@ try{
  assert.ok(geo.z<geo.dock&&geo.dock<geo.header&&geo.z<geo.sidebar&&geo.sidebar>geo.header,'search dock, header and sidebar card stay above the edge; the card over the header');
 
  // Content under the band fades toward the page; below the band it is untouched.
- const probe=async()=>{
-  await page.evaluate(()=>{document.querySelector('#edge-probe')?.remove();const h=document.querySelector('.viewer-header').getBoundingClientRect(),d=document.createElement('div');d.id='edge-probe';
-   Object.assign(d.style,{position:'absolute',left:'340px',width:'300px',top:scrollY+h.bottom-20+'px',height:'90px',background:'#000'});document.body.append(d);});
+ const probe=async(ink='#000')=>{
+  await page.evaluate(ink=>{document.querySelector('#edge-probe')?.remove();const h=document.querySelector('.viewer-header').getBoundingClientRect(),d=document.createElement('div');d.id='edge-probe';
+   Object.assign(d.style,{position:'absolute',left:'340px',width:'300px',top:scrollY+h.bottom-20+'px',height:'90px',background:ink});document.body.append(d);},ink);
   await page.waitForTimeout(80);
   const bottom=await page.evaluate(()=>document.querySelector('.viewer-header').getBoundingClientRect().bottom),png=await page.screenshot({clip:{x:480,y:Math.round(bottom),width:1,height:40}});
   return page.evaluate(async b64=>{const img=new Image();img.src='data:image/png;base64,'+b64;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);
    const lum=y=>{const [r,g,b]=x.getImageData(0,y,1,1).data;return Math.round((r+g+b)/3);};return {top:lum(2),below:lum(34)};},png.toString('base64'));
  };
- const soft=await probe();
- assert.ok(soft.top>150,`content right under the header dissolves into the page (${soft.top})`);
- assert.ok(soft.below<10,`content below the band stays sharp (${soft.below})`);
+ const soft=await probe('#fff');
+ assert.ok(soft.top<105,`content right under the dark header dissolves into the page (${soft.top})`);
+ assert.ok(soft.below>245,`content below the band stays sharp (${soft.below})`);
+ // Under a light bar it is as sharp right under the bar as below.
+ await page.evaluate(()=>FrommThemes.set('glow'));
+ const plain=await probe();assert.ok(plain.top<10&&plain.below<10,`content comes out from under a light bar as it is (${plain.top}, ${plain.below})`);
 
  // Rims: the header and glass faces carry one; the moving rail lens does not.
  assert.equal(await page.locator('.viewer-header>.glass-edge-light').count(),1);

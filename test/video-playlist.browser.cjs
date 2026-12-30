@@ -12,6 +12,13 @@ async function checkPlainTransport(controls){
  assert.ok(buttons.length>=4);
  for(const paint of buttons)assert.deepEqual(paint,['rgba(0, 0, 0, 0)','none','0px','none','none',0]);
 }
+// Starts a video and waits for that very one to be ready to play. The call's own answer is not waited for: Playwright's
+// Chrome 151 now and then drops the answer of a call that takes a while ("Resulting promise was garbage collected") though
+// the page has finished it. A failing start still shows: the video never comes, or the page reports the error.
+async function start(page,kind,id){
+ await page.evaluate(({kind,id})=>{void (kind==='replay'?playReplay(id,'fixture-channel'):playChannelVideo(id));},{kind,id});
+ await page.waitForFunction(({kind,id})=>(kind==='replay'?state.live.replaySelected:channelVideoState.selected)?.id===id&&document.querySelector(kind==='replay'?'#replayVideo':'#channelVideo')?.readyState>=2,{kind,id});
+}
 (async()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'fromm-queue-')),file=path.join(temp,'video.mp4');
  execFileSync(process.env.FFMPEG_PATH||'ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=320x180:rate=12','-t','8','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',file]);
@@ -40,7 +47,7 @@ async function checkPlainTransport(controls){
     else{channelVideoState.channelId='fixture-channel';channelVideoState.pages.set('fixture-channel',{posts,isLast:true,loaded:true});renderLiveView();}
    },kind);
    const prefix=kind==='replay'?'r':'c';
-   await page.evaluate(({kind,prefix})=>kind==='replay'?playReplay(prefix+'0','fixture-channel'):playChannelVideo(prefix+'0'),{kind,prefix});
+   await start(page,kind,prefix+'0');
    const video=page.locator(kind==='replay'?'#replayVideo':'#channelVideo'),toggle=page.getByRole('button',{name:'재생목록',exact:true});
    await video.evaluate(async el=>{if(el.readyState<2)await new Promise(r=>el.addEventListener('loadeddata',r,{once:true}));el.pause();});
    if(await page.evaluate(()=>pcMediaPresentation()))await checkPlainTransport(page.locator('.modern-video-controls'));
@@ -97,7 +104,7 @@ async function checkPlainTransport(controls){
     const posts=Array.from({length:51},(_,i)=>({id:'c'+i,num:100-i,type:'video',isVisible:true,title:'목록 영상 '+i,displayStartAt:1791534600000-i*1000,_channelId:'fixture-channel'}));
     channelVideoState.pages.set('fixture-channel',{posts,lastPost:posts.at(-1),isLast:false,loaded:true});
    });
-   await page.evaluate(()=>playChannelVideo('c50'));await page.waitForFunction(()=>document.querySelector('#channelVideo')?.readyState>=2);
+   await start(page,'channel','c50');
    await page.locator('#channelVideo').evaluate(el=>el.pause());listFailure=true;
    const toggle=page.locator('.video-playlist-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
    const drawer=page.locator('.video-playlist-drawer');assert.equal(await drawer.locator('[data-queue-index]').count(),51,'no 50-row cutoff');assert.equal(await drawer.locator('.video-playlist-pages').count(),0);await page.waitForFunction(()=>document.querySelector('.video-playlist-notice')?.textContent.includes('다시 시도'));
@@ -129,7 +136,7 @@ async function checkPlainTransport(controls){
   if(viewport.width===1440){
    pagedPosts=Array.from({length:365},(_,i)=>({id:'r'+i,num:1000-i,type:'live_record',isVisible:true,title:'긴 Replay '+i,displayStartAt:1791534600000-i*1000,_channelId:'fixture-channel'}));
    await page.evaluate(posts=>{stopChannelVideoPlayback();stopReplayPlayback();state.filter='live';state.live.centerMode='replay';state.live.replayFilter='fixture-channel';state.live.replayPosts=posts;state.live.replayPaging.clear();Object.assign(replayPagingFor('fixture-channel'),{loaded:true,lastPost:posts.at(-1),isLast:false});},pagedPosts.slice(0,30));
-   await page.evaluate(()=>playReplay('r14','fixture-channel'));await page.waitForFunction(()=>document.querySelector('#replayVideo')?.readyState>=2);await page.locator('#replayVideo').evaluate(el=>el.pause());
+   await start(page,'replay','r14');await page.locator('#replayVideo').evaluate(el=>el.pause());
    const toggle=page.locator('.video-playlist-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
    await page.waitForFunction(()=>state.live.replayPosts.length===365&&replayPagingFor('fixture-channel').isLast&&!state.live.replayLoading);
    assert.equal(await page.locator('.video-playlist-item').count(),365);assert.equal(await page.locator('.video-playlist-notice').textContent(),'');assert.equal(await page.locator('.video-playlist-count').textContent(),'15 / 365');
@@ -139,7 +146,7 @@ async function checkPlainTransport(controls){
    // Hash/login restoration can create the existing player before this asset
    // arrives. Loading the real module late must attach to that engine too.
    await page.evaluate(()=>{window.FrommVideoPlaylist=undefined;state.filter='live';state.live.centerMode='channel';});
-   await page.evaluate(()=>playChannelVideo('c1'));await page.waitForFunction(()=>document.querySelector('#channelVideo')?.readyState>=2);
+   await start(page,'channel','c1');
    assert.equal(await page.locator('.video-playlist-toggle').count(),0);
    await page.addScriptTag({url:host.url+'js/web-video-playlist.js?late-asset-fixture=1'});
    assert.equal(await page.getByRole('button',{name:'재생목록',exact:true}).count(),1,'late asset attaches to the restored player');

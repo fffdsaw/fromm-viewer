@@ -1518,6 +1518,8 @@ html.glowme .reply-content{color:#244c42}
  :root:root.glowme-phase3.pc-layout .viewer-header[data-glass-ready][data-glass-host]::after{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-color:transparent!important}
  /* Its border steps aside too (the WebGL card draws the rim; themes other than Glow ME drew a second line). */
  :root:root.glowme-phase3.pc-layout .viewer-header[data-glass-ready][data-glass-host]{border-color:transparent!important;box-shadow:0 16.5px 36px rgba(0,0,0,.08),0 26.4px 55.9px rgba(0,0,0,.08)!important}
+ /* On a light page those two read as a grey band under a slab: a short, faint one there (user, 2026-12-30). */
+ :root:root[data-fromm-theme]:not([data-fromm-theme="classic"]).glowme-phase3.pc-layout .viewer-header[data-glass-ready][data-glass-host]{box-shadow:0 1px 2px #0000000a,0 6px 18px -6px #0000001f!important}
 }
 /* The WebGL card canvas follows the bar's size in the same layout (the engine's px size lands a frame
    later, which for one frame after a window resize stuck out past the window). Bar border 1px + 8/10px pad. */

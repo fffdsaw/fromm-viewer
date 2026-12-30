@@ -382,6 +382,8 @@ async function checkAlbumSizes(browser,url,glass){
   if(pcAlbum)await page.screenshot({path:`${output}/album-save-notice.png`});
   if(pcAlbum){
     // The result sits clear of the dots. A click beside the photo only clears it; the next one closes the album.
+    // (Looked at once it has slid up: on a slow machine its 0.26s are not over yet.)
+    await page.waitForFunction(()=>!document.querySelector('#saveResultModal').getAnimations().length);
     const clear=await page.evaluate(()=>document.querySelector('.channel-photo-dialog footer').getBoundingClientRect().top-document.querySelector('#saveResultModal .save-result-card').getBoundingClientRect().bottom);
     assert.ok(clear>=8,`the save result covers the dots: ${clear}`);
     await page.mouse.click(300,450);

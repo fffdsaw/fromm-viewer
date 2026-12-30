@@ -20,6 +20,8 @@
     - `press: false`: 누를 때 빛 끔(작은 버튼이 하얗게 덮였음). `tone`: 아래가 어두운지 밝은지 버튼에 `data-webgl-under`로 알림(그림을 메모리에 두고 새 그림마다 바로 읽음. 목록 캔버스가 켜져 있으면 그래픽 카드에 두고 워커가 읽음: `FrommCanvasTone`).
     - 사진·영상이 올라오거나 아래 전환·애니메이션이 끝나면 그림을 다시 찍음(`card-glass.js`도). 목록 캔버스가 켜져 있으면 캔버스가 다시 그려진 뒤 오는 `fromm-canvas-painted`에도 다시 찍음.
     - 렌즈 테두리의 주변 비춤(reflection)은 끔: 밝은 페이지에서 렌즈 몸통을 회색으로 만들었음.
-  - 목록 캔버스(`js/web-canvas-stage.js`, HTML-in-Canvas, PC Chrome 157 이상): 목록을 브라우저가 직접 그리는 캔버스에 넣고, 머리 막대 유리는 이 엔진으로 그 캔버스에서 바로 그림을 가져옴(`card-glass.js` 값 그대로, 켜져 있는 동안 `js/web-card-glass.js`는 쉼). 다른 유리는 지금처럼 스스로 그리고, 목록 부분만 캔버스에서 읽음. 이것만 끄기: `localStorage.setItem('fromm.canvasStage.v1','off')` 후 새로고침.
+  - 상단바와 목록 위 둥근 버튼(PC Chrome 157 이상): 이 엔진 대신 브라우저가 직접 휜다(`js/web-mirror-glass.js`, 켜고 끄기는 `js/web-canvas-stage.js`, `html.mirror-glass`). `card-glass.js`·`lens-glass.js`의 값을 그대로 쓰고, 켜져 있는 동안 `js/web-card-glass.js`는 쉼. 끄기: `localStorage.setItem('fromm.canvasStage.v1','off')` 후 새로고침.
+  - 목록 캔버스(`js/web-canvas-stage.js`, HTML-in-Canvas): 2026-12-30부터 기본으로 꺼짐(4K 화면에서 다시 그릴 때마다 멈칫함). 다시 켜 보기: `localStorage.setItem('fromm.canvasStage.v1','on')` 후 새로고침. 켜면 다른 유리(메뉴·창)가 목록 부분을 캔버스에서 읽음.
+  - 열린 메뉴(`follow`): 뒤 그림을 16~100ms마다 다시 찍음(찍는 데 든 시간의 8배 간격). `dom-snapshot.js`의 `rowsIn`: 긴 목록에서 필요한 줄만 찾아 그림.
 - 끄는 방법(되돌리기): 브라우저 콘솔에서 `localStorage.setItem('fromm.webglGlass.v1','off')` 후 새로고침하면 예전 CSS·SVG 모습. 다시 켜려면 `localStorage.removeItem('fromm.webglGlass.v1')`.
 - 코드 되돌릴 곳: WebGL 전 사이트는 main 2e4be30(PR #207).

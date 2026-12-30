@@ -7,7 +7,8 @@
  *
  * Until 2026-12-30 the lists were drawn through a canvas, which those glasses read. Nothing over the page reads it any
  * more, and drawing it cost: on the user's 4K screen (GeForce RTX 4070 Ti SUPER, 120Hz) each new stretch of the list
- * held the graphics process for 35-47ms, a hitch of 30-80ms about every window the page went; without the canvas none.
+ * held the graphics process for 35-47ms, so that three seconds of scrolling the channel list stopped 8 to 10 times for
+ * 25-90ms. Without it: once for 26ms in the first of five runs, none in the others.
  * It stays for a while behind localStorage.setItem('fromm.canvasStage.v1','on') and reload (removeItem and reload: off).
  * 'off' takes the browser's own glass away too: the header and the round controls are drawn by WebGL again.
  *
@@ -27,9 +28,9 @@
  * The other glass (menus, panels) reads the list from the canvas. Pictures and videos in the list load with CORS, because
  * the browser leaves cross-origin pictures without it out of the canvas.
  *
- * Both the glass and the canvas are off, and the page is as it was, on phones and tablets, browsers without HTML-in-Canvas, where the WebGL glass is off (no
- * graphics card, `fromm.webglGlass.v1`) and with the glass switched off in Settings; the canvas also on the player pages (LIVE,
- * Replay and channel video): those fit the window and do not scroll, their layout needs the list right under the
+ * Both the glass and the canvas are off, and the page is as it was, on phones and tablets, browsers without
+ * HTML-in-Canvas, where the WebGL glass is off (no graphics card, `fromm.webglGlass.v1`) and with the glass switched off
+ * in Settings; the canvas also on the player pages (LIVE, Replay and channel video): those fit the window and do not scroll, their layout needs the list right under the
  * main column (index.html: .main:has(> .live-timeline > ...)), and a playing video would redraw the whole canvas
  * with every frame. Entering or leaving one moves the list out or in before the page is drawn (moveBefore: a
  * playing video, the focus and scrolled boxes inside keep their state).
